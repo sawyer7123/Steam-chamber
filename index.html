@@ -180,7 +180,7 @@ header>*{pointer-events:auto;max-width:620px;margin-left:auto;margin-right:auto}
 #rounds{position:absolute;left:12px;bottom:calc(var(--tabh) + 14px);z-index:3;width:auto;min-width:0;height:56px;padding:0 18px;border-radius:28px;margin:0;font-size:15px;box-shadow:0 6px 18px #0009}
 #sheet{position:absolute;left:0;right:0;bottom:var(--tabh);z-index:6;max-height:62%;padding:0 12px 14px;background:#0f1d2bf7;border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px #000a;transform:translateY(110%);transition:transform .22s ease-out;visibility:hidden}
 #sheet.open{transform:none;visibility:visible}
-#sheet.short{max-height:48%}
+#sheet.short{max-height:56%}
 #sheet>*{max-width:620px;margin-left:auto;margin-right:auto}
 #shd{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;background:#0f1d2b;padding:8px 0 6px;margin-bottom:6px}
 #shd::before{content:"";position:absolute;left:50%;top:4px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#3d5670}
@@ -364,6 +364,43 @@ header .row>div:first-child{white-space:nowrap;flex:none}
 details.more>summary{list-style:none;cursor:pointer;position:relative;padding-right:22px}details.more>summary::-webkit-details-marker{display:none}details.more>summary::after{content:'▾';position:absolute;right:2px;top:2px;color:var(--dim);transition:transform .2s}details.more[open]>summary::after{transform:rotate(180deg)}
 .explain{margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(245,130,31,.07);border-left:3px solid var(--acc);font-size:13px;line-height:1.4;color:var(--ink)}
 .card.hl{border-color:rgba(243,205,114,.6)!important;box-shadow:0 0 0 1px rgba(243,205,114,.3),0 0 16px rgba(243,205,114,.15)}
+/* v3.9 no-scroll pages */
+#sheet.open:not(.short){height:64%;max-height:64%}
+#sheet .seg{position:sticky;top:0;z-index:3;background:#121920;margin:0 -2px 8px;padding:3px;gap:2px;border:1px solid #2a343e}
+#sheet .seg button{font-size:12.5px;padding:8px 1px;position:relative;white-space:nowrap}
+#sheet .seg .sb{font-style:normal;display:inline-block;min-width:15px;height:15px;line-height:15px;border-radius:8px;background:var(--ok);color:#06210f;font-size:10px;font-weight:800;margin-left:3px;padding:0 3px;vertical-align:1px}
+#sheet .pg .card{padding:10px 12px;margin:0 0 8px}
+#sheet .pg h3{font-size:15px;margin:0}
+#sheet .pg small.sub{font-size:12px;line-height:1.35}
+#sheet .pg .item{padding:7px 0}
+#sheet .pg .item small{font-size:11.5px;line-height:1.3}
+#sheet .pg .btn{padding:8px 12px;font-size:13px}
+#sheet .pg p{margin:4px 0}
+#sheet .pg .grid2{gap:6px}
+#sheet .pg .bopt{padding:8px 9px;min-height:0}
+#sheet .pg .achs{grid-template-columns:1fr 1fr 1fr;gap:5px}
+#sheet .pg .ach{padding:6px}#sheet .pg .ach b{font-size:11.5px}#sheet .pg .ach small{font-size:10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#sheet .pg .flow li{margin-bottom:5px;font-size:12.5px;line-height:1.35}
+#sheet .pg .ach small{-webkit-line-clamp:1}#sheet .pg .ach{padding:5px 6px}
+#sheet .pg .item.tight{padding:5px 0}#sheet .pg small.c1{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+.chips{display:flex;gap:5px;overflow-x:auto;margin-bottom:6px}.chips button{flex:none;border:1px solid #2f3a45;background:#1a2129;color:var(--dim);border-radius:999px;padding:5px 10px;font:600 12px inherit}.chips button.on{color:var(--ink);border-color:var(--acc);background:#2a2018}
+#sheet .pg .br{margin-top:6px}#sheet .pg .br h4{margin:0 0 4px;font-size:11px}#sheet .pg .node{min-height:0;padding:5px 5px 4px;font-size:9.5px;line-height:1.2}#sheet .pg .node b{font-size:10.5px;display:block}
+#sheet .pg .node{display:flex;flex-direction:column}#sheet .pg .node .cost{font-size:9.5px;margin-top:2px}
+#sheet .pg .reg{padding:7px 9px;margin-top:6px}#sheet .pg .reg small{font-size:11px}
+#sheet .pg .hqart .lvl{font-size:26px}#sheet .pg .crewdots{margin:4px 0}
+#sheet .pg .node .pd{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:var(--dim)}
+#sheet .pg .achs{grid-template-columns:repeat(4,1fr);gap:4px}#sheet .pg .ach{padding:5px;min-height:0}#sheet .pg .ach b{font-size:10.5px;line-height:1.2}#sheet .pg .ach i{font-size:11px}
+.prow{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #222b33}.prow>i{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-size:14px;color:#0b0f12}
+.prow .pm{flex:1;min-width:0}.prow .pm>b{font-size:13px;display:flex;align-items:center;gap:6px}.prow .pm small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11.5px;color:var(--dim);line-height:1.3}.prow .pm small b{color:var(--ink)}
+.pips{display:inline-flex;gap:3px}.pips u{width:12px;height:5px;border-radius:3px;background:#2c3640}.pips u.on{background:var(--bc)}
+#sheet .pg .item.tight{padding:4px 0}#sheet .pg .item.tight .btn{padding:6px 10px;font-size:12.5px}#sheet .pg .item.tight b{font-size:13px}
+#sheet .pg .item.tight{min-height:0;padding:3px 0;align-items:center}#sheet .pg .item.tight .btn{padding:4px 9px!important;min-height:0!important;font-size:12px!important;line-height:1.3}#sheet .pg .item.tight small{margin-top:0}
+#sheet .pg .flow{margin:4px 0 0;padding-left:18px}#sheet .pg .flow li{margin-bottom:4px}
+#sheet .pg .item.tight{padding:2px 0}#sheet .pg .chips{margin-bottom:5px}#sheet .pg .chips button{padding:4px 10px}
+#sheet .pg .ord{padding:6px 0}#sheet .pg .ord .prog{height:3px;margin-top:4px}
+.lnk{background:none;border:0;color:var(--bad);font:600 12px inherit;text-decoration:underline;padding:4px;opacity:.8}
+#selc .card{padding:10px 12px}#selc .explain{margin-top:4px;padding:6px 9px;font-size:12.5px}#selc .btn small{font-size:11px}
+#sagdctl.nos>label,#sagdctl.nos>.rng,#sagdctl.nos>small{display:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0b1622">
@@ -395,8 +432,8 @@ details.more>summary{list-style:none;cursor:pointer;position:relative;padding-ri
   <div id="site">
     <div id="alarms"></div>
     <div id="selc"></div>
-    <canvas id="sec" style="display:none"></canvas>
-    <details class="card ctl ctlx" id="sagdctl"><summary>Reservoir controls</summary>
+    <details class="card ctl ctlx" id="sagdctl"><summary>Reservoir view &amp; controls</summary>
+      <canvas id="sec" style="display:none"></canvas>
       <label>Chamber pressure <b id="prv">2400 kPa</b></label>
       <div class="rng"><input type="range" id="pr" min="1500" max="3500" step="50" value="2400" aria-label="Chamber pressure"></div>
       <small class="sub">Higher pressure gives more oil per pair but a worse SOR. Red is above caprock MOP, where the regulator may come calling.</small>
@@ -436,7 +473,7 @@ details.more>summary{list-style:none;cursor:pointer;position:relative;padding-ri
 //   TECH[].eff keys: rate, sor, fuel, drift, offline, water, netback, rail, seis, decline, crews, time,
 //                    stage:{stageId:+mult}, unitMax, storm, quota, opex, source   (all "per level")
 //   UPSETS[].w weight, .eff one of {stage,mult} | {source:mult} | {all:mult} | {special:'otsg'|'shutin'|'unit'|'pipeline'|'price'|'quota'|'slowbuild'}, .immune techId
-const N=20,PS=5,NP=4,TW=64,TH=32;
+let N=45,NP=9;const PS=5,TW=64,TH=32,N0=20,NP0=4,NBIG=45,NPBIG=9,POFF=2; // v3.9: map grown 20->45 (old 4x4 parcels sit at parcel offset 2)
 
 const MARKETS={
  wti:{n:'WTI Cushing',vs:null,spread:0},
@@ -748,7 +785,7 @@ const rn=()=>(R_()+R_()+R_()-1.5)*1.15;
 const K=(i,j)=>i+','+j;
 const ij=k=>k.split(',').map(Number);
 const parOf=(i,j)=>Math.floor(j/PS)*NP+Math.floor(i/PS);
-const parName=p=>'ABCD'[Math.floor(p/NP)]+(p%NP+1);
+const parName=p=>'ABCDEFGHI'[Math.floor(p/NP)]+(p%NP+1);
 function grade(q){return q>1.25?'A':q>1.05?'B':q>0.85?'C':'D';}
 function RD(rid){rid=rid||S.region;return REGIONS.find(r=>r.id===rid)||REGIONS[0];}
 function MD(rid){return METHODS[RD(rid).method];}
@@ -816,7 +853,29 @@ function life(c,a){
   return 1;
 }
 // ---------- world gen ----------
-function genRegion(rid){
+function genRegion(rid){N=N0;NP=NP0;let rs;try{rs=genRegion0(rid);}finally{N=NBIG;NP=NPBIG;}growRegion(rid,rs);return rs;}
+// v3.9: grow a 20x20 region to 45x45. Old map is pasted at tile offset 10; roads and rivers run on to the edge; the player gets every crown parcel touching their lease.
+function growRegion(rid,rs){if(!rs||!rs.ter||rs.ter.length!==N0*N0)return false;
+  const R=RD(rid),O=POFF*PS,old=rs.ter,ter=new Array(N*N).fill(R.method==='offshore'?2:0),inOld=(i,j)=>i>=O&&j>=O&&i<O+N0&&j<O+N0;
+  for(const [t,n,rad] of (R.blobs||[])){for(let k=0;k<n*4;k++){const ci=R_()*N,cj=R_()*N,r=rad*(0.6+R_()*0.8);
+    for(let i=Math.max(0,Math.floor(ci-r-2));i<Math.min(N,ci+r+2);i++)for(let j=Math.max(0,Math.floor(cj-r-2));j<Math.min(N,cj+r+2);j++)if(!inOld(i,j)&&Math.hypot(i-ci,j-cj)+R_()*1.2<r)ter[j*N+i]=t;}}
+  for(let i=0;i<N0;i++)for(let j=0;j<N0;j++)ter[(j+O)*N+i+O]=old[j*N0+i];
+  const run=(i,j,di,dj,t)=>{i+=di;j+=dj;while(i>=0&&j>=0&&i<N&&j<N){ter[j*N+i]=t;i+=di;j+=dj;}};
+  for(let k=0;k<N0;k++){const e=[[0,k,-1,0],[N0-1,k,1,0],[k,0,0,-1],[k,N0-1,0,1]];for(const [i,j,di,dj] of e){const t=old[j*N0+i];if(t===4||t===5)run(i+O,j+O,di,dj,t);}}
+  const par=[];for(let p=0;p<N/PS*(N/PS);p++){const pi=p%NP,pj=Math.floor(p/NP),oi=pi-POFF,oj=pj-POFF;
+    if(oi>=0&&oj>=0&&oi<NP0&&oj<NP0)par.push(rs.par[oj*NP0+oi]);
+    else{const q=+(0.65+R_()*0.85).toFixed(2),sor=+(2.3+R_()*1.6-(q-1)*0.6).toFixed(2);par.push({o:-1,q,sor:Math.max(2.1,sor),k:0,gn:grade(q+(R_()-0.5)*0.45)});}}
+  const mv=k=>{if(!k||typeof k!=='string')return k;const [i,j]=k.split(',').map(Number);return K(i+O,j+O);};
+  const b={};for(const k in rs.b)b[mv(k)]=rs.b[k];
+  rs.ter=ter;rs.par=par;rs.b=b;
+  for(const u of (rs.ups||[]))if(u.key)u.key=mv(u.key);
+  if(rs.auc)rs.auc.p=(Math.floor(rs.auc.p/NP0)+POFF)*NP+(rs.auc.p%NP0+POFF);
+  if(S&&S.region===rid&&S.sel)S.sel=mv(S.sel);
+  if(S&&S.cam)delete S.cam[rid];
+  const mine=par.map((p,i)=>p.o===0?i:-1).filter(i=>i>=0);
+  for(const p of mine){const pi=p%NP,pj=Math.floor(p/NP);for(const [a,c] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=pi+a,y=pj+c;if(x<0||y<0||x>=NP||y>=NP)continue;const q=par[y*NP+x];if(q.o===-1){q.o=0;q.k=1;}}}
+  rs.grown=1;return true;}
+function genRegion0(rid){
   const R=RD(rid),rs={on:1,ter:new Array(N*N).fill(0),par:[],b:{},riv:[],auc:null,nauc:420,aucN:0,cores:0,age:0,ups:[],nu:40,rc:0,P:2400,sc:15,dr:0,store:0,inv:0,firm:0,firmN:0};
   const ter=rs.ter;
   for(const [t,n,rad] of (R.blobs||[])){for(let k=0;k<n;k++){const ci=R_()*N,cj=R_()*N,r=rad*(0.6+R_()*0.8);for(let i=0;i<N;i++)for(let j=0;j<N;j++){if(Math.hypot(i-ci,j-cj)+R_()*1.2<r)ter[j*N+i]=t;}}}
@@ -987,6 +1046,7 @@ function startAuction(rid){const rs=rsOf(rid),R=RD(rid);
   const base=15e6*(R.cm||1)*pa.q*Math.pow(S.hard?1.45:1.3,rs.aucN),res=!S.hard&&parNextToMine(rs,p);
   rs.auc={p,t:S.hard?40:90,bid:0,who:-1,res:res?1:0,st:base*(res?0.2:0.3),mx:rs.riv.map(v=>v.alive&&!res?base*(S.hard?0.55+R_()*0.9:0.4+R_()*0.6)*(P('cmp3')?0.85:1):0)};
   if(rid===S.region)toast(res?`Parcel ${parName(p)} next to your lease is for sale. Neighbour's right: rivals can't bid on it.`:`Land sale in ${R.name}: parcel ${parName(p)} is up for bid`);}
+function leasePrice(p){const rs=cur(),R=RD(),n=rs.par.filter(x=>x.o===0).length;return 15e6*(R.cm||1)*(rs.par[p]?rs.par[p].q:1)*Math.pow(1.22,Math.max(0,n-5));}
 function parNextToMine(rs,p){const pi=p%NP,pj=Math.floor(p/NP);return [[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>{const x=pi+a,y=pj+b;return x>=0&&y>=0&&x<NP&&y<NP&&rs.par[y*NP+x]&&rs.par[y*NP+x].o===0;});}
 function endAuction(rid,cancel){const rs=rsOf(rid),R=RD(rid),a=rs.auc;rs.auc=null;rs.nauc=S.hard?100+R_()*60:480+R_()*240;if(!a)return;
   if(cancel){if(a.who===0)S.cash+=a.bid;return;}
@@ -1125,9 +1185,12 @@ function act(a,arg){
   else if(a==='daily'){dailyOpen();return;}
   else if(a==='dailyok'){dailyClaim();}
   else if(a==='chest'){chestOpen();}
-  else if(a==='sub'){S.tab='empire';S.sub=arg;S.mode=null;}
+  else if(a==='sub'){S.tab='empire';S.pg=S.pg||{};S.pg.empire=arg==='settings'?'more':arg;S.mode=null;}
+  else if(a==='rg'){UI.rg=arg;}
+  else if(a==='pg'){S.pg=S.pg||{};S.pg[S.tab]=arg;}
   else if(a==='tut'){document.getElementById('modal').classList.remove('on');tutStart();}
   else if(a==='snd'){S.snd=S.snd?0:1;if(S.snd)sfx('coin');}
+  else if(a==='buylease'){const p=+arg,pa=rs.par[p];if(pa&&pa.o===-1&&parNextToMine(rs,p)&&!(rs.auc&&rs.auc.p===p)){const c=leasePrice(p);if(S.cash>=c){S.cash-=c;pa.o=0;pa.k=1;bump();gainXP(30);toast(`Parcel ${parName(p)} is now your lease`);}}}
   else if(a==='hard'){S.hard=S.hard?0:1;toast(S.hard?'Challenge pace on: rivals bid hard and grow fast':'Relaxed pace: rivals grow slowly and can\'t bid on land next to yours');}
   else if(a==='hap'){S.hap=S.hap===0?1:0;}
   else if(a==='adv'){doAdvice(+arg||0);}
@@ -1267,7 +1330,11 @@ function goalGo(){const g=goalCur();if(!g||!g.go)return;const o=g.go;
   if(o.region&&o.region!==S.region&&onR(o.region))act('region',o.region);
   S.view='map';S.mode=null;
   if(o.sel){const k=findB(o.region||S.region,o.sel);if(k){S.sel=k;S.tab='site';const [i,j]=ij(k);if(typeof focusTile==='function')focusTile(i,j);return;}}
-  S.tab=o.tab||null;}
+  S.tab=o.tab||null;autoPg(S.tab,g.t+' '+g.d);}
+function autoPg(tab,t){if(!tab)return;S.pg=S.pg||{};t=t||'';let pg=null;
+  if(tab==='market')pg=/ship|order|pipeline|firm|tank|cargo/i.test(t)?'orders':/land|parcel|bid/i.test(t)?'land':'rank';
+  else if(tab==='empire')pg=/ticket|sell/i.test(t)?'more':/open |region|world|basin/i.test(t)?'regions':/perk/i.test(t)?'perks':/research/i.test(t)?'research':'office';
+  if(pg)S.pg[tab]=pg;}
 function focusTile(i,j){try{const c=rcam();c.x=-(i-j)*TW/2;c.y=-(i+j)*TH/2+ (RH*0.18)/c.z;rClamp(c);}catch(e){}}
 
 // ---------- advisor: what to do now, where, and why ----------
@@ -1324,11 +1391,11 @@ function advice(){const rs=cur(),r=RT,R=RD(),m=R.method,A=[];if(!r||S.view==='wo
 function doAdvice(i){const a=advice()[i];if(!a)return;const o=a.go;
   if(o.claim){claimGoal();return;}
   if(o.collect){collectAll();return;}
-  if(o.tab==='tech'){S.tab='empire';S.sub='perks';return;}
+  if(o.tab==='tech'){S.tab='empire';S.pg=S.pg||{};S.pg.empire='perks';return;}
   if(o.mode){S.mode=o.mode;S.tab=null;return;}
   if(o.ctl){const k=bestOf(methodTypes('sagd').src);S.sel=k?k[0]:S.sel;S.tab='site';UI.openCtl=1;return;}
   if(o.sel){S.sel=o.sel;S.tab='site';const [i2,j2]=ij(o.sel);focusTile(i2,j2);return;}
-  S.tab=o.tab||null;}
+  S.tab=o.tab||null;autoPg(S.tab,(a.t||'')+' '+(a.why||''));}
 // ================= 26-perks.js : company level, XP and the perk tree =================
 // Everything you do earns XP. Each level gives 1 perk point. Perks are a 5-branch tree,
 // each branch strengthening one part of the business; tiers unlock in order.
@@ -1426,7 +1493,7 @@ function rCentreMap(c){
   c.z=0.9;c.x=-(i-j)*TW/2;c.y=-(i+j+1)*TH/2;
 }
 function centre(){const c=rcam();if(S.view==='world'){c.x=-36;c.y=24;c.z=Math.max(1.4,RW/190);}else rCentreMap(c);}
-function rClamp(c){if(S.view==='world'){c.x=Math.max(-170,Math.min(170,c.x));c.y=Math.max(-50,Math.min(78,c.y));c.z=Math.max(1,Math.min(14,c.z));return;}const lim=N*TW/2;c.x=Math.max(-lim,Math.min(lim,c.x));c.y=Math.max(-N*TH,Math.min(0,c.y));c.z=Math.max(0.35,Math.min(2.4,c.z));}
+function rClamp(c){if(S.view==='world'){c.x=Math.max(-170,Math.min(170,c.x));c.y=Math.max(-50,Math.min(78,c.y));c.z=Math.max(1,Math.min(14,c.z));return;}const lim=N*TW/2;c.x=Math.max(-lim,Math.min(lim,c.x));c.y=Math.max(-N*TH,Math.min(0,c.y));c.z=Math.max(0.25,Math.min(2.4,c.z));}
 // ---------- terrain ----------
 function rTerrain(R,th,t){
   const cm=rcam();let own='';for(const p of R.par)own+=p.o;
@@ -1618,7 +1685,7 @@ function rMap(t){
   {const nw=performance.now();const fdt=Math.min(0.1,(nw-(rMap.lt||nw))/1000);rMap.lt=nw;rFxDraw(fdt);rMap.fdt=fdt;}
   if(z>0.45){c.font=`800 ${Math.round(Math.max(12,14*z))}px system-ui,sans-serif`;c.textAlign='center';
     for(let p=0;p<NP*NP;p++){const pa=R.par[p],[lx,ly]=scr(p%NP*PS+0.4,Math.floor(p/NP)*PS+0.4);if(lx<-60||lx>RW+60||ly<-20||ly>RH+20)continue;
-      const nm='ABCD'[Math.floor(p/NP)]+(p%NP+1);
+      const nm='ABCDEFGHI'[Math.floor(p/NP)]+(p%NP+1);
       const lbl=nm+(pa.o===-1?' · '+(pa.k?Math.round(18*pa.q)+'m pay':'grade '+(pa.gn||'?')):'');
       const tw=c.measureText(lbl).width/2,ty=ly+hh;if(lx-tw<4||lx+tw>RW-4||ty<14||ty>RH-4)continue;if((S.mode&&ty<76)||(lx+tw>RW-136&&ty<58)||(lx+tw>RW-64&&ty>RH-168)||(ty>RH-46&&lx-tw<Math.min(RW*0.85,340)))continue;
       c.lineWidth=3;c.strokeStyle='#0b1622aa';c.strokeText(lbl,lx,ly+hh);c.fillStyle=pa.o>=0?rShade(rOC(pa.o),1.3):'#eef3f7';c.fillText(lbl,lx,ly+hh);}
@@ -1861,7 +1928,7 @@ const TICON={
 const UI={lastPanel:'',lastSel:'',lastAl:'',lastX:'',lastT:0,hist:{},histT:0,lastTab:null,lastRegion:null};
 const ui$=id=>document.getElementById(id);
 function uiT(s){s=Math.max(0,Math.ceil(s));if(s<60)return s+'s';const m=Math.floor(s/60),x=s%60;if(m<60)return m+'m '+String(x).padStart(2,'0')+'s';const h=Math.floor(m/60);if(h<24)return h+'h '+String(m%60).padStart(2,'0')+'m';return Math.floor(h/24)+'d '+(h%24)+'h';}
-function uiParName(p){return 'ABCD'[Math.floor(p/NP)]+(p%NP+1);}
+function uiParName(p){return 'ABCDEFGHI'[Math.floor(p/NP)]+(p%NP+1);}
 function uiParOf(i,j){return Math.floor(j/PS)*NP+Math.floor(i/PS);}
 function uiGrade(q){return q>1.25?'A':q>1.05?'B':q>0.85?'C':'D';}
 function uiEsc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -1918,7 +1985,7 @@ function hud(){
   {const adv=advice(),a0=adv[0],L=ui$('lim');const txt=a0?'Next: '+a0.t:(r.lim||'');
     if(L.textContent!==txt)L.textContent=txt;L.className=a0?(a0.p>=84?'urgent':'go'):'';L.dataset.a=a0?'adv':'';L.dataset.i='0';UI.adv=adv;}
   // SAGD controls
-  {const sb=S.sel&&rs.b[S.sel];const showCtl=sagd&&S.view!=='world'&&(UI.openCtl||!sb||['pad','cpf','otsg'].includes(sb.t));ui$('sagdctl').style.display=showCtl?'block':'none';
+  {const sb=S.sel&&rs.b[S.sel];const hasU=sb&&BLD[sb.t]&&BLD[sb.t].unit&&sb.o===0;const showCtl=S.view!=='world'&&((sagd&&(UI.openCtl||!sb||['pad','cpf','otsg'].includes(sb.t)))||hasU);ui$('sagdctl').style.display=showCtl?'block':'none';ui$('sagdctl').classList.toggle('nos',!sagd);
     if(UI.openCtl&&S.tab==='site'){ui$('sagdctl').open=true;UI.openCtl=0;}}
   if(sagd){ui$('prv').textContent=rs.P+' kPa';ui$('scv').textContent=rs.sc+' °C';ui$('scm').style.left=(Math.max(0,Math.min(50,sc??rs.sc))/50*100)+'%';
     if(document.activeElement!==ui$('pr')&&+ui$('pr').value!==rs.P)ui$('pr').value=rs.P;
@@ -1992,14 +2059,14 @@ function uiSelCard(){
       else{const need=b.t!=='hq'&&b.lv>=maxLv()&&maxLv()<10;h+=`<div style="margin-top:8px"><span class="pill ${need?'lock':'ok'}">${need?'Upgrade Head Office to raise the level cap':'Max level'}</span></div>`;}
       // units
       if(B.unit){sec=true;const U=B.unit,mxU=uiUnitMax(b),uc=unitCost(b);
-        h+=`<h4>${uiEsc(uiPl(U.n))} ${b.u.length}/${mxU}</h4><div class="units">${Array.from({length:mxU},(_,x)=>{const q=b.u[x];if(!q)return '<span class="n"></span>';const L=life(U.curve,q.a);return `<span class="${q.f?'x':L<=0?'c':'p'}" style="opacity:${q.f?1:L<=0?1:0.45+0.55*L}"></span>`}).join('')}</div>`;
+        h+=`<h4 style="margin:8px 0 4px">${uiEsc(uiPl(U.n))} ${b.u.length}/${mxU}</h4><div class="units">${Array.from({length:mxU},(_,x)=>{const q=b.u[x];if(!q)return '<span class="n"></span>';const L=life(U.curve,q.a);return `<span class="${q.f?'x':L<=0?'c':'p'}" style="opacity:${q.f?1:L<=0?1:0.45+0.55*L}"></span>`}).join('')}</div>`;
         const dec=b.u.filter(q=>!q.f&&q.a>60&&life(U.curve,q.a)<0.85).length;
         h+=`<div class="row wrap">${b.u.length<mxU?`<button class="btn" data-a="unit" data-i="${k}"${S.cash<uc||b.up&&b.up.nb?' disabled':''}>Drill ${uiEsc(U.n)} ${fm(uc)}</button>`:`<small class="sub">Full. Upgrade for more ${uiEsc(U.n)} slots.</small>`}
           ${dec?`<button class="btn sec" data-a="infill" data-i="${k}"${typeof infillCost==='function'&&S.cash<infillCost(b)?' disabled':''}>${m==='shale'?'Refrac':'Infill'}${typeof infillCost==='function'?' '+fm(infillCost(b)):''}</button>`:''}</div>`;
         if(dec)h+=`<small style="color:var(--warn);display:block;margin-top:6px">${dec} ${uiEsc(uiPl(U.n,dec))} in decline.</small>`;}
       if(b.t==='camp')h+=`<small class="sub" style="margin-top:4px">Camp adds engineering crews at Lv 1, 5 and 10.</small>`;
       const hub=['hq','cpf','minehub','shalehub','fpso','gulfhub'].includes(b.t);
-      if(!hub&&!b.up)h+=`<div style="margin-top:10px;text-align:right"><button class="btn bad sm" data-a="demo" data-i="${k}">Demolish</button></div>`;
+      if(!hub&&!b.up)h+=`<div style="margin-top:6px;text-align:right"><button class="lnk" data-a="demo" data-i="${k}">Demolish</button></div>`;
       h+='</div>';
     }else if(b&&b.o>0){
       h+=`<div class="card"><h3><span class="sw" style="background:${(rv[b.o-1]||{}).c||'#888'}"></span>${uiEsc((rv[b.o-1]||{}).n||'Rival')}</h3><small class="sub">${uiEsc((BLD[b.t]||{}).n||b.t)} on parcel ${uiParName(p)}. Grow big enough and you can take them over from the Compete tab.</small></div>`;
@@ -2007,7 +2074,8 @@ function uiSelCard(){
       h+=`<div class="card"><div class="row"><h3>Parcel ${uiParName(p)}</h3><small class="sub"><span class="sw" style="background:${pa.o>0?(rv[pa.o-1]||{}).c:pa.o===0?'#ff6b1a':'#8899aa'}"></span>${own}</small></div><small class="sub">${uiEsc(terN)} · ${geo}</small>`;
       if(!pa.k&&pa.o<=0){const cc=typeof coreCost==='function'?coreCost():null;h+=`<div style="margin-top:8px"><button class="btn sec" data-a="core" data-i="${p}"${cc!=null&&S.cash<cc?' disabled':''}>${m==='offshore'?'Shoot seismic':'Drill core holes'}${cc!=null?' '+fm(cc):''}</button></div>`;}
       if(pa.o===0)h+=`<small class="sub" style="margin-top:6px">Empty ground on your lease. Choose a facility in the Build tab, then tap here to place it.</small>`;
-      if(pa.o===-1)h+=`<small class="sub" style="margin-top:6px">Crown land comes up in land sales. You can run pipeline across it.</small>`;
+      if(pa.o===-1){const lp=leasePrice(p),nx=parNextToMine(cur(),p),au=cur().auc&&cur().auc.p===p;
+        h+=nx&&!au?`<button class="btn gold w" style="margin-top:8px" data-a="buylease" data-i="${p}"${S.cash<lp?' disabled':''}>Buy this lease now · ${fm(lp)}<small>Touches your land, so you can buy it outright</small></button>`:`<small class="sub" style="margin-top:6px">${au?'This parcel is in a land sale right now: bid in Compete.':'Crown land. Parcels touching your lease can be bought outright, others come up in land sales. You can run pipeline across it.'}</small>`;}
       h+='</div>'+uiFocus('site');
     }
   }else if(S.view!=='world'){
@@ -2017,10 +2085,11 @@ function uiSelCard(){
   const sc=ui$('sec');sc.style.display=sec?'block':'none';
 }
 // ---------------- panels ----------------
-function uiBuild(){
+function uiBuild(part){
   const r=RT,m=uiMethod(),M=METHODS[m],rs=cur();let h='';
+  if(part==='chain')return uiChainBody(r,`<div class="card"><h3>Processing chain</h3><small class="sub">${uiEsc(r.lim||'')}</small><div class="chain">`);
   const types=Object.keys(BLD).filter(t=>{const B=BLD[t];return uiBldOk(t,m)&&!['hub','hq','deco'].includes(B.role);});
-  h+=`<small class="sub" style="margin:2px 2px 8px">Pick one, then tap a lit tile. It takes a crew and a timer, and it must touch your plant or connect by pipeline.</small><div class="grid2">`;
+  h+=`<small class="sub" style="margin:0 2px 6px">Pick one, then tap a lit tile on your land. ${crewsFree()} of ${crewsMax()} crews free.</small><div class="grid2">`;
   const nk=neckInfo(r),rec=nk&&nk.t;types.sort((a,b)=>(b===rec)-(a===rec));
   for(const t of types){const B=BLD[t],c=bcost(t),n=Object.values(rs.b).filter(b=>b.o===0&&b.t===t).length;
     let lock='';
@@ -2029,11 +2098,12 @@ function uiBuild(){
     if(B.tk&&S.tk<B.tk)lock='Needs '+(TICKETS[B.tk]||{}).n;
     const noCrew=crewsFree()<=0;
     h+=`<button class="bopt${S.mode===t?' on':''}${t===rec?' rec':''}" data-a="mode" data-i="${t}"${lock?' disabled':''}>${t===rec?`<em class="tag">${nk.kind==='stage'?'Bottleneck':'Adds oil'}</em>`:''}<b>${uiEsc(B.n)}${t!=='pipe'?' · '+n:''}</b><small>${lock?lock:`<span class="c">${fm(c)}</span> · ${t==='pipe'?'instant':uiT(B.ct||10)}${noCrew&&t!=='pipe'?' · no crew':''}`}</small></button>`;}
-  h+=`</div><details class="card more" data-k="chain" style="margin-top:10px"${UI.dk&&UI.dk.chain?' open':''}><summary><h3>Processing chain</h3><small class="sub">${uiEsc(r.lim||'')}</small></summary><div class="chain">`;
+  h+=`</div>`;return h;}
+function uiChainBody(r,h){
   let neck=null;for(const c of (r.chain||[]))if(c.cap>0&&(!neck||c.used/c.cap>neck.used/neck.cap))neck=c;
   for(const c of (r.chain||[])){const isN=neck&&c.id===neck.id&&c.used/c.cap>0.97;h+=`<span class="${isN?'neck':''}">${uiEsc(c.n)}</span>${uiBar(c.used,c.cap)}<em>${fn(c.used)}/${fn(c.cap)}</em>`;}
   if(!(r.chain||[]).length)h+=`<span>No stages yet</span><span></span><span></span>`;
-  h+=`</div><small class="sub" style="margin-top:8px">Per second: revenue ${fm(r.rev||0)}${r.fuel?' · fuel −'+fm(r.fuel):''} · opex −${fm(r.opex||0)} · net <b style="color:${r.net<0?'var(--bad)':'var(--ok)'}">${fm(r.net||0)}</b></small></details>`;
+  h+=`</div><small class="sub" style="margin-top:8px">Per second: revenue ${fm(r.rev||0)}${r.fuel?' · fuel −'+fm(r.fuel):''} · opex −${fm(r.opex||0)} · net <b style="color:${r.net<0?'var(--bad)':'var(--ok)'}">${fm(r.net||0)}</b></small></div>`;
   return h;
 }
 function uiStandCard(){
@@ -2050,56 +2120,60 @@ function uiOrders(){
   const r=RT,rs=cur(),R=RD(),rv=R.rivals||[],inv=rs.inv||0;let h='';
   if(R.method==='offshore')return `<div class="card"><h3>Buyer orders</h3><small class="sub">Shuttle tankers lift your whole stream at Brent. No tank farm offshore, so there are no spot orders here.</small></div>`;
   h+=`<div class="card"><div class="row"><h3>Buyer orders</h3><span class="pill">${fn(inv)} bbl in tanks</span></div>
-    <small class="sub">Refiners pay a premium for a whole cargo. Hold oil in your tanks, then ship before the named rival fills it.</small>`;
-  if(!r.tankCap)h+=`<div class="empty">Build a tank farm to fill orders.</div>`;
+    <small class="sub">Hold oil in tanks, ship the whole cargo before the rival does.</small>`;
+  if(!r.tankCap)h+=`<small class="sub" style="color:var(--warn)">Build a tank farm to fill orders.</small>`;
   const ord=rs.ord||[];
   if(!ord.length)h+=`<div class="empty">No open orders. New ones come in every minute or two.</div>`;
-  for(const o of ord){const ok=inv>=o.q,rn=o.rv>=0&&rs.riv[o.rv]&&rs.riv[o.rv].alive?(rv[o.rv]||{}).n:null;
-    h+=`<div class="ord"><div><b>${fn(o.q)} bbl → ${uiEsc(o.b)}</b><small class="sub" style="display:block">+$${o.prem.toFixed(2)}/bbl over netback · pays ${fm(orderVal(o))}<br>${rn?`${uiEsc(rn)} fills it in `:'Open for '}<b style="color:${o.t<40?'var(--bad)':'var(--warn)'}">${uiT(o.t)}</b></small></div>
+  for(const o of ord.slice(0,3)){const ok=inv>=o.q,rn=o.rv>=0&&rs.riv[o.rv]&&rs.riv[o.rv].alive?(rv[o.rv]||{}).n:null;
+    h+=`<div class="ord"><div><b>${fn(o.q)} bbl → ${uiEsc(o.b)}</b><small class="sub" style="display:block">Pays ${fm(orderVal(o))} · ${rn?`${uiEsc(rn)} in `:'open '}<b style="color:${o.t<40?'var(--bad)':'var(--warn)'}">${uiT(o.t)}</b></small></div>
       <button class="btn${ok?' gold':''}" data-a="ship" data-i="${o.id}"${ok?'':' disabled'}>${ok?'Ship':Math.floor(inv/o.q*100)+'%'}</button>
       <div class="prog"><i style="width:${Math.min(100,inv/o.q*100).toFixed(1)}%"></i></div></div>`;}
-  h+=`<div class="row wrap" style="margin-top:8px"><button class="btn${rs.store?' gold':' sec'}" data-a="store"${r.tankCap?'':' disabled'}>${rs.store?'Holding oil · tap to ship to pipeline':'Shipping to pipeline · tap to hold'}</button></div>
-    <small class="sub" style="margin-top:6px">Tanks ${fn(inv)} / ${fn(r.tankCap||0)} bbl${rs.store?'. While holding, no pipeline income.':''}</small>${uiBar(inv,Math.max(1,r.tankCap||0))}
+  h+=`<div class="row wrap" style="margin-top:6px"><button class="btn${rs.store?' gold':' sec'}" data-a="store"${r.tankCap?'':' disabled'}>${rs.store?'Holding oil · tap to ship to pipeline':'Shipping to pipeline · tap to hold'}</button></div>
+    <small class="sub" style="margin-top:4px">Tanks ${fn(inv)} / ${fn(r.tankCap||0)} bbl${rs.store?' · no pipeline income while holding':''}</small>
     ${inv>=1?`<button class="btn sec w" style="margin-top:6px" data-a="sellinv">Dump tanks at spot ${fm(inv*Math.max(0,(r.price||0)-1))}</button>`:''}`;
   return h+`</div>`;}
-function uiMarket(){
+function uiMarket(part){
   const r=RT,rs=cur(),R=RD(),rv=R.rivals||[];let h='';
-  h+=uiStandCard();
-  h+=uiOrders();
+  if(part==='rank')return uiStandCard();
+  if(part==='orders'){h=uiOrders();
+  h+=`<div class="card"><div class="item tight"><div><b>Pipeline${r.ap<1?` <span style="color:var(--warn)">full, ${Math.round((1-r.ap)*100)}% cut</span>`:' open'}</b><small>Firm service ${fn(rs.firm||0)} bbl/d is never cut.</small></div><button class="btn" data-a="firm"${S.cash<firmCost()?' disabled':''}>+${fn(firmAdd())} firm ${fm(firmCost())}</button></div></div>`;return h;}
+  if(part==='land'){
   if(rs.auc){const a=rs.auc,pa=rs.par[a.p],nb=a.bid>0?a.bid*1.15:a.st;
     h+=`<div class="card hl"><h3>Land sale: parcel ${uiParName(a.p)}</h3><small class="sub">${pa.k?`Quality ${Math.round(pa.q*100)}%${R.method==='sagd'?` · net pay ${Math.round(18*pa.q)} m · SOR ${pa.sor}`:''}`:`Seismic grade ${uiTech('seis')?uiGrade(pa.q):pa.gn}`} · <span class="pill t">${Math.ceil(a.t)}s left</span></small>
       <p style="margin:6px 0">${a.who<0?'No bids yet':`High bid ${fm(a.bid)} by <b>${a.who===0?'you':uiEsc((rv[a.who-1]||{}).n||'rival')}</b>`}</p>
       ${a.who===0?'<small class="sub">You lead. Your bid is held until the sale closes.</small>':`<button class="btn w" data-a="bid"${S.cash<nb?' disabled':''}>Bid ${fm(nb)}</button>`}
       ${!pa.k?`<button class="btn sec w" style="margin-top:6px" data-a="core" data-i="${a.p}">Core holes first${typeof coreCost==='function'?' '+fm(coreCost()):''}</button>`:''}
-      <small class="sub" style="margin-top:6px">${a.res?'<b style="color:var(--ok)">Neighbour\'s right:</b> this parcel touches your lease, so rivals can\'t bid. Bid once and it\'s yours at the opening price.':'Land a rival wins makes them bigger. Tip: parcels touching your lease are reserved for you on relaxed pace.'}</small></div>`;}
+      <small class="sub" style="margin-top:6px">${a.res?'<b style="color:var(--ok)">Neighbour\'s right:</b> only you can bid. One bid wins it.':'Land a rival wins makes them bigger.'}</small></div>`;}
   else h+=`<div class="card"><h3>Land sales</h3><small class="sub">${rs.par.filter(p=>p.o===-1).length?`Next land sale in ${uiT(rs.nauc||0)}. ${rs.par.filter(p=>p.o===-1).length} open parcels left. Win land to fit more wells; every parcel a rival wins makes them bigger.`:'Every parcel here is taken. Buy out a rival to grow.'}</small></div>`;
-  h+=`<div class="card"><h3>Pipeline takeaway</h3><small class="sub">${r.ap<1?`<b style="color:var(--warn)">Apportioned ${Math.round((1-r.ap)*100)}%</b>: the export line is full, so some barrels back out into tanks and the differential widens.`:'Export capacity is open.'} Firm service: ${fn(rs.firm||0)} bbl/d is never apportioned.</small>
-    <div style="margin-top:8px"><button class="btn" data-a="firm"${S.cash<firmCost()?' disabled':''}>Sign +${fn(firmAdd())} bbl/d firm ${fm(firmCost())}</button></div></div>`;
-  h+=`<details class="card more" data-k="bench"${UI.dk&&UI.dk.bench?' open':''}><summary><h3>World crude benchmarks</h3><small class="sub">Tap to compare prices around the world.</small></summary><div class="board">`;
+  {const mine=rs.par.map((p,i)=>i).filter(i=>rs.par[i].o===-1&&parNextToMine(rs,i)&&!(rs.auc&&rs.auc.p===i)).sort((a,b)=>rs.par[b].q-rs.par[a].q).slice(0,rs.auc?2:4);
+   if(mine.length)h+=`<div class="card"><h3>Buy land next door</h3><small class="sub">Touching your lease, so no auction needed.</small>${mine.map(p=>{const pa=rs.par[p],lp=leasePrice(p);return uiItem(`Parcel ${uiParName(p)}`,pa.k?`Quality ${Math.round(pa.q*100)}%`:`Seismic grade ${uiTech('seis')?uiGrade(pa.q):pa.gn}`,'Buy '+fm(lp),'buylease',p,S.cash<lp);}).join('')}</div>`;}
+  return h;}
+  h+=`<div class="card"><h3>World crude benchmarks</h3><div class="board">`;
   for(const k in MARKETS){const a=UI.hist[k]||[],v=uiPrice(k),d=a.length>1?v-a[0]:0;
     h+=`<div class="bm${k===R.market?' mine':''}"><small>${uiEsc(MARKETS[k].n)}</small><b>$${v.toFixed(2)}</b><i class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'}${Math.abs(d).toFixed(2)}</i>${uiSpark(k)}</div>`;}
-  h+=`</div><small class="sub" style="margin-top:6px">${uiEsc(R.name)} sells into ${uiEsc((MARKETS[R.market]||{}).n||R.market)}. Your netback is <b style="color:var(--ink)">$${(r.price||0).toFixed(2)}</b>/bbl after differential and transport.${R.method==='conv'&&S.quota!=null?` OPEC+ quota lets you produce ${Math.round(S.quota*100)}% of capacity.`:''}</small></details>`;
+  h+=`</div><small class="sub" style="margin-top:6px">${uiEsc(R.name)} sells into ${uiEsc((MARKETS[R.market]||{}).n||R.market)}. Your netback is <b style="color:var(--ink)">$${(r.price||0).toFixed(2)}</b>/bbl after differential and transport.${R.method==='conv'&&S.quota!=null?` OPEC+ quota lets you produce ${Math.round(S.quota*100)}% of capacity.`:''}</small></div>`;
   return h;
 }
-function uiGoals(){
+function uiGoals(part){
   const g=goalCur(),L=goalList();let h='';
   if(g){const done=goalDone(g),p=goalProg(g);let pt='';if(g.prog&&!done){try{const [a,b]=g.prog();pt=`<small class="sub">${fn(a)} / ${fn(b)}</small>`;}catch(e){}}
     h+=`<div class="card${done?' hl':''}"><small class="sub">GOAL ${S.goal+1} OF ${L.length}</small><h3 style="margin-top:2px">${uiEsc(g.t)}</h3><small class="sub">${uiEsc(g.d)}</small>
       <div class="gbar" style="height:8px;margin-top:10px"><i style="width:${(p*100).toFixed(1)}%;${done?'background:var(--gold)':''}"></i></div>${pt}
       <div class="row" style="margin-top:10px">${done?`<button class="btn gold w" data-a="claim">Claim${g.rw?' +'+fm(g.rw):''}</button>`:`<button class="btn w" data-a="goalgo">Show me</button>`}</div></div>`;}
   else h+=`<div class="card hl"><h3>Every goal complete</h3><small class="sub">You built the biggest oil company in the world. Sell it and go again faster.</small></div>`;
-  const nxt=L.slice(S.goal+1,S.goal+4);
+  const nxt=L.slice(S.goal+1,S.goal+4);if(part==='guide')h='';
   if(nxt.length)h+=`<div class="card"><h3>Coming up</h3>${nxt.map(x=>`<div class="gl next"><i>○</i>${uiEsc(x.t)}</div>`).join('')}<small class="sub" style="margin-top:6px">${S.goal} of ${L.length} done</small></div>`;
+  if(part!=='guide')return h;h='';
   h+=`<div class="card"><h3>How it all fits together</h3><ol class="flow">
     <li><b>The map is your lease.</b> Every building is one link in the chain from reservoir to pipeline. The slowest link sets your oil rate, and the pill under the header names it.</li>
     <li><b>Oil becomes cash two ways.</b> The pipeline pays netback every second. Buyer orders pay a premium for a full cargo you've held in tanks.</li>
-    <li><b>Cash is fuel, not the score.</b> Spend it to grow: new buildings, upgrades, land, tickets and head office.</li>
+    <li><b>Cash is fuel, not the score.</b> Spend it to grow.</li>
     <li><b>Rank is the score.</b> Three rivals in every basin grow too. Oil per day decides your rank. #1 gets pipeline priority and +$2/bbl.</li>
     <li><b>Beat them, then buy them.</b> Once you outproduce a rival you can buy them out, land and plant included. Buy all three and you own the basin: +10% oil everywhere.</li>
-    <li><b>Head office opens the world.</b> Each level unlocks a new basin with its own method and rivals. The end goal is world's #1 producer.</li></ol></div>`;
+    <li><b>Head office opens the world.</b> Each level unlocks a new basin. End goal: world's #1 producer.</li></ol></div>`;
   return h;}
-function uiEmpire(){
-  let h='';const lv=S.hq||1,H=HQ_LEVELS[lv-1]||{},Hn=HQ_LEVELS[lv];
+function uiEmpire(part){
+  let h='';if(part==='office'){const lv=S.hq||1,H=HQ_LEVELS[lv-1]||{},Hn=HQ_LEVELS[lv];
   const fr=S.regions.fmm||{b:{}};let hqk=null;for(const k in fr.b)if(fr.b[k].t==='hq'&&fr.b[k].o===0)hqk=k;
   const hqb=hqk&&fr.b[hqk];
   h+=`<div class="card"><div class="hqart"><div class="lvl">${lv}<small>HQ LEVEL</small></div><div><h3>${uiEsc(H.n||'Head office')}</h3><small class="sub">${H.crews??'?'} crews · buildings up to Lv ${maxLv()}</small></div></div>`;
@@ -2113,34 +2187,38 @@ function uiEmpire(){
   // crews + timers
   const busy=crewsBusy(),mx=crewsMax(),tm=uiTimers();
   h+=`<div class="card"><div class="row"><h3>Engineering crews</h3><span class="pill">${Math.max(0,mx-busy)} free of ${mx}</span></div><div class="crewdots">${Array.from({length:mx},(_,x)=>`<span class="${x<busy?'busy':'free'}"></span>`).join('')}</div>
-    <small class="sub">Each new build or upgrade ties up one crew until its timer ends. Timers keep running while you're offline.</small>
+    <small class="sub">Each job uses one crew until its timer ends, even offline.</small>
     <button class="btn sec" style="margin-top:8px" data-a="crew">Hire another crew${typeof crewCost==='function'?' '+fm(crewCost()):''}</button>`;
   if(tm.length){h+=`<h4>Active jobs</h4>`;for(const x of tm){const b=x.b,B=BLD[b.t]||{n:b.t},left=(b.up.end-Date.now())/1000,f=Math.min(1,Math.max(0,1-left/uiUpDur(b)));
       h+=`<div class="item"><div><b>${uiEsc(B.n)} <span class="lv">${b.up.nb?'new':'→ Lv '+b.up.to}</span></b><small>${uiEsc(RD(x.rid).name)} · ${left>0?uiT(left)+' left':'finishing…'}</small><div class="prog"><i style="width:${(f*100).toFixed(1)}%"></i></div></div>${left>0?`<button class="btn gold" data-a="rush" data-i="${x.rid}|${x.k}"${S.cash<rushCost(b)?' disabled':''}>${fm(rushCost(b))}</button>`:''}</div>`;}}
   else h+=`<div class="empty">No jobs running. Your crews are waiting for orders.</div>`;
-  h+=`</div>`;
+  h+=`</div>`;return h;}
+  if(part==='regions'){
   // regions
-  h+=`<div class="card"><h3>Regions</h3><small class="sub">Each region is its own base with its own method, rivals and crude benchmark.</small>`;
+  h+=`<div class="card"><h3>Regions</h3>`;
   for(const R of REGIONS){const rs=S.regions[R.id],on=rs&&rs.on,M=METHODS[R.method]||{n:R.method};
     if(on){let rr=null;try{rr=rates(R.id);}catch(e){}
       h+=`<div class="reg${S.region===R.id?' cur':''}"><div><b>${uiEsc(R.name)}</b><small>${uiEsc(M.n)} · ${uiEsc((MARKETS[R.market]||{}).n||R.market)}${rr?` · ${fn(rr.out)} bbl/d · ${fm(rr.net)}/s`:''}</small></div>${S.region===R.id?'<span class="pill ok">Here</span>':`<button class="btn sec" data-a="region" data-i="${R.id}">Go</button>`}</div>`;}
     else{const can=(S.hq||1)>=R.hq;
-      h+=`<div class="reg locked"><div><b>${uiEsc(R.name)}</b><small>${uiEsc(M.n)} · ${uiEsc(R.place||'')}</small><small class="clamp2">${uiEsc(R.blurb||'')}</small></div>${can?`<button class="btn" data-a="unlock" data-i="${R.id}"${S.cash<R.cost?' disabled':''}>Open ${fm(R.cost)}</button>`:`<span class="pill lock">HQ ${R.hq}</span>`}</div>`;}}
+      h+=`<div class="reg locked"><div><b>${uiEsc(R.name)}</b><small>${uiEsc(M.n)} · ${uiEsc(R.place||'')}</small></div>${can?`<button class="btn" data-a="unlock" data-i="${R.id}"${S.cash<R.cost?' disabled':''}>Open ${fm(R.cost)}</button>`:`<span class="pill lock">HQ ${R.hq}</span>`}</div>`;}}
   h+=`<button class="btn sec w" style="margin-top:8px" data-a="view" data-i="world">See the world map</button></div>`;
+  return h;}
+  if(part==='world'){
   // world ladder
   {const w=worldRank(),t=w.rows,me=w.rank-1,show=new Set([0,1,2,me-2,me-1,me,me+1,me+2].filter(i=>i>=0&&i<t.length));let last=-1;
-    h+=`<div class="card"><div class="row"><h3>World producers</h3><span class="pill${w.rank===1?' ok':''}">You're #${w.rank}</span></div><small class="sub">Your oil from every region against the world's majors and the rivals in your basins.</small>`;
+    h+=`<div class="card"><div class="row"><h3>World producers</h3><span class="pill${w.rank===1?' ok':''}">You're #${w.rank}</span></div><small class="sub">All your regions' oil against the world's majors.</small>`;
     [...show].sort((a,b)=>a-b).forEach(i=>{const x=t[i];if(last>=0&&i>last+1)h+=`<div class="rank"><span></span><span class="sub">…</span><em></em></div>`;last=i;
       h+=`<div class="rank${x.me?' me':''}"><span>${i+1}</span><span>${x.c?`<span class="sw" style="background:${x.c}"></span>`:''}${uiEsc(x.n)}${x.r?` <small class="sub" style="display:inline">· ${uiEsc(x.r)}</small>`:''}</span><em>${fn(x.v)} bbl/d</em></div>`;});
     if(me>0){const ab=t[me-1];h+=`<small class="sub" style="margin-top:6px">Next to pass: <b style="color:var(--ink)">${uiEsc(ab.n)}</b>, ${fn(Math.max(0,ab.v-t[me].v))} bbl/d ahead.</small>`;}
     h+=`</div>`;}
+  return h;}
   // tickets
   const T=TICKETS[S.tk]||{n:'5th Class'};
-  h+=`<div class="card"><h3>Power engineering ticket: ${uiEsc(T.n)}</h3><small class="sub">Your certificate caps how many OTSGs you can run and how fast your crew clears plant upsets. Tickets survive selling the company.</small>`;
-  TICKETS.forEach((x,i)=>{h+=`<div class="item"><div><b style="color:${i<=S.tk?'var(--ok)':'var(--ink)'}">${uiEsc(x.n)}${i===S.tk?' (current)':''}</b><small>Up to ${x.mx>50?'unlimited':x.mx} OTSGs · ${x.af?'crew auto-clears plant upsets in '+x.af+'s':''} · +${i*4}% rate</small></div>${i===S.tk+1?`<button class="btn" data-a="ticket"${S.cash<x.c?' disabled':''}>Write exam ${fm(x.c)}</button>`:''}</div>`;});
+  h+=`<div class="card"><h3>Power engineering ticket: ${uiEsc(T.n)}</h3><small class="sub">Caps your OTSGs and speeds upset fixes. Kept when you sell.</small>`;
+  TICKETS.forEach((x,i)=>{if(i<S.tk-1||i>S.tk+1)return;h+=`<div class="item"><div><b style="color:${i<=S.tk?'var(--ok)':'var(--ink)'}">${uiEsc(x.n)}${i===S.tk?' (current)':''}</b><small>Up to ${x.mx>50?'unlimited':x.mx} OTSGs · ${x.af?'crew auto-clears plant upsets in '+x.af+'s':''} · +${i*4}% rate</small></div>${i===S.tk+1?`<button class="btn" data-a="ticket"${S.cash<x.c?' disabled':''}>Write exam ${fm(x.c)}</button>`:''}</div>`;});
   h+=`</div>`;
   const g=Math.floor(3*Math.sqrt((S.run||0)/1e9));
-  h+=`<div class="card"><h3>Sell the company</h3><small class="sub">Cash out to a supermajor and start over in Fort McMurray with Reservoir know-how: each point is +5% rate and −1% SOR forever. You keep your ticket.</small>
+  h+=`<div class="card"><h3>Sell the company</h3><small class="sub">Start over with know-how: each point is +5% rate and −1% SOR forever.</small>
     <p>Know-how now: <b>${S.rk||0}</b> · selling now earns <b style="color:var(--acc)">+${g}</b></p>
     <button class="btn" data-a="sell"${g<1?' disabled':''}>${g<1?'Earn '+fm(1.12e8)+' this run to sell':'Sell for +'+g+' know-how'}</button></div>
     <div class="card"><h3>Career</h3><small class="sub">Earned this run ${fm(S.run||0)} · all time ${fm(S.life||0)}<br>Barrels shipped ${fn(S.bbl||0)}<br>${uiOwnedRegions().length} of ${REGIONS.length} regions open</small></div>`;
@@ -2149,29 +2227,27 @@ function uiEmpire(){
   return h;
 }
 function uiSettings(){const on=v=>v?'on':'';
-  return `<div class="card"><h3>Sound and feel</h3><div class="item"><div><b>Sound effects</b><small>Short tones for taps, coins and finished jobs.</small></div><button class="tog ${on(S.snd)}" data-a="snd">${S.snd?'On':'Off'}</button></div>
-  <div class="item"><div><b>Vibration</b><small>A small buzz when something finishes.</small></div><button class="tog ${on(S.hap!==0)}" data-a="hap">${S.hap!==0?'On':'Off'}</button></div>
-  <div class="item"><div><b>Challenge pace</b><small>Off: rivals grow slowly, bid less, and can’t bid on land touching yours. On: the original fast, cut-throat game.</small></div><button class="tog ${on(S.hard)}" data-a="hard">${S.hard?'On':'Off'}</button></div>
-  <div class="item"><div><b>Guided tour</b><small>Replay the first-time walkthrough.</small></div><button class="btn sec" data-a="tut">Replay</button></div></div>
-<div class="card"><h3>How to play</h3><small class="sub">Follow the goal card on the map: it walks you through every system. Drag to pan, pinch to zoom, tap tiles to inspect. Builds and upgrades take an engineering crew and real time, and keep going while you're away. The plant runs at 75% for up to 24 hours offline, and your crews fix breakdowns on their own.</small><button class="btn sec w" style="margin-top:8px" data-a="goals">Goals and how it all fits</button></div>
-    <div class="card"><h3>Move your save</h3><small class="sub">Moving to the installed app or a new phone? Copy a save code here and load it there.</small><div class="row wrap" style="margin-top:8px"><button class="btn sec" data-a="exportsave">Copy save code</button><button class="btn sec" data-a="importsave">Load a save code</button></div></div><div class="card"><button class="btn sec" data-a="wipe">Reset save</button></div>`;}
+  return `<div class="card"><h3>Sound and feel</h3><div class="item"><div><b>Sound effects</b><small>Taps, coins, finished jobs.</small></div><button class="tog ${on(S.snd)}" data-a="snd">${S.snd?'On':'Off'}</button></div>
+  <div class="item"><div><b>Vibration</b><small>Buzz when a job finishes.</small></div><button class="tog ${on(S.hap!==0)}" data-a="hap">${S.hap!==0?'On':'Off'}</button></div>
+  <div class="item"><div><b>Challenge pace</b><small>On: fast, cut-throat rivals. Off: relaxed.</small></div><button class="tog ${on(S.hard)}" data-a="hard">${S.hard?'On':'Off'}</button></div>
+  <div class="item"><div><b>Guided tour</b><small>Replay the walkthrough.</small></div><button class="btn sec" data-a="tut">Replay</button></div></div>
+<div class="card"><h3>Save</h3><small class="sub">Move your game to another phone or the installed app.</small><div class="row wrap" style="margin-top:6px;gap:6px"><button class="btn sec" data-a="exportsave">Copy code</button><button class="btn sec" data-a="importsave">Load code</button><button class="btn sec" data-a="wipe">Reset</button></div></div>`;}
 function uiPerks(){const L=S.lvl||1,need=xpNeed(L),ep=S.ep||0;
-  let h=`<div class="card"><div class="lvhero"><div class="big">${L}<small>LEVEL</small></div><div style="flex:1"><h3>Company level</h3><small class="sub">${fn(S.xp||0)} / ${fn(need)} XP · everything you do earns XP: oil, finished builds and upgrades, buyer orders, goals, land and buyouts.</small><div class="gbar" style="height:7px;margin-top:6px"><i style="width:${Math.min(100,(S.xp||0)/need*100).toFixed(1)}%;background:linear-gradient(90deg,#c9952a,#f3cd72)"></i></div></div></div>
-    <p style="margin:10px 0 0"><b style="color:${ep?'var(--acc)':'var(--dim)'}">${ep} perk point${ep===1?'':'s'}</b> <small class="sub" style="display:inline">· each level gives 1. Tiers unlock left to right and cost 1, 2, 3, 4.</small></p>`;
-  PERKS.forEach((B,bi)=>{h+=`<div class="br" style="--bc:${B.c}"><h4><i style="background:${B.c}">${B.ic}</i>${uiEsc(B.br)}</h4><div class="nodes">`;
-    B.nodes.forEach((n,i)=>{const st=perkState(bi,i);h+=`<button class="node ${st}" data-a="perk" data-i="${n.id}"${st==='buy'?'':' disabled'}><b>${uiEsc(n.n)}</b>${uiEsc(n.d)}<span class="cost">${st==='own'?'✓ OWNED':st==='lock'?'🔒 '+PERK_COST[i]+' pts':PERK_COST[i]+' pt'+(PERK_COST[i]>1?'s':'')}</span></button>`;});
-    h+=`</div></div>`;});
-  return h+`</div><div class="card"><h3>Research</h3><small class="sub">Paid with cash. Permanent upgrades for each production method.</small></div>`;}
+  let h=`<div class="card"><div class="row"><h3>Level ${L} · <span style="color:${ep?'var(--acc)':'var(--dim)'}">${ep} perk point${ep===1?'':'s'}</span></h3><small class="sub">${fn(S.xp||0)} / ${fn(need)} XP</small></div><div class="gbar" style="height:5px;margin:5px 0 6px"><i style="width:${Math.min(100,(S.xp||0)/need*100).toFixed(1)}%"></i></div>`;
+  PERKS.forEach((B,bi)=>{const own=B.nodes.filter(n=>P(n.id)).length,ni=B.nodes.findIndex(n=>!P(n.id)),n=B.nodes[ni];
+    const st=n?perkState(bi,ni):'own';
+    h+=`<div class="prow" style="--bc:${B.c}"><i style="background:${B.c}">${B.ic}</i><div class="pm"><b>${uiEsc(B.br)} <span class="pips">${B.nodes.map((_,k)=>`<u class="${k<own?'on':''}"></u>`).join('')}</span></b>${n?`<small><b>${uiEsc(n.n)}:</b> ${uiEsc(n.d)}</small>`:'<small>Branch complete.</small>'}</div>${n?`<button class="btn${st==='buy'?'':' sec'}" data-a="perk" data-i="${n.id}"${st==='buy'?'':' disabled'}>${PERK_COST[ni]} pt${PERK_COST[ni]>1?'s':''}</button>`:'<span class="pill ok">✓</span>'}</div>`;});
+  return h+`</div>`;}
 function uiTechP(){
   const ms=new Set(uiOwnedRegions().map(r=>r.method));let h='';
-  const groups=[['*','Company-wide'],...Object.keys(METHODS).filter(m=>ms.has(m)).map(m=>[m,METHODS[m].n])];
-  for(const [m,label] of groups){const list=TECH.filter(t=>t.m===m);if(!list.length)continue;
-    h+=`<div class="card"><h3>${uiEsc(label)}</h3>`;
-    for(const u of list){const l=uiTech(u.id),c=u.b*Math.pow(u.k||u.m2||1,l),mx=l>=u.mx;
-      h+=uiItem(`${uiEsc(u.n)} <span class="lv">${u.mx>1?l+'/'+u.mx:l?'✓':''}</span>`,uiEsc(u.d),mx?'':fm(c),'tech',u.id,S.cash<c);}
-    h+='</div>';}
+  const groups=[['*','Company'],...Object.keys(METHODS).filter(m=>ms.has(m)&&TECH.some(t=>t.m===m)).map(m=>[m,METHODS[m].n])];
+  let g=UI.rg;if(!groups.some(x=>x[0]===g))g=groups.length>1?(groups.find(x=>x[0]===uiMethod())||groups[0])[0]:'*';
+  h+=`<div class="chips">${groups.map(([m,l])=>`<button data-a="rg" data-i="${m}" class="${m===g?'on':''}">${uiEsc(l)}</button>`).join('')}</div><div class="card">`;
+  for(const u of TECH.filter(t=>t.m===g)){const l=uiTech(u.id),c=u.b*Math.pow(u.k||u.m2||1,l),mx=l>=u.mx;
+    h+=`<div class="item tight"><div><b>${uiEsc(u.n)} <span class="lv">${u.mx>1?l+'/'+u.mx:l?'✓':''}</span></b><small class="c1">${uiEsc(u.d)}</small></div>${mx?'<span class="pill ok">Max</span>':`<button class="btn" data-a="tech" data-i="${u.id}"${S.cash<c?' disabled':''}>${fm(c)}</button>`}</div>`;}
+  h+='</div>';
   const locked=Object.keys(METHODS).filter(m=>!ms.has(m)&&TECH.some(t=>t.m===m));
-  if(locked.length)h+=`<div class="card empty">Open more regions to research ${locked.map(m=>uiEsc(METHODS[m].n)).join(', ')} technology.</div>`;
+  if(locked.length)h+=`<small class="sub">Open more regions for ${locked.map(m=>uiEsc(METHODS[m].n)).join(', ')} research.</small>`;
   return h;
 }
 function uiFocus(tab){const adv=(UI.adv||advice()).slice(0,tab==='site'?3:2);
@@ -2179,22 +2255,31 @@ function uiFocus(tab){const adv=(UI.adv||advice()).slice(0,tab==='site'?3:2);
   if(adv.length){h+=`<h4>Focus now</h4>`;adv.forEach((a,i)=>{h+=`<div class="adv${a.p>=84?' urgent':''}"><div><b>${uiEsc(a.t)}</b><small>${uiEsc(a.why)}</small></div><button class="btn${i===0?'':' sec'}" data-a="adv" data-i="${i}">${uiEsc(a.btn)}</button></div>`;});}
   else h+=`<small class="sub" style="margin-top:6px;color:var(--ok)">Nothing urgent. Work on your goal, or start upgrades with any idle crews.</small>`;
   return h+`</div>`;}
+const PAGES={
+ build:[['build','Build'],['chain','Plant chain']],
+ market:[['rank','Rank'],['orders','Orders',()=>{const rs=cur();return (rs.ord||[]).filter(o=>(rs.inv||0)>=o.q).length;}],['land','Land',()=>cur().auc&&cur().auc.who!==0?'!':0],['world','World'],['prices','Prices']],
+ goals:[['goal','Goal',()=>goalCur()&&goalDone(goalCur())?'!':0],['rewards','Rewards',()=>(chestReady()?1:0)+(S.dlyP?1:0)],['badges','Badges'],['guide','Guide']],
+ empire:[['office','Office',()=>uiReady()],['regions','Regions'],['perks','Perks',()=>S.ep||0],['research','Research'],['career','Career'],['more','⚙']]};
+function pageHTML(t,pg){
+  if(t==='build')return uiBuild(pg);
+  if(t==='market')return pg==='world'?uiEmpire('world'):uiMarket(pg);
+  if(t==='goals'){if(pg==='rewards')return uiDailyCard()+uiMilestones();if(pg==='badges')return uiAch();return uiGoals(pg);}
+  if(t==='empire'){if(pg==='perks')return uiPerks();if(pg==='research')return uiTechP();if(pg==='more')return uiSettings();if(pg==='career')return uiEmpire('career');
+    if(pg==='regions')return uiEmpire('regions');
+    return `<button class="btn gold w" style="margin-bottom:8px" data-a="collect">Collect &amp; put idle crews to work</button>`+uiEmpire('office');}
+  return '';}
 function panel(){
   const sh=ui$('sheet'),open=!!S.tab&&!S.mode;sh.classList.toggle('open',open);sh.classList.toggle('short',S.tab==='site');
-  if(S.tab==='tech'){S.tab='empire';S.sub='perks';}
+  if(S.tab==='tech'){S.tab='empire';S.pg=S.pg||{};S.pg.empire='perks';}
   const TT={site:'Site',build:'Build',market:'Compete',empire:'Company',goals:'Goals'};ui$('sht').textContent=S.tab==='site'?(S.sel&&cur().b[S.sel]&&BLD[cur().b[S.sel].t]?BLD[cur().b[S.sel].t].n:'Site'):(TT[S.tab]||'');
   if(!open){return;}
   const site=S.tab==='site';
   ui$('site').style.display=site?'block':'none';
   let h='';
   if(site){uiSelCard();h='';}
-  else if(S.tab==='build')h=uiFocus('build')+uiBuild();
-  else if(S.tab==='market')h=uiFocus('market')+uiMarket();
-  else if(S.tab==='empire'){const sb=S.sub||'office',SG=[['office','Office'],['perks','Perks'+((S.ep||0)>0?' •':'')],['research','Research'],['settings','Settings']];
-    h=`<div class="seg">${SG.map(([k,n])=>`<button data-a="sub" data-i="${k}" class="${k===sb?'on':''}">${n}</button>`).join('')}</div>`;
-    if(sb==='perks')h+=uiPerks();else if(sb==='research')h+=uiTechP();else if(sb==='settings')h+=uiSettings();
-    else h+=uiFocus('empire')+`<div class="card"><h3>Back from a break?</h3><small class="sub">One tap claims finished goals, ships ready orders, fixes alarms and puts every idle crew on the best upgrade.</small><button class="btn gold w" style="margin-top:8px" data-a="collect">Collect &amp; put crews to work</button></div>`+uiEmpire();}
-  else if(S.tab==='goals')h=uiGoals()+uiMilestones()+uiDailyCard()+uiAch();
+  else{const P=PAGES[S.tab]||[];S.pg=S.pg||{};let pg=S.pg[S.tab];if(!P.some(x=>x[0]===pg))pg=P[0]&&P[0][0];
+    h=`<div class="seg">${P.map(([k,n,bd])=>{const b=bd?bd():0;return `<button data-a="pg" data-i="${k}" class="${k===pg?'on':''}">${n}${b?`<i class="sb">${b}</i>`:''}</button>`;}).join('')}</div>`;
+    h+=`<div class="pg">${pageHTML(S.tab,pg)}</div>`;}
   if(h!==UI.lastPanel){ui$('panel').innerHTML=h;UI.lastPanel=h;}
   if(UI.lastTab!==S.tab||UI.lastRegion!==S.region){UI.lastTab=S.tab;UI.lastRegion=S.region;ui$('sheet').scrollTop=0;}
 }
@@ -2215,7 +2300,7 @@ function initUI(){
   ui$('alm').addEventListener('click',()=>{
     const rs=cur();if(!(rs.ups||[]).some(u=>UPSETS[u.k]&&!UPSETS[u.k].ev)){const r=uiOwnedRegions().find(R=>(S.regions[R.id].ups||[]).some(u=>UPSETS[u.k]&&!UPSETS[u.k].ev));if(r){act('region',r.id);}}
     S.tab='site';refresh(true);});
-  ui$('auc').addEventListener('click',()=>{S.tab='market';S.mode=null;refresh(true);});
+  ui$('auc').addEventListener('click',()=>{S.tab='market';S.pg=S.pg||{};S.pg.market='land';S.mode=null;refresh(true);});
   ui$('bdone').addEventListener('click',()=>{S.mode=null;refresh(true);});
   ui$('sclose').addEventListener('click',()=>{S.tab=null;refresh(true);});
   ui$('wbtn').addEventListener('click',()=>act('view',S.view==='world'?'map':'world'));
@@ -2312,7 +2397,7 @@ const ACH=[
 function achCheck(){S.ach=S.ach||{};for(const a of ACH){if(S.ach[a.id])continue;let ok=false;try{ok=a.c();}catch(e){}
   if(ok){S.ach[a.id]=Date.now();const cash=Math.max(1e6,(RALL.net||0)*60);S.cash+=cash;toast(`🏅 Achievement: ${a.n} · +${fm(cash)}`);sfx('level');gainXP(50);}}}
 function uiAch(){S.ach=S.ach||{};const got=ACH.filter(a=>S.ach[a.id]).length;
-  return `<div class="card"><div class="row"><h3>Achievements</h3><span class="pill">${got} / ${ACH.length}</span></div><div class="achs">${ACH.map(a=>`<div class="ach${S.ach[a.id]?' on':''}"><i>${S.ach[a.id]?'🏅':'○'}</i><b>${uiEsc(a.n)}</b><small>${uiEsc(a.d)}</small></div>`).join('')}</div></div>`;}
+  return `<div class="card"><div class="row"><h3>Achievements</h3><span class="pill">${got} / ${ACH.length}</span></div><div class="achs">${ACH.map(a=>`<div class="ach${S.ach[a.id]?' on':''}" title="${uiEsc(a.d)}"><i>${S.ach[a.id]?'🏅':'○'}</i><b>${uiEsc(a.n)}</b></div>`).join('')}</div></div>`;}
 function uiMilestones(){const i=S.ms||0,m=MILESTONES[i];if(!m)return '';const f=Math.min(1,(RALL.out||0)/m);
   return `<div class="card${chestReady()?' hl':''}"><div class="row"><h3>🎁 Next milestone chest</h3><span class="pill">${fn(RALL.out||0)} / ${fn(m)}</span></div><small class="sub">Reach ${fn(m)} bbl/d across all regions. Chests pay cash, and some add a perk point or a free rush.</small><div class="gbar" style="height:8px;margin-top:8px"><i style="width:${(f*100).toFixed(1)}%"></i></div>${chestReady()?'<button class="btn gold w" style="margin-top:8px" data-a="chest">Open chest</button>':''}</div>`;}
 function uiDailyCard(){const n=S.dlyP?(S.dlyN||1):((S.dly&&S.dly.n)||0),w=((n-1)%7+7)%7;
@@ -2365,6 +2450,7 @@ function initUX(){
     fresh(old?{rk:old.rk,tk:old.tk,life:old.life,bbl:old.bbl}:null);first=true;
     if(old&&(old.tk||old.rk))note=`Your ${TICKETS[S.tk].n} ticket and ${S.rk} know-how carried over from your last company.`;}
   else{
+    {let g=0;for(const rid in S.regions)if(growRegion(rid,S.regions[rid]))g++;if(g)note='Your leases just got much bigger: the map is 5x larger and you got the land next to your plant for free.';}
     for(const rid in S.regions)bump(rid);
     const el=Math.min(24*3600,Math.max(0,(Date.now()-(S.t||Date.now()))/1000));
     if(el>60){calm();const c0=S.cash,b0=S.bbl,l0=S.lvl||1,r0=rankIn('fmm').rank;S._quiet=1;let left=el;while(left>0){const d=Math.min(10,left);tick(d,true);left-=d;}delete S._quiet;
@@ -2378,8 +2464,9 @@ function initUX(){
   refresh(true);
   if(away){const h=Math.floor(away.el/3600),m=Math.floor(away.el%3600/60);
     const dl=away.done.length?`<p><b>Finished while you were away:</b><br>${away.done.slice(0,6).map(d=>`${BLD[d.b.t].n} ${d.nb?'built':'→ Lv '+d.b.lv} · ${RD(d.rid).name}`).join('<br>')}${away.done.length>6?'<br>…and '+(away.done.length-6)+' more':''}</p>`:'';
-    modal(`<h2>Shift handover</h2><p>You were away ${h?h+'h ':''}${m}m. The night crews kept every region running at ${Math.round(Math.min(1,0.75+teff('offline','*'))*100)}%.</p><div class="big">${away.cash>=0?'+':''}${fm(away.cash)}</div><p style="color:var(--dim)">${fn(away.bbl)} bbl shipped.${away.lv?` <b style="color:var(--gold)">+${away.lv} company level${away.lv>1?'s':''}</b>, perk points waiting.`:''}<br>Rivals grow much slower while you're off shift. Fort McMurray rank: #${away.r0} → <b style="color:var(--ink)">#${rankIn('fmm').rank}</b> of ${rankIn('fmm').of}.</p>${dl}<button class="btn gold w" data-a="collect">Collect &amp; get to work</button><button class="btn sec w" style="margin-top:6px" data-a="close">Just look around</button>`);}
+    modal(`<h2>Shift handover</h2><p>You were away ${h?h+'h ':''}${m}m. The night crews kept every region running at ${Math.round(Math.min(1,0.75+teff('offline','*'))*100)}%.${note?'<br><b style="color:var(--acc)">'+note+'</b>':''}</p><div class="big">${away.cash>=0?'+':''}${fm(away.cash)}</div><p style="color:var(--dim)">${fn(away.bbl)} bbl shipped.${away.lv?` <b style="color:var(--gold)">+${away.lv} company level${away.lv>1?'s':''}</b>, perk points waiting.`:''}<br>Rivals grow much slower while you're off shift. Fort McMurray rank: #${away.r0} → <b style="color:var(--ink)">#${rankIn('fmm').rank}</b> of ${rankIn('fmm').of}.</p>${dl}<button class="btn gold w" data-a="collect">Collect &amp; get to work</button><button class="btn sec w" style="margin-top:6px" data-a="close">Just look around</button>`);}
   else if(first)modal(`<h2>Steam Chamber</h2><p>It's −38 °C south of Fort McMurray. You run one SAGD lease (orange) from a field trailer, and three bigger operators are already producing around you.</p><p><b>Your score is oil per day.</b> Out-produce the rivals to become #1 in the basin, buy them out, then take the company to the mines, Texas, the North Sea and Arabia.</p><p style="color:var(--dim)">The goal card at the bottom of the map tells you what to do next.${note?'<br><br>'+note:''}</p><button class="btn w" data-a="close">Start up the plant</button>`);
+  if(note&&!first&&!away)modal(`<h2>Bigger leases</h2><p>${note}</p><button class="btn w" data-a="close">Take a look</button>`);
   setTimeout(()=>{try{dailyCheck();if(S.dlyP&&!document.getElementById('modal').classList.contains('on')&&(S.tutDone||S.tut<0))dailyOpen();}catch(e){}},1500);
   let last=performance.now(),acc=0;
   setInterval(()=>{const now=performance.now();let dt=(now-last)/1000;last=now;
