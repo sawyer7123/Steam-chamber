@@ -423,6 +423,7 @@ details.more>summary{list-style:none;cursor:pointer;position:relative;padding-ri
 .explain .lnk3{min-height:0;padding:0 2px}
 .btn.sm2{min-height:36px;padding:5px 10px!important;font-size:12px!important}.btn.sm2.on{border-color:var(--gold);color:var(--gold)}
 #briefc{display:none;margin-top:6px;padding:6px 10px;border-radius:999px;font-size:13px;font-weight:700;background:linear-gradient(#ffb26b,#f5821f);color:#1c0b00;pointer-events:auto;width:max-content;cursor:pointer}#briefc.on{display:block}
+#sheet .pg .rcomp .reg{padding:4px 8px;margin-top:3px;min-height:0}#sheet .pg .rcomp{padding-top:8px;padding-bottom:8px}#sheet .pg .rcomp .reg small{line-height:1.2}#sheet .pg .rcomp .reg b{font-size:13px}#sheet .pg .rcomp .reg small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px;font-size:11px}#sheet .pg .rcomp .btn{padding:5px 10px;font-size:12px;min-height:0}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0b1622">
@@ -507,6 +508,7 @@ const MARKETS={
  sco:{n:'Synthetic crude (SCO)',vs:'wti',spread:2},
  brent:{n:'Brent',vs:'wti',spread:3},
  dubai:{n:'Dubai/Oman',vs:'brent',spread:-1.5},
+ msw:{n:'Edmonton light (MSW)',vs:'wti',spread:-4},
 };
 
 const METHODS={
@@ -522,13 +524,23 @@ const METHODS={
  offshore:{n:'Offshore',desc:'Subsea templates tied back to an FPSO in the Northern North Sea. Big, steady wells; weather and logistics rule your life.',
   curve:'offshore',unitName:'subsea template',chain:['process','export'],stageNames:{process:'Topsides processing',export:'Export & offloading'},
   transport:2,controls:[],upsets:['storm','heli','gascomp','swivel','price']},
+ pump:{n:'Conventional light oil',desc:'Vertical wells on rod pumps (pumpjacks) in a sandstone reservoir. Oil and water go to a battery for separation and treating, then out by truck until you tie in to a pipeline.',
+  curve:'pump',unitName:'pumpjack well',chain:['sep','truck'],stageNames:{sep:'Battery separation & treating',truck:'Trucking & loadout'},
+  transport:12,controls:[],upsets:['rodpart','treaterup','wellleak','roadban','truckshort','price']},
  conv:{n:'Giant conventional',desc:'Arab-D carbonate reservoir under peripheral seawater injection. Gas-oil separation plants and a quota set by OPEC+.',
   curve:'conv',unitName:'drill-site',chain:['gosp','inject'],stageNames:{gosp:'Gas-oil separation (GOSPs)',inject:'Seawater injection'},
   transport:3,controls:['choke'],upsets:['sandstorm','gosptrip','espconv','injpump','quotacut','quotarise','price']},
 };
 
 const REGIONS=[
- {id:'fmm',ra0:0.2,rv:2.5,tier:1,tm:1,ad:1,resH:6000,xm:1,name:'Fort McMurray',place:'Athabasca oil sands, Alberta',method:'sagd',market:'wcs',theme:'boreal',hq:1,cost:0,cm:1,scale:1,
+ {id:'pembina',starter:1,ra0:0.45,rv:1.6,tier:1,tm:0.5,ad:1,resH:3000,xm:1,rm:1,ctier:0.05,resName:'Cardium sandstone',name:'Drayton Valley',place:'Pembina field, Cardium light oil, Alberta',method:'pump',market:'msw',theme:'parkland',hq:1,cost:2e6,cm:0.02,scale:0.03,
+  blurb:'Aspen bluffs and canola west of Edmonton. Two tired pumpjacks on a Cardium sandstone lease, a single-well battery, and a tank you truck out yourself. Everybody in this business started somewhere.',
+  rivals:[{n:'Brazeau Pumping Ltd.',c:'#4aa3ff'},{n:'Poplar Ridge Oil & Gas',c:'#b26bff'},{n:'Modeste Creek Resources',c:'#ff4f7b'}],
+  home:5,rivalParcels:[[3,7],[12,13],[15,14]],
+  blobs:[[1,10,2.2],[2,4,1.2],[3,5,1.6]],
+  start:[{t:'sbatt',i:7,j:7,lv:1},{t:'pumpjack',i:6,j:7,lv:1,units:2},{t:'treater',i:7,j:6,lv:1},{t:'loadout',i:8,j:7,lv:1},{t:'hq',i:8,j:8,lv:1}],
+  pipeBase:3000,pipeGrow:0,tcap:1},
+ {id:'fmm',ra0:0.2,rv:2.5,tier:1,tm:1,ad:1,resH:6000,xm:1,name:'Fort McMurray',place:'Athabasca oil sands, Alberta',method:'sagd',market:'wcs',theme:'boreal',hq:1,cost:6e6,cm:1,scale:1,
   blurb:'Muskeg, black spruce and -40 mornings south of Fort McMurray. Your first SAGD lease sits in the McMurray Formation under the Clearwater shale caprock, a short drive off Highway 63.',
   rivals:[{n:'Boreal Thermal',c:'#4aa3ff'},{n:'Muskeg River Energy',c:'#b26bff'},{n:'Clearwater Crown Oil',c:'#ff4f7b'}],
   home:5,rivalParcels:[[3,7],[12,13],[15,14]],
@@ -542,6 +554,13 @@ const REGIONS=[
   blobs:[[3,5,2.6],[1,9,2.4]],
   start:[{t:'minehub',i:7,j:8,lv:1},{t:'shovel',i:7,j:6,lv:1},{t:'haul',i:7,j:7,lv:1},{t:'extract',i:8,j:8,lv:1},{t:'froth',i:8,j:9,lv:1},{t:'tailings',i:6,j:8,lv:1}],
   pipeBase:400000,pipeGrow:150},
+ {id:'absheron',side:1,ra0:1,rv:2,tier:2,tm:1.2,ad:1.3,resH:5000,xm:40,rm:8,ctier:2,resName:'Productive Series sands',name:'Absheron',place:'Old fields on the Caspian shore, Azerbaijan',method:'pump',market:'brent',theme:'desert_scrub',hq:2,cost:1.5e10,cm:2,scale:3,
+  blurb:'Some of the oldest oil fields on earth: rows of nodding pumpjacks between the Caspian and the limestone hills. Cheap to get into, a steady side income, and your wells sell at Brent.',
+  rivals:[{n:'Khazar Coast Oil',c:'#4aa3ff'},{n:'Old Field Workover Co.',c:'#b26bff'},{n:'Shirvan Petroleum',c:'#ff4f7b'}],
+  home:5,rivalParcels:[[3,7],[12,13],[15,14]],
+  blobs:[[3,8,2.4],[1,6,1.6]],upsets:['rodpart','treaterup','wellleak','khazri','truckshort','price'],
+  start:[{t:'sbatt',i:7,j:7,lv:1},{t:'pumpjack',i:6,j:7,lv:1,units:2},{t:'treater',i:7,j:6,lv:1},{t:'loadout',i:8,j:7,lv:1}],
+  pipeBase:4e4,pipeGrow:0,tcap:1},
  {id:'permian',ra0:1.2,rv:4,tier:3,tm:1.8,ad:3,resH:6000,xm:25,name:'Permian Basin',place:'Midland Basin, West Texas',method:'shale',market:'wti',theme:'desert_scrub',hq:3,cost:6e12,cm:60,scale:120,
   blurb:'Caliche pads in the mesquite outside Midland. Wolfcamp and Spraberry benches, cube developments of ten wells at a time, sand trucked from local mines and produced water to disposal wells.',
   rivals:[{n:'Caprock Shale Partners',c:'#4aa3ff'},{n:'Lone Mesa Energy',c:'#b26bff'},{n:'Pecos Basin Oil',c:'#ff4f7b'}],
@@ -549,6 +568,13 @@ const REGIONS=[
   blobs:[[1,14,2.4],[3,6,2.8]],
   start:[{t:'shalehub',i:7,j:7,lv:1},{t:'shalepad',i:6,j:7,lv:1,units:1},{t:'fracspread',i:7,j:6,lv:1},{t:'gather',i:8,j:7,lv:1},{t:'swd',i:7,j:8,lv:1}],
   pipeBase:4e6,pipeGrow:1500},
+ {id:'gom',side:1,ra0:1.2,rv:1.5,tier:3,tm:1.5,ad:1.5,resH:6000,xm:1.5,rm:0.1,ctier:37,name:'Gulf Shelf',place:'Shallow water off Louisiana',method:'offshore',market:'wti',theme:'shelf',hq:3,cost:6e11,cm:25,scale:20,
+  blurb:'Warm, shallow water and a forest of old platforms off the Louisiana coast. Small wells, short tiebacks and a crew boat out of Fourchon: a cheap way to learn offshore before the North Sea.',
+  rivals:[{n:'Bayou Shelf Energy',c:'#4aa3ff'},{n:'Timbalier Offshore',c:'#b26bff'},{n:'Delta Platform Co.',c:'#ff4f7b'}],
+  home:5,rivalParcels:[[3,7],[12,13],[15,14]],
+  blobs:[],upsets:['hurricane','fogheli','gascomp','price'],spr:{fpso:'jacket'},
+  start:[{t:'fpso',i:7,j:7,lv:1},{t:'platform',i:6,j:7,lv:1,units:1},{t:'process',i:7,j:6,lv:1},{t:'export',i:8,j:7,lv:1}],
+  pipeBase:6e4,pipeGrow:0,tcap:1},
  {id:'northsea',ra0:1.5,rv:5,tier:4,tm:2.3,ad:1.8,resH:8000,xm:25,name:'North Sea',place:'East Shetland Basin, offshore',method:'offshore',market:'brent',theme:'ocean',hq:4,cost:2e13,cm:500,scale:1500,
   blurb:'Grey water, 12-metre waves and helicopters out of Aberdeen. Subsea templates tie back to your FPSO, which offloads to shuttle tankers priced off Brent.',
   rivals:[{n:'Northern Isles Petroleum',c:'#4aa3ff'},{n:'Viking Graben Energy',c:'#b26bff'},{n:'Fair Isle Offshore',c:'#ff4f7b'}],
@@ -573,7 +599,7 @@ const BLD={
  camp:{n:'Work camp',d:'Rotational camp with a kitchen, gym and bunk rooms. +1 engineering crew at level 1, 5 and 10. One per region.',m:['*'],role:'camp',cap:1,cost:10e6,g:1,ct:60,opex:300,buildOn:[0,1,3],sprite:'camp',unique:'region',
    levelNames:['Skid shacks','40-person camp','100-person camp','Rotational lodge','Lodge + gym','Lodge + rink','Executive lodge','Fly-in lodge','Lodge + airstrip','Mega-lodge']},
  pipe:{n:'Pipeline',d:'Insulated steam and emulsion lines on pipe rack (subsea flowlines offshore). Double cost on crown land; can cross rivers, roads and pit benches.',m:['*'],role:'pipe',cap:0,cost:1.2e5,g:1,ct:2,opex:0,buildOn:[0,1,2,3,4,5,7],sprite:'pipe'},
- tank:{n:'Tank farm',d:'Sales tankage: soaks up apportioned barrels and lets you sell into a price spike.',m:['sagd','mine','shale','conv'],role:'storage',cap:5e5,cost:15e6,g:1.6,ct:45,opex:400,buildOn:[0,1,3],sprite:'tank'},
+ tank:{n:'Tank farm',d:'Sales tankage: soaks up apportioned barrels and lets you sell into a price spike.',m:['sagd','mine','shale','conv','pump'],role:'storage',cap:5e5,cost:15e6,g:1.6,ct:45,opex:400,buildOn:[0,1,3],sprite:'tank'},
  cogen:{n:'Cogen unit',d:'Gas turbine with a heat-recovery steam generator. Sells power into the Alberta grid.',m:['sagd','mine'],role:'power',cap:8000,cost:40e6,g:1.7,ct:90,opex:0,buildOn:[0,1,3],sprite:'cogen'},
  upg:{n:'Upgrader',d:'Delayed coker and hydrotreaters turn bitumen into light sweet synthetic crude: +$18/bbl on its throughput. Needs a 2nd Class ticket.',m:['sagd','mine'],role:'upgrader',cap:15000,cost:6e8,g:3,ct:600,opex:20000,buildOn:[0,1,3],sprite:'upg',tk:3,
    levelNames:['Pilot coker','Single coker train','Twin coker drums','Coker + hydrotreater','Coker + H2 plant','Dual trains','Sulphur recovery','Gas oil hydrocracker','Full upgrader','World-class upgrader']},
@@ -607,6 +633,15 @@ const BLD={
    unit:{n:'subsea template (4 wells)',max:4,cost:3e9,rate:80000,curve:'offshore',opex:200000}},
  process:{n:'Topsides module',d:'Separation trains, produced water handling and gas compression added to the FPSO topsides.',m:['offshore'],role:'stage',stage:'process',cap:150000,cost:6e9,g:1.5,ct:480,opex:250000,buildOn:[2],sprite:'process'},
  export:{n:'Export system',d:'Offloading buoy for shuttle tankers plus a gas export riser to the trunk line.',m:['offshore'],role:'stage',stage:'export',cap:180000,cost:4e9,g:1.5,ct:420,opex:150000,buildOn:[2],sprite:'export'},
+ // Conventional light oil (starter play and small plays abroad)
+ sbatt:{n:'Single-well battery',d:'Where your wells tie in: a test separator, a pair of stock tanks, a flare stack and the doghouse where the pumper writes up tickets. Everything pipes back here.',m:['pump'],role:'hub',cap:0,cost:0,g:1,ct:0,opex:0,buildOn:[0,1,3],sprite:'sbatt',unique:'region'},
+ pumpjack:{n:'Well lease',d:'A lease with pumpjacks nodding on shallow light-oil wells. Rate comes from the rock under the parcel.',m:['pump'],role:'source',cap:0,cost:4e5,g:1.4,ct:12,opex:0,buildOn:[0,1,3],sprite:'pumpjack',
+   unit:{n:'pumpjack well',max:3,cost:2.5e5,rate:25,curve:'pump',opex:60}},
+ treater:{n:'Heater treater',d:'A fired vessel that breaks the oil and water emulsion so the crude meets sales spec.',m:['pump'],role:'stage',stage:'sep',cap:150,cost:2.5e5,g:1.45,ct:15,opex:8,buildOn:[0,1,3],sprite:'treater',
+   levelNames:['Vertical treater','Treater + FWKO','Twin treaters','Treater + gun barrel','Satellite battery','Group battery','Battery + water handling','Central battery','Multi-well facility','Field facility']},
+ loadout:{n:'Tank & truck loadout',d:'Stock tanks and a truck rack. Crude haulers pick up loads and run them to the terminal. No pipeline out here yet.',m:['pump'],role:'stage',stage:'truck',cap:140,cost:2e5,g:1.45,ct:15,opex:12,buildOn:[0,1,3],sprite:'loadout'},
+ gasplant:{n:'Solution gas plant',d:'Compressor and dehydrator that sell the gas coming off your wells instead of flaring it.',m:['pump'],role:'power',cap:350,cost:4e5,g:1.7,ct:30,opex:0,buildOn:[0,1,3],sprite:'gasplant'},
+ tiein:{n:'Pipeline tie-in',d:'A LACT unit and a lateral into the gathering system. Barrels that go down the pipe skip the truck: +$6/bbl on its capacity.',m:['pump'],role:'upgrader',prem:6,cap:200,cost:6e5,g:2,ct:40,opex:30,buildOn:[0,1,3],sprite:'tiein'},
  // Conventional
  gulfhub:{n:'Field operations centre',d:'Control centre, oil terminal tie-in and the camp for the whole field.',m:['conv'],role:'hub',cap:0,cost:0,g:1,ct:0,opex:0,buildOn:[0,1,3],sprite:'gulfhub',unique:'region'},
  wellcluster:{n:'Drill-site',d:'A cluster of producers into the Arab-D carbonate, many of them maximum-reservoir-contact multilaterals.',m:['conv'],role:'source',cap:0,cost:6e10,g:1.35,ct:900,opex:0,buildOn:[0,1,3],sprite:'wellcluster',
@@ -617,7 +652,7 @@ const BLD={
 
 // HQ level L (index L-1). cost/ct = price & seconds to REACH that level.
 const HQ_LEVELS=[
- {n:'Field trailer · Fort McMurray',crews:2,maxLv:3,cost:0,ct:0,unlock:'fmm'},
+ {n:'Field trailer',crews:2,maxLv:3,cost:0,ct:0,unlock:'fmm'},
  {n:'Modular office · Fort McMurray',crews:3,maxLv:4,cost:1.5e11,ct:4*3600,unlock:'mine'},
  {n:'Franklin Ave office · Fort McMurray',crews:3,maxLv:5,cost:6e12,ct:12*3600,unlock:'permian'},
  {n:'Regional office · Edmonton',crews:4,maxLv:6,cost:2e13,ct:24*3600,unlock:'northsea'},
@@ -654,6 +689,11 @@ const TECH=[
  {id:'deoil',n:'Produced water de-oiling',d:'+3% water recycle and +20% water plant capacity per level.',m:'sagd',mx:2,b:35e6,k:6,eff:{water:0.03,stage:{water:0.2}}},
  {id:'dil',n:'Diluent optimization',d:'+$2.50/bbl netback per level on SAGD barrels.',m:'sagd',mx:3,b:25e6,k:5,eff:{netback:2.5}},
  {id:'ncg',n:'NCG co-injection',d:'−8% SOR and halves well decline.',m:'sagd',mx:1,b:4e8,k:1,eff:{sor:-0.08,decline:-0.5}},
+ // Conventional light oil
+ {id:'poc',n:'Pump-off controllers',d:'+10% well rate per level. Pumps only run when the well has fluid to lift.',m:'pump',mx:3,b:2e5,k:6,eff:{rate:0.1}},
+ {id:'wflood',n:'Waterflood',d:'−30% well decline per level. Injected water sweeps oil toward your producers.',m:'pump',mx:2,b:6e5,k:8,eff:{decline:-0.3}},
+ {id:'fwko',n:'Free-water knockout',d:'+20% battery capacity per level by dropping water before the treater.',m:'pump',mx:2,b:3e5,k:6,eff:{stage:{sep:0.2}}},
+ {id:'hauler',n:'Hauling contract',d:'+20% trucking capacity per level from a dedicated fleet of crude haulers.',m:'pump',mx:2,b:3e5,k:6,eff:{stage:{truck:0.2}}},
  // Mining
  {id:'aht',n:'Autonomous haul trucks',d:'+15% haul capacity and −10% haul opex per level.',m:'mine',mx:3,b:3e8,k:5,eff:{stage:{haul:0.15},opex:-0.03}},
  {id:'pft',n:'Paraffinic froth treatment',d:'+12% froth capacity per level, and cleaner bitumen.',m:'mine',mx:2,b:4e8,k:6,eff:{stage:{froth:0.12},netback:1}},
@@ -706,6 +746,15 @@ const UPSETS={
  heli:{t:'Helicopters grounded at Aberdeen',s:'Crew change delayed. Construction timers paused.',ev:1,dur:40,m:['offshore'],w:1,eff:{special:'slowbuild'}},
  gascomp:{t:'Gas compression trip',s:'Topsides processing down 40%.',f:'Restart train',plant:1,m:['offshore'],w:2,eff:{stage:'process',mult:0.6}},
  swivel:{t:'FPSO swivel leak',s:'Turret swivel seal weeping. Export down 40%.',f:'Isolate & repair',plant:1,m:['offshore'],w:1.5,eff:{stage:'export',mult:0.6}},
+ // Conventional light oil
+ rodpart:{t:'Sucker rod parted',s:'A rod string let go downhole. That well is down until a service rig pulls it.',f:'Call service rig',m:['pump'],w:2.5,eff:{special:'unit'}},
+ treaterup:{t:'Treater firetube fouled',s:'Emulsion is not breaking. Battery capacity down 40%.',f:'Clean the firetube',plant:1,m:['pump'],w:2,eff:{stage:'sep',mult:0.6}},
+ wellleak:{t:'Stuffing box leak',s:'Oil weeping at the wellhead. Lease shut in until it is repacked.',f:'Repack it',plant:1,m:['pump'],w:1.5,eff:{special:'shutin'}},
+ roadban:{t:'Spring road bans',s:'County bans cut truck loads in half until the frost comes out of the ground.',ev:1,dur:40,m:['pump'],w:1,eff:{stage:'truck',mult:0.5}},
+ truckshort:{t:'No trucks available',s:'The haulers are tied up on a bigger job. Trucking at 60%.',ev:1,dur:35,m:['pump'],w:1,eff:{stage:'truck',mult:0.6}},
+ khazri:{t:'Khazri wind',s:'Gale off the Caspian. Trucks parked, loadouts at half.',ev:1,dur:40,m:['pump'],w:1,eff:{stage:'truck',mult:0.5}},
+ hurricane:{t:'Hurricane in the Gulf',s:'Platforms shut in and crews flown to the beach until it passes.',ev:1,dur:45,m:['offshore'],w:1,eff:{all:0}},
+ fogheli:{t:'Fog at the heliport',s:'No flights to the platforms. Construction timers paused.',ev:1,dur:35,m:['offshore'],w:1,eff:{special:'slowbuild'}},
  // Conventional
  sandstorm:{t:'Sandstorm (shamal)',s:'Visibility zero, filters choking. GOSPs at 70%.',ev:1,dur:45,m:['conv'],w:1.2,eff:{stage:'gosp',mult:0.7}},
  gosptrip:{t:'GOSP trip',s:'High-level shutdown in the HP separator. GOSP capacity halved.',f:'Reset & restart',plant:1,m:['conv'],w:2,eff:{stage:'gosp',mult:0.5}},
@@ -741,6 +790,14 @@ const NEWS=[
  'Dubai spread to Brent narrows as Asian refiners bid up cargoes',
  'Analysts see oil demand growth slowing into next year',
  'Refinery maintenance season tightens crack spreads',
+ 'Seventy years on, Pembina Cardium wells are still pumping west of Edmonton',
+ 'Crude haulers short on drivers as harvest wraps up in the parkland',
+ 'Edmonton light sweet holds a narrow discount to WTI',
+ 'County road bans posted early; operators stockpile loads before the thaw',
+ 'Small producers snap up tired wells as majors sell non-core assets',
+ 'Caspian export loadings steady despite strong winds',
+ 'Gulf of Mexico hurricane outlook calls for an active season',
+ 'Shelf operators plug and abandon a record number of old platforms',
 ];
 
 // ---- terrain landmarks ----
@@ -752,7 +809,25 @@ function paintLandmarks(rid,ter,rnd){
   const set=(i,j,t)=>{if(ok(i,j))ter[j*N+i]=t;};
   const setAny=(i,j,t)=>{if(i>=0&&j>=0&&i<N&&j<N)ter[j*N+i]=t;};
   const ell=(ci,cj,rx,ry,t,any)=>{for(let i=0;i<N;i++)for(let j=0;j<N;j++){const d=((i-ci)/rx)**2+((j-cj)/ry)**2;if(d<=1+rnd()*0.15)(any?setAny:set)(i,j,t);}};
-  if(rid==='fmm'){
+  if(rid==='pembina'){
+    // North Saskatchewan River across the south of the map, a highway north-south, gravel range roads, the town
+    for(let i=0;i<N;i++){const j=15+Math.round(Math.sin(i/3.1)*1.2);set(i,j,4);if(i%4===1)set(i,j+1,4);}
+    for(let j=0;j<=16;j++)set(12,j,5);
+    for(let i=0;i<N;i++)set(i,3,5);
+    for(let i=0;i<=2;i++)for(let j=0;j<=2;j++)if(rnd()<0.85)set(i,j,6);
+    for(let k=0;k<N*N;k++)if(ter[k]===2&&rnd()<0.5)ter[k]=3; // sloughs drying to wet meadow
+  }else if(rid==='absheron'){
+    for(let k=0;k<N*N;k++)if(ter[k]===2)ter[k]=3;
+    // the Caspian along the east edge, old town and the coast road
+    for(let j=0;j<N;j++){const w=2+Math.round(Math.sin(j/2.4)*1);for(let i=N-w;i<N;i++)set(i,j,2);}
+    for(let i=0;i<=2;i++)for(let j=17;j<=19;j++)if(rnd()<0.8)set(i,j,6);
+    for(let j=0;j<N;j++)set(14,j,5);
+  }else if(rid==='gom'){
+    for(let k=0;k<N*N;k++)ter[k]=2;
+    // barrier island and marsh along the north edge, a few low sand cays
+    for(let i=0;i<N;i++){set(i,0,3);if(i%3)set(i,1,3);if(i%5===2)set(i,0,1);}
+    ell(14,12,1,0.8,3);ell(3,15,0.9,0.7,3);
+  }else if(rid==='fmm'){
     // Athabasca River: wavy band through the crown parcels in row j=10..14
     for(let i=0;i<N;i++){const j=12+Math.round(Math.sin(i/2.6)*1.4);set(i,j,4);if(i%3===0)set(i,j+1,4);}
     // Clearwater River joining from the west edge
@@ -799,10 +874,193 @@ function paintLandmarks(rid,ter,rnd){
     for(let i=2;i<N;i++)set(i,10,5);
   }
 }
+// ===================== 15-sagd.js : SAGD authenticity layer (terms, upsets, flavour) =====================
+// Runs at load, right after 10-data.js. Only MUTATES/EXTENDS SAGD-specific data; every touch is guarded so
+// a parallel change to 10-data.js can't break the build. Exports (pure data/helpers, no DOM, no S):
+//   SAGD_GLOSSARY {term:'plain definition'}  for UI tooltips
+//   SAGD_NEWS     [strings]  Fort Mac / camp / rotation ticker lines (also appended to NEWS)
+//   SAGD_TIPS     [strings]  short operator tips;  sagdTip() -> one at random
+// Effect vocabulary used (all already handled by core spawn()/upMult()/fixUp()/regionTick()):
+//   {stage:'steam'|'water'|'treat',mult}  {all:mult}  {special:'shutin'|'unit'|'slowbuild'}  ev:1+dur  plant:1  immune:'trace'
+//   Note: special 'otsg' only counts the 'otsg' key in rates(), so new OTSG upsets use stage:'steam' instead.
+const _sgSet=(o,k,v)=>{if(o&&o[k]!=null)Object.assign(o[k],v);};
+
+// ---------- method & stage labels ----------
+if(typeof METHODS==='object'&&METHODS.sagd){
+  const M=METHODS.sagd;
+  M.desc='Steam-assisted gravity drainage. Horizontal well pairs in the McMurray: steam in the top well grows a steam chamber, hot bitumen and condensate drain to the producer 5 m below.';
+  if(M.stageNames){M.stageNames.steam='Steam generation';M.stageNames.water='Water & BFW';M.stageNames.treat='Emulsion treating';}
+}
+
+// ---------- buildings ----------
+if(typeof BLD==='object'){
+  _sgSet(BLD,'cpf',{d:'Central processing facility: control room, inlet separation and the hub every pad and plant ties back to.',
+    levelNames:['Field battery','Mini-CPF','CPF phase 1','CPF phase 1 debottleneck','CPF phase 2','Phase 2 + inlet cooling','CPF phase 3','Phase 3 debottleneck','Twin-train CPF','Flagship CPF']});
+  _sgSet(BLD,'pad',{d:'Surface pad with injector/producer well pairs into the McMurray, with a test separator and wellhead shacks.',
+    levelNames:['Single-row pad','Two-row pad','Pad + test separator','Pad + ESP skids','Pad + fibre DTS','Multi-row pad','Pad + infill wells','Pad + wedge wells','Pad + NCG skid','Super pad']});
+  _sgSet(BLD,'otsg',{d:'Once-through steam generator on natural gas: about 80% quality steam to the injectors. Watch the pass flows.',
+    levelNames:['Single OTSG','OTSG + economizer','OTSG + BFW preheat','High-pressure OTSG','Twin OTSGs','OTSGs + SCR','Steam separator (HP)','Triple OTSG train','Drum boiler + evaporator','Steam island']});
+  _sgSet(BLD,'wtr',{d:'De-oiling (skim tank, IGF, ORF), warm lime softener, filters and WAC ion exchange turn produced water to BFW.',
+    levelNames:['Skim tank','Skim tank + IGF','IGF + oil removal filters','Warm lime softener','WLS + after-filters','WLS + WAC exchangers','Twin WLS trains','Evaporator','Evaporator + crystallizer','Zero liquid discharge']});
+  _sgSet(BLD,'trt',{d:'Inlet cooling, FWKO and treaters break the emulsion; diluent blended to sales spec (BS&W under 0.5%).',
+    levelNames:['FWKO','FWKO + treater','FWKO + two treaters','Diluent blending skid','Inlet coolers','Twin treater trains','Treaters + VRU','Electrostatic treaters','Diluent recovery unit','Sales oil tank farm']});
+  _sgSet(BLD,'cogen',{d:'Gas turbine with an HRSG: power for the plant and the grid, plus steam to help the OTSGs.',
+    levelNames:['Aeroderivative GT','GT + HRSG','GT + duct firing','Twin GTs','Twin GT + HRSGs','Cogen + spare GT','Frame GT','Combined heat & power','Cogen island','Grid-scale cogen']});
+}
+
+// ---------- tickets (Alberta power engineering, in spirit) ----------
+// n stays '5th Class'.. (core toasts "You hold a X Power Engineer ticket"). d = flavour for UI if wanted.
+if(typeof TICKETS==='object'&&TICKETS.length>=5){
+  const D=['Entry ticket: one exam plus a power engineering course or steam time. You can do rounds and log sheets.',
+    '4A and 4B exams plus qualifying steam time. Shift engineer on a small plant, assistant on a big one.',
+    'Four exams (3A1, 3A2, 3B1, 3B2) and more steam time. Can take a shift on a bigger plant.',
+    'Six exams (2A/2B series). Chief of a mid-size plant, shift supervisor on a big one.',
+    'Six more exams (1A/1B series) and years of steam time. Chief engineer of any plant in the province.'];
+  TICKETS.forEach((x,i)=>{if(x&&D[i]&&!x.d)x.d=D[i];});
+}
+
+// ---------- SAGD tech text ----------
+if(typeof TECH==='object'){
+  const T={fcd:'+12% oil rate per level. Flow control devices even steam out along the whole lateral.',
+    esp:'Electric submersible pumps on every producer. Run lower chamber pressure without losing rate.',
+    econ:'−12% fuel gas per level. Economizers preheat BFW with stack heat.',
+    apc:'Subcool drift −35% per level. Fewer "who touched the setpoint" moments.',
+    sol:'−10% SOR per level. Light solvent in the steam thins the bitumen at the chamber edge.',
+    trace:'Glycol and electric heat trace. Cold snaps and freeze-ups barely touch you.',
+    deoil:'+3% water recycle and +20% water plant capacity per level. Cleaner skim tank and IGF.',
+    dil:'+$2.50/bbl netback per level on SAGD barrels. Tighter diluent ratio, still on viscosity spec.',
+    ncg:'−8% SOR and halves well decline. Non-condensable gas insulates the top of the chamber.'};
+  const Nm={trace:'Heat trace & insulation',econ:'BFW economizers'};
+  for(const t of TECH){if(t&&t.m==='sagd'&&T[t.id]){t.d=T[t.id];if(Nm[t.id])t.n=Nm[t.id];}}
+}
+
+// ---------- upsets: refresh existing SAGD-only text ----------
+if(typeof UPSETS==='object'){
+  _sgSet(UPSETS,'otsg',{t:'OTSG flame failure',s:'Scanner lost the flame and the BMS tripped it. One steam generator down.',f:'Purge & relight'});
+  _sgSet(UPSETS,'treat',{t:'Treater emulsion upset',s:'Rag layer building in the treater. Oil treating halved.',f:'Bump demulsifier'});
+  _sgSet(UPSETS,'wls',{t:'Warm lime softener upset',s:'Sludge blanket rising, turbid water to the filters. Water plant halved.',f:'Adjust lime & MgO'});
+  _sgSet(UPSETS,'psv',{t:'PSV lifted on steam header',s:'Header PSV lifted and is simmering. Steam capacity down 30%.',f:'Reseat the PSV'});
+  _sgSet(UPSETS,'h2s',{t:'H2S alarm at a pad',s:'Fixed head alarmed at 10 ppm. ESD shut the pad in.',f:'Gas test & reset'});
+  _sgSet(UPSETS,'wildfire',{t:'Wildfire smoke at Fort Mac',s:'Camp on evacuation alert. Plant at 70% while non-essential crews stand down.'});
+  _sgSet(UPSETS,'esp',{t:'ESP failure',s:'Producer ESP tripped on overload and won\'t restart. Needs a service rig.',f:'Call service rig'});
+
+  // ---------- new SAGD upsets ----------
+  const NEW={
+   sgbfw:{t:'BFW pump trip',s:'Running boiler feed pump tripped; OTSGs on low-flow cutback. Steam down 40%.',f:'Start the spare',plant:1,m:['sagd'],w:2,eff:{stage:'steam',mult:0.6}},
+   sgqual:{t:'Steam quality high trip',s:'Outlet quality ran past the high limit on one pass. Firing cut back 25%.',f:'Rebalance passes',plant:1,m:['sagd'],w:1.5,eff:{stage:'steam',mult:0.75}},
+   sgtube:{t:'OTSG tube leak',s:'Pass flow imbalance and a wet stack. Generator isolated: steam down 35%.',f:'Isolate & weld',m:['sagd'],w:0.7,eff:{stage:'steam',mult:0.65}},
+   sgset:{t:'Who touched the setpoint?',s:'A steam flow setpoint moved overnight. Nobody remembers. Steam down 15%.',f:'Check the trend',plant:1,m:['sagd'],w:1.2,eff:{stage:'steam',mult:0.85}},
+   sgsil:{t:'High silica in BFW',s:'Silica excursion off the lime softener. BFW cut back to protect OTSG tubes.',f:'Bump MgO dose',plant:1,m:['sagd'],w:1.3,eff:{stage:'water',mult:0.6}},
+   sghard:{t:'Hardness breakthrough',s:'WAC exchanger exhausted early; hardness in the BFW. Water plant down 40%.',f:'Regen the WAC',plant:1,m:['sagd'],w:1.3,eff:{stage:'water',mult:0.6}},
+   sgfwko:{t:'FWKO interface lost',s:'Interface probe reading junk; oil carrying under to the skim tank. Water −30%.',f:'Re-establish level',plant:1,m:['sagd'],w:1.5,eff:{stage:'water',mult:0.7}},
+   sgbsw:{t:'Off-spec sales oil',s:'BS&W reading 0.8% at the sales meter. Recycling to the slop tank.',f:'Recycle & re-treat',plant:1,m:['sagd'],w:1.5,eff:{stage:'treat',mult:0.6}},
+   sgvru:{t:'VRU compressor trip',s:'Tank vapours going to flare. Treating cut back 25% to stay in flare limits.',f:'Restart the VRU',plant:1,m:['sagd'],w:1,eff:{stage:'treat',mult:0.75}},
+   sgdil:{t:'Diluent truck late',s:'Diluent short at the blend skid; can\'t make pipeline viscosity. Treating −30%.',ev:1,dur:30,m:['sagd'],w:0.6,eff:{stage:'treat',mult:0.7}},
+   sgbt:{t:'Steam breakthrough',s:'Subcool ran too low: live steam at a producer wellhead. Pad choked back.',f:'Rebuild subcool',plant:1,m:['sagd'],w:1,eff:{special:'shutin'}},
+   sgsand:{t:'Sanded-off producer',s:'Sand plugged an ESP intake. Pair down until a service rig cleans it out.',f:'Call service rig',m:['sagd'],w:0.9,eff:{special:'unit'}},
+   sgair:{t:'Instrument air froze',s:'Wet air froze in the header; valves going fail-safe. Plant at 70%.',f:'Swap dryer towers',plant:1,m:['sagd'],w:0.8,eff:{all:0.7},immune:'trace'},
+   sgglyc:{t:'Glycol pump trip',s:'Heat medium glycol pump down; water plant lines cooling off. Water −25%.',f:'Restart glycol pump',plant:1,m:['sagd'],w:0.8,eff:{stage:'water',mult:0.75},immune:'trace'},
+   sgfrz:{t:'Flowline freeze-off',s:'Emulsion line froze at a pad overnight. Pad shut in until it\'s thawed.',f:'Steam out the line',plant:1,m:['sagd'],w:0.7,eff:{special:'shutin'},immune:'trace'},
+   sggrid:{t:'Grid power bump',s:'Voltage dip off the grid tripped motors across the plant. Running at 60%.',f:'Restart & walk down',plant:1,m:['sagd'],w:0.9,eff:{all:0.6}},
+   sginsp:{t:'Regulator site inspection',s:'Inspector on site reviewing PSV records and permits. Projects slowed.',ev:1,dur:25,m:['sagd'],w:0.5,eff:{special:'slowbuild'}},
+   sgflu:{t:'Camp flu going around',s:'Half of B crew is in their rooms with soup. Construction paused.',ev:1,dur:20,m:['sagd'],w:0.4,eff:{special:'slowbuild'}},
+   sgta:{t:'Turnaround season',s:'One OTSG down for its scheduled inspection. Steam at 85% till it\'s boxed up.',ev:1,dur:35,m:['sagd'],w:0.4,eff:{stage:'steam',mult:0.85}},
+  };
+  for(const k in NEW)if(!UPSETS[k])UPSETS[k]=NEW[k];
+  if(typeof METHODS==='object'&&METHODS.sagd){const L=METHODS.sagd.upsets=METHODS.sagd.upsets||[];for(const k in NEW)if(!L.includes(k))L.push(k);}
+}
+
+// ---------- ticker lines ----------
+const SAGD_NEWS=[
+ 'Day 1 of 14: the bus to site leaves camp at 05:15, coffee optional',
+ 'Camp kitchen confirms steak night is Wednesday; attendance at 100%',
+ 'Cold lunch line wraps past the boot dryers again',
+ 'Block heater cords found frozen to the plug-in posts at −42 °C',
+ 'Night shift asks who touched the setpoint; DCS audit trail says "nobody"',
+ 'Operator completes rounds, log sheet and a full thermos before 07:00',
+ 'Control room radio: "Go for the board." Everyone on channel 2 waits',
+ 'Steam tracing walkdown finds one cold spot and two very warm gloves',
+ 'JSA reviewed, permit signed, gas test good: the job is finally on',
+ 'Crew change at YMM: the 14-and-7 shuffle begins',
+ 'Bus driver reminds everyone the bus leaves with or without you',
+ 'Hot permit needed to make toast in the shack, jokes the safety rep',
+ 'Rotation calendar on the fridge: 6 sleeps till days off',
+ 'Camp gym quiet until the last week of the hitch',
+ 'Water plant reports the warm lime softener is behaving; nobody say it twice',
+ 'OTSG pass flows balanced so well the board operator takes a picture',
+ 'Subcool holding at 15 °C; the reservoir engineer smiles quietly',
+ 'SOR drops a tenth; reservoir team orders a celebratory slab cake',
+ 'Lab tech confirms BS&W at 0.3%; treater operator does a small dance',
+ 'Pad operator spots a moose at the wellhead shack, logs it under "visitors"',
+ 'Turnaround planners begin their annual tradition of extra coffee',
+ 'Fourth Class students spot in the control room: thermodynamics at 3 a.m.',
+ 'Night shift discovers the last donut was actually a sample',
+ 'Snow removal crew clears the pad road, then the pad road again',
+ 'Boot dryer capacity identified as the true bottleneck of the CPF',
+ 'Days off begin: entire crew drives Highway 63 south at the speed limit',
+ 'Morning safety meeting topic: slips, trips and the parking lot glacier',
+ 'Wildlife reminder: the camp fox is not a pet and does not want your fries',
+ 'Rookie asks where the steam chamber is; points at the ground, gets a nod',
+ 'Ops shares new tip: if the tank farm smells like eggs, step back and call it in',
+];
+if(typeof NEWS==='object'&&NEWS.push)for(const l of SAGD_NEWS)if(!NEWS.includes(l))NEWS.push(l);
+
+// ---------- glossary ----------
+const SAGD_GLOSSARY={
+ 'SAGD':'Steam-assisted gravity drainage: steam heats bitumen so it flows down to a producer well.',
+ 'Well pair':'Two horizontal wells about 5 m apart: steam injector on top, producer below.',
+ 'Steam chamber':'The heated zone above a well pair where bitumen has drained out and steam fills the rock.',
+ 'OTSG':'Once-through steam generator: water goes in one end, ~80% quality steam comes out the other.',
+ 'Steam quality':'Fraction of the steam flow that is vapour. 80% means 20% is still hot water.',
+ 'SOR':'Steam-to-oil ratio: barrels of water turned to steam per barrel of oil. Lower is better.',
+ 'Subcool':'How far producer fluid is below steam temperature. Too low and live steam breaks through.',
+ 'Caprock':'The tight shale above the reservoir (Clearwater) that keeps the steam chamber contained.',
+ 'MOP':'Maximum operating pressure for the chamber, set to protect the caprock. Stay under it.',
+ 'CPF':'Central processing facility: the main plant where pads tie in and oil, water and steam are handled.',
+ 'Emulsion':'The oil, water and steam condensate mix that comes up the producer.',
+ 'FWKO':'Free water knockout: a big vessel that drops out most of the water before the treaters.',
+ 'Treater':'Heated vessel that breaks the remaining emulsion so the oil meets sales spec.',
+ 'BS&W':'Basic sediment and water left in sales oil. Pipeline spec is typically under 0.5%.',
+ 'Diluent':'Light hydrocarbon blended into bitumen so it can flow down the pipeline.',
+ 'Skim tank':'First stop for produced water: free oil floats up and is skimmed off.',
+ 'IGF':'Induced gas flotation: tiny gas bubbles lift oil droplets out of the produced water.',
+ 'ORF':'Oil removal filter: polishes the last traces of oil out of produced water.',
+ 'Warm lime softener':'Lime and magnesium oxide drop hardness and silica out of the water as sludge.',
+ 'WAC':'Weak acid cation exchanger: strips the last hardness so OTSG tubes don\'t scale.',
+ 'BFW':'Boiler feed water: the treated water pumped into the steam generators.',
+ 'HRSG':'Heat recovery steam generator: makes steam from a gas turbine\'s hot exhaust (cogen).',
+ 'ESP':'Electric submersible pump: lifts hot fluid up the producer when chamber pressure is low.',
+ 'PSV':'Pressure safety valve: lifts to protect equipment if pressure gets too high.',
+ 'Circulation':'Start-up phase: steam circulates in both wells to heat the rock between them.',
+ 'JSA':'Job safety analysis: the hazards and controls you walk through before starting work.',
+};
+
+// ---------- operator tips ----------
+const SAGD_TIPS=[
+ 'Keep subcool around 10 to 20 °C: too low and steam breaks through, too high and you starve the pair.',
+ 'Chamber pressure above MOP gets the regulator calling. Stay under 3000 kPa.',
+ 'Higher pressure lifts rate but costs SOR. ESPs let you run lower.',
+ 'Steam-limited? Add an OTSG. Water-limited? The water plant is your bottleneck.',
+ 'Every barrel of steam needs a barrel of clean BFW. Water treatment matters as much as the OTSGs.',
+ 'New pairs circulate before they produce. Give them time.',
+ 'Heat trace pays for itself the first −40 morning.',
+ 'A tube leak costs more than the gas you saved running quality too high.',
+ 'Off-spec oil goes back to the slop tank, not down the pipe. Watch the BS&W.',
+ 'Old pairs decline. Infill wells or fresh land bring rate back.',
+ 'Pads far from the plant lose rate through long flowlines. Build plant near remote pads.',
+ 'Your ticket sets how many OTSGs you can run and how fast your crew clears upsets.',
+ 'Cogen turns spare gas into power and cash. HRSG steam helps too.',
+ 'A good log sheet tells the next shift what happened. A great one says why.',
+ 'If it smells like rotten eggs, back off and call it in. H2S doesn\'t give second chances.',
+ 'Nobody fixes a frozen line by hitting it. Steam it out.',
+ 'Before you touch a setpoint, write it down. Someone will ask.',
+ 'Rounds catch what the DCS can\'t: a weeping flange, a cold trace, a noisy pump.',
+];
+function sagdTip(){return SAGD_TIPS[Math.floor(Math.random()*SAGD_TIPS.length)];}
 // ===================== 20-core.js — state, simulation, actions =====================
 const KEY3='steam-chamber-v3';
 const CIRC=15,RAMP=40,PLAT=1800,MOP=3000;
-const HUBS=['hq','cpf','minehub','shalehub','fpso','gulfhub'];
+const HUBS=['hq','cpf','minehub','shalehub','fpso','gulfhub','sbatt'];
 const SHARED=['pipe','tank','camp','cogen','upg'];
 let S=null,RT=null,RALL={net:0,out:0};
 const CONV={};let VER={};
@@ -843,7 +1101,15 @@ function price(k){
 }
 // ---------- levels, crews, costs ----------
 function lvMult(lv){return 1+0.6*((lv||1)-1);}
-function hqB(){const r=S.regions.fmm;if(!r)return null;for(const k in r.b){const b=r.b[k];if(b.t==='hq'&&b.o===0)return b;}return null;}
+// head office: lives in Fort McMurray once you have it; a new company starts with a trailer on its first small lease
+function hqLoc(){if(!S||!S.regions)return null;const ids=['fmm',...Object.keys(S.regions).filter(r=>r!=='fmm')];
+  for(const rid of ids){const r=S.regions[rid];if(!r||!r.b)continue;for(const k in r.b){const b=r.b[k];if(b.t==='hq'&&b.o===0)return [rid,k];}}return null;}
+function hqB(){const L=hqLoc();return L?S.regions[L[0]].b[L[1]]:null;}
+function homeRid(){return S.regions.fmm&&S.regions.fmm.on?'fmm':Object.keys(S.regions).find(r=>S.regions[r].on)||'fmm';}
+// influence hooks (src/27-influence.js may define infAucMult/infRivalMult/infFineMult/infPipeMult; default 1)
+// flat cash bonuses (level-ups, achievements, chests, daily) are scaled down while the company is still on its starter lease
+function bonusFloor(x){return S&&S.regions&&S.regions.fmm&&S.regions.fmm.on?x:x*0.05;}
+function infX(f,rid){if(typeof f!=='function')return 1;try{const v=f(rid);return typeof v==='number'&&isFinite(v)&&v>=0?v:1;}catch(e){return 1;}}
 function maxLv(){return (HQ_LEVELS[(S.hq||1)-1]||HQ_LEVELS[0]).maxLv;}
 function allMine(fn_){const out=[];for(const rid in S.regions){const rs=S.regions[rid];if(!rs.on)continue;for(const k in rs.b){const b=rs.b[k];if(b.o===0&&(!fn_||fn_(b)))out.push([rid,k,b]);}}return out;}
 function crewsMax(){let c=(HQ_LEVELS[(S.hq||1)-1]||HQ_LEVELS[0]).crews+(S.crewsBought||0)+teff('crews','*')+P('ops2');
@@ -868,10 +1134,10 @@ function unitMax(b){const U=BLD[b.t].unit;if(!U)return 0;return U.max+Math.floor
 // soft growth: compounding for the first few, then gentle linear, so late-game prices never run away
 function soft(g,n){n=Math.max(0,n||0);const k=8;return n<=k?Math.pow(g,n):Math.pow(g,k)*(1+(g-1)*0.5*(n-k));}
 function unitCost(b){const U=BLD[b.t].unit;if(!U)return 0;const rs=cur();let n=0;for(const k in rs.b){const x=rs.b[k];if(x.o===0&&x.t===b.t)n+=x.u.length;}
-  const g={sagd:1.13,shale:1.12,offshore:1.15,conv:1.15}[RD().method]||1.22;return U.cost*soft(Math.min(g,1.1),n-1)*xmul(b.t);}
+  const g={sagd:1.13,shale:1.12,offshore:1.15,conv:1.15,pump:1.1}[RD().method]||1.22;return U.cost*soft(Math.min(g,1.1),n-1)*xmul(b.t);}
 function infillCost(b){return 0.35*unitCost(b)*Math.max(1,b.u.length)*(P('res4')?0.5:1);}
 function coreCost(){const rs=cur();return 2e6*(RD().cm||1)*soft(1.5,rs.cores||0)*(tlv('seis')?0.5:1);}
-function firmAdd(rid){return Math.round((RD(rid).pipeBase||45000)/9/1000)*1000||5000;}
+function firmAdd(rid){const pb=RD(rid).pipeBase||45000;return Math.round(pb/9/1000)*1000||Math.max(50,Math.round(pb/9/50)*50);}
 function firmCost(){const rs=cur();return 3e7*(RD().cm||1)*soft(1.6,rs.firmN||0);}
 function regionAge(rs){return rs.age||0;}
 // ---------- unit curves ----------
@@ -880,6 +1146,7 @@ function life(c,a){
   if(c==='sagd'){if(a<CIRC)return 0;if(a<CIRC+RAMP)return (a-CIRC)/RAMP;const dm=1+teff('decline','sagd');const d=Math.max(0,a-PLAT)/6000*dm;return Math.max(0.55,1-0.45*d);}
   if(c==='shale'){if(a<10)return 0;if(a<20)return (a-10)/10;const dm=Math.max(0.2,1+teff('decline','shale'));return Math.max(0.25,1/Math.pow(1+(a-20)/500*dm,1.1));}
   if(c==='offshore'){if(a<30)return 0;if(a<60)return (a-30)/30;const d=Math.max(0,a-2400)/8000;return Math.max(0.35,1-0.65*d);}
+  if(c==='pump'){if(a<5)return 0;if(a<12)return (a-5)/7;const dm=Math.max(0.2,1+teff('decline','pump'));const d=Math.max(0,a-900)/7000*dm;return Math.max(0.45,1-0.55*d);}
   if(c==='conv'){if(a<20)return 0;if(a<50)return (a-20)/30;const dm=Math.max(0.2,1+teff('decline','conv'));const d=Math.max(0,a-5000)/20000*dm;return Math.max(0.5,1-0.5*d);}
   return 1;
 }
@@ -928,7 +1195,7 @@ function growRegion(rid,rs){if(!rs||!rs.ter)return false;const n0=Math.round(Mat
 // 4) Region tiers: REGIONS[].tm stretches build/upgrade timers, .ad slows well ageing (ramp-up and decline), .cm scales costs.
 const FLOW_R=12,FLOW_MIN=0.7;
 function srnd(seed){let a=seed>>>0;return ()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
-function regionTier(rid){const R=RD(rid);const i=REGIONS.indexOf(R);return {tier:R.tier||(i+1)||1,timeMult:R.tm||1,costMult:(R.cm||1)*(R.xm||1),xm:R.xm||1};}
+function regionTier(rid){const R=RD(rid);const i=REGIONS.indexOf(R);return {tier:R.tier||(i+1)||1,timeMult:R.tm||1,costMult:R.ctier!=null?R.ctier:(R.cm||1)*(R.xm||1),xm:R.xm||1,side:!!R.side,starter:!!R.starter};}
 function tierTM(rid){return RD(rid).tm||1;}
 const QMC={};
 function qMap(rid,rs){rs=rs||rsOf(rid);if(!rs||!rs.qf)return null;const c=QMC[rid];if(c&&c.s===rs.qf.s&&c.n===NP)return c;
@@ -956,7 +1223,7 @@ function ensureRegion(rid,rs,fresh){if(!rs||!rs.par||!rs.ter||rs.ter.length!==N*
       for(let i=ci-2;i<=ci+2;i++)for(let j=cj-2;j<=cj+2;j++){const t=rs.ter[j*N+i];if((i-ci)**2+(j-cj)**2<=5&&[0,1,3].includes(t))rs.ter[j*N+i]=7;}});}
   if(typeof S!=='undefined'&&S)bump(rid);return true;}
 const REFR={};
-function refRate(rid){const m=RD(rid).method;if(REFR[m])return REFR[m];const B=BLD[methodTypes(m).src];return (REFR[m]=B?(B.unit?B.unit.rate:B.cap):1000);}
+function refRate(rid){const R=RD(rid),m=R.method;if(REFR[R.id])return REFR[R.id];const B=BLD[methodTypes(m).src];return (REFR[R.id]=(B?(B.unit?B.unit.rate:B.cap):1000)*(R.rm||1));}
 function parRes(rid,p){const pa=rsOf(rid).par[p];return refRate(rid)*(pa?pa.q:1)*(RD(rid).resH||600)*3600;}
 function parDepl(rid,p){const pa=rsOf(rid).par[p];if(!pa||!pa.dp)return 0;return Math.min(1,pa.dp/parRes(rid,p));}
 function deplMult(d){return 1-0.45*Math.pow(Math.max(0,Math.min(1,d||0)),1.5);}
@@ -1034,7 +1301,8 @@ function genRegion0(rid){
   try{paintLandmarks(rid,ter,R_);}catch(e){}
   for(let p=0;p<NP*NP;p++){const q=+(0.65+R_()*0.85).toFixed(2),sor=+(2.3+R_()*1.6-(q-1)*0.6).toFixed(2);rs.par.push({o:-1,q,sor:Math.max(2.1,sor),k:0,gn:grade(q+(R_()-0.5)*0.45)});}
   rs.par[home]={o:0,q:1,sor:3,k:1,gn:'C'};
-  for(const s of (R.start||[])){const B=BLD[s.t];if(!B)continue;const okT=B.buildOn&&B.buildOn.length?B.buildOn:[0,1,3];
+  const hasHQ=typeof S!=='undefined'&&S&&S.regions&&!!hqLoc();
+  for(const s of (R.start||[])){const B=BLD[s.t];if(!B)continue;if(s.t==='hq'&&hasHQ&&rid!=='fmm')continue;const okT=B.buildOn&&B.buildOn.length?B.buildOn:[0,1,3];
     if(!okT.includes(ter[s.j*N+s.i]))ter[s.j*N+s.i]=okT[0];
     rs.b[K(s.i,s.j)]={t:s.t,o:0,lv:s.lv||1,u:Array.from({length:s.units||0},()=>({a:0,f:0})),h:0,up:null};}
   rs.riv=(R.rivals||[]).map(()=>({cash:25e6*(R.cm||1),prod:0,inv:0,alive:1}));
@@ -1058,18 +1326,24 @@ function rivalBuild(rid,rs,p,o){
     let x=i,y=j;while(x!==ci){x+=Math.sign(ci-x);if(x===ci&&y===cj)break;put(x,y,'pipe');}
     while(y!==cj){y+=Math.sign(cj-y);if(x===ci&&y===cj)break;put(x,y,'pipe');}}
 }
-function rivalTarget(rid,rs,x){let q=0;rs.par.forEach(p=>{if(p.o===x+1)q+=p.q;});q=Math.max(2,Math.min(3,q));const ref=(typeof RIVAL_REF!=='undefined'&&RIVAL_REF[rid])||(RD(rid).pipeBase||45000);const mat=1-Math.exp(-(rs.ra!=null?rs.ra:(rs.age||0))/RIVAL_T);return (S.hard?1:0.7)*(RD(rid).rv||1)*ref*q*(S.hard?0.04+0.11*mat:0.015+0.12*mat)*([0.35,0.8,1.2][x]||1);}
+function rivalTarget(rid,rs,x){let q=0;rs.par.forEach(p=>{if(p.o===x+1)q+=p.q;});q=Math.max(2,Math.min(3,q));const ref=(typeof RIVAL_REF!=='undefined'&&RIVAL_REF[rid])||(RD(rid).pipeBase||45000);const mat=1-Math.exp(-(rs.ra!=null?rs.ra:(rs.age||0))/RIVAL_T);return (S.hard?1:0.7)*(RD(rid).rv||1)*ref*q*(S.hard?0.04+0.11*mat:0.015+0.12*mat)*([0.35,0.8,1.2][x]||1)*infX(typeof infRivalMult==='function'&&(r=>infRivalMult(r,x)),rid);}
+// a new company starts small: two pumpjacks on a light-oil lease (START_RID), then opens Fort McMurray SAGD
+const START_RID='pembina',START_CASH=2e5;
 function fresh(keep){
-  const s={v:3,cash:3e6,run:0,life:0,bbl:0,rk:0,tk:0,tech:{},hq:1,crewsBought:0,region:'fmm',view:'map',tab:null,mode:null,sel:null,
-    wti:75,brentSpread:3,dubaiSpread:-1.5,diffBase:14,quota:0.9,regions:{},cam:{},t:Date.now(),seen:{},champ:{},goal:0,st:{},lvl:1,xp:0,ep:0,pk:{}};
-  S=s;s.regions.fmm=genRegion('fmm');
+  const st=REGIONS.find(r=>r.id===START_RID)?START_RID:'fmm';
+  const s={v:3,cash:st==='fmm'?3e6:START_CASH,run:0,life:0,bbl:0,rk:0,tk:0,tech:{},hq:1,crewsBought:0,region:st,view:'map',tab:null,mode:null,sel:null,
+    wti:75,brentSpread:3,dubaiSpread:-1.5,diffBase:14,quota:0.9,regions:{},cam:{},t:Date.now(),seen:{},champ:{},goal:0,st:{},lvl:1,xp:0,ep:0,pk:{},start:st,brief:{[st]:1}};
+  S=s;s.regions[st]=genRegion(st);
   if(keep){s.rk=keep.rk||0;s.tk=keep.tk||0;s.life=keep.life||0;s.bbl=keep.bbl||0;}
-  s.sel=K(6,7);
+  {const rs=s.regions[st],src=methodTypes(RD(st).method).src;s.sel=Object.keys(rs.b).find(k=>rs.b[k].o===0&&rs.b[k].t===src)||null;}
   return s;
 }
 function load(){try{const j=JSON.parse(localStorage.getItem(KEY3));if(j&&j.v===3){migrate(j);return j;}}catch(e){}return null;}
 // v4.1: fill in fields older saves lack. Regions still at the old size get their geology after growRegion() runs.
-function migrate(j){if(!j.regions)j.regions={};for(const rid in j.regions){const rs=j.regions[rid];if(!rs)continue;if(!rs.b)rs.b={};if(!rs.ups)rs.ups=[];if(!rs.riv)rs.riv=[];if(!rs.par)rs.par=[];try{if(!rs.qf)ensureRegion(rid,rs,false);}catch(e){}}return j;}
+function migrate(j){if(!j.regions)j.regions={};
+  // v4.2 small start: a save that already runs Fort McMurray keeps its place in the goal chain and has seen the SAGD briefing.
+  // The starter play (Drayton Valley) stays closed for them; it can be opened later as an optional small play.
+  if(j.regions.fmm&&!j.start){j.start='fmm';j.brief=j.brief||{};j.brief.fmm=1;if(!j.gid&&!(j.goal>0))j.gid='pair2';}for(const rid in j.regions){const rs=j.regions[rid];if(!rs)continue;if(!rs.b)rs.b={};if(!rs.ups)rs.ups=[];if(!rs.riv)rs.riv=[];if(!rs.par)rs.par=[];try{if(!rs.qf)ensureRegion(rid,rs,false);}catch(e){}}return j;}
 function save(){if(!S)return;S.t=Date.now();try{localStorage.setItem(KEY3,JSON.stringify(S));}catch(e){}}
 // ---------- connectivity ----------
 function conn(rid){rid=rid||S.region;const v=VER[rid]||0;const c=CONV[rid];if(c&&c.v===v)return c.s;
@@ -1085,7 +1359,7 @@ function upActive(rs,sp){return rs.ups.some(u=>UPSETS[u.k]&&UPSETS[u.k].eff&&UPS
 function rates(rid){
   rid=rid||S.region;const rs=rsOf(rid),R=RD(rid),M=METHODS[R.method],m=R.method,C=conn(rid);
   const gM=(1+0.05*(S.rk||0))*(1+0.04*(S.tk||0))*(1+0.1*P('res1'))*(1+0.1*Object.keys(S.champ||{}).filter(k=>S.champ[k]).length);
-  const n={};let dis=0,hubLv=1,D=0,pot=0,prod=0,raw=0,unitsN=0,peak=0,far=0;const pp={},FM=flowMap(rid),refR=refRate(rid),rH=(R.resH||600)*3600;
+  const n={};let dis=0,hubLv=1,D=0,pot=0,prod=0,raw=0,unitsN=0,shut=0,peak=0,far=0,upgP=0;const pp={},FM=flowMap(rid),refR=refRate(rid),rH=(R.resH||600)*3600,rm=R.rm||1;
   const stCap={};for(const s of M.chain)stCap[s]=0;
   let tankCap=0,cog=0,upgCap=0,opex=0;
   // sagd controls
@@ -1099,21 +1373,21 @@ function rates(rid){
     if(b.up&&b.up.nb)continue;
     if(!C.has(k)){if(b.t!=='pipe')dis++;continue;}
     n[b.t]=(n[b.t]||0)+1;const L=lvMult(b.lv);
-    opex+=(B.opex||0)*b.lv*cmul(b.t,rid);
+    opex+=(B.opex||0)*b.lv*cmul(b.t,rid)*(SHARED.includes(b.t)?1:Math.min(1,rm));
     if(HUBS.includes(b.t)&&b.t!=='hq')hubLv=Math.max(hubLv,b.lv);
-    if(B.role==='stage'&&B.stage in stCap)stCap[B.stage]+=B.cap*L;
+    if(B.role==='stage'&&B.stage in stCap)stCap[B.stage]+=B.cap*L*rm;
     else if(B.role==='storage')tankCap+=B.cap*L*(R.scale||1)*(P('com3')?1.5:1);
-    else if(B.role==='power')cog+=B.cap*L*(RD(rid).cm||1);
-    else if(B.role==='upgrader')upgCap+=B.cap*L*(RD(rid).cm||1);
+    else if(B.role==='power')cog+=B.cap*L*(b.t==='cogen'?(R.cm||1):rm*(R.xm||1));
+    else if(B.role==='upgrader'){const c_=B.cap*L*(b.t==='upg'?(R.cm||1):rm);upgCap+=c_;upgP+=c_*(B.prem||18);}
     else if(B.role==='source'){
       const [i,j]=ij(k),pI=parOf(i,j),pa=rs.par[pI]||{q:1,sor:3};
-      if(b.h)continue;
+      if(b.h){shut++;continue;}
       const fd=FM[k]||0,gq=deplMult(pa.dp?pa.dp/(refR*pa.q*rH):0)*flowMult(fd);if(fd>FLOW_R)far++;let pr=0;
-      if(B.unit){const U=B.unit;for(const p of b.u){if(p.f)continue;unitsN++;opex+=U.opex||0;const pk=U.rate*pa.q*gq;
+      if(B.unit){const U=B.unit;for(const p of b.u){if(p.f)continue;unitsN++;opex+=(U.opex||0)*rm;const pk=U.rate*rm*pa.q*gq;
           const lf=life(U.curve,p.a);
           if(m==='sagd'){if(p.a<CIRC){D+=0.35*pk*pa.sor;continue;}const r=pk*lf*rateM;pot+=r;pr+=r;D+=r*pa.sor*sorM;prod++;}
           else{const r=pk*lf*rateM*(1+0.04*(b.lv-1));raw+=r;pr+=r;peak+=pk*rateM;if(lf>0)prod++;}}}
-      else{const r=B.cap*L*pa.q*gq*(1+teff('source',m))*gM;raw+=r;pr+=r;peak+=r;prod++;}
+      else{const r=B.cap*L*rm*pa.q*gq*(1+teff('source',m))*gM;raw+=r;pr+=r;peak+=r;prod++;}
       if(pr>0)pp[pI]=(pp[pI]||0)+pr;
     }
   }
@@ -1138,7 +1412,7 @@ function rates(rid){
     for(const s of M.chain){const c=stage(s);chain.push({id:s,n:M.stageNames[s]||s,used:Math.min(raw,c),cap:c});if(c<out){out=c;neck=s;}}
     out*=allM;
     if(m==='conv'){const qc=peak*(S.quota||0.9)*(1+teff('quota','conv'));if(out>qc){out=qc;neck='quota';}}
-    if(raw<=0)lim=unitsN||prod?'Units coming on stream…':'No production: add '+(M.unitName||'source capacity');
+    if(raw<=0)lim=unitsN||prod?'Units coming on stream…':shut?'Shut in by an upset: clear it in Alerts':'No production: add '+(M.unitName||'source capacity');
     else if(neck==='quota')lim='At OPEC+ quota: extra capacity is shut in';
     else if(neck)lim=(M.stageNames[neck]||neck)+'-limited: build or upgrade it';
     else lim=allM<1?'Production curtailed by an event':'Source-limited: add '+(M.unitName?M.unitName+'s':'mine faces');
@@ -1146,22 +1420,22 @@ function rates(rid){
   out*=1+0.05*(hubLv-1);
   // market
   const rivP=rs.riv.reduce((a,v)=>a+(v.alive?v.prod:0),0);
-  const cap=Math.max(rs.pcap||0,(R.pipeBase||45000)+(R.pipeGrow||18)*regionAge(rs))*upMult(rs,'pipe');
+  const cap=Math.max(rs.pcap||0,(R.pipeBase||45000)+(R.pipeGrow!=null?R.pipeGrow:18)*regionAge(rs))*upMult(rs,'pipe')*infX(typeof infPipeMult==='function'&&infPipeMult,rid);
   const top=out>0&&rs.riv.every(v=>!v.alive||out>v.prod);
   const nom=out+rivP,ap=nom>0?Math.min(1,cap/(top?out+0.5*rivP:nom)):1;
   const space=Math.max(0,tankCap-(rs.inv||0));
   let pipe=0,tankIn=0,rail=0,lost=0;
   if(rs.store&&space>1)tankIn=out;
-  else{const f=Math.min(out,rs.firm||0);pipe=f+(out-f)*ap;const un=out-pipe;if(space>1)tankIn=un;else if(tlv('rail'))rail=un;else lost=un;}
+  else{const f=R.tcap?0:Math.min(out,rs.firm||0);pipe=f+(out-f)*ap;const un=out-pipe;if(space>1)tankIn=un;else if(tlv('rail')&&!R.tcap)rail=un;else lost=un;}
   const canada=R.market==='wcs'||m==='mine';
   const diff=canada?(1-ap)*28:(1-ap)*12;
   let base=price(m==='mine'?'wcs':R.market);
   const nb=base-diff-(M.transport||5)+teff('netback',m)+(top?2+2*P('cmp4'):0)+1.5*P('com1');
   const upg=Math.min(pipe+rail,upgCap);
-  const upPrem=m==='mine'?Math.max(18,price('sco')-price('wcs')):18;
+  const upPrem=m==='mine'?Math.max(18,price('sco')-price('wcs')):upgCap>0?upgP/upgCap:18;
   const rev=pipe*nb+rail*(nb-8)+upg*upPrem;
   const net=rev+cog-fuel-mk-opex;
-  if(lost>1)lim='Takeaway apportioned: oil backing out. Build tanks, sign firm or rail';
+  if(lost>1)lim=R.tcap?`${R.name} takeaway is full: this small play tops out near ${fn(cap)} bbl/d`:'Takeaway apportioned: oil backing out. Build tanks, sign firm or rail';
   if(dis)lim+=` · ${dis} unconnected`;
   return {rid,out,treated:out,raw:m==='sagd'?pot:raw,pipe,rail,tankIn,lost,steam,sCap,wCap,D,share,on:Math.max(0,(n.otsg||0)-otsgDown),n,chain,sor:m==='sagd'&&out>1?steam/out:0,sc,
     price:nb,nb,diff,net,top,rev,fuel,mk,opex,cog,lim,ap,cap,nom,rivP,tankCap,upg,dis,units:unitsN,pp,far};
@@ -1169,7 +1443,7 @@ function rates(rid){
 // ---------- upsets ----------
 function spawn(rid){
   const rs=rsOf(rid),R=RD(rid),m=R.method,M=METHODS[m],C=conn(rid);
-  const list=(M.upsets||[]).filter(k=>UPSETS[k]);let tot=0;const w=list.map(k=>{const U=UPSETS[k];let x=U.w||1;
+  const list=(R.upsets||M.upsets||[]).filter(k=>UPSETS[k]);let tot=0;const w=list.map(k=>{const U=UPSETS[k];let x=U.w||1;
     if(U.immune&&tlv(U.immune))x*=0.3;if(!U.ev&&k!=='price'&&rs.ups.some(u=>u.k===k)&&!['otsg','esp','frachit','espconv'].includes(k))x=0;tot+=x;return x;});
   if(tot<=0)return;let r=R_()*tot,k=list[0];for(let x=0;x<list.length;x++){r-=w[x];if(r<=0){k=list[x];break;}}
   const U=UPSETS[k],e=U.eff||{};
@@ -1196,7 +1470,7 @@ function startAuction(rid){const rs=rsOf(rid),R=RD(rid);
   const crown=rs.par.map((p,i)=>p.o===-1?i:-1).filter(i=>i>=0);if(!crown.length)return;
   const p=crown[Math.floor(R_()*crown.length)],pa=rs.par[p];
   const base=15e6*(R.cm||1)*pa.q*Math.pow(S.hard?1.45:1.12,Math.min(rs.aucN,20)),res=!S.hard&&parNextToMine(rs,p);
-  rs.auc={p,t:S.hard?40:90,bid:0,who:-1,res:res?1:0,st:base*(res?0.2:0.3),mx:rs.riv.map(v=>v.alive&&!res?base*(S.hard?0.55+R_()*0.9:0.4+R_()*0.6)*(P('cmp3')?0.85:1):0)};
+  rs.auc={p,t:S.hard?40:90,bid:0,who:-1,res:res?1:0,st:base*(res?0.2:0.3),mx:rs.riv.map(v=>v.alive&&!res?base*(S.hard?0.55+R_()*0.9:0.4+R_()*0.6)*(P('cmp3')?0.85:1)*infX(typeof infAucMult==='function'&&infAucMult,rid):0)};
   if(rid===S.region)toast(res?`Parcel ${parName(p)} next to your lease is for sale. Neighbour's right: rivals can't bid on it.`:`Land sale in ${R.name}: parcel ${parName(p)} is up for bid`);}
 function leasePrice(p,rid){rid=rid||S.region;const rs=rsOf(rid),R=RD(rid),n=rs.par.filter(x=>x.o===0).length,q=rs.par[p]?rs.par[p].q:1;return 8e6*(R.cm||1)*(R.xm||1)*(0.45+0.55*q)*soft(1.05,n-9);}
 function parNextToMine(rs,p){const pi=p%NP,pj=Math.floor(p/NP);return [[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>{const x=pi+a,y=pj+b;return x>=0&&y>=0&&x<NP&&y<NP&&rs.par[y*NP+x]&&rs.par[y*NP+x].o===0;});}
@@ -1232,7 +1506,7 @@ function regionTick(rid,dt,off,eff){
   {const rw=m==='sagd'?r.raw:r.raw,f=rw>0?Math.min(1,r.out/rw):0;if(f>0&&r.pp){const w=f*dt*(off?eff:1);for(const p in r.pp){const pa=rs.par[p];if(pa)pa.dp=Math.round((pa.dp||0)+r.pp[p]*w);}}}
   S.cash+=inc;if(inc>0){S.run+=inc;S.life+=inc;}
   S.bbl+=(r.pipe+r.rail)*dt*(off?eff:1);
-  {const base=(R.pipeBase||45000)+(R.pipeGrow||18)*rs.age;if(!rs.pcap||rs.pcap<base)rs.pcap=base;if(r.nom>rs.pcap)rs.pcap+=(r.nom*1.1-rs.pcap)*0.0004*dt;}
+  {const base=(R.pipeBase||45000)+(R.pipeGrow!=null?R.pipeGrow:18)*rs.age;if(!rs.pcap||rs.pcap<base)rs.pcap=base;if(r.nom>rs.pcap&&!R.tcap)rs.pcap+=(r.nom*1.1-rs.pcap)*0.0004*dt;}
   rs.inv=Math.min(r.tankCap,(rs.inv||0)+r.tankIn*dt*(off?eff:1));
   for(const b of Object.values(rs.b)){if(b.o!==0||b.h||!b.u||!b.u.length||(b.up&&b.up.nb))continue;for(const p of b.u)if(!p.f)p.a+=dt*(off?0.25:1)*(P('res2')?0.85:1)/(R.ad||1);}
   rs.riv.forEach((v,x)=>{if(!v.alive)return;const tg=rivalTarget(rid,rs,x);v.prod+=(tg-v.prod)*Math.min(1,(S.hard?0.002:tg<v.prod?0.004:0.001)*dt);v.cash+=v.prod*Math.max(5,r.nb)*0.15*dt*r.ap;const g=Math.max(0,v.cash)*0.01*dt;v.cash-=g;v.inv+=g;});
@@ -1240,7 +1514,7 @@ function regionTick(rid,dt,off,eff){
   orderTick(rid,dt,r);
   if(m==='sagd'){rs.dr+=rn()*0.65*Math.sqrt(dt)*Math.max(0.1,1+teff('drift','sagd'))-rs.dr*0.004*dt;rs.dr=Math.max(-22,Math.min(22,rs.dr));
     if(r.sc<5&&R_()<0.01*(5-r.sc)*dt)rs.nu=0;
-    if(rs.P>MOP&&R_()<0.004*(rs.P-MOP)/50*dt){const fine=Math.max(2e6,S.cash*0.05);S.cash-=fine;rs.P=2900;const el=document.getElementById('pr');if(el&&rid===S.region)el.value=2900;toast(`Regulator compliance order: above caprock MOP. Fined ${fm(fine)}, pressure cut to 2900 kPa`);buzz();}}
+    if(rs.P>MOP&&R_()<0.004*(rs.P-MOP)/50*dt){const fine=Math.max(2e6,S.cash*0.05)*infX(typeof infFineMult==='function'&&infFineMult,rid);S.cash-=fine;rs.P=2900;const el=document.getElementById('pr');if(el&&rid===S.region)el.value=2900;toast(`Regulator compliance order: above caprock MOP. Fined ${fm(fine)}, pressure cut to 2900 kPa`);buzz();}}
   rs.rc=Math.max(0,(rs.rc||0)-dt);
   const af=(TICKETS[S.tk]||TICKETS[0]).af*(P('ops1')?0.5:1);
   for(let i=rs.ups.length-1;i>=0;i--){const u=rs.ups[i];u.a+=dt;const U=UPSETS[u.k];
@@ -1264,6 +1538,7 @@ function tick(dt,off){
   const eff=Math.min(1,0.75+teff('offline','*')+0.1*P('ops4'));let net=0,out=0;
   for(const rid in S.regions){if(!S.regions[rid].on)continue;const r=regionTick(rid,dt,off,eff);net+=r.net;out+=r.out;}
   RALL={net,out};
+  if(typeof infTick==='function'){try{infTick(dt,off);}catch(e){}}
   gainXP(Math.sqrt(Math.max(0,out))/150*dt*(off?0.3:1));
   if(!off)checkTimers();
 }
@@ -1302,7 +1577,8 @@ function tapRegion(rid){const rs=S.regions[rid],R=RD(rid);
 function keyArg(arg){if(arg&&String(arg).includes('|')){const [rid,k]=String(arg).split('|');return [rid,k];}return [S.region,arg||S.sel];}
 function act(a,arg){
   const rs=cur();
-  if(a==='fix'){fixUp(S.region,+arg);}
+  if(typeof infAct==='function'&&infAct(a,arg)){}
+  else if(a==='fix'){fixUp(S.region,+arg);}
   else if(a==='mode'){S.mode=S.mode===arg?null:arg;S.view='map';if(S.mode)S.tab=null;}
   else if(a==='unit'){const k=arg||S.sel,b=rs.b[k];if(b&&BLD[b.t].unit&&b.u.length<unitMax(b)&&!(b.up&&b.up.nb)){const c=unitCost(b);if(S.cash>=c){S.cash-=c;b.u.push({a:0,f:0});toast(`${BLD[b.t].unit.n} spudded`);}}}
   else if(a==='infill'){const k=arg||S.sel,b=rs.b[k];if(b){const c=infillCost(b);if(S.cash>=c){S.cash-=c;const U=BLD[b.t].unit;b.u.forEach(q=>{if(life(U.curve,q.a)<0.9&&q.a>60)q.a=U.curve==='sagd'?CIRC+RAMP:U.curve==='shale'?25:U.curve==='offshore'?70:60;});toast(RD().method==='shale'?'Refracs pumped. Wells back near peak.':'Infill wells on stream. Back to peak.');}}}
@@ -1316,20 +1592,21 @@ function act(a,arg){
   else if(a==='tech'){const t=TECH.find(x=>x.id===arg);if(t&&tlv(t.id)<t.mx){const c=techCost(t);if(S.cash>=c){S.cash-=c;S.tech[t.id]=tlv(t.id)+1;TEV++;toast(t.n+' researched');}}}
   else if(a==='ticket'){const x=TICKETS[S.tk+1];if(x&&S.cash>=x.c){S.cash-=x.c;S.tk++;toast(`Passed! You hold a ${x.n} Power Engineer ticket.`);}}
   else if(a==='crew'){const c=crewCost();if(S.cash>=c){S.cash-=c;S.crewsBought=(S.crewsBought||0)+1;toast('New engineering crew hired');}}
+  else if(a==='firm'&&RD().tcap){toast(`${RD().name} has no spare pipeline to sign. Small plays top out; grow your big basins.`);}
   else if(a==='firm'){const c=firmCost();if(S.cash>=c){S.cash-=c;rs.firmN=(rs.firmN||0)+1;rs.firm=(rs.firm||0)+firmAdd();toast(`Firm service signed: +${fn(firmAdd())} bbl/d`);}}
   else if(a==='store'){rs.store=rs.store?0:1;}
   else if(a==='sellinv'){const v=(rs.inv||0)*Math.max(0,RT.price-1);S.cash+=v;S.run+=v;S.life+=v;S.bbl+=rs.inv||0;rs.inv=0;toast('Inventory sold for '+fm(v));}
   else if(a==='bid'){const au=rs.auc;if(au&&au.who!==0){const nb=au.bid>0?au.bid*1.15:au.st;if(S.cash>=nb){S.cash-=nb;au.bid=nb;au.who=0;if(au.t<5)au.t=5;}}}
   else if(a==='take'){const x=+arg;if(!canTake(x)){const v=rs.riv[x];modal(`<h2>${RD().rivals[x].n} won't sell yet</h2><p>Their board only takes offers from a bigger operator. You make <b>${fn(RT.out)}</b> bbl/d here, they make <b>${fn(v.prod)}</b>. Outproduce them, then come back.</p><button class="btn w" data-a="close">Got it</button>`);return;}modal(`<h2>Take over ${RD().rivals[x].n}?</h2><p>Pay ${fm(takePrice(x))} for all their parcels, hubs and plant in ${RD().name}. Their source sites come with producing units.</p><div class="row"><button class="btn sec" data-a="close">Cancel</button><button class="btn" data-a="takeok" data-i="${x}">Take over</button></div>`);return;}
   else if(a==='takeok'){document.getElementById('modal').classList.remove('on');takeover(+arg);}
-  else if(a==='unlock'){const R=RD(arg);if(!S.regions[arg]||!S.regions[arg].on){if((S.hq||1)>=R.hq&&S.cash>=R.cost){S.cash-=R.cost;S.regions[arg]=genRegion(arg);S.region=arg;S.view='map';S.sel=null;S.mode=null;bump(arg);document.getElementById('modal').classList.remove('on');
-      if(typeof centre==='function')centre();toast(`Welcome to ${R.name}. Your starter facilities are in place.`);gainXP(200);}}}
+  else if(a==='unlock'){const R=RD(arg);if(!S.regions[arg]||!S.regions[arg].on){if((S.hq||1)>=R.hq&&S.cash>=R.cost){const oldHQ=hqLoc();S.cash-=R.cost;S.regions[arg]=genRegion(arg);moveHQ(arg,oldHQ);if(S.cam)delete S.cam.world;S.region=arg;S.view='map';S.sel=null;S.mode=null;bump(arg);document.getElementById('modal').classList.remove('on');
+      if(typeof centre==='function')centre();toast(arg==='fmm'&&S.start!=='fmm'?'Welcome to the oil sands. Your first SAGD lease is ready and head office moved to Fort McMurray.':`Welcome to ${R.name}. Your starter facilities are in place.`);gainXP(200);}}}
   else if(a==='region'){if(S.regions[arg]&&S.regions[arg].on){S.region=arg;S.view='map';S.sel=null;S.mode=null;if(!S.cam[arg]&&typeof centre==='function')centre();syncCtl();}}
   else if(a==='view'){S.view=arg==='world'?'world':'map';S.mode=null;if(S.view==='world'&&!S.cam.world&&typeof centre==='function')centre();}
   else if(a==='rounds'){if(rs.rc>0)return;rs.rc=15;const r=RT;const g=Math.max(25000*(RD().cm||1),(r.net||0)*6);S.cash+=g;S.run+=g;S.life+=g;rs.nu+=8;
-    const msgs={sagd:['retuned a steam trap','caught a weeping flange','blew down a sight glass','checked OTSG pass flows'],mine:['spotted a cracked shovel tooth','walked the hydrotransport line','checked dyke piezometers'],shale:['found a leaking dump valve','gauged the tanks','cleared a frozen sand line'],offshore:['ran a muster drill','tested the deluge system','checked the turret bearings'],conv:['cleaned GOSP sand traps','checked injection pump vibration','logged wellhead pressures']}[RD().method]||['did the rounds'];
+    const msgs={sagd:['retuned a steam trap','caught a weeping flange','blew down a sight glass','checked OTSG pass flows'],mine:['spotted a cracked shovel tooth','walked the hydrotransport line','checked dyke piezometers'],shale:['found a leaking dump valve','gauged the tanks','cleared a frozen sand line'],offshore:['ran a muster drill','tested the deluge system','checked the turret bearings'],conv:['cleaned GOSP sand traps','checked injection pump vibration','logged wellhead pressures'],pump:['greased a pumpjack','gauged the stock tanks','swapped a worn belt','checked the treater firetube','wrote up the run tickets']}[RD().method]||['did the rounds'];
     const offd=Math.abs(rs.dr||0)>6;rs.dr=(rs.dr||0)*0.4;toast(`Rounds done: ${offd?'re-centred drifting subcool':msgs[Math.floor(R_()*msgs.length)]}. +${fm(g)}`);}
-  else if(a==='sell'){const g=Math.floor(3*Math.sqrt(S.run/1e9));modal(`<h2>Sell the company?</h2><p>You keep your ${TICKETS[S.tk].n} ticket and gain <b>+${g}</b> know-how (${S.rk+g} total). You start over in Fort McMurray with a field trailer.</p><div class="row"><button class="btn sec" data-a="close">Cancel</button><button class="btn" data-a="sellok">Sell</button></div>`);return;}
+  else if(a==='sell'){const g=Math.floor(3*Math.sqrt(S.run/1e9));modal(`<h2>Sell the company?</h2><p>You keep your ${TICKETS[S.tk].n} ticket and gain <b>+${g}</b> know-how (${S.rk+g} total). You start over with two pumpjacks and a field trailer.</p><div class="row"><button class="btn sec" data-a="close">Cancel</button><button class="btn" data-a="sellok">Sell</button></div>`);return;}
   else if(a==='sellok'){const g=Math.floor(3*Math.sqrt(S.run/1e9));fresh({rk:S.rk+g,tk:S.tk,life:S.life,bbl:S.bbl});VER={};document.getElementById('modal').classList.remove('on');syncCtl();if(typeof centre==='function')centre();toast(`New company! Know-how ${S.rk}: +${S.rk*5}% rate`);}
   else if(a==='wipe'){modal(`<h2>Reset everything?</h2><p>This deletes your save on this device, including tickets and know-how.</p><div class="row"><button class="btn sec" data-a="close">Cancel</button><button class="btn bad" data-a="wipeok">Reset</button></div>`);return;}
   else if(a==='wipeok'){fresh();VER={};document.getElementById('modal').classList.remove('on');syncCtl();if(typeof centre==='function')centre();}
@@ -1361,13 +1638,17 @@ function act(a,arg){
   else if(a==='close'){document.getElementById('modal').classList.remove('on');}
   RT=rates();refresh(true);save();
 }
+// opening Fort McMurray moves head office (with its level and any running upgrade) from the starter lease into the oil sands
+function moveHQ(rid,old){if(rid!=='fmm'||!old||old[0]==='fmm')return;const ors=S.regions[old[0]],ob=ors&&ors.b[old[1]],nrs=S.regions.fmm;if(!ob||!nrs)return;
+  const nk=Object.keys(nrs.b).find(k=>nrs.b[k].t==='hq'&&nrs.b[k].o===0);if(!nk)return;const nb=nrs.b[nk];nb.lv=ob.lv;nb.up=ob.up;delete ors.b[old[1]];bump(old[0]);bump('fmm');
+  S.st=S.st||{};S.st.hqMoved=1;}
 function syncCtl(){const p=document.getElementById('pr'),s=document.getElementById('scr'),rs=cur();if(p&&rs.P!=null)p.value=rs.P;if(s&&rs.sc!=null)s.value=rs.sc;}
 // ================= 25-race.js : the basin race (standings, buyer orders, goals) =================
 // One spine ties the systems together: oil per day is your score. Cash is fuel.
 // Rank in each basin -> operator perks + takeovers -> own the basin -> open the next -> world #1.
 
 // Reference production per region: roughly what a well-built player base makes there.
-const RIVAL_REF={fmm:1.2e5,mine:4e5,permian:6e5,northsea:2e6,gulf:8e6};
+const RIVAL_REF={pembina:1400,fmm:1.2e5,mine:4e5,absheron:3e4,permian:6e5,gom:6e4,northsea:2e6,gulf:8e6};
 const RIVAL_T=8*3600; // seconds for rivals to mature in a basin
 
 // Fictional global producers you climb past on the world ladder (bbl/d).
@@ -1384,6 +1665,7 @@ const BUYERS={
  wcs:['Edmonton refinery row','Hardisty blending terminal','Gulf Coast coker (by rail)','Westridge marine terminal','Sarnia refinery','Chicago-area refinery'],
  wti:['Cushing storage hub','Houston Ship Channel refinery','Corpus Christi export dock','Midland crude terminal','Lake Charles refinery'],
  brent:['Rotterdam refinery','Firth of Forth refinery','West Coast Norway refinery','Wilhelmshaven terminal','Antwerp blender'],
+ msw:['Edmonton refinery row','Strathcona-area refinery','Edmonton crude terminal','Hardisty blending terminal','Prairie rail loadout'],
  dubai:['Ulsan refinery','Jamnagar refinery','Ningbo refinery','Chiba refinery','Ras Tanura export berth'],
 };
 
@@ -1457,8 +1739,20 @@ function regionGoals(rid,nxt,target,cmRw){const n=RN(rid),nx=nxt?RD(nxt):null;
     g.push(G('open_'+nx.id,`Open ${nx.name}`,`${METHODS[nx.method].n}. A whole new basin, rivals and crude benchmark.`,()=>onR(nx.id),cmRw*8,{tab:'empire'}));}
   return g;}
 function dom(rid,cmRw){return G('dom_'+rid,`Own ${RN(rid)} outright`,`Buy out all three rivals there. Each basin you own adds +10% oil in every region.`,()=>!!(S.champ&&S.champ[rid]),cmRw*20,{region:rid,tab:'market'},()=>[bought(rid),3]);}
+// the small start: a few quick goals on the pumpjack lease that end with opening Fort McMurray SAGD (all marked nw so
+// pre-4.1 saves that still track goals by index map through the chain exactly as before)
+const cntOwn=(rid,t)=>{const rs=S.regions[rid];let n=0;if(rs)for(const k in rs.b){const b=rs.b[k];if(b.o===0&&b.t===t&&!(b.up&&b.up.nb))n++;}return n;};
+function starterGoals(){const r='pembina';if(!REGIONS.some(x=>x.id===r))return [];const src='pumpjack',n=RN(r);
+  return [
+   G('pj3','Drill a 3rd pumpjack well','Tap your well lease, then Drill pumpjack well. Every well adds about 40 bbl/d.',()=>units(r,src)>=3,6e4,{region:r,sel:src},()=>[units(r,src),3]),
+   G('pb_trt','Upgrade the heater treater','Wells only flow as fast as the battery can treat and the trucks can haul. Tap the heater treater, then Upgrade.',()=>anyLv(r,'treater',2),8e4,{region:r,sel:'treater'}),
+   G('pb_lease','Build a second well lease','Your first lease is full. Pick Well lease in Build and drop it on good rock. Pipe back to the battery is laid for you.',()=>cntOwn(r,src)>=2,1.2e5,{region:r,mode:src},()=>[cntOwn(r,src),2]),
+   G('pb_pass','Pass a rival in '+n,'Small local operators pump all around you. Your rank is oil per day, nothing else.',()=>onR(r)&&rankIn(r).rank<=3,1.5e5,{region:r,tab:'market'},()=>{const s=onR(r)?standings(r):[];const me=s.find(x=>x.me),last=s.filter(x=>!x.me).pop();return [me?me.v:0,last?Math.max(1,last.v):1];}),
+   G('pb_400','Reach 400 bbl/d in '+n,'Keep wells, treating and trucking in balance. The red pill on the map names the slowest link.',()=>outIn(r)>=400,2.5e5,{region:r},()=>[outIn(r),400]),
+   G('open_fmm','Open your first SAGD lease','Fort McMurray: steam goes down one well and hot bitumen comes up its pair. Open it from Company › Regions. Head office moves north with you.',()=>onR('fmm'),1e6,{tab:'empire'},()=>[S.cash,RD('fmm').cost]),
+  ].map(g=>(g.nw=1,g.st=g.id!=='open_fmm',g));}
 function buildGoals(){
-  const L=[
+  const L=[...starterGoals(),
    G('pair2','Drill a 2nd well pair','More pairs means more oil. Tap your well pad, then Drill well pair.',()=>units('fmm','pad')>=2,1.5e6,{region:'fmm',sel:'pad'},()=>[units('fmm','pad'),2]),
    G('otsg2','Upgrade the OTSG to Lv 2','Every pair needs steam. A bigger OTSG feeds more pairs. Tap it and hit Upgrade.',()=>anyLv('fmm','otsg',2),2e6,{region:'fmm',sel:'otsg'}),
    G('fmm_2k','Reach 2,500 bbl/d in Fort McMurray','Keep the chain balanced: wells, steam, water, treating. The red pill on the map names the bottleneck.',()=>outIn('fmm')>=2500,3e6,{region:'fmm'},()=>[outIn('fmm'),2500]),
@@ -1491,6 +1785,7 @@ function goalList(){if(!GOALS)GOALS=buildGoals();return GOALS;}
 function goalCur(){const L=goalList();S.goal=S.goal||0;
   if(S.gid&&S.gid!=='_end'&&(!L[S.goal]||L[S.goal].id!==S.gid)){const x=L.findIndex(g=>g.id===S.gid);if(x>=0)S.goal=x;}
   else if(!S.gid&&S.goal>0){const og=L.filter(g=>!g.nw)[S.goal];S.goal=og?L.indexOf(og):L.length;}// pre-4.1 save: index into the old chain
+  while(L[S.goal]&&L[S.goal].st&&onR('fmm')&&!goalDone(L[S.goal]))S.goal++;// starter goals left behind once SAGD is open
   const g=L[S.goal]||null;S.gid=g?g.id:'_end';return g;}
 function goalDone(g){g=g||goalCur();try{return !!(g&&g.chk());}catch(e){return false;}}
 function goalProg(g){g=g||goalCur();if(!g)return 1;if(goalDone(g))return 1;if(!g.prog)return 0;try{const [a,b]=g.prog();return Math.max(0,Math.min(1,a/Math.max(1e-9,b)));}catch(e){return 0;}}
@@ -1502,6 +1797,7 @@ function goalGo(){const g=goalCur();if(!g||!g.go)return;const o=g.go;
   if(o.region&&o.region!==S.region&&onR(o.region))act('region',o.region);
   S.view='map';S.mode=null;
   if(o.fn&&typeof goalFn==='function'&&goalFn(o.fn))return;
+  if(o.mode&&BLD[o.mode]){S.mode=o.mode;S.tab=null;S.sel=null;const sp=typeof gdSpot==='function'?gdSpot(o.mode):null;if(sp)focusTile(sp.i,sp.j);return;}
   if(o.sel){const k=findB(o.region||S.region,o.sel);if(k){S.sel=k;S.tab='site';const [i,j]=ij(k);if(typeof focusTile==='function')focusTile(i,j);return;}}
   S.tab=o.tab||null;autoPg(S.tab,g.t+' '+g.d);}
 function autoPg(tab,t){if(!tab)return;S.pg=S.pg||{};t=t||'';let pg=null;
@@ -1553,13 +1849,20 @@ function advice(){const rs=cur(),r=RT,R=RD(),m=R.method,A=[];if(!r||S.view==='wo
     else if(bb&&bb[1].up)add(60,`${B.n} upgrade is underway`,why0+` It's done in ${uiT((bb[1].up.end-Date.now())/1000)}.`,{tab:'site',sel:bb[0]},'Show me','Nothing to do but wait. Tap it and Rush if you have spare cash.','Upgrading');
     else add(78,`Build another ${B.n} (${fm(bcost(nk.t))})`,why0+(bb?' Yours is at the level cap.':''),{mode:nk.t},'Place it',`Pick ${B.n} in Build, then tap the tile marked Best spot. Pipe is laid for you.`,'Build here');}
   // 7 takeaway
-  if(r.ap<0.98)add(70,'Pipeline is full: hold oil or sign firm service',`${Math.round((1-r.ap)*100)}% of your barrels can't get on the line, so that oil earns nothing.`,{tab:'market'},'Open Compete','Open Compete › Orders. Tap Hold to fill your tanks, or sign firm service.');
+  if(r.ap<0.98&&R.tcap)add(r.lost>1?55:25,`${R.name} is at its takeaway limit`,`This small play can only move about ${fn(r.cap)} bbl/d. More wells here add nothing, so put your cash into your big basins.`,{tab:'empire'},'Show regions','Open Company › Regions and go to a bigger basin.');
+  else if(r.ap<0.98)add(70,'Pipeline is full: hold oil or sign firm service',`${Math.round((1-r.ap)*100)}% of your barrels can't get on the line, so that oil earns nothing.`,{tab:'market'},'Open Compete','Open Compete › Orders. Tap Hold to fill your tanks, or sign firm service.');
   // 8 land sale
   if(rs.auc&&rs.auc.who!==0)add(65,`Bid on parcel ${parName(rs.auc.p)}`,rs.auc.res?`It touches your lease, so only you can bid. One bid wins it at the opening price. ${Math.ceil(rs.auc.t)}s left.`:`More land means room for more ${un}s. If a rival wins it they grow. ${Math.ceil(rs.auc.t)}s left.`,{tab:'market',bid:1},'Bid','Open Compete › Land and tap Bid.','Land sale');
   // 9 takeover
   rs.riv.forEach((v,x)=>{if(v.alive&&canTake(x)&&S.cash>=takePrice(x))add(64,`Buy out ${R.rivals[x].n}`,`You outproduce them and can afford ${fm(takePrice(x))}. Their land and plant become yours.`,{tab:'market'},'Open Compete','Open Compete › Rank and tap Buy next to their name.');});
   // 10 hq
   const hb=hqB();if(hb&&!hb.up&&HQ_LEVELS[hb.lv]&&S.cash>=upCost(hb,'fmm')&&free)add(62,`Upgrade head office to Lv ${hb.lv+1}`,'More crews, a higher building level cap'+(REGIONS.find(x=>x.hq===hb.lv+1)?`, and it unlocks ${REGIONS.find(x=>x.hq===hb.lv+1).name}`:'')+'.',{tab:'empire'},'Go','Open Company › Office and tap Upgrade HQ.');
+  // the small start: once the pumpjacks have paid for it, head north to SAGD
+  {const F=REGIONS.find(x=>x.id==='fmm');if(F&&!onR('fmm')&&(S.hq||1)>=F.hq){const ok=S.cash>=F.cost;
+    add(ok?76:20,ok?`Open Fort McMurray SAGD (${fm(F.cost)})`:`Save ${fm(F.cost)} for your first SAGD lease`,ok?'Your pumpjacks paid for it. SAGD is where the real oil is: one well pad makes more than this whole lease. Head office moves north with you.':`You have ${fm(S.cash)}. Grow this lease to get there faster: every well and every upgrade adds cash per second.`,{tab:'empire'},ok?'Open it':'Show me','Open Company › Regions and tap Open next to Fort McMurray.',ok?'SAGD':'');}}
+  // optional small plays abroad once they are open-able and cheap for you
+  for(const X of REGIONS){if(!X.side||onR(X.id)||(S.hq||1)<X.hq||S.cash<X.cost*3||!onR('fmm'))continue;
+    add(30,`Side play: open ${X.name} (${fm(X.cost)})`,`${METHODS[X.method].n} in ${X.place}. Small and cheap next to your big basins, a steady extra income${X.method==='offshore'?' and a first taste of offshore':''}. Optional.`,{tab:'empire'},'Show me','Open Company › Regions and tap Open next to '+X.name+'.');break;}
   // perk points
   if((S.ep||0)>0)add(83,`Spend ${S.ep} perk point${S.ep>1?'s':''}`,'You levelled up. Perks are permanent boosts: more oil, cheaper upgrades, slower rivals.',{tab:'tech'},'Open perks','Open Company › Perks and tap a lit button.');
   // 11 expand: a good parcel next door you can comfortably afford
@@ -1612,24 +1915,141 @@ const PERK_COST=[1,2,3,4];
 function P(id){return S&&S.pk&&S.pk[id]?1:0;}
 function xpNeed(l){return Math.round(60*Math.pow(1.35,l));}
 function gainXP(n,why){if(!S||!(n>0))return;S.lvl=S.lvl||1;S.xp=(S.xp||0)+n;S.ep=S.ep||0;let up=0;
-  while(S.xp>=xpNeed(S.lvl)){S.xp-=xpNeed(S.lvl);S.lvl++;S.ep++;up++;const bonus=Math.max(2e5,(RALL&&RALL.net||0)*60);S.cash+=bonus;
+  while(S.xp>=xpNeed(S.lvl)){S.xp-=xpNeed(S.lvl);S.lvl++;S.ep++;up++;const bonus=Math.max(typeof bonusFloor==='function'?bonusFloor(2e5):2e5,(RALL&&RALL.net||0)*60);S.cash+=bonus;
     if(!S._quiet){toast(`Company level ${S.lvl}! +1 perk point and ${fm(bonus)}`);try{buzz();sfx('level');}catch(e){}}}
   return up;}
 function perkState(br,i){const node=PERKS[br].nodes[i];if(P(node.id))return 'own';if(i>0&&!P(PERKS[br].nodes[i-1].id))return 'lock';return (S.ep||0)>=PERK_COST[i]?'buy':'poor';}
 function buyPerk(id){for(let b=0;b<PERKS.length;b++){const i=PERKS[b].nodes.findIndex(n=>n.id===id);if(i<0)continue;
   if(perkState(b,i)!=='buy')return;S.ep-=PERK_COST[i];S.pk=S.pk||{};S.pk[id]=1;bump();toast(`Perk unlocked: ${PERKS[b].nodes[i].n}`);return;}}
 function takePrice(x,rid){return rivVal(x,rid)*1.3*(P('cmp2')?0.8:1);}
+// ===================== 27-influence.js : late-game influence vs rivals =====================
+// A light late-game spice, not a new loop. Unlocks at big scale (head office Lv 4+ or world top 12).
+// Five moves spend Clout (a slowly refilling pool, max 100) plus cash priced in seconds of income.
+// Public Opinion (0..100, rests at 50) scales every effect and the scandal odds; Heat (0..100)
+// builds with shady moves and cools on its own. Nothing decays against an idle player:
+// effect timers only run while you play, clout refills and heat cools offline too.
+// All names (politicians, papers, agencies) are fictional.
+const INF_MAX=100,INF_REGEN=30; // clout cap; seconds per clout point
+const INF_ACTS={
+ lob:{n:'Lobby the ministry',ic:'🏛',cl:30,k:900,dur:1200,cd:1800,ht:5,shady:0,
+  d:'+25% pipeline takeaway and −30% regulator fines in this region'},
+ pr:{n:'PR campaign',ic:'📣',cl:20,k:300,dur:0,cd:600,ht:-15,shady:0,
+  d:'+25 public opinion and −15 heat. Opinion boosts every move'},
+ brb:{n:'Grease the land office',ic:'🤝',cl:25,k:600,dur:1800,cd:1800,ht:25,shady:1,
+  d:'Rivals bid 25% less at land sales here'},
+ sm:{n:'Smear campaign',ic:'🗞',cl:25,k:600,dur:1800,cd:1800,ht:20,shady:1,
+  d:'Target rival grows 25% slower here'},
+ spy:{n:'Corporate espionage',ic:'🕵',cl:20,k:300,dur:0,cd:900,ht:15,shady:1,
+  d:'Steal field data (pays back ~1.4–2× cost) and learn their plans'},
+};
+const INF_ORDER=['lob','pr','brb','sm','spy'];
+// fictional officials and outlets per region
+const INF_W={
+ fmm:{gov:'Minister Dale Pettibone',land:'Gord at the land titles office',paper:'The Muskeg Monitor',town:'Fort Mac'},
+ mine:{gov:'Minister Dale Pettibone',land:'the Mineable Lands Registry',paper:'Athabasca Gazette',town:'Fort McKay road'},
+ permian:{gov:'Commissioner Wade Earl Buckley',land:'the Mesquite County lease clerk',paper:'The Caliche Courier',town:'Midland'},
+ northsea:{gov:'the Undersecretary for Offshore Affairs',land:'the Licensing Round desk',paper:'The Forties Herald',town:'Aberdeen'},
+ gulf:{gov:'the Petroleum Council',land:'the Concessions Bureau',paper:'Dune & Derrick Daily',town:'the capital'},
+};
+function infW(rid){return INF_W[rid||S.region]||INF_W.fmm;}
+function infS(){if(!S)return null;if(!S.inf)S.inf={u:0,cl:60,op:50,ht:0,cd:{},fx:{},tg:{},news:[],nr:0,seen:0,n:0};
+  const I=S.inf;I.cd=I.cd||{};I.fx=I.fx||{};I.tg=I.tg||{};I.news=I.news||[];if(I.cl==null)I.cl=60;if(I.op==null)I.op=50;if(I.ht==null)I.ht=0;return I;}
+function infUnlocked(){if(!S)return false;const I=S.inf;if(I&&I.u)return true;
+  if((S.hq||1)>=4)return true;
+  try{return worldRank().rank<=12&&(RALL.out||0)>=2e5;}catch(e){return false;}}
+// strength from public opinion: 0.8 at 0, 1.0 at 50, 1.2 at 100
+function infStr(){const I=S&&S.inf;return 0.8+0.4*((I?I.op:50)/100);}
+function infUnit(){return Math.max(1e6,(RALL&&RALL.net)||0);} // $ per "second of income"
+function infCost(a){const A=INF_ACTS[a];return {cl:A.cl,cash:A.k*infUnit()};}
+function infRisk(){const I=infS();if(!I)return 0;const p=(0.02+0.35*I.ht/100)*(1.3-0.6*I.op/100);return Math.max(0,Math.min(0.6,p));}
+function infFx(rid){const I=infS();rid=rid||S.region;return I.fx[rid]||(I.fx[rid]={});}
+function infRivals(rid){rid=rid||S.region;const rs=S.regions[rid],R=RD(rid);if(!rs)return [];return (rs.riv||[]).map((v,x)=>({x,v,n:(R.rivals[x]||{}).n||'Rival',c:(R.rivals[x]||{}).c||'#888'})).filter(o=>o.v&&o.v.alive);}
+function infTarget(rid){rid=rid||S.region;const I=infS(),L=infRivals(rid);if(!L.length)return null;const t=I.tg[rid];
+  const f=L.find(o=>o.x===t);if(f)return f;return L.slice().sort((a,b)=>(b.v.prod||0)-(a.v.prod||0))[0];}
+function infCan(a){const I=infS(),A=INF_ACTS[a];if(!A)return 'no';const c=infCost(a);
+  if((I.cd[a]||0)>0)return 'cd';if(I.cl<c.cl)return 'clout';if(S.cash<c.cash)return 'cash';
+  if((a==='sm'||a==='spy')&&!infTarget())return 'norival';return 'ok';}
+function infNews(t,kind){const I=infS();I.news.unshift({t,k:kind||'',at:Date.now()});if(I.news.length>4)I.news.length=4;I.n=(I.n||0)+1;}
+function infBadge(){const I=S&&S.inf;if(!infUnlocked())return 0;if(!I||!I.seen)return '!';return Math.max(0,(I.n||0)-(I.nr||0));}
+function infTick(dt,off){if(!S||!(dt>0))return;
+  const I=S.inf;if(!I&&!infUnlocked())return;const J=infS();
+  if(!J.u){J.u=1;J.cl=60;}if(J.u&&!J.wm&&!J.seen&&!off&&!S._quiet){try{infWelcome();}catch(e){}}
+  J.cl=Math.min(INF_MAX,J.cl+dt/INF_REGEN);
+  J.ht=Math.max(0,J.ht-dt/40);
+  for(const a in J.cd){J.cd[a]-=dt;if(J.cd[a]<=0)delete J.cd[a];}
+  if(off)return; // effects and opinion are frozen while you're away
+  J.op+=Math.sign(50-J.op)*Math.min(Math.abs(50-J.op),dt/60);
+  for(const rid in J.fx){const F=J.fx[rid];
+    for(const k of ['lob','brb']){if(F[k]>0){F[k]-=dt;if(F[k]<=0){delete F[k];if(rid===S.region)toast(k==='lob'?'Lobbying favour has worn off':'Your friend at the land office retired');}}}
+    if(F.sm){for(const x in F.sm){F.sm[x]-=dt;if(F.sm[x]<=0)delete F.sm[x];}}
+    if(F.spy>0){F.spy-=dt;if(F.spy<=0)delete F.spy;}}}
+function infWelcome(){
+  const m=document.getElementById('modal');if(m&&m.classList.contains('on'))return; // shown later via the page
+  infS().seen=1;infS().wm=1;
+  modal(`<h2>🏛 Influence unlocked</h2><p>You're big enough that politicians return your calls. <b>Compete › Influence</b> has five moves: lobby for pipeline space, run PR, grease the land office, smear a rival, or send in a spy.</p><p style="color:var(--dim)">Moves cost <b>Clout</b> (refills on its own) and some cash. Shady moves build <b>Heat</b> and can cause a small scandal. Good <b>public opinion</b> makes everything work better. It's optional: ignore it and nothing bad happens.</p><div class="row"><button class="btn sec" data-a="close">Later</button><button class="btn" data-a="infgo">Take a look</button></div>`);}
+// ---------- hooks used by the economy ----------
+function infPipeMult(rid){if(!S||!S.inf)return 1;const F=S.inf.fx[rid||S.region];return F&&F.lob>0?1+0.25*infStr():1;}
+function infFineMult(rid){if(!S||!S.inf)return 1;const I=S.inf,F=I.fx[rid||S.region];let m=1.4-0.8*(I.op/100);if(F&&F.lob>0)m*=1-0.3*infStr();return Math.max(0.4,Math.min(1.4,m));}
+function infAucMult(rid){if(!S||!S.inf)return 1;const F=S.inf.fx[rid||S.region];return F&&F.brb>0?1-0.25*infStr():1;}
+function infRivalMult(rid,x){if(!S||!S.inf)return 1;const F=S.inf.fx[rid||S.region];if(!F||!F.sm)return 1;
+  const m=1-0.25*infStr();if(x!=null)return F.sm[x]>0?m:1;return Object.keys(F.sm).length?m:1;}
+// ---------- actions ----------
+function infScandal(a,rid){const I=infS(),W=infW(rid),fine=Math.min(Math.max(1e6,S.cash*0.03),Math.max(1e6,400*infUnit()));
+  S.cash=Math.max(0,S.cash-fine);I.op=Math.max(0,I.op-15);I.ht=Math.max(0,I.ht*0.5);
+  const lines={brb:`${W.paper}: "Land clerk's new boat raises eyebrows." Fined ${fm(fine)}.`,
+    sm:`${W.paper}: "Anonymous rumour traced to a very non-anonymous fax machine." Fined ${fm(fine)}.`,
+    spy:`${W.paper}: "Spy caught wearing the wrong company's hard hat." Fined ${fm(fine)}.`};
+  infNews('Scandal! '+(lines[a]||`Fined ${fm(fine)}.`),'bad');toast(`Scandal: fined ${fm(fine)}, opinion −15`);try{buzz();}catch(e){}}
+function infDo(a){const I=infS(),A=INF_ACTS[a];if(!A)return;const st=infCan(a);
+  if(st!=='ok'){toast(st==='cd'?'Still cooling down':st==='clout'?'Not enough clout yet. It refills on its own.':st==='cash'?'Not enough cash':'No rivals left here');return;}
+  const rid=S.region,W=infW(rid),c=infCost(a),F=infFx(rid),risk=A.shady?infRisk():0;
+  S.cash-=c.cash;I.cl-=c.cl;I.cd[a]=A.cd;
+  const caught=A.shady&&R_()<risk;
+  I.ht=Math.max(0,Math.min(100,I.ht+A.ht));
+  const tg=infTarget(rid);let msg='';
+  if(a==='lob'){F.lob=A.dur;msg=`${W.gov} enjoyed the steak dinner. Pipeline approvals fast-tracked in ${RD(rid).name}.`;}
+  else if(a==='pr'){I.op=Math.min(100,I.op+25);
+    const ads=[`You sponsored the ${W.town} minor hockey tournament. Everyone loves a Zamboni with your logo.`,`Billboard up: "Steam: It's Basically a Sauna for Rocks."`,`Free coffee at every shift change. Opinion soars.`,`Your ad where a moose gives a thumbs-up tested very well.`];
+    msg=ads[Math.floor(R_()*ads.length)];}
+  else if(a==='brb'){F.brb=A.dur;msg=`A case of jerky and two playoff tickets for ${W.land}. Rival bids will mysteriously come in low.`;}
+  else if(a==='sm'){F.sm=F.sm||{};F.sm[tg.x]=A.dur;const sl=[`${tg.n}'s steam generators run on vibes`,`${tg.n} lost their pipeline nomination form under a vending machine`,`${tg.n}'s CEO can't tell bitumen from barbecue sauce`];
+    msg=`${W.paper} runs a story that ${sl[Math.floor(R_()*sl.length)]}. Investors get nervous.`;}
+  else if(a==='spy'){const loot=c.cash*(1.4+0.6*R_());S.cash+=loot;S.run=(S.run||0)+loot;S.life=(S.life||0)+loot;F.spy=1800;F.spyx=tg.x;
+    msg=`You bought a round for ${tg.n}'s night shift at the camp kitchen. Field data worth ${fm(loot)}. ${infIntel(rid,tg.x)}`;}
+  infNews(msg,'ok');toast(A.ic+' '+A.n+(a==='spy'?'':' done'));gainXP(20);
+  if(caught)infScandal(a,rid);}
+// what a rival plans next (espionage intel)
+function infIntel(rid,x){const rs=S.regions[rid],R=RD(rid),v=rs&&rs.riv[x];if(!v)return '';let t='';
+  try{const tgt=rivalTarget(rid,rs,x)*infRivalMult(rid,x);t=tgt>v.prod*1.02?`They plan to grow to ${fn(tgt)} bbl/d.`:'They are holding production flat.';}catch(e){}
+  const au=rs.auc;if(au&&au.mx&&au.mx[x]>0)t+=` At the land sale they'll go up to ${fm(au.mx[x])}.`;
+  else t+=` Next land sale in ${Math.ceil((rs.nauc||0)/60)} min.`;
+  return t;}
+const INF_A=['inftg','infdo','infgo','infhelp'];
+function infAct(a,arg){if(INF_A.indexOf(a)<0)return false;
+  if(!infUnlocked())return true;infS();
+  if(a==='inftg'){S.inf.tg[S.region]=+arg;}
+  else if(a==='infdo'){infDo(arg);}
+  else if(a==='infgo'){document.getElementById('modal').classList.remove('on');S.tab='market';S.pg=S.pg||{};S.pg.market='influence';S.mode=null;S.inf.seen=1;}
+  else if(a==='infhelp'){modal(infHelpHTML());}
+  return true;}
+function infHelpHTML(){const I=infS();return `<h2>How influence works</h2><p><b>Clout</b> refills by 1 every ${INF_REGEN}s (max ${INF_MAX}), even while you're away. Cash costs scale with your income.</p>
+<p><b>Public opinion</b> (now ${Math.round(I.op)}) drifts back to 50. Above 50 every move is stronger, regulator fines shrink and scandals are less likely. Below 50, fines grow.</p>
+<p><b>Heat</b> (now ${Math.round(I.ht)}) rises with shady moves (🤝 🗞 🕵) and cools by itself. More heat, more scandal risk. A scandal costs a fine and some opinion, never more.</p>
+<p style="color:var(--dim)">Lobbying, land-office and smear effects only count down while you play.</p><button class="btn w" data-a="close">Got it</button>`;}
+if(typeof window!=='undefined')window.__INF={infS,infAct,infTick,infUnlocked,infPipeMult,infFineMult,infAucMult,infRivalMult,infRisk,infCost,infCan,infBadge,uiInfluence:()=>uiInfluence()};
 // ===================== 30-render.js =====================
 // Isometric region maps, world map, sprites, construction, reservoir cutaways, input.
 const RCV=document.getElementById('cv');let RCX=RCV.getContext('2d');const RMAIN=RCX;const RTC=document.createElement('canvas');let RTK='';
 let RW=0,RH=0,RDPR=1,RDMAX=2,RCOST=0,RPUFF=[],RLAST=0,RPREG=null,RWR={t:0,v:{}};
 const RPC='#ff6b1a',RGOLD='#f5c542';
-const RHUB={hq:1,cpf:1,minehub:1,shalehub:1,fpso:1,gulfhub:1};
+const RHUB={hq:1,cpf:1,minehub:1,shalehub:1,fpso:1,gulfhub:1,sbatt:1};
 const RTHEME={
   boreal:{bg:['#0b1a2a','#17324a'],g:['#e8edf1','#dde5eb'],soft:['#cbbfa8','#c4b8a0'],water:['#a6c2d6','#b1cbdd'],river:['#6d9cbd','#7aa7c6'],road:'#5d6268',town:'#d3d8dc',pit:['#2e2722','#262019'],side:['#5b4a3a','#4a3b2e'],tree:'spruce'},
   minesite:{bg:['#0b1a2a','#1b2f40'],g:['#d9ddd9','#cfd4d0'],soft:['#b8ab93','#ad9f86'],water:['#6c6650','#77705a'],river:['#6d9cbd','#7aa7c6'],road:'#55595e',town:'#d3d8dc',pit:['#2b2520','#221d18'],side:['#3d3128','#30261f'],tree:'spruce'},
   desert_scrub:{bg:['#3a2a3e','#c98a5a'],g:['#d9b98a','#d1af7d'],soft:['#e6cfa2','#dfc595'],water:['#5f9db3','#6aa8bd'],river:['#5f9db3','#6aa8bd'],road:'#55524f',town:'#c9b9a0',pit:['#8a6a4a','#7d5f42'],side:['#8a5e3a','#734c2e'],tree:'mesquite'},
   ocean:{bg:['#06121f','#0e2a44'],g:['#8f877a','#857d70'],soft:['#a59b86','#9a907b'],water:['#1f5a85','#22618e'],river:['#1f5a85','#22618e'],road:'#55595e',town:'#c9ccc8',pit:['#444','#3a3a3a'],side:['#0b2f4d','#082640'],tree:'pine'},
+  parkland:{bg:['#10243a','#3d6a86'],g:['#8fae5a','#89a855'],soft:['#a8b47a','#9eab70'],water:['#5b8ea6','#6698ae'],river:['#4d85a5','#5890ae'],road:'#5d6268',town:'#d3d8dc',pit:['#4a3d30','#40352a'],side:['#6b5537','#5a4630'],tree:'aspen'},
+  shelf:{bg:['#0a2234','#1b6a84'],g:['#d8cda6','#cfc39a'],soft:['#9aa77a','#8f9c70'],water:['#2b7f98','#2e88a0'],river:['#2b7f98','#2e88a0'],road:'#55595e',town:'#e4ddcc',pit:['#444','#3a3a3a'],side:['#17566b','#124a5d'],tree:'pine'},
   desert:{bg:['#2a1e2e','#d49a5e'],g:['#ecd09a','#e6c78c'],soft:['#f2dcaa','#ead19c'],water:['#3f9fb8','#4aa9c1'],river:['#3f9fb8','#4aa9c1'],road:'#4f4b46',town:'#efe6d6',pit:['#a07a4e','#946f45'],side:['#a8743f','#8d5f31'],tree:'palm'},
 };
 // ---------- helpers ----------
@@ -1670,7 +2090,7 @@ function rCentreMap(c){
   if(r&&r.b){const k=Object.keys(r.b).find(k=>RHUB[r.b[k].t]&&r.b[k].o===0&&r.b[k].t!=='hq')||Object.keys(r.b).find(k=>r.b[k].o===0);if(k){[i,j]=k.split(',').map(Number);}}
   c.z=0.9;c.x=-(i-j)*TW/2;c.y=-(i+j+1)*TH/2;
 }
-function centre(){const c=rcam();if(S.view==='world'){c.x=-36;c.y=24;c.z=Math.max(1.4,RW/190);}else rCentreMap(c);}
+function centre(){const c=rcam();if(S.view==='world'){const home=REGIONS.every(r=>!(S.regions[r.id]&&S.regions[r.id].on)||(RPOS[r.id]||[0])[0]<-60);if(home){c.x=-104;c.y=45;c.z=Math.max(1.4,RW/75);}else{c.x=-36;c.y=24;c.z=Math.max(1.4,RW/190);}}else rCentreMap(c);}
 function rClamp(c){if(S.view==='world'){c.x=Math.max(-170,Math.min(170,c.x));c.y=Math.max(-50,Math.min(78,c.y));c.z=Math.max(1,Math.min(14,c.z));return;}const lim=N*TW/2;c.x=Math.max(-lim,Math.min(lim,c.x));c.y=Math.max(-N*TH,Math.min(0,c.y));c.z=Math.max(0.08,Math.min(2.4,c.z));}
 // ---------- terrain ----------
 // Static terrain (ground, detail, trees, towns, roads, rail, lease pads, facility build-out) is drawn into
@@ -1681,12 +2101,14 @@ const RTX={
   minesite:{grav:'#aaa398',gd:'#7a7369',shrub:'#5a4a3a',rock:'#6c675f',hi:'#f6f7f5',lo:'#b7bdb9',floor:'#c9cfcb',bank:'#5e5446',beach:'#dfe2de',cut:'#f3f4f1',ball:'#7d766c',walls:['#7d6a55','#5f7486','#9a5a3a','#c2b8a0'],roofs:['#eef1ee','#e6e9e6'],pitch:1,leaf:['#22483a','#2d5847','#1a3c30']},
   desert_scrub:{grav:'#ece2cb',gd:'#c2a985',shrub:'#6d7a3e',rock:'#9a8064',hi:'#f6e6c4',lo:'#b9925f',floor:'#c9a571',bank:'#a17c52',beach:'#e8d2a6',cut:'#e3c999',ball:'#8a7a66',walls:['#d8cdb8','#b8b0a0','#e8e2d4','#a89a84'],roofs:['#6d6d6d','#8a5a3a','#9aa3ab','#5d6a72'],pitch:0,leaf:['#6d7a3e','#7f8c48','#5c6a34']},
   ocean:{grav:'#9a9488',gd:'#6e695f',shrub:'#55704a',rock:'#5f5b55',hi:'#b5ae9f',lo:'#6e685e',floor:'#7f786b',bank:'#6e685e',beach:'#c9c2b0',cut:'#a59e90',ball:'#6e695f',walls:['#d9d5cc','#b9442f','#3f6c8f','#e8e4da'],roofs:['#4a4f55','#6d3a2e','#3a4a5a'],pitch:1,leaf:['#2f5a3a','#3b6a46','#264b30']},
+  parkland:{grav:'#c2b596',gd:'#8c7f66',shrub:'#5f7f3a',rock:'#8a8778',hi:'#cfe09a',lo:'#6f8f42',floor:'#7d9b4a',bank:'#7a6a4a',beach:'#cbbf8f',cut:'#a9b98a',ball:'#8b847a',walls:['#a8432f','#e8e4da','#cdbf9f','#6d7c5a','#8a5a3a'],roofs:['#5d6670','#7a4a35','#4a5560'],pitch:1,leaf:['#5f8f3a','#79a548','#4a7a30'],field:['#c9b04a','#e0cc3c','#a9bd5e','#b59a5c']},
+  shelf:{grav:'#b9ae92',gd:'#8a8068',shrub:'#6f8a4a',rock:'#7a7468',hi:'#e8dfc2',lo:'#9a906f',floor:'#8f9c70',bank:'#8a8068',beach:'#eadfbf',cut:'#c9bf9f',ball:'#7a7468',walls:['#e8e4da','#c9a77a','#3f6c8f','#f2efe6'],roofs:['#6a6f75','#8a5a3a','#3a4a5a'],pitch:1,leaf:['#3f6a3a','#4d7a44','#33572f']},
   desert:{grav:'#efe0bf',gd:'#c9ab76',shrub:'#8a8a4a',rock:'#b48a58',hi:'#fbecc6',lo:'#cfa66a',floor:'#ddb87a',bank:'#b08a5a',beach:'#f4e4bf',cut:'#e9cf98',ball:'#9a8466',walls:['#efe6d6','#e4d6bc','#f6f0e4','#d9c7a6'],roofs:['#efe6d6','#e4d6bc'],pitch:0,leaf:['#3f7a3a','#4d8a44','#356a30']},
 };
 function rNoise(i,j){return 0.5*(Math.sin(i*0.21+j*0.11)+Math.sin(i*0.07-j*0.19+2.1));}
 const RRAILC={};
 function rRail(R){if(!R||!R.ter)return -1;const key=S.region+'|'+N;if(key in RRAILC)return RRAILC[key];let best=-1,bs=1e9;
-  if(rTheme()!==RTHEME.ocean)for(let j=3;j<=7;j++){let s=0;for(let i=0;i<N;i++){const t=R.ter[j*N+i];s+=t===7||t===6?3:t===2?2:t===4?1:0;}if(s<bs){bs=s;best=j;}}
+  if(rTheme()!==RTHEME.ocean&&rTheme()!==RTHEME.shelf)for(let j=3;j<=7;j++){let s=0;for(let i=0;i<N;i++){const t=R.ter[j*N+i];s+=t===7||t===6?3:t===2?2:t===4?1:0;}if(s<bs){bs=s;best=j;}}
   if(bs>N*0.8)best=-1;return RRAILC[key]=best;}
 const RKIJ=new Map();function rKij(k){let v=RKIJ.get(k);if(!v){v=k.split(',').map(Number);if(RKIJ.size<20000)RKIJ.set(k,v);}return v;}
 function rStrH(s){let h=7;for(let q=0;q<s.length;q++)h=(h*31+s.charCodeAt(q))|0;return h;}
@@ -1703,7 +2125,18 @@ function rdTuft(c,x,y,s,col){c.strokeStyle=col;c.lineWidth=Math.max(0.6,0.5*s);c
 function rdShrub(c,x,y,s,col){c.fillStyle=rShade(col,0.75);c.beginPath();c.ellipse(x+0.6*s,y,2.4*s,1.3*s,0,0,7);c.fill();c.fillStyle=col;c.beginPath();c.ellipse(x,y-0.8*s,1.9*s,1.2*s,0,0,7);c.fill();}
 function rdArc(c,x,y,w,b,col,lw){c.strokeStyle=col;c.lineWidth=lw;c.beginPath();c.moveTo(x-w,y);c.quadraticCurveTo(x,y-b,x+w,y+b*0.2);c.stroke();}
 // layered conifer / mesquite / palm, s=zoom, h=height in px at zoom 1
+// parkland fields: 6x6-tile quarter sections, each pasture (-1), stubble, canola, hay or fallow
+function rField(i,j){const h=rHash(Math.floor(i/6)*7+3,Math.floor(j/6)*11+5),k=h%7;return k<2?-1:k===2?0:k===3?1:k<6?2:3;}
 function rTree(kind,x,y,h,s,lod,X,shade){const c=RCX;s=s||rZ();lod=lod===undefined?2:lod;
+  if(kind==='aspen'){const L=X&&X.leaf?X.leaf:['#5f8f3a','#79a548','#4a7a30'],H=h*s,cl=L[(shade||0)%3];
+    c.fillStyle='rgba(40,60,30,0.2)';c.beginPath();c.ellipse(x+H*0.25,y+0.5*s,H*0.36,H*0.13,0,0,7);c.fill();
+    c.strokeStyle='#e6e2d6';c.lineWidth=Math.max(0.8,1.1*s);c.beginPath();c.moveTo(x,y);c.lineTo(x,y-H*0.55);c.stroke();
+    if(lod>=1){c.strokeStyle='#5a5550';c.lineWidth=Math.max(0.5,0.5*s);c.beginPath();c.moveTo(x-0.5*s,y-H*0.2);c.lineTo(x+0.5*s,y-H*0.2);c.moveTo(x-0.5*s,y-H*0.38);c.lineTo(x+0.5*s,y-H*0.38);c.stroke();}
+    const bl=[[0,-0.72,0.3],[-0.17,-0.58,0.22],[0.17,-0.6,0.22],[0,-0.9,0.2]];
+    for(const [dx,dy,r] of bl){c.fillStyle=rShade(cl,0.82);c.beginPath();c.ellipse(x+dx*H+0.5*s,y+dy*H+0.6*s,r*H,r*H*0.85,0,0,7);c.fill();}
+    for(const [dx,dy,r] of bl){c.fillStyle=cl;c.beginPath();c.ellipse(x+dx*H,y+dy*H,r*H*0.9,r*H*0.78,0,0,7);c.fill();}
+    if(lod>=1){c.fillStyle=rShade(cl,1.25);c.beginPath();c.ellipse(x-0.08*H,y-0.82*H,0.12*H,0.09*H,0,0,7);c.fill();}
+    return;}
   if(kind==='spruce'||kind==='pine'){const L=X?X.leaf:['#24503d','#2f5a3a','#1b3f30'],w=h*0.3*s,H=h*s,dk=L[(shade||0)%3];
     c.fillStyle='rgba(40,60,80,0.18)';c.beginPath();c.ellipse(x+w*0.6,y+0.6*s,w*1.1,w*0.4,0,0,7);c.fill();
     if(lod<1){c.fillStyle=dk;c.beginPath();c.moveTo(x,y-H);c.lineTo(x+w,y);c.lineTo(x-w,y);c.fill();if(kind==='spruce'){c.fillStyle='#f2f6f8';c.beginPath();c.moveTo(x,y-H);c.lineTo(x+w*0.4,y-H*0.62);c.lineTo(x-w*0.4,y-H*0.62);c.fill();}return;}
@@ -1728,7 +2161,7 @@ function rHouse(x,y,a,b,h,wall,roof,pitch,lit,z,lod){const c=RCX;rPrism(x,y,a,b,
   else if(lod>=1){c.strokeStyle='rgba(0,0,0,0.12)';c.lineWidth=0.8;const P=(u,v)=>[x+(u-v)*TW/2*z,y+(u+v)*TH/2*z-h*z];const q=[P(-a,b),P(a,b),P(a,-b)];c.beginPath();c.moveTo(...q[0]);c.lineTo(...q[1]);c.lineTo(...q[2]);c.stroke();}
   if(lit&&lod>=1){c.fillStyle='rgba(255,214,120,0.95)';const p=[x+(-a*0.3-b)*TW/2*z,y+(-a*0.3+b)*TH/2*z-h*0.5*z];c.fillRect(p[0]-0.8*z,p[1]-0.8*z,1.6*z,1.8*z);const p2=[x+(a-b*0.2)*TW/2*z,y+(a+b*0.2)*TH/2*z-h*0.5*z];c.fillRect(p2[0]-0.8*z,p2[1]-1*z,1.4*z,1.8*z);}}
 // gradual facility build-out: more vessels, racks, sheds and light masts around a pad as it levels up
-const RBO_SKIP={pipe:1,hq:1,camp:1,shovel:1,haul:1,tailings:1,fpso:1,platform:1,process:1,export:1};
+const RBO_SKIP={pipe:1,hq:1,camp:1,shovel:1,haul:1,tailings:1,fpso:1,platform:1,process:1,export:1,pumpjack:1,loadout:1,jacket:1};
 function rBuildOut(x,y,z,b,lod,X){const lv=b.lv||1;if(lv<2||RBO_SKIP[b.t])return;const c=RCX,ac=b.o?rShade(rOC(b.o),1.15):'#e0e4e8',P=(u,v,H)=>[x+(u-v)*TW/2*z,y+(u+v)*TH/2*z-(H||0)*z];
   const mast=(u,v)=>{const p=P(u,v);c.strokeStyle='#8d959c';c.lineWidth=Math.max(0.8,1*z);c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(p[0],p[1]-17*z);c.stroke();c.fillStyle='#5b636b';c.fillRect(p[0]-2*z,p[1]-18*z,4*z,1.4*z);
     if(lod>=1){c.fillStyle='rgba(255,236,170,0.28)';c.beginPath();c.arc(p[0],p[1]-17*z,3.6*z,0,7);c.fill();c.fillStyle='#fff3c4';c.fillRect(p[0]-1.6*z,p[1]-17.4*z,1.2*z,1*z);c.fillRect(p[0]+0.4*z,p[1]-17.4*z,1.2*z,1*z);}};
@@ -1753,8 +2186,8 @@ function rTileS(R,th,X,i,j,x,cy,z,lod,rail){const c=RCX,ter=R.ter,tt=ter[j*N+i],
   const bk=R.b[i+','+j],wet=tt===2||tt===4,nk=Math.round(rNoise(i,j)*2+((h>>>5)%3-1)*0.6);
   const sh=col=>nk?rShade(col,1+nk*0.022):col;
   let col;
-  if(tt===2)col=th.water[h%2];else if(tt===3)col=th.soft[h%2];else if(tt===4)col=th.river[h%2];else if(tt===5||tt===6)col=nm==='desert'||nm==='desert_scrub'?th.g[0]:X.grav;else if(tt===7)col=th.pit[h%2];else if(tt===1)col=nm==='boreal'||nm==='minesite'?X.floor:nm==='desert_scrub'?th.soft[0]:th.g[0];else col=th.g[h%3?0:1];
-  if(tt===2&&nm==='ocean'){const d=Math.round(rNoise(i*0.7,j*0.7)*3);col=d?rShade(col,1+d*0.04):col;}else col=sh(col);
+  if(tt===2)col=th.water[h%2];else if(tt===3)col=th.soft[h%2];else if(tt===4)col=th.river[h%2];else if(tt===5||tt===6)col=nm==='desert'||nm==='desert_scrub'?th.g[0]:X.grav;else if(tt===7)col=th.pit[h%2];else if(tt===1)col=nm==='boreal'||nm==='minesite'||nm==='parkland'?X.floor:nm==='desert_scrub'?th.soft[0]:th.g[0];else if(nm==='parkland'&&!bk){const f=rField(i,j);col=f<0?th.g[h%3?0:1]:X.field[f];}else col=th.g[h%3?0:1];
+  if(tt===2&&(nm==='ocean'||nm==='shelf')){const d=Math.round(rNoise(i*0.7,j*0.7)*3);col=d?rShade(col,1+d*0.04):col;}else col=sh(col);
   rDia(x,cy,RBAKING?1.05:1.025,col);
   const NB=[[-1,0,-0.5,-0.5,-0.5,0.5],[0,-1,-0.5,-0.5,0.5,-0.5],[1,0,0.5,-0.5,0.5,0.5],[0,1,-0.5,0.5,0.5,0.5]];
   // ---- shorelines & banks ----
@@ -1797,16 +2230,21 @@ function rTileS(R,th,X,i,j,x,cy,z,lod,rail){const c=RCX,ter=R.ter,tt=ter[j*N+i],
   if(!bk&&!rail&&lod>=1){
     if(tt===0){const k=h%11;
       if(nm==='boreal'){if(k<3)rdArc(c,q[0],q[1],9*s,3*s,X.lo,Math.max(0.8,1.4*s)),rdArc(c,q[0],q[1]-1.2*s,8*s,3*s,X.hi,Math.max(0.8,1.2*s));else if(k===4)rdRock(c,q[0],q[1],s,X.rock),c.fillStyle='#fff',c.beginPath(),c.ellipse(q[0]-0.4*s,q[1]-1.2*s,1.6*s,0.6*s,0,0,7),c.fill();else if(k<7)rdTuft(c,q[0],q[1],s*1.2,X.shrub);else if(k===7&&lod>=2)rTree('spruce',q[0],q[1],10,s,lod,X,h);}
+      else if(nm==='parkland'){const f=rField(i,j);
+        if(f>=0){c.strokeStyle=f===1?'rgba(120,100,20,0.22)':'rgba(90,70,30,0.18)';c.lineWidth=Math.max(0.6,0.8*z);c.beginPath();const al=((Math.floor(i/6)+Math.floor(j/6))&1);for(let u=-0.375;u<0.5;u+=0.25){const a=al?P(u,-0.5):P(-0.5,u),b=al?P(u,0.5):P(0.5,u);c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);}c.stroke();
+          if(f===2&&k===3&&lod>=1){c.fillStyle='#c9a85a';c.beginPath();c.ellipse(q[0],q[1]-1.6*s,2.6*s,1.8*s,0,0,7);c.fill();c.fillStyle='#a8873e';c.beginPath();c.ellipse(q[0]+0.8*s,q[1]-1.4*s,1.2*s,1.4*s,0,0,7);c.fill();}}
+        else{if(k<3)rdTuft(c,q[0],q[1],s*1.1,X.shrub);else if(k===4)rdRock(c,q[0],q[1],s*0.8,X.rock);else if(k===6&&lod>=2)rTree('aspen',q[0],q[1],11,s,lod,X,h);}}
       else if(nm==='minesite'){if(k<3){const a=P(-0.5,rv*0.5),b=P(0.5,rv*0.5);c.strokeStyle='rgba(90,84,76,0.18)';c.lineWidth=Math.max(0.8,1.2*s);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.moveTo(a[0]+2*s,a[1]+2*s);c.lineTo(b[0]+2*s,b[1]+2*s);c.stroke();}else if(k<5)rdRock(c,q[0],q[1],s,X.rock);else if(k===6)rdTuft(c,q[0],q[1],s,X.shrub);}
       else if(nm==='desert_scrub'){if(k<3)rdShrub(c,q[0],q[1],s,X.shrub);else if(k<5)rdArc(c,q[0],q[1],10*s,3*s,'rgba(255,245,220,0.4)',1);else if(k===5)rdRock(c,q[0],q[1],s,X.rock);else if(k===6){c.fillStyle='rgba(255,250,235,0.35)';c.beginPath();c.ellipse(q[0],q[1],6*s,2.4*s,0,0,7);c.fill();}else if(k===7)rdTuft(c,q[0],q[1],s,'#8a7a4a');}
       else if(nm==='desert'){if(k<4){rdArc(c,q[0],q[1],12*s,3.5*s,'rgba(160,110,50,0.22)',Math.max(0.8,1.5*s));rdArc(c,q[0],q[1]-1.5*s,11*s,3.5*s,'rgba(255,248,225,0.5)',1);}else if(k===5)rdRock(c,q[0],q[1],s*0.9,X.rock);else if(k===6)rdTuft(c,q[0],q[1],s,'#9a8a52');}
       else{if(k<5)rdRock(c,q[0],q[1],s*(0.8+(h%3)*0.3),X.rock);else rdTuft(c,q[0],q[1],s,X.shrub);}}
     else if(tt===3){const k=h%7;
       if(nm==='boreal'){if(k<3){c.fillStyle='#7b8f96';c.beginPath();c.ellipse(q[0],q[1],5*s,2*s,0,0,7);c.fill();c.fillStyle='rgba(230,240,246,0.8)';c.beginPath();c.ellipse(q[0]-1*s,q[1]-0.4*s,3.2*s,1.1*s,0,0,7);c.fill();}rdTuft(c,q[0]+6*s,q[1]+2*s,s,'#7a6248');if(k===4)rdTuft(c,q[0]-7*s,q[1]-1*s,s,'#7a6248');}
+      else if(nm==='parkland'){rdTuft(c,q[0],q[1],s*1.2,'#6f7f3a');if(k<3)rdTuft(c,q[0]+5*s,q[1]+2*s,s,'#7a8a40');if(k===4){c.fillStyle='rgba(90,140,170,0.55)';c.beginPath();c.ellipse(q[0]-3*s,q[1],4*s,1.6*s,0,0,7);c.fill();}}
       else if(nm==='minesite'){c.strokeStyle='rgba(70,60,48,0.25)';c.lineWidth=1;c.beginPath();c.moveTo(q[0]-8*s,q[1]);c.quadraticCurveTo(q[0],q[1]+3*s,q[0]+8*s,q[1]-1*s);c.stroke();if(k<2){c.fillStyle='rgba(60,70,70,0.4)';c.beginPath();c.ellipse(q[0],q[1]+3*s,4*s,1.4*s,0,0,7);c.fill();}}
       else if(nm==='desert_scrub'||nm==='desert'){if(k<4){c.strokeStyle='rgba(140,100,60,0.25)';c.lineWidth=0.8;c.beginPath();c.moveTo(q[0]-7*s,q[1]);c.lineTo(q[0]-2*s,q[1]+1*s);c.lineTo(q[0]+1*s,q[1]-1.5*s);c.lineTo(q[0]+6*s,q[1]);c.moveTo(q[0]-2*s,q[1]+1*s);c.lineTo(q[0]-1*s,q[1]+4*s);c.stroke();}else rdArc(c,q[0],q[1],12*s,4*s,'rgba(255,248,225,0.45)',1.2);}
       else rdTuft(c,q[0],q[1],s,X.shrub);}
-    else if(tt===2&&nm==='ocean'){for(let k=0;k<1+(h%3===0);k++){const qx=q[0]+k*9*s-4*s,qy=q[1]+k*5*s-2*s;c.strokeStyle='rgba(220,240,255,0.2)';c.lineWidth=Math.max(0.7,1*z);c.beginPath();c.moveTo(qx-7*s,qy);c.quadraticCurveTo(qx-3*s,qy-1.6*s,qx,qy);c.quadraticCurveTo(qx+3*s,qy+1.6*s,qx+7*s,qy);c.stroke();}}
+    else if(tt===2&&(nm==='ocean'||nm==='shelf')){for(let k=0;k<1+(h%3===0);k++){const qx=q[0]+k*9*s-4*s,qy=q[1]+k*5*s-2*s;c.strokeStyle='rgba(220,240,255,0.2)';c.lineWidth=Math.max(0.7,1*z);c.beginPath();c.moveTo(qx-7*s,qy);c.quadraticCurveTo(qx-3*s,qy-1.6*s,qx,qy);c.quadraticCurveTo(qx+3*s,qy+1.6*s,qx+7*s,qy);c.stroke();}}
     else if(tt===2&&(h%4)===0){if(nm==='boreal'){c.strokeStyle='rgba(255,255,255,0.5)';c.lineWidth=1;c.beginPath();c.moveTo(x-8*z,cy-1*z);c.lineTo(x+6*z,cy+2*z);c.lineTo(x+9*z,cy);c.stroke();}
       else{c.strokeStyle='rgba(220,240,255,0.22)';c.lineWidth=Math.max(0.7,1*z);c.beginPath();c.moveTo(q[0]-7*s,q[1]);c.quadraticCurveTo(q[0]-3*s,q[1]-1.6*s,q[0],q[1]);c.quadraticCurveTo(q[0]+3*s,q[1]+1.6*s,q[0]+7*s,q[1]);c.stroke();}}}
   else if(!bk&&!rail&&tt===0&&(h%6)===0&&(nm==='desert_scrub')){rdShrub(c,q[0],q[1],s,X.shrub);}
@@ -1896,7 +2334,7 @@ function rTerrain(R,th,t){
 // visible tile bounds (with margins for tall sprites below the screen edge)
 function rVis(mt,mb){const a=pick(0,-mt),b=pick(RW,-mt),c=pick(0,RH+mb),d=pick(RW,RH+mb);
   return [Math.max(0,Math.min(a[0],b[0],c[0],d[0])-2),Math.min(N-1,Math.max(a[0],b[0],c[0],d[0])+2),Math.max(0,Math.min(a[1],b[1],c[1],d[1])-2),Math.min(N-1,Math.max(a[1],b[1],c[1],d[1])+2)];}
-function rTerrainAnim(R,th,t){const c=RCX,z=rZ(),hw=TW/2*z,hh=TH/2*z,ter=R.ter,oc=th===RTHEME.ocean;
+function rTerrainAnim(R,th,t){const c=RCX,z=rZ(),hw=TW/2*z,hh=TH/2*z,ter=R.ter,oc=th===RTHEME.ocean||th===RTHEME.shelf;
   if(z>=0.3){const [i0,i1,j0,j1]=rVis(20,20);
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const tt=ter[j*N+i];if(tt!==2&&tt!==4)continue;const [x,y]=scr(i,j);if(x<-hw||x>RW+hw||y<-hh*2||y>RH+hh)continue;const h=rHash(i,j),cy=y+hh;
       if(tt===2&&oc&&(h%5)===0){const ph=(t*0.8+h%17)%3;c.strokeStyle=`rgba(200,230,255,${0.35*(1-ph/3)})`;c.lineWidth=1.2;c.beginPath();c.arc(x+((h>>>3)%20-10)*z*0.6,cy,(4+ph*4)*z,Math.PI*1.1,Math.PI*1.9);c.stroke();}
@@ -1975,6 +2413,49 @@ const RS={
     if(Math.random()<0.1)rPuff(x,d-16*z,0.5);},
   export(x,y,z,t,b,T,roof){const bob=Math.sin(t*1.1)*1*z;rCyl(x-14*z,y+4*z,3,3,'#f2b705');rLine([[x-14*z,y+2*z],[x-2*z,y-2*z+bob]],'#333',1);
     const hy=y+bob;rPrism(x+4*z,hy,0.42,0.12,5,'#7a2323','#2a2a2a');const st=rP(x+4*z,hy,0.32,0,5);rPrism(st[0],st[1]+5*z,0.06,0.1,9,'#f1f1ee',roof);if(T>=2){const s2=rP(x+4*z,hy,-0.1,0,5);rPrism(s2[0],s2[1]+5*z,0.18,0.08,2,'#3a3a3a');}},
+  // ---- conventional light oil (starter play, Absheron) ----
+  sbatt(x,y,z,t,b,T,roof){rDia(x,y,0.88,'#b5aa92');const tc=b.o?rShade(rOC(b.o),0.9):'#6f7f62';
+    rPrism(x-14*z,y+2*z,0.09,0.07,7,'#c0392b',roof||'#e9e4da');RCX.fillStyle='#fff3c4';const w=rP(x-14*z,y+2*z,0.09,0.02,4);RCX.fillRect(w[0]-1*z,w[1]-1*z,1.6*z,1.6*z);
+    const n=2+Math.min(2,T);for(let q=0;q<n;q++){const p=rP(x,y,-0.05+q*0.16,-0.28+q*0.04);rCyl(p[0],p[1],5,13,tc,roof);RCX.strokeStyle='rgba(255,255,255,0.35)';RCX.lineWidth=1;RCX.beginPath();RCX.moveTo(p[0]-5*z,p[1]-13*z);RCX.lineTo(p[0]-3*z,p[1]-15*z);RCX.lineTo(p[0]+3*z,p[1]-15*z);RCX.stroke();}
+    const a=rP(x,y,-0.1,0.22,5),e=rP(x,y,0.18,0.22,5);rHcyl(a[0],a[1],e[0],e[1],2.4,'#d9dde0');
+    const fs=rP(x,y,0.36,0.3);rLine([[fs[0],fs[1]],[fs[0],fs[1]-30*z]],'#8d959c',1.6*z);rFlame(fs[0],fs[1]-30*z,0.7,t);
+    if(T>=2){const h2=rP(x,y,0.3,-0.3);rPrism(h2[0],h2[1],0.07,0.05,6,'#9aa3ab',roof);}},
+  pumpjack(x,y,z,t,b,T,roof,down,k){const kh=k?rStrH(k):0,n=b.o?2+(kh&1):(b.u||[]).length;
+    const spots=[[-0.24,-0.2],[0.2,0.16],[-0.26,0.24],[0.24,-0.26],[0.02,-0.02],[-0.02,0.36],[0.36,0.02],[-0.38,-0.02]];
+    const tank=T>=1&&!b.o;if(tank){const p=rP(x,y,0.34,-0.34);rCyl(p[0],p[1],3.4,9,'#6f7f62',roof);}
+    if(!n){RCX.fillStyle='rgba(60,50,40,0.5)';RCX.beginPath();RCX.ellipse(x,y,5*z,2.4*z,0,0,7);RCX.fill();return;}
+    const L=[];for(let q=0;q<Math.min(n,spots.length);q++)L.push(q);L.sort((a,c)=>spots[a][0]+spots[a][1]-spots[c][0]-spots[c][1]);
+    for(const q of L){const p=b.o?null:b.u[q],[u,v]=spots[q],o=rP(x,y,u,v);const st=b.h||(p&&p.f)?0:p&&p.a<5?1:2;
+      rPJ(o[0],o[1],z,t,q*1.7+(kh%7),b.o?rOC(b.o):T>=3?RGOLD:RPC,st,n<=2?1.15:n<=4?1:0.85);
+      if(p&&p.f){RCX.fillStyle='#ff4d4d';RCX.beginPath();RCX.arc(o[0],o[1]-16*z,2.2*z,0,7);RCX.fill();}}},
+  treater(x,y,z,t,b,T,roof){rDia(x,y,0.84,'#b5aa92');const hm=1+0.12*T;
+    const tr=(px,py)=>{rCyl(px,py,3.6,20*hm,'#d8dcdf',roof);const st=[px+3.5*z,py-1*z];rCyl(st[0],st[1],1,26*hm,'#4b5157');if(Math.random()<0.06)rPuff(st[0],st[1]-26*hm*z,0.35,'#d8d8d8');
+      RCX.fillStyle='rgba(255,150,60,0.85)';RCX.fillRect(px-1.2*z,py-3*z,2.4*z,1.6*z);};
+    tr(x-4*z,y-2*z);if(T>=2)tr(x+8*z,y+3*z);
+    if(T>=1){const a=rP(x,y,-0.38,0.18,4),e=rP(x,y,-0.1,0.34,4);rHcyl(a[0],a[1],e[0],e[1],2.6,'#e5e7e9');}},
+  loadout(x,y,z,t,b,T,roof,down,k){rDia(x,y,0.9,'#b5aa92');const tc=b.o?rShade(rOC(b.o),0.9):'#c9b48a',n=2+Math.min(2,T);
+    for(let q=0;q<n;q++){const p=rP(x,y,-0.3+q*0.15,-0.3+(q%2)*0.06);rCyl(p[0],p[1],5,12,tc,roof);}
+    const r1=rP(x,y,0.08,0.2),r2=rP(x,y,0.38,0.2);for(const r of [r1,r2])rLine([[r[0],r[1]],[r[0],r[1]-11*z]],'#7b8189',1.4*z);rLine([[r1[0],r1[1]-11*z],[r2[0],r2[1]-11*z]],'#9aa3ab',2.4*z);
+    const ph=((t*0.06+(k?rStrH(k)%97:0)/97)%1+1)%1,pos=ph<0.3?0.9-(ph/0.3)*0.65:ph<0.7?0.25:0.25+((ph-0.7)/0.3)*0.75;
+    if(pos<0.95){const c0=rP(x,y,pos,0.36),c1=rP(x,y,pos+0.3,0.36);rHcyl(c0[0],c0[1]-4*z,c1[0]-2*z,c1[1]-4*z,2.8,'#dfe3e6');const cb=rP(x,y,pos-0.06,0.36);rPrism(cb[0],cb[1],0.05,0.06,6,b.o?rOC(b.o):'#c0392b','#e9e4da');
+      RCX.fillStyle='#222';for(const w of [0.02,0.22,0.3]){const p=rP(x,y,pos+w,0.4);RCX.beginPath();RCX.arc(p[0],p[1],1.3*z,0,7);RCX.fill();}}},
+  gasplant(x,y,z,t,b,T,roof){rDia(x,y,0.86,'#b5aa92');const hm=1+0.12*T;rPrism(x-3*z,y,0.26,0.16,10*hm,'#c9ced3',roof||'#8a96a3');
+    RCX.strokeStyle='rgba(60,70,80,0.45)';RCX.lineWidth=Math.max(0.7,0.8*z);for(let q=1;q<4;q++){const a=rP(x-3*z,y,-0.26+q*0.13,0.16,2),e=rP(x-3*z,y,-0.26+q*0.13,0.16,8*hm);RCX.beginPath();RCX.moveTo(a[0],a[1]);RCX.lineTo(e[0],e[1]);RCX.stroke();}
+    const cl=rP(x,y,0.26,-0.18);for(const [u,v] of [[-0.08,-0.06],[0.08,-0.06],[0.08,0.06],[-0.08,0.06]]){const p=rP(cl[0],cl[1],u,v);rLine([[p[0],p[1]],[p[0],p[1]-7*z]],'#7b8189',1);}
+    rPrism(cl[0],cl[1]-7*z,0.1,0.07,2,'#9aa3ab');RCX.strokeStyle='#4b5157';RCX.lineWidth=1;for(const u of [-0.05,0.05]){const f=rP(cl[0],cl[1]-9*z,u,0);RCX.beginPath();RCX.ellipse(f[0],f[1],2*z,1*z,0,0,7);RCX.stroke();}
+    const dh=rP(x,y,-0.32,-0.28);rCyl(dh[0],dh[1],1.6,22*hm,'#e5e7e9');const ex=rP(x,y,0.05,0.05,10*hm);rCyl(ex[0],ex[1]+0*z,1,8,'#5b636b');if(Math.random()<0.08)rPuff(ex[0],ex[1]-8*z,0.4,'#c8ccd0');},
+  tiein(x,y,z,t,b,T,roof){rDia(x,y,0.8,'#b5aa92');rPrism(x-4*z,y,0.18,0.12,7,'#3f6c8f',roof);const m=rP(x-4*z,y,0.18,0,5);RCX.fillStyle='#e8e8e8';RCX.fillRect(m[0]-1.5*z,m[1]-1.5*z,3*z,3*z);
+    const a=rP(x,y,0.05,0.2,3),e=rP(x,y,0.45,0.2,3);rLine([a,e],'#dfe5ea',2.2*z);const r=rP(x,y,0.42,0.2);rLine([[r[0],r[1]],[r[0],r[1]-6*z]],'#dfe5ea',2.2*z);
+    const mk=rP(x,y,0.3,-0.3);rLine([[mk[0],mk[1]],[mk[0],mk[1]-12*z]],'#e8e8e8',1.4*z);RCX.fillStyle='#f4c430';RCX.fillRect(mk[0]-2*z,mk[1]-13*z,4*z,4*z);
+    if(T>=1){const p=rP(x,y,-0.3,-0.3);rPrism(p[0],p[1],0.08,0.06,6,'#d9d4c8',roof);}},
+  // fixed jacket production platform (Gulf shelf hub)
+  jacket(x,y,z,t,b,T,roof){const hm=1+0.12*T,dh=18;
+    for(const [u,v] of [[-0.3,-0.3],[0.3,-0.3],[0.3,0.3],[-0.3,0.3]]){const p=rP(x,y,u,v);rLine([[p[0],p[1]],[p[0],p[1]-dh*z]],'#d9a630',2.6*z);RCX.strokeStyle='rgba(255,255,255,0.4)';RCX.lineWidth=1;RCX.beginPath();RCX.ellipse(p[0],p[1],4*z,1.6*z,0,0,7);RCX.stroke();}
+    {const a=rP(x,y,-0.3,0.3,4),e=rP(x,y,0.3,0.3,12),f=rP(x,y,0.3,0.3,4),g=rP(x,y,-0.3,0.3,12);RCX.strokeStyle='#b8892a';RCX.lineWidth=1.2*z;RCX.beginPath();RCX.moveTo(...a);RCX.lineTo(...e);RCX.moveTo(...f);RCX.lineTo(...g);RCX.stroke();}
+    const d=y-dh*z;rPrism(x,d,0.38,0.38,4,'#cfd2d4',roof);rPrism(x-4*z,d-4*z,0.2,0.16,8*hm,'#e9eaea',roof);rPrism(x+8*z,d-2*z,0.1,0.12,6,'#3f6c8f',roof);
+    RCX.fillStyle='#3f7a3a';RCX.beginPath();RCX.ellipse(x+14*z,d-4*z,6*z,3*z,0,0,7);RCX.fill();RCX.fillStyle='#fff';RCX.font=`700 ${Math.max(6,6*z)}px system-ui`;RCX.textAlign='center';RCX.fillText('H',x+14*z,d-2*z);RCX.textAlign='left';
+    const fb=rP(x,d,-0.38,-0.1,4);rLine([[fb[0],fb[1]],[fb[0]-12*z,fb[1]-10*z]],'#9aa3ab',1.4*z);rFlame(fb[0]-12*z,fb[1]-10*z,0.8,t);
+    const cr=rP(x,d,0.2,-0.3,8);rLine([[cr[0],cr[1]],[cr[0]-10*z,cr[1]-14*z]],'#f2b705',1.6*z);},
   // ---- conventional ----
   gulfhub(x,y,z,t,b,T,roof){const hm=1+0.12*T;rDia(x,y,0.9,'#e9dcc0');rBox(x,y,0.6,10*hm,'#f4efe4',roof);RCX.fillStyle='#e8e0cf';RCX.beginPath();RCX.ellipse(x,y-10*hm*z-1*z,9*z,7*z,0,Math.PI,0);RCX.fill();
     rCyl(x+15*z,y,1.8,36*hm,'#9aa3ab');rFlame(x+15*z,y-38*hm*z,1.1,t);rLine([[x-16*z,y+2*z],[x-16*z,y-24*z]],'#ccc',1);RCX.fillStyle='#1f7a4a';RCX.fillRect(x-16*z,y-24*z,8*z,5*z);},
@@ -1984,6 +2465,20 @@ const RS={
     rCyl(x+16*z,y+2*z,1.8,32,'#9aa3ab');rFlame(x+16*z,y-34*z,1,t);if(T>=1)rCyl(x-14*z,y+7*z,5,9,'#e5e1d6',roof);},
   inject(x,y,z,t,b,T,roof){rDia(x,y,0.84,'#ddc99c');rPrism(x+6*z,y+2*z,0.22,0.18,11,'#3f7fae',roof);rCyl(x-10*z,y-4*z,6,12,'#9cc7e3',roof);if(T>=1)rCyl(x-2*z,y-9*z,5,12,'#9cc7e3',roof);if(T>=2)rCyl(x+14*z,y-6*z,4,12,'#9cc7e3',roof);rLine([rP(x,y,0.3,0.1,4),rP(x,y,0.5,0.1,4)],'#dfe5ea',2*z);},
 };
+// one pumpjack at (x,y): st 0 stopped, 1 not on yet (blinks), 2 running. Beam rocks with the crank; horsehead in company colour
+function rPJ(x,y,z,t,ph,col,st,sc){const c=RCX;sc=sc||1;const w=st===2?t*2.2+ph:ph,a=st===2?0.32*Math.sin(w):0.12,Hs=11*sc;
+  rPrism(x,y,0.15*sc,0.05*sc,1.6,'#a49c8e');
+  const pv=rP(x,y,0,0,Hs),bs1=rP(x,y,-0.04*sc,0.03,1.6),bs2=rP(x,y,0.04*sc,-0.03,1.6);
+  c.strokeStyle='#4b5157';c.lineWidth=Math.max(1,1.3*z*sc);c.beginPath();c.moveTo(...bs1);c.lineTo(...pv);c.lineTo(...bs2);c.stroke();
+  const hd=rP(x,y,-0.2*sc,0,Hs+7*sc*Math.sin(a)),tl=rP(x,y,0.15*sc,0,Hs-5*sc*Math.sin(a));
+  c.strokeStyle='#2f3439';c.lineWidth=Math.max(1.2,1.8*z*sc);c.beginPath();c.moveTo(...hd);c.lineTo(...tl);c.stroke();
+  const ck=rP(x,y,0.16*sc,0,4*sc),cw=[ck[0]+Math.cos(w)*3.2*z*sc,ck[1]+Math.sin(w)*1.8*z*sc];
+  c.strokeStyle='#6b7480';c.lineWidth=Math.max(0.8,1*z*sc);c.beginPath();c.moveTo(...tl);c.lineTo(...cw);c.stroke();
+  c.fillStyle='#5a6068';c.beginPath();c.ellipse(cw[0],cw[1],2.6*z*sc,1.9*z*sc,0,0,7);c.fill();c.fillStyle='#3a3f45';c.beginPath();c.arc(ck[0],ck[1],1*z*sc,0,7);c.fill();
+  const hx=hd[0],hy=hd[1],r=4.2*z*sc,gc=st===1&&Math.sin(t*6+ph)>0?'#ffd34d':st===0?'#777':col;
+  c.fillStyle=gc;c.beginPath();c.moveTo(hx+0.8*z*sc,hy-1.2*z*sc);c.quadraticCurveTo(hx-r*1.1,hy-r*0.2,hx-r*0.9,hy+r*1.1);c.lineTo(hx-r*0.35,hy+r*0.95);c.quadraticCurveTo(hx-r*0.5,hy+0.4*z,hx+0.6*z*sc,hy+0.9*z*sc);c.closePath();c.fill();
+  const wh=rP(x,y,-0.29*sc,0.02,0),bx=hx-r*0.9;c.strokeStyle='#c9ced3';c.lineWidth=Math.max(0.6,0.7*z);c.beginPath();c.moveTo(bx,hy+r*1.1);c.lineTo(bx,wh[1]-3*z*sc);c.stroke();
+  c.fillStyle='#8a96a3';c.fillRect(bx-1.2*z*sc,wh[1]-3.2*z*sc,2.4*z*sc,3.2*z*sc);c.fillStyle='#c0392b';c.fillRect(bx-1.8*z*sc,wh[1]-1.8*z*sc,3.6*z*sc,0.9*z*sc);}
 function rRows(x,y,s,h,col,n){const z=rZ(),c=RCX;c.strokeStyle=col;c.globalAlpha=0.55;c.lineWidth=Math.max(0.8,1*z);for(let r=1;r<=n;r++){const hh=h*r/(n+1);const a=rP(x,y,-s/2,s/2,hh),b=rP(x,y,s/2,s/2,hh),d=rP(x,y,s/2,-s/2,hh);c.beginPath();c.moveTo(a[0]+2*z,a[1]-1*z);c.lineTo(b[0]-1*z,b[1]-1*z);c.lineTo(d[0]-2*z,d[1]+1*z);c.stroke();}c.globalAlpha=1;}
 // generic fallback for unknown types
 function rGeneric(x,y,z,t,b,T,roof){rBox(x,y,0.6,12*(1+0.15*T),'#9aa7b2',roof);}
@@ -2011,7 +2506,7 @@ function rBadge(x,y,lv,z){const c=RCX,bx=x+20*z,by=y-12*z,r=Math.max(6,6.5*z);c.
 function rDrawBld(R,b,k,x,y,t){
   const z=rZ(),T=rTier(b.lv),roof=b.o?rShade(rOC(b.o),1.25):null;
   const down=(R.ups||[]).some(u=>u.key===k&&u.k==='otsg');
-  const fn2=RS[b.t]||rGeneric;
+  const ov=R===cur()?RD().spr:null,fn2=(ov&&RS[ov[b.t]])||RS[b.t]||rGeneric;
   if(b.up&&b.up.nb){if(b.o===0)rConstruct(R,b,k,x,y,t,fn2,T,roof,down);else{rDia(x,y,0.78,'#9c9488');rScaffold(x,y,z,t,1);}}
   else{
     if(b.lv>=10&&b.t!=='pipe'){RCX.strokeStyle=RGOLD;RCX.lineWidth=2;rDia(x,y,0.94);RCX.stroke();}
@@ -2083,8 +2578,10 @@ const RLAND=[
  [[114,-22],[122,-18],[130,-12],[137,-12],[142,-11],[146,-19],[153,-26],[150,-37],[140,-38],[132,-32],[115,-34]],
  [[95,5],[105,-6],[115,-8],[120,-2],[110,2],[100,4]],[[130,31],[135,34],[141,38],[142,44],[139,40],[133,34]],
 ];
-const RPOS={fmm:[-109.5,55.4],mine:[-115,60.8],permian:[-102.2,31.8],northsea:[2.2,58.6],gulf:[49.6,25.8]};
-const RDEST={fmm:[[-109.5,55.4],[-111.5,52.7],[-104,50],[-97,42],[-95,29.8]],mine:[[-115,60.8],[-109.5,55.4]],permian:[[-102.2,31.8],[-95.4,29.7]],northsea:[[2.2,58.6],[3,55],[4.3,51.9]],gulf:[[49.6,25.8],[56.4,26.4],[60,22],[75,10],[100,5],[118,20],[122,30]]};
+const RPOS={pembina:[-120,51.5],fmm:[-109.5,55.4],mine:[-115,60.8],absheron:[49.9,40.4],permian:[-102.2,31.8],gom:[-90.5,28],northsea:[2.2,58.6],gulf:[49.6,25.8]};
+// label side per node: r right, l left, t above (default below)
+const RLBL={fmm:'r',mine:'t',pembina:'b',permian:'b',gom:'r',absheron:'t'};
+const RDEST={pembina:[[-120,51.5],[-117,52.6],[-113.5,53.5]],absheron:[[49.9,40.4],[45,41.6],[41.6,41.7]],gom:[[-90.5,28],[-90.3,29.2]],fmm:[[-109.5,55.4],[-111.5,52.7],[-104,50],[-97,42],[-95,29.8]],mine:[[-115,60.8],[-109.5,55.4]],permian:[[-102.2,31.8],[-95.4,29.7]],northsea:[[2.2,58.6],[3,55],[4.3,51.9]],gulf:[[49.6,25.8],[56.4,26.4],[60,22],[75,10],[100,5],[118,20],[122,30]]};
 function rW(lon,lat){const c=rcam();return [RW/2+(lon-c.x)*c.z,RH/2-(lat-c.y)*c.z*1.45];}
 function rWorld(t){
   const c=RCX,cm=rcam();
@@ -2103,15 +2600,31 @@ function rWorld(t){
     // moving tanker/batch dot
     let L=0;const seg=[];for(let k=1;k<pts.length;k++){const d=Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]);seg.push(d);L+=d;}
     for(let m=0;m<2;m++){let s=((t*25+m*L/2)%Math.max(1,L));for(let k=0;k<seg.length;k++){if(s<=seg[k]){const f=s/seg[k],x=pts[k][0]+(pts[k+1][0]-pts[k][0])*f,y=pts[k][1]+(pts[k+1][1]-pts[k][1])*f;c.fillStyle='#ffd9b8';c.beginPath();c.arc(x,y,2.6,0,7);c.fill();break;}s-=seg[k];}}}
-  // nodes
+  // nodes first, then labels placed around them without overlapping (preferred side from RLBL, else below/above/right/left)
+  const LB=[],occ=[];
   for(const r of REGIONS){const pos=RPOS[r.id]||[0,0],[x,y]=rW(pos[0],pos[1]),st=S.regions&&S.regions[r.id],on=st&&st.on,canOpen=!on&&(S.hq||1)>=r.hq,curR=S.region===r.id;
     if(on){const pulse=0.5+0.5*Math.sin(t*3);const gg=c.createRadialGradient(x,y,2,x,y,26);gg.addColorStop(0,`rgba(255,107,26,${0.55+0.25*pulse})`);gg.addColorStop(1,'rgba(255,107,26,0)');c.fillStyle=gg;c.beginPath();c.arc(x,y,26,0,7);c.fill();}
     c.fillStyle=on?RPC:canOpen?'#f4c430':'#4b5d6e';c.beginPath();c.arc(x,y,curR?10:8,0,7);c.fill();c.strokeStyle=curR?'#fff':'#0b1622';c.lineWidth=curR?3:2;c.stroke();
     if(!on&&!canOpen){c.fillStyle='#cfd8df';c.fillRect(x-3,y-1,6,5);c.strokeStyle='#cfd8df';c.lineWidth=1.4;c.beginPath();c.arc(x,y-1,2.3,Math.PI,0);c.stroke();}
+    occ.push([x-11,y-11,x+11,y+11]);
     const nm=r.name||r.id,sub=on?(RWR.v[r.id]?fn(RWR.v[r.id].out||0)+' bbl/d':'…'):canOpen?'Open '+fm(r.cost||0):'HQ '+r.hq;
-    c.font='800 12px system-ui,sans-serif';c.textAlign='center';c.lineWidth=3;c.strokeStyle='rgba(7,24,39,0.9)';
-    const side=r.id==='fmm',ly=r.id==='mine'?y-28:side?y-2:y+22,tw=Math.max(c.measureText(nm).width,c.measureText(sub).width)/2+4;let lx=Math.max(tw,Math.min(RW-tw,x));if(side){c.textAlign='left';lx=Math.min(x+14,RW-tw*2);}c.strokeText(nm,lx,ly);c.fillStyle='#eef3f7';c.fillText(nm,lx,ly);
-    c.font='700 11px system-ui,sans-serif';c.strokeText(sub,lx,ly+13);c.fillStyle=on?'#7fd1ae':canOpen?'#f4c430':'#93a7b8';c.fillText(sub,lx,ly+13);c.textAlign='left';}
+    LB.push({x,y,nm,sub,on,canOpen,pr:curR?0:on?1:canOpen?2:3,sd:RLBL[r.id]||'b'});}
+  {const cal=rW(-114.07,51.05);occ.push([cal[0]-3,cal[1]-3,cal[0]+44,cal[1]+13]);}
+  LB.sort((a,b)=>a.pr-b.pr);
+  const hit=(R)=>occ.some(o=>R[0]<o[2]&&R[2]>o[0]&&R[1]<o[3]&&R[3]>o[1]);
+  for(const L of LB){c.font='800 12px system-ui,sans-serif';const w1=c.measureText(L.nm).width;c.font='700 11px system-ui,sans-serif';const tw=Math.max(w1,c.measureText(L.sub).width)/2+3,{x,y}=L;
+    const cand={b:[x,y+22,'center',[x-tw,y+11,x+tw,y+37]],t:[x,y-28,'center',[x-tw,y-39,x+tw,y-13]],r:[x+14,y-2,'left',[x+14,y-13,x+14+2*tw,y+13]],l:[x-14,y-2,'right',[x-14-2*tw,y-13,x-14,y+13]]};
+    if(x<-8||x>RW+8||y<-8||y>RH+8)continue;
+    cand.tr=[x+8,y-24,'left',[x+8,y-35,x+8+2*tw,y-9]];cand.br=[x+8,y+20,'left',[x+8,y+9,x+8+2*tw,y+35]];
+    cand.tl=[x-8,y-24,'right',[x-8-2*tw,y-35,x-8,y-9]];cand.bl=[x-8,y+20,'right',[x-8-2*tw,y+9,x-8,y+35]];
+    const order=[L.sd,...['b','t','r','l','tr','br','tl','bl'].filter(k=>k!==L.sd)];let pick=null;
+    for(const k of order){const R=cand[k][3];if(R[0]<2||R[2]>RW-2)continue;if(!hit(R)){pick=cand[k];break;}}
+    if(!pick&&L.pr>=3)continue;
+    if(!pick){const k=order.find(k=>cand[k][3][0]>=2&&cand[k][3][2]<=RW-2)||L.sd;pick=cand[k].slice();if(pick[3][0]<2||pick[3][2]>RW-2){pick[2]='center';pick[0]=Math.max(tw+2,Math.min(RW-tw-2,x));}}
+    occ.push(pick[3]);const [lx,ly,al]=pick;c.textAlign=al;c.lineWidth=3;c.strokeStyle='rgba(7,24,39,0.9)';
+    c.font='800 12px system-ui,sans-serif';c.strokeText(L.nm,lx,ly);c.fillStyle='#eef3f7';c.fillText(L.nm,lx,ly);
+    c.font='700 11px system-ui,sans-serif';c.strokeText(L.sub,lx,ly+13);c.fillStyle=L.on?'#7fd1ae':L.canOpen?'#f4c430':'#93a7b8';c.fillText(L.sub,lx,ly+13);}
+  c.textAlign='left';
 }
 function rWorldHit(sx,sy){let best=null,bd=28;for(const r of REGIONS){const pos=RPOS[r.id];if(!pos)continue;const [x,y]=rW(pos[0],pos[1]);const d=Math.hypot(sx-x,sy-y);if(d<bd){bd=d;best=r.id;}}return best;}
 // ---------- frame ----------
@@ -2125,7 +2638,7 @@ function frame(ts){
   if(sec&&sec.style.display!=='none'&&sec.offsetParent!==null&&S.view!=='world'){const R=cur(),b=S.sel&&R&&R.b[S.sel];if(b&&secFor(b))drawSection(sec,b,t);}
 }
 // ---------- reservoir cutaways ----------
-function secFor(b){return !!b&&b.o===0&&['pad','shalepad','platform','wellcluster','shovel'].includes(b.t);}
+function secFor(b){return !!b&&b.o===0&&['pad','shalepad','platform','wellcluster','shovel','pumpjack'].includes(b.t);}
 function drawSection(cv,b,t){
   if(t===undefined)t=performance.now()/1000;
   const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;if(cv.width!==Math.round(w*RDPR)){cv.width=Math.round(w*RDPR);cv.height=Math.round(h*RDPR);}
@@ -2183,6 +2696,22 @@ function drawSection(cv,b,t){
     for(let s=0;s<6;s++){const yy=ry+24+s*((h-ry-40)/6);const off=Math.sin(t*2+s)*3;x.fillStyle='#bfe3ff';x.beginPath();x.arc(w*front+off,yy,1.6,0,7);x.arc(w*(1-front)-off,yy,1.6,0,7);x.fill();}
     lbl('water injection →',6,h-6);lbl('← water injection',w-104,h-6);
     u.forEach((p,k)=>{const ex=w*(0.3+0.4*(k+0.5)/Math.max(1,u.length));x.strokeStyle=p.f?'#ff4d4d':'#e8e8e8';x.lineWidth=1.6;x.beginPath();x.moveTo(ex,sk);x.lineTo(ex,ry+40);x.stroke();x.fillStyle='#ffcf4d';x.beginPath();x.arc(ex,ry+40,2.6,0,7);x.fill();});
+  }else if(b.t==='pumpjack'){
+    // vertical wells on rod pumps into a thin sandstone: rods stroke up and down, oil (and water) flow in at the perfs
+    const sk=h*0.12,par=R.par?R.par[(()=>{const k=S.sel;if(!k)return 0;const [i,j]=k.split(',').map(Number);return Math.floor(j/PS)*NP+Math.floor(i/PS);})()]:null,q=par?par.q:1,rz=RD().resName||'Sandstone reservoir';
+    let g=x.createLinearGradient(0,0,0,sk);g.addColorStop(0,'#3d6a86');g.addColorStop(1,'#9cc3d6');x.fillStyle=g;x.fillRect(0,0,w,sk);x.fillStyle='#6f8f42';x.fillRect(0,sk,w,4);
+    const lay=[['#8a7a62','Glacial till'],['#6d6458','Shale and siltstone'],['#5c5650','Shale'],['#a08355',rz],['#4f4a45','Shale']],hs=[0.16,0.24,0.2,0.16+0.08*Math.min(1.5,q),0.2];let yy=sk+4;const tot=hs.reduce((a,c)=>a+c,0);
+    let ry0=0,ry1=0;lay.forEach((L,k)=>{const hh=(h-sk-4)*hs[k]/tot;x.fillStyle=L[0];x.fillRect(0,yy,w,hh);if(k===3){ry0=yy;ry1=yy+hh;x.fillStyle='rgba(30,20,10,0.35)';for(let d=0;d<40;d++){x.fillRect((d*37%w),yy+(d*13%Math.max(1,hh)),2,1);}}lbl(L[1],w-6-x.measureText(L[1]).width,yy+12);yy+=hh;});
+    const n=Math.max(1,u.length);
+    u.forEach((p,k)=>{const wx=w*(0.12+0.68*(k+0.5)/n),dead=p.f||b.h,st=p.a<5,L=life('pump',p.a),str=dead||st?0:Math.sin(t*2.2+k*1.7);
+      x.fillStyle='#6b7480';x.fillRect(wx-5,sk-7,10,3);x.strokeStyle='#2f3439';x.lineWidth=2;x.beginPath();x.moveTo(wx-9,sk-10-str*2);x.lineTo(wx+7,sk-8+str*2);x.stroke();
+      x.fillStyle=dead?'#777':st&&Math.sin(t*6)>0?'#ffd34d':RPC;x.fillRect(wx-11,sk-12-str*2,4,5);
+      x.strokeStyle='#9aa3ab';x.lineWidth=3;x.beginPath();x.moveTo(wx,sk);x.lineTo(wx,ry1-4);x.stroke();
+      x.strokeStyle=dead?'#666':'#e8e8e8';x.lineWidth=1;x.beginPath();x.moveTo(wx,sk-4);x.lineTo(wx,ry0+6+str*5);x.stroke();
+      x.fillStyle=dead?'#555':'#cfd6dc';x.fillRect(wx-2,ry0+6+str*5,4,7);
+      if(!dead&&!st)for(let s2=0;s2<4;s2++){const f=((t*0.6+s2/4+k*0.13)%1),a=0.25+0.6*L;x.fillStyle=`rgba(40,26,12,${a})`;x.beginPath();x.arc(wx-12+f*12,ry0+(ry1-ry0)*(0.3+0.15*s2),1.8,0,7);x.arc(wx+12-f*12,ry0+(ry1-ry0)*(0.35+0.12*s2),1.8,0,7);x.fill();}
+      if(p.f){x.strokeStyle='#ff4d4d';x.lineWidth=2;x.beginPath();x.moveTo(wx-6,ry0-6);x.lineTo(wx+6,ry0+6);x.moveTo(wx+6,ry0-6);x.lineTo(wx-6,ry0+6);x.stroke();}});
+    if(!u.length)lbl('No wells yet: drill a pumpjack well',10,h*0.6);
   }else if(b.t==='shovel'){
     let g=x.createLinearGradient(0,0,0,h*0.25);g.addColorStop(0,'#13283d');g.addColorStop(1,'#2a465f');x.fillStyle=g;x.fillRect(0,0,w,h);
     const st=[[0,0.22],[0.18,0.34],[0.36,0.48],[0.54,0.62],[0.72,0.76]];
@@ -2449,7 +2978,7 @@ function uiSelCard(){
           ${dec?`<button class="btn sec" data-a="infill" data-i="${k}"${typeof infillCost==='function'&&S.cash<infillCost(b)?' disabled':''}>${m==='shale'?'Refrac':'Infill'}${typeof infillCost==='function'?' '+fm(infillCost(b)):''}</button>`:''}</div>`;
         if(dec)h+=`<small style="color:var(--warn);display:block;margin-top:6px">${dec} ${uiEsc(uiPl(U.n,dec))} in decline.</small>`;}
       if(b.t==='camp')h+=`<small class="sub" style="margin-top:4px">Camp adds engineering crews at Lv 1, 5 and 10.</small>`;
-      const hub=['hq','cpf','minehub','shalehub','fpso','gulfhub'].includes(b.t);
+      const hub=HUBS.includes(b.t);
       if(!hub&&!b.up)h+=`<div style="margin-top:6px;text-align:right"><button class="lnk" data-a="demo" data-i="${k}">Demolish</button></div>`;
       h+='</div>';
     }else if(b&&b.o>0){
@@ -2505,7 +3034,7 @@ function uiStandCard(){
   return h+`</div>`;}
 function uiOrders(){
   const r=RT,rs=cur(),R=RD(),rv=R.rivals||[],inv=rs.inv||0;let h='';
-  if(R.method==='offshore')return `<div class="card"><h3>Buyer orders</h3><small class="sub">Shuttle tankers lift your whole stream at Brent. No tank farm offshore, so there are no spot orders here.</small></div>`;
+  if(R.method==='offshore')return `<div class="card"><h3>Buyer orders</h3><small class="sub">Shuttle tankers lift your whole stream at ${uiEsc((MARKETS[R.market]||{}).n||'the benchmark')}. No tank farm offshore, so there are no spot orders here.</small></div>`;
   h+=`<div class="card"><div class="row"><h3>Buyer orders</h3><span class="pill">${fn(inv)} bbl in tanks</span></div>
     <small class="sub">Hold oil in tanks, ship the whole cargo before the rival does.</small>`;
   if(!r.tankCap)h+=`<small class="sub" style="color:var(--warn)">Build a tank farm to fill orders.</small>`;
@@ -2564,14 +3093,14 @@ function uiGoals(part){
   return h;}
 function uiEmpire(part){
   let h='';if(part==='office'){const lv=S.hq||1,H=HQ_LEVELS[lv-1]||{},Hn=HQ_LEVELS[lv];
-  const fr=S.regions.fmm||{b:{}};let hqk=null;for(const k in fr.b)if(fr.b[k].t==='hq'&&fr.b[k].o===0)hqk=k;
+  const hL=typeof hqLoc==='function'?hqLoc():null,hqr=hL?hL[0]:'fmm',fr=S.regions[hqr]||{b:{}};let hqk=hL?hL[1]:null;
   const hqb=hqk&&fr.b[hqk];
   h+=`<div class="card"><div class="hqart"><div class="lvl">${lv}<small>HQ LEVEL</small></div><div><h3>${uiEsc(H.n||'Head office')}</h3><small class="sub">${H.crews??'?'} crews · buildings up to Lv ${maxLv()}</small></div></div>`;
   if(hqb&&hqb.up){const left=(hqb.up.end-Date.now())/1000,dur=uiUpDur(hqb),f=Math.min(1,Math.max(0,1-left/dur));
-    h+=`<div class="row" style="margin-top:8px"><span class="pill t">Moving up to ${uiEsc((Hn||{}).n||'next level')}</span><span class="pill">${left>0?uiT(left):'Done'}</span></div><div class="prog"><i style="width:${(f*100).toFixed(1)}%"></i></div>${left>0?`<button class="btn gold w" data-a="rush" data-i="fmm|${hqk}"${S.cash<rushCost(hqb)?' disabled':''}>Rush ${fm(rushCost(hqb))}</button>`:''}`;}
+    h+=`<div class="row" style="margin-top:8px"><span class="pill t">Moving up to ${uiEsc((Hn||{}).n||'next level')}</span><span class="pill">${left>0?uiT(left):'Done'}</span></div><div class="prog"><i style="width:${(f*100).toFixed(1)}%"></i></div>${left>0?`<button class="btn gold w" data-a="rush" data-i="${hqr}|${hqk}"${S.cash<rushCost(hqb)?' disabled':''}>Rush ${fm(rushCost(hqb))}</button>`:''}`;}
   else if(Hn&&hqb){const c=upCost(hqb),t=upTime(hqb),unl=REGIONS.filter(r=>r.hq===lv+1).map(r=>r.name);
     h+=`<small class="sub" style="margin-top:8px">Next: <b style="color:var(--ink)">${uiEsc(Hn.n)}</b> · ${Hn.crews} crews · Lv ${Hn.maxLv} cap${unl.length?' · unlocks '+uiEsc(unl.join(', ')):''}</small>
-      <button class="btn w" style="margin-top:8px" data-a="upgrade" data-i="fmm|${hqk}"${S.cash<c||crewsFree()<1?' disabled':''}>Upgrade HQ · ${fm(c)}<small>${crewsFree()<1?'All crews busy':uiT(t)}</small></button>`;}
+      <button class="btn w" style="margin-top:8px" data-a="upgrade" data-i="${hqr}|${hqk}"${S.cash<c||crewsFree()<1?' disabled':''}>Upgrade HQ · ${fm(c)}<small>${crewsFree()<1?'All crews busy':uiT(t)}</small></button>`;}
   else h+=`<div style="margin-top:8px"><span class="pill ok">Top floor. The tower is complete.</span></div>`;
   h+=`</div>`;
   // crews + timers
@@ -2585,13 +3114,13 @@ function uiEmpire(part){
   h+=`</div>`;return h;}
   if(part==='regions'){
   // regions
-  h+=`<div class="card"><h3>Regions</h3>`;
+  h+=`<div class="card rcomp"><div class="row"><h3>Regions</h3><button class="btn sec sm" data-a="view" data-i="world">World map</button></div>`;
   for(const R of REGIONS){const rs=S.regions[R.id],on=rs&&rs.on,M=METHODS[R.method]||{n:R.method};
     if(on){let rr=null;try{rr=rates(R.id);}catch(e){}
       h+=`<div class="reg${S.region===R.id?' cur':''}"><div><b>${uiEsc(R.name)}</b><small>${uiEsc(M.n)} · ${uiEsc((MARKETS[R.market]||{}).n||R.market)}${rr?` · ${fn(rr.out)} bbl/d · ${fm(rr.net)}/s`:''}</small></div>${S.region===R.id?'<span class="pill ok">Here</span>':`<button class="btn sec" data-a="region" data-i="${R.id}">Go</button>`}</div>`;}
     else{const can=(S.hq||1)>=R.hq;
       h+=`<div class="reg locked"><div><b>${uiEsc(R.name)}</b><small>${uiEsc(M.n)} · ${uiEsc(R.place||'')}</small></div>${can?`<button class="btn" data-a="unlock" data-i="${R.id}"${S.cash<R.cost?' disabled':''}>Open ${fm(R.cost)}</button>`:`<span class="pill lock">HQ ${R.hq}</span>`}</div>`;}}
-  h+=`<button class="btn sec w" style="margin-top:8px" data-a="view" data-i="world">See the world map</button></div>`;
+  h+=`</div>`;
   return h;}
   if(part==='world'){
   // world ladder
@@ -2647,11 +3176,12 @@ function uiFocus(tab,n){const adv=(UI.adv||advice()).slice(0,n||(tab==='site'?3:
   return h+`</div>`;}
 const PAGES={
  build:[['build','Build'],['chain','Plant chain']],
- market:[['rank','Rank'],['orders','Orders',()=>{const rs=cur();return (rs.ord||[]).filter(o=>(rs.inv||0)>=o.q).length;}],['land','Land',()=>cur().auc&&cur().auc.who!==0?'!':0],['world','World'],['prices','Prices']],
+ market:[['rank','Rank'],['orders','Orders',()=>{const rs=cur();return (rs.ord||[]).filter(o=>(rs.inv||0)>=o.q).length;}],['land','Land',()=>cur().auc&&cur().auc.who!==0?'!':0],['world','World'],['prices','Prices'],['influence','Influence',()=>typeof infBadge==='function'?infBadge():0,()=>typeof infUnlocked==='function'&&infUnlocked()]],
  goals:[['goal','Goal',()=>goalCur()&&goalDone(goalCur())?'!':0],['rewards','Rewards',()=>(chestReady()?1:0)+(S.dlyP?1:0)],['badges','Badges'],['guide','Guide']],
  empire:[['office','Office',()=>uiReady()],['regions','Regions'],['perks','Perks',()=>S.ep||0],['research','Research'],['career','Career'],['more','⚙']]};
 function pageHTML(t,pg){
   if(t==='build')return uiBuild(pg);
+  if(t==='market'&&pg==='influence')return typeof uiInfluence==='function'?uiInfluence():'';
   if(t==='market')return pg==='world'?uiEmpire('world'):uiMarket(pg);
   if(t==='goals'){if(pg==='rewards')return uiDailyCard()+uiMilestones();if(pg==='badges')return uiAch();return uiGoals(pg);}
   if(t==='empire'){if(pg==='perks')return uiPerks();if(pg==='research')return uiTechP();if(pg==='more')return uiSettings();if(pg==='career')return uiEmpire('career');
@@ -2667,7 +3197,7 @@ function panel(){
   ui$('site').style.display=site?'block':'none';
   let h='';
   if(site){uiSelCard();h='';}
-  else{const P=PAGES[S.tab]||[];S.pg=S.pg||{};let pg=S.pg[S.tab];if(!P.some(x=>x[0]===pg))pg=P[0]&&P[0][0];
+  else{const P=(PAGES[S.tab]||[]).filter(x=>!x[3]||x[3]());S.pg=S.pg||{};let pg=S.pg[S.tab];if(!P.some(x=>x[0]===pg))pg=P[0]&&P[0][0];
     h=`<div class="seg">${P.map(([k,n,bd])=>{const b=bd?bd():0;return `<button data-a="pg" data-i="${k}" class="${k===pg?'on':''}">${n}${b?`<i class="sb">${b}</i>`:''}</button>`;}).join('')}</div>`;
     h+=`<div class="pg">${pageHTML(S.tab,pg)}</div>`;}
   if(h!==UI.lastPanel){ui$('panel').innerHTML=h;UI.lastPanel=h;}
@@ -2749,20 +3279,22 @@ function collectAll(){const L=[];let n=0;
 function dayStr(d){d=d||new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
 function dailyCheck(){S.dly=S.dly||{d:'',n:0};const today=dayStr();if(S.dly.d===today||S.dlyP)return;const y=new Date();y.setDate(y.getDate()-1);
   S.dlyN=S.dly.d===dayStr(y)?S.dly.n+1:1;S.dlyP=1;}
-function dailyReward(){const n=S.dlyN||1;return {cash:Math.max(1e6,(RALL.net||0)*120)*Math.min(7,n),pt:n%7===0?1:0};}
+function dailyReward(){const n=S.dlyN||1;return {cash:Math.max(bonusFloor(1e6),(RALL.net||0)*120)*Math.min(7,n),pt:n%7===0?1:0};}
 function dailyOpen(){if(!S.dlyP)return;const n=S.dlyN||1,r=dailyReward();
   modal(`<h2>Day ${n} on shift</h2><div class="streak">${Array.from({length:7},(_,i)=>`<span class="${i<((n-1)%7)+1?'on':''}">${i+1}</span>`).join('')}</div><p style="color:var(--dim)">Come back every day to grow your streak. Day 7 also pays a perk point.</p><div class="big">+${fm(r.cash)}${r.pt?' · +1 perk point':''}</div><button class="btn gold w" data-a="dailyok">Collect</button>`);}
 function dailyClaim(){if(!S.dlyP)return;const r=dailyReward();S.cash+=r.cash;S.ep=(S.ep||0)+r.pt;S.dly={d:dayStr(),n:S.dlyN||1};S.dlyP=0;document.getElementById('modal').classList.remove('on');toast(`Daily reward: +${fm(r.cash)}`);sfx('coin');}
 // ---------- milestone chests ----------
 const MILESTONES=[1e3,2.5e3,5e3,1e4,2.5e4,5e4,1e5,2.5e5,5e5,1e6,2.5e6,5e6,1e7,2e7];
 function chestReady(){const m=MILESTONES[S.ms||0];return m&&(RALL.out||0)>=m;}
-function chestOpen(){if(!chestReady())return;const i=S.ms||0,m=MILESTONES[i];const cash=Math.max(2e6,(RALL.net||0)*180)*(1+i*0.15),pt=i%2===1?1:0;
+function chestOpen(){if(!chestReady())return;const i=S.ms||0,m=MILESTONES[i];const cash=Math.max(bonusFloor(2e6),(RALL.net||0)*180)*(1+i*0.15),pt=i%2===1?1:0;
   let rush='';const jobs=allMine(b=>b.up&&b.t!=='pipe').sort((a,b)=>(b[2].up.end-a[2].up.end));if(i%3===2&&jobs.length){const j=jobs[0][2];j.up.end=Date.now()-1;rush=`Free rush: ${BLD[j.t].n} finished instantly`;}
   S.cash+=cash;S.ep=(S.ep||0)+pt;S.ms=i+1;checkTimers();
   modal(`<div class="chest">🎁</div><h2 style="text-align:center">${fn(m)} bbl/d milestone</h2><div class="big" style="text-align:center">+${fm(cash)}</div><p style="text-align:center;color:var(--dim)">${pt?'<b style="color:var(--gold)">+1 perk point</b><br>':''}${rush}${MILESTONES[i+1]?`<br>Next chest at ${fn(MILESTONES[i+1])} bbl/d.`:''}</p><button class="btn gold w" data-a="close">Awesome</button>`);
   sfx('chest');buzz();try{const cv=document.getElementById('cv');rSpark(RW/2,RH/2,60,['#f3cd72','#ffffff','#f5821f','#38d996'],120,1.6);}catch(e){}}
 // ---------- achievements ----------
 const ACH=[
+ {id:'a_jack',n:'Pumper',d:'Run three pumpjack wells',c:()=>REGIONS.some(r=>r.method==='pump'&&units(r.id,'pumpjack')>=3)},
+ {id:'a_sagd',n:'Into the oil sands',d:'Open your first SAGD lease',c:()=>onR('fmm')},
  {id:'a_pair',n:'Spud',d:'Drill your 2nd well pair',c:()=>units('fmm','pad')>=2},
  {id:'a_jobs10',n:'Busy site',d:'Finish 10 builds or upgrades',c:()=>(S.st&&S.st.jobs||0)>=10},
  {id:'a_jobs100',n:'Megaproject',d:'Finish 100 builds or upgrades',c:()=>(S.st&&S.st.jobs||0)>=100},
@@ -2774,7 +3306,8 @@ const ACH=[
  {id:'a_buy',n:'Hostile takeover',d:'Buy out a rival',c:()=>Object.keys(S.regions).some(r=>bought(r)>=1)},
  {id:'a_dom',n:'Basin baron',d:'Own a whole basin',c:()=>champs()>=1},
  {id:'a_mine',n:'Truck & shovel',d:'Open the Athabasca Mine',c:()=>onR('mine')},
- {id:'a_world',n:'Globetrotter',d:'Open all five regions',c:()=>REGIONS.every(r=>onR(r.id))},
+ {id:'a_side',n:'Wildcatter',d:'Open a small play abroad',c:()=>REGIONS.some(r=>r.side&&onR(r.id))},
+ {id:'a_world',n:'Globetrotter',d:'Open all five big basins',c:()=>REGIONS.filter(r=>!r.side&&!r.starter).every(r=>onR(r.id))},
  {id:'a_10k',n:'Ten thousand',d:'Produce 10,000 bbl/d',c:()=>(RALL.out||0)>=1e4},
  {id:'a_100k',n:'Major producer',d:'Produce 100,000 bbl/d',c:()=>(RALL.out||0)>=1e5},
  {id:'a_1m',n:'Million barrel club',d:'Produce 1,000,000 bbl/d',c:()=>(RALL.out||0)>=1e6},
@@ -2787,7 +3320,7 @@ const ACH=[
  {id:'a_w1',n:'Top of the world',d:"Become the world's #1 producer",c:()=>worldRank().rank===1},
 ];
 function achCheck(){S.ach=S.ach||{};for(const a of ACH){if(S.ach[a.id])continue;let ok=false;try{ok=a.c();}catch(e){}
-  if(ok){S.ach[a.id]=Date.now();const cash=Math.max(1e6,(RALL.net||0)*60);S.cash+=cash;toast(`🏅 Achievement: ${a.n} · +${fm(cash)}`);sfx('level');gainXP(50);}}}
+  if(ok){S.ach[a.id]=Date.now();const cash=Math.max(bonusFloor(1e6),(RALL.net||0)*60);S.cash+=cash;toast(`🏅 Achievement: ${a.n} · +${fm(cash)}`);sfx('level');gainXP(50);}}}
 function uiAch(){S.ach=S.ach||{};const got=ACH.filter(a=>S.ach[a.id]).length;
   return `<div class="card"><div class="row"><h3>Achievements</h3><span class="pill">${got} / ${ACH.length}</span></div><div class="achs">${ACH.map(a=>`<div class="ach${S.ach[a.id]?' on':''}" title="${uiEsc(a.d)}"><i>${S.ach[a.id]?'🏅':'○'}</i><b>${uiEsc(a.n)}</b></div>`).join('')}</div></div>`;}
 function uiMilestones(){const i=S.ms||0,m=MILESTONES[i];if(!m)return '';const f=Math.min(1,(RALL.out||0)/m);
@@ -2796,8 +3329,8 @@ function uiDailyCard(){const n=S.dlyP?(S.dlyN||1):((S.dly&&S.dly.n)||0),w=((n-1)
   return `<div class="card${S.dlyP?' hl':''}"><div class="row"><h3>📅 Daily bonus</h3><span class="pill">${n} day streak</span></div><small class="sub">Open the game once a day. The bonus grows each day of the streak, and day 7 adds a perk point.</small><div class="streak">${[1,2,3,4,5,6,7].map(d=>`<span class="${d<=w+1&&n>0?'on':''}">${d===7?'★':d}</span>`).join('')}</div>${S.dlyP?'<button class="btn gold w" style="margin-top:8px" data-a="daily">Claim today’s bonus</button>':'<small class="sub" style="margin-top:6px">Today’s bonus is claimed. Come back tomorrow.</small>'}</div>`;}
 // ---------- tutorial ----------
 const TUT=[
- {t:'This is your well pad. Tap it.',tg:()=>(S.tab&&S.tab!=='site')?null:tileRect('pad'),ok:()=>S.tab==='site'&&S.sel&&cur().b[S.sel]&&cur().b[S.sel].t==='pad'},
- {t:'Drill a new well pair. More pairs means more oil.',tg:()=>elRect('[data-a=unit]'),ok:()=>units('fmm','pad')>(UI.tutU||0),next:1},
+ {get t(){const t=tutSrc();return t==='pad'?'This is your well pad. Tap it.':`This is your ${(BLD[t]||{n:'well site'}).n.toLowerCase()}. Tap it.`;},tg:()=>(S.tab&&S.tab!=='site')?null:tileRect(tutSrc()),ok:()=>S.tab==='site'&&S.sel&&cur().b[S.sel]&&cur().b[S.sel].t===tutSrc()},
+ {get t(){const t=tutSrc();return t==='pad'?'Drill a new well pair. More pairs means more oil.':`Drill a new ${((BLD[t]||{}).unit||{}).n||'well'}. More wells means more oil.`;},tg:()=>elRect('[data-a=unit]'),ok:()=>units(S.region,tutSrc())>(UI.tutU||0),next:1},
  {t:'This pill always shows your best next move. Tap it for step-by-step help, and look for the gold arrow on the map.',tg:()=>elRect('#lim'),next:1},
  {t:'Goals guide you through the game and pay cash. When the card turns gold, claim it.',tg:()=>elRect('#goal'),next:1,pre:()=>{S.tab=null;}},
  {t:'Compete shows your rank against the three rival plants. Oil per day is your score.',tg:()=>elRect('[data-tab=market]'),ok:()=>S.tab==='market',next:1},
@@ -2805,9 +3338,10 @@ const TUT=[
 ];
 function elRect(sel){const e=document.querySelector(sel);if(!e||!e.offsetParent)return null;const r=e.getBoundingClientRect();return r.width?{x:r.left,y:r.top,w:r.width,h:r.height}:null;}
 function tileRect(t){const k=findB(S.region,t);if(!k)return null;const [i,j]=ij(k),[x,y]=scr(i,j),z=rZ(),cv=document.getElementById('cv').getBoundingClientRect();return {x:cv.left+x-34*z,y:cv.top+y-30*z,w:68*z,h:62*z};}
-function tutStart(){S.tut=0;UI.tutU=units('fmm','pad');S.tab=null;S.region==='fmm'||act('region','fmm');tutDraw();}
+function tutSrc(){const t=gSrcType(S.region);return t&&BLD[t]&&BLD[t].unit?t:'pad';}
+function tutStart(){S.tut=0;S.tab=null;if(!(BLD[gSrcType(S.region)]||{}).unit){const h=S.regions.fmm&&S.regions.fmm.on?'fmm':S.start||'fmm';if(S.region!==h)act('region',h);}UI.tutU=units(S.region,tutSrc());tutDraw();}
 function tutEnd(done){S.tut=-1;S.tutDone=1;document.getElementById('tut').classList.remove('on');if(done){toast('Tutorial done. Follow the green pill and the goal card.');sfx('level');}}
-function tutNext(){S.tut++;const st=TUT[S.tut];if(!st){tutEnd(1);return;}if(st.pre)st.pre();UI.tutU=units('fmm','pad');refresh(true);}
+function tutNext(){S.tut++;const st=TUT[S.tut];if(!st){tutEnd(1);return;}if(st.pre)st.pre();UI.tutU=units(S.region,tutSrc());refresh(true);}
 function tutDraw(){const el=document.getElementById('tut');if(!el)return;if(S.tut==null||S.tut<0||!TUT[S.tut]||document.getElementById('modal').classList.contains('on')){el.classList.remove('on');return;}
   const st=TUT[S.tut];if(st.ok&&st.ok()){tutNext();return;}
   const r=st.tg();if(!r){el.classList.remove('on');return;}el.classList.add('on');const ho=document.getElementById('tuth'),bb=document.getElementById('tutb');
@@ -2998,6 +3532,10 @@ const BRIEF={
    s:[['Drill another well cube on your pad.','Show pad','src'],['Open the plant chain and upgrade whatever is red.','Open chain','chain'],['Survey for rich parcels, then put your next pad there.','Survey on','survey']]},
  offshore:{d:['Everything stands on open water. Subsea templates tie back to your FPSO.','No tank farm and no buyer orders: shuttle tankers lift all your oil at Brent.','Topsides processing and export capacity cap how much flows.'],
    s:[['Drill another subsea template on your manifold.','Show manifold','src'],['Open the plant chain and upgrade whatever is red.','Open chain','chain'],['Buy the sea next door to spread out.','Open land','land']]},
+ gom:{d:['Shallow water: a fixed platform with small subsea templates tied back to it.','No tank farm and no buyer orders here: everything goes down the pipe at WTI.','Hurricanes shut the whole field in for a while, and a hard takeaway limit keeps this play small.'],
+   s:[['Drill another subsea template on your manifold.','Show manifold','src'],['Open the plant chain and upgrade whatever is red.','Open chain','chain'],['Buy the sea next door to spread out.','Open land','land']]},
+ pump:{d:['Vertical wells on pumpjacks. Each well makes a little oil, so drill more of them and add leases.','Oil goes through a heater treater, then out by truck. Treating and trucking must keep up with your wells.','Small plays have a hard takeaway limit. Once the trucks are full, spend in your big basins.'],
+   s:[['Tap your well lease and drill another pumpjack well.','Show lease','src'],['Open the plant chain. The red line is your bottleneck.','Open chain','chain'],['Survey view shows rich rock to grow onto.','Survey on','survey']]},
  conv:{d:['A giant reservoir. Each drill-site holds a dozen producers.','Seawater injection holds pressure up. Let it fall behind and output sags.','An OPEC+ quota caps how much of your capacity you may sell.'],
    s:[['Drill more producers at your drill-site.','Show drill-site','src'],['Open the plant chain and keep injection out of the red.','Open chain','chain'],['Check your quota on the Prices page.','Open prices','prices']]}};
 function briefStep(rid,kind){return ()=>{if(S.region!==rid&&onR(rid))act('region',rid);S.view='map';S.mode=null;S.pg=S.pg||{};
@@ -3006,14 +3544,14 @@ function briefStep(rid,kind){return ()=>{if(S.region!==rid&&onR(rid))act('region
   else if(kind==='survey'){S.survey=1;S.tab=null;const p=gdPicks(1)[0];try{const c=rcam();if(c.z>0.55)c.z=0.45;}catch(e){}if(p!=null){const [i,j]=gdTile(p);focusTile(i,j);}}
   else if(kind==='land'){S.tab='market';S.pg.market='land';}
   else if(kind==='prices'){S.tab='market';S.pg.market='prices';}};}
-function briefOpen(rid){rid=rid||S.region;const R=RD(rid);if(!R)return;S.brief=S.brief||{};S.brief[rid]=1;const M=METHODS[R.method]||{},B=BRIEF[R.method]||BRIEF.sagd;
+function briefOpen(rid){rid=rid||S.region;const R=RD(rid);if(!R)return;S.brief=S.brief||{};S.brief[rid]=1;const M=METHODS[R.method]||{},B=BRIEF[rid]||BRIEF[R.method]||BRIEF.sagd;
   let tier='';if(typeof regionTier==='function'){try{const T=regionTier(rid);if(T&&T.tier!=null)tier=`Tier ${T.tier} basin: jobs take ${(+T.timeMult||1).toFixed(1)}× as long and cost ${(+T.costMult||1).toFixed(1)}× as much.`;}catch(e){}}
   UI.wn=B.s.map(([t,b,k])=>({t,b,fn:briefStep(rid,k)}));
   modal(`<div class="wn"><small class="wk">Region briefing</small><h2>${uiEsc(R.name)}</h2><p class="wy"><b>${uiEsc(M.n||R.method)}</b> · sells into ${uiEsc((MARKETS[R.market]||{}).n||R.market)}</p>
   <ul class="wdiff">${B.d.map(x=>`<li>${uiEsc(x)}</li>`).join('')}</ul>${tier?`<p class="wy">${uiEsc(tier)}</p>`:''}
   <small class="wk">First 3 steps</small><ol class="wsteps">${UI.wn.map((s,i)=>`<li><span>${uiEsc(s.t)}</span><button class="btn${i?' sec':''}" data-a="wstep" data-i="${i}">${uiEsc(s.b)}</button></li>`).join('')}</ol>
   <button class="btn sec w" style="margin-top:10px" data-a="close">Got it</button></div>`);}
-function briefNeeded(){return S.view!=='world'&&S.region!=='fmm'&&!(S.brief&&S.brief[S.region])&&onR(S.region);}
+function briefNeeded(){return S.view!=='world'&&S.region!==(S.start||'fmm')&&!(S.brief&&S.brief[S.region])&&onR(S.region);}
 // UI-only actions (handled before core act)
 const UXA={
  whatnow:()=>whatNow(),
@@ -3024,6 +3562,45 @@ const UXA={
  brief:()=>briefOpen(S.region),
  landshow:i=>{S.survey=1;gdShowParcel(+i);},
 };
+// ===================== 47-influence-ui.js : influence UI =====================
+// Compete › Influence page. One phone screen: status meters, rival target chips, five move rows, latest headline.
+const INF_CSS=`.ifm{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:6px}
+.ifm>div small{display:flex;justify-content:space-between;font-size:11.5px;color:var(--dim)}.ifm>div small b{color:var(--ink);font-family:var(--mono);font-weight:700}
+.ifm .gbar{height:6px;margin-top:3px}.ifm .gbar i{display:block;height:100%}
+.iftg{display:flex;gap:5px;align-items:center;margin:2px 0 4px}.iftg>small{color:var(--dim);font-size:11.5px;flex:0 0 auto}
+.iftg button{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;padding:5px 6px;border-radius:8px;border:1px solid #36424e;background:#1c242c;color:var(--ink)}
+.iftg button.on{border-color:var(--acc);background:#2a2018}.iftg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0}
+.ifr{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;padding:3px 0;border-top:1px solid #232c35}
+.ifr .ic{font-size:18px;text-align:center}.ifr b{font-size:13px;display:block;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ifr small{font-size:11.5px;color:var(--dim);display:block;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ifr>div{min-width:0}
+.ifr small em{font-style:normal;color:var(--ok);font-weight:700}.ifr small u{text-decoration:none;color:var(--warn)}
+.ifr .btn{min-width:82px;line-height:1.2!important;padding:3px 8px!important;font-size:11.5px!important;min-height:0!important;height:auto}
+.ifq{background:none;border:1px solid #36424e;color:var(--dim);border-radius:8px;font-size:11.5px;padding:3px 8px}.ifr .btn em{font-style:normal;color:var(--ok)}.ifr .btn s{text-decoration:none;display:block;font-size:10.5px;font-weight:600;opacity:.85}
+.ifn{font-size:12px;line-height:1.35;color:var(--ink);margin-top:5px;padding-top:5px;border-top:1px solid #232c35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ifn.bad{color:#ffb4a8}.ifn small{color:var(--dim)}`;
+function infCssOnce(){if(document.getElementById('infcss'))return;const s=document.createElement('style');s.id='infcss';s.textContent=INF_CSS;document.head.appendChild(s);}
+function infMeter(lbl,v,mx,col){return `<div><small>${lbl}<b>${Math.floor(v)}</b></small><div class="gbar"><i style="width:${Math.max(0,Math.min(100,v/mx*100)).toFixed(0)}%;background:${col}"></i></div></div>`;}
+function infAgo(t){const s=Math.max(0,(Date.now()-t)/1000);return s<60?'just now':s<3600?Math.floor(s/60)+'m ago':Math.floor(s/3600)+'h ago';}
+function infMS(t){t=Math.max(0,Math.ceil(t));const m=Math.floor(t/60);return m>=60?Math.floor(m/60)+'h'+String(m%60).padStart(2,'0'):m+':'+String(t%60).padStart(2,'0');}
+const INF_SHORT={lob:'+25% pipeline space, −30% fines',pr:'+25 opinion, −15 heat',brb:'Rivals bid 25% less for land',sm:'Rival grows 25% slower',spy:'Steal field data + their plans'};
+function uiInfluence(){
+  if(!infUnlocked())return `<div class="card"><h3>Influence</h3><small class="sub">Reach head office level 4 or the world top 12 to start pulling strings.</small></div>`;
+  infCssOnce();const I=infS(),rid=S.region,R=RD(rid),F=I.fx[rid]||{},risk=infRisk(),tg=infTarget(rid),riv=infRivals(rid);
+  I.seen=1;I.nr=I.n||0;
+  const opc=I.op>=60?'var(--ok)':I.op<40?'var(--warn)':'#8fb3d9',htc=I.ht>=60?'#ff5c5c':I.ht>=30?'var(--warn)':'#8fb3d9';
+  const n=I.news[0];
+  let h=`<div class="card"><div class="row"><h3>Influence · ${uiEsc(R.name)}</h3><button class="ifq" data-a="infhelp">? How it works</button></div>
+  <div class="ifm">${infMeter('Clout',I.cl,INF_MAX,'var(--gold)')}${infMeter('Opinion',I.op,100,opc)}${infMeter('Heat',I.ht,100,htc)}</div>
+  <small class="sub" style="margin-top:4px">Opinion makes moves ×${infStr().toFixed(2)} · risky moves: <b style="color:${risk>0.15?'var(--warn)':'var(--ink)'}">${Math.round(risk*100)}% scandal</b></small>
+  <div class="ifn${n&&n.k==='bad'?' bad':''}">${n?`📰 ${uiEsc(n.t)} <small>${infAgo(n.at)}</small>`:`📰 <small>Make a move and the papers will have something to say.</small>`}</div></div>`;
+  h+=`<div class="card">`;
+  if(riv.length)h+=`<div class="iftg"><small>Target</small>${riv.map(o=>`<button data-a="inftg" data-i="${o.x}" class="${tg&&tg.x===o.x?'on':''}"><i style="background:${o.c}"></i>${uiEsc(o.n)}</button>`).join('')}</div>`;
+  else h+=`<div class="iftg"><small>No rivals left in ${uiEsc(R.name)} to target.</small></div>`;
+  for(const a of INF_ORDER){const A=INF_ACTS[a],c=infCost(a),st=infCan(a),cd=I.cd[a]||0;
+    let act=0;if(a==='lob')act=F.lob||0;if(a==='brb')act=F.brb||0;if(a==='sm'&&F.sm){const k=Object.keys(F.sm).filter(x=>F.sm[x]>0);if(k.length)act=F.sm[k[0]];}
+    let d=INF_SHORT[a];if(a==='sm'&&tg)d=`${tg.n} grows 25% slower`;if(a==='spy'&&tg)d=`Steal ${tg.n}'s data + plans`;
+    if(act>0&&a==='sm'){const k=Object.keys(F.sm).find(x=>F.sm[x]>0);d=`${(R.rivals[k]||{}).n||'Rival'} grows 25% slower`;}
+    const lab=st==='ok'?`◆${A.cl}`:act>0?`<em>On ${infMS(act)}</em>`:st==='cd'?`Ready ${infMS(cd)}`:st==='norival'?'No rival':`◆${A.cl}`;
+    h+=`<div class="ifr"><span class="ic">${A.ic}</span><div><b>${A.n}${A.shady?' <u>⚠</u>':''}${A.dur?` <small style="display:inline">${Math.round(A.dur/60)} min</small>`:''}</b><small>${act>0&&st==='ok'?`<em>On ${infMS(act)}</em> · `:''}${uiEsc(d)}</small></div><button class="btn${st==='ok'?'':' sec'}" data-a="infdo" data-i="${a}"${st==='ok'?'':' disabled'}>${lab}<s>${st==='clout'?`need ◆${A.cl}`:fm(c.cash)}</s></button></div>`;}
+  return h+`</div>`;}
 // ===================== 90-boot.js =====================
 (function boot(){
   let away=null,first=false,note=null;
@@ -3035,8 +3612,8 @@ const UXA={
     {let g=0;for(const rid in S.regions)if(growRegion(rid,S.regions[rid]))g++;if(g)note='Every region is now 90 by 90 tiles. Rivals moved out to their own corners, you got the land next to your plant for free, and new buildings pipe themselves back to your plant. Pinch out to see it all.';}
     for(const rid in S.regions)bump(rid);
     const el=Math.min(24*3600,Math.max(0,(Date.now()-(S.t||Date.now()))/1000));
-    if(el>60){calm();const c0=S.cash,b0=S.bbl,l0=S.lvl||1,r0=rankIn('fmm').rank;S._quiet=1;let left=el;while(left>0){const d=Math.min(10,left);tick(d,true);left-=d;}delete S._quiet;
-      const done=checkTimers(true);away={el,cash:S.cash-c0,bbl:S.bbl-b0,done,lv:(S.lvl||1)-l0,r0};}
+    if(el>60){calm();const c0=S.cash,b0=S.bbl,l0=S.lvl||1,rh=homeRid(),r0=rankIn(rh).rank;S._quiet=1;let left=el;while(left>0){const d=Math.min(10,left);tick(d,true);left-=d;}delete S._quiet;
+      const done=checkTimers(true);away={el,cash:S.cash-c0,bbl:S.bbl-b0,done,lv:(S.lvl||1)-l0,r0,rh};}
     else checkTimers(true);
   }
   S.mode=null;if(!S.cam)S.cam={};
@@ -3046,7 +3623,8 @@ const UXA={
   refresh(true);
   if(away){const h=Math.floor(away.el/3600),m=Math.floor(away.el%3600/60);
     const dl=away.done.length?`<p><b>Finished while you were away:</b><br>${away.done.slice(0,6).map(d=>`${BLD[d.b.t].n} ${d.nb?'built':'→ Lv '+d.b.lv} · ${RD(d.rid).name}`).join('<br>')}${away.done.length>6?'<br>…and '+(away.done.length-6)+' more':''}</p>`:'';
-    modal(`<h2>Shift handover</h2><p>You were away ${h?h+'h ':''}${m}m. The night crews kept every region running at ${Math.round(Math.min(1,0.75+teff('offline','*'))*100)}%.${note?'<br><b style="color:var(--acc)">'+note+'</b>':''}</p><div class="big">${away.cash>=0?'+':''}${fm(away.cash)}</div><p style="color:var(--dim)">${fn(away.bbl)} bbl shipped.${away.lv?` <b style="color:var(--gold)">+${away.lv} company level${away.lv>1?'s':''}</b>, perk points waiting.`:''}<br>Rivals grow much slower while you're off shift. Fort McMurray rank: #${away.r0} → <b style="color:var(--ink)">#${rankIn('fmm').rank}</b> of ${rankIn('fmm').of}.</p>${dl}<button class="btn gold w" data-a="collect">Collect &amp; get to work</button><button class="btn sec w" style="margin-top:6px" data-a="close">Just look around</button>`);}
+    modal(`<h2>Shift handover</h2><p>You were away ${h?h+'h ':''}${m}m. The night crews kept every region running at ${Math.round(Math.min(1,0.75+teff('offline','*'))*100)}%.${note?'<br><b style="color:var(--acc)">'+note+'</b>':''}</p><div class="big">${away.cash>=0?'+':''}${fm(away.cash)}</div><p style="color:var(--dim)">${fn(away.bbl)} bbl shipped.${away.lv?` <b style="color:var(--gold)">+${away.lv} company level${away.lv>1?'s':''}</b>, perk points waiting.`:''}<br>Rivals grow much slower while you're off shift. ${RD(away.rh).name} rank: #${away.r0} → <b style="color:var(--ink)">#${rankIn(away.rh).rank}</b> of ${rankIn(away.rh).of}.</p>${dl}<button class="btn gold w" data-a="collect">Collect &amp; get to work</button><button class="btn sec w" style="margin-top:6px" data-a="close">Just look around</button>`);}
+  else if(first&&S.region!=='fmm')modal(`<h2>Steam Chamber</h2><p>Everybody starts somewhere. Yours is two tired pumpjacks on a Cardium lease near Drayton Valley, a single-well battery, and a tank you truck out yourself. Head office is a field trailer.</p><p><b>Your score is oil per day.</b> Grow this little lease, save up, and open your first <b>SAGD</b> lease in Fort McMurray. From there: the mines, Texas, the North Sea and Arabia.</p><p style="color:var(--dim)">The goal card at the bottom of the map tells you what to do next.${note?'<br><br>'+note:''}</p><button class="btn w" data-a="close">Start pumping</button>`);
   else if(first)modal(`<h2>Steam Chamber</h2><p>It's −38 °C south of Fort McMurray. You run one SAGD lease (orange) from a field trailer, and three bigger operators are already producing around you.</p><p><b>Your score is oil per day.</b> Out-produce the rivals to become #1 in the basin, buy them out, then take the company to the mines, Texas, the North Sea and Arabia.</p><p style="color:var(--dim)">The goal card at the bottom of the map tells you what to do next.${note?'<br><br>'+note:''}</p><button class="btn w" data-a="close">Start up the plant</button>`);
   if(note&&!first&&!away)modal(`<h2>Bigger leases</h2><p>${note}</p><button class="btn w" data-a="close">Take a look</button>`);
   setTimeout(()=>{try{dailyCheck();if(S.dlyP&&!document.getElementById('modal').classList.contains('on')&&(S.tutDone||S.tut<0))dailyOpen();}catch(e){}},1500);
