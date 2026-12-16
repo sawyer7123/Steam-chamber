@@ -401,6 +401,28 @@ details.more>summary{list-style:none;cursor:pointer;position:relative;padding-ri
 .lnk{background:none;border:0;color:var(--bad);font:600 12px inherit;text-decoration:underline;padding:4px;opacity:.8}
 #selc .card{padding:10px 12px}#selc .explain{margin-top:4px;padding:6px 9px;font-size:12.5px}#selc .btn small{font-size:11px}
 #sagdctl.nos>label,#sagdctl.nos>.rng,#sagdctl.nos>small{display:none}
+/* v4.1 guidance */
+#lim.go::before,#lim.urgent::before{content:"?";display:inline-block;width:15px;height:15px;line-height:15px;margin-right:6px;border-radius:50%;background:#ffffff26;text-align:center;font-size:10.5px;font-weight:900;vertical-align:1px}
+#zsv{display:flex;align-items:center;justify-content:center;padding:0}#zsv.on{background:#2a2410;border-color:var(--gold);color:var(--gold)}
+#svleg{position:absolute;left:10px;bottom:calc(var(--tabh) + 74px);z-index:3;display:none;align-items:center;gap:5px;background:#0c1014e6;border:1px solid #33404c;border-radius:12px;padding:4px 9px;font-size:11px;color:var(--dim);pointer-events:none}
+#svleg.on{display:flex}#svleg b{color:var(--ink);font-size:11.5px;margin-right:2px}#svleg i{font-style:normal;font-weight:900;width:17px;height:17px;border-radius:5px;display:grid;place-items:center;background:var(--gc);color:#0b1014;font-size:11px}
+.wn h2{margin:2px 0 4px!important;font-size:19px!important;line-height:1.25}.wn .wk{display:block;font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+.wn .wy{margin:0 0 8px;color:var(--dim);font-size:13.5px;line-height:1.4}.wn .wy b{color:var(--ink)}
+.wsteps{counter-reset:w;list-style:none;margin:6px 0 4px;padding:0}.wsteps li{counter-increment:w;display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #232c35;font-size:13.5px;line-height:1.35}
+.wsteps li:first-child{border-top:0}.wsteps li::before{content:counter(w);flex:none;width:24px;height:24px;border-radius:12px;background:var(--acc);color:#1b0c02;font-weight:900;font-size:12px;display:grid;place-items:center}
+.wsteps li span{flex:1}.wsteps .btn{flex:none;min-height:40px;padding:6px 12px;font-size:13px}
+.wline{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #232c35}.wline>div{flex:1;min-width:0}.wline b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wline .wk{color:var(--dim)}.wline .btn{min-height:38px;padding:5px 12px;font-size:12.5px}
+.wdiff{margin:0 0 8px;padding-left:18px;font-size:13px;line-height:1.4;color:var(--ink)}.wdiff li{margin-bottom:4px}
+.adv small .how{display:block;color:#f3cd72;margin-top:2px}
+.gch{flex:none;display:inline-grid;place-items:center;min-width:28px;height:28px;border-radius:8px;background:var(--gc);color:#0b1014;font-weight:900;font-size:14px;padding:0 3px}
+.gch.sm{min-width:22px;height:22px;font-size:12px;border-radius:6px;margin-right:6px;vertical-align:1px}
+.lrow{display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px solid #232c35}.lrow>div{flex:1;min-width:0}.lrow b{display:block;font-size:13.5px}.lrow small{display:block;color:var(--dim);font-size:11.5px;line-height:1.3}
+.lrow .btn{flex:none;min-height:40px;padding:6px 10px!important;font-size:12.5px!important}
+.lrow .tag,.explain .tag{display:inline-block;font-style:normal;font-size:10px;font-weight:800;background:var(--gold);color:#241a02;border-radius:6px;padding:1px 6px;vertical-align:1px}
+.lnk3{flex:none;background:none;border:0;color:var(--gold);font:700 12.5px inherit;padding:8px 4px;min-height:40px;text-decoration:underline;text-underline-offset:3px}
+.explain .lnk3{min-height:0;padding:0 2px}
+.btn.sm2{min-height:36px;padding:5px 10px!important;font-size:12px!important}.btn.sm2.on{border-color:var(--gold);color:var(--gold)}
+#briefc{display:none;margin-top:6px;padding:6px 10px;border-radius:999px;font-size:13px;font-weight:700;background:linear-gradient(#ffb26b,#f5821f);color:#1c0b00;pointer-events:auto;width:max-content;cursor:pointer}#briefc.on{display:block}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0b1622">
@@ -425,7 +447,8 @@ details.more>summary{list-style:none;cursor:pointer;position:relative;padding-ri
   <div class="ov" id="rname"></div>
   <div id="toast"></div>
   <div class="ov" id="dock"><button class="btn" id="rounds">Rounds<i></i></button><div id="goal" data-a="goals"><div class="gtx"><small id="gno">GOAL 1</small><b id="gt">Goal</b><div class="gbar"><i id="gbi"></i></div></div><button class="btn" id="gclaim" data-a="claim">Claim</button></div></div>
-  <div class="ov" id="zoom"><button id="zi" aria-label="Zoom in" hidden>+</button><button id="zo" aria-label="Zoom out" hidden>−</button><button id="zc" aria-label="Centre on your hub">⌂</button></div>
+  <div class="ov" id="zoom"><button id="zi" aria-label="Zoom in" hidden>+</button><button id="zo" aria-label="Zoom out" hidden>−</button><button id="zsv" data-a="survey" aria-label="Survey view: tint parcels by rock quality"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/><path d="M12 3v10"/></svg></button><button id="zc" aria-label="Centre on your hub">⌂</button></div>
+  <div id="svleg"><b>Survey</b><i style="--gc:#38d996">A</i><i style="--gc:#a8d64a">B</i><i style="--gc:#f2c14e">C</i><i style="--gc:#ff6b5a">D</i><span>rich → poor · dashed = for sale</span></div>
 </div>
 <div id="sheet">
   <div id="shd"><b id="sht">Site</b><button id="sclose" aria-label="Close panel">×</button></div>
@@ -466,6 +489,9 @@ details.more>summary{list-style:none;cursor:pointer;position:relative;padding-ri
 //   REGIONS[].cm      cost multiplier for SHARED building types (pipe, tank, camp, cogen, upg) in that region
 //   REGIONS[].blobs   [[terrain,count,radius]] suggested random blobs for world gen (instead of v2's fixed set)
 //   REGIONS[].scale   rough output scale vs Fort Mac (info / UI only)
+//   REGIONS[].tier    1..5 stage of the game; .tm build/upgrade time multiplier; .ad well-ageing divisor (slower ramp and decline);
+//   REGIONS[].resH    oil each parcel holds, in unit-hours at peak rate for q=1 (depletion);
+//   REGIONS[].xm    extra cost multiplier on every building, upgrade, well and parcel in that region (not pipe)
 //   BLD[].unique      'global' (one in whole empire) or 'region' (one per region)
 //   BLD[].tk          ticket level required (index into TICKETS)
 //   BLD[].unit.opex   $/s per unit;  BLD[].unit.max grows +1 per 2 building levels (core)
@@ -502,35 +528,35 @@ const METHODS={
 };
 
 const REGIONS=[
- {id:'fmm',name:'Fort McMurray',place:'Athabasca oil sands, Alberta',method:'sagd',market:'wcs',theme:'boreal',hq:1,cost:0,cm:1,scale:1,
+ {id:'fmm',ra0:0.2,rv:2.5,tier:1,tm:1,ad:1,resH:6000,xm:1,name:'Fort McMurray',place:'Athabasca oil sands, Alberta',method:'sagd',market:'wcs',theme:'boreal',hq:1,cost:0,cm:1,scale:1,
   blurb:'Muskeg, black spruce and -40 mornings south of Fort McMurray. Your first SAGD lease sits in the McMurray Formation under the Clearwater shale caprock, a short drive off Highway 63.',
   rivals:[{n:'Boreal Thermal',c:'#4aa3ff'},{n:'Muskeg River Energy',c:'#b26bff'},{n:'Clearwater Crown Oil',c:'#ff4f7b'}],
   home:5,rivalParcels:[[3,7],[12,13],[15,14]],
   blobs:[[3,6,3],[1,12,2.6],[2,3,1.6]],
   start:[{t:'cpf',i:7,j:7,lv:1},{t:'otsg',i:8,j:7,lv:1},{t:'wtr',i:7,j:8,lv:1},{t:'trt',i:7,j:6,lv:1},{t:'pad',i:6,j:7,lv:1,units:1},{t:'hq',i:8,j:8,lv:1}],
   pipeBase:45000,pipeGrow:18},
- {id:'mine',name:'Athabasca Mine',place:'North of Fort McKay, Alberta',method:'mine',market:'wcs',theme:'minesite',hq:2,cost:1.5e8,cm:8,scale:12,
+ {id:'mine',ra0:0.9,rv:6,tier:2,tm:1.4,ad:1.2,resH:8000,xm:8,name:'Athabasca Mine',place:'North of Fort McKay, Alberta',method:'mine',market:'wcs',theme:'minesite',hq:2,cost:2e11,cm:8,scale:12,
   blurb:'Surface-mineable lease north of Fort McKay. Ultra-class haul trucks, hydrotransport to the extraction plant, naphthenic froth treatment, and tailings ponds the regulator watches closely. With an upgrader you sell synthetic crude.',
   rivals:[{n:'Firebag Sands Ltd.',c:'#4aa3ff'},{n:'Steepbank Minerals',c:'#b26bff'},{n:'Mildred Lake Resources',c:'#ff4f7b'}],
   home:5,rivalParcels:[[3,7],[12,13],[15,14]],
   blobs:[[3,5,2.6],[1,9,2.4]],
   start:[{t:'minehub',i:7,j:8,lv:1},{t:'shovel',i:7,j:6,lv:1},{t:'haul',i:7,j:7,lv:1},{t:'extract',i:8,j:8,lv:1},{t:'froth',i:8,j:9,lv:1},{t:'tailings',i:6,j:8,lv:1}],
   pipeBase:400000,pipeGrow:150},
- {id:'permian',name:'Permian Basin',place:'Midland Basin, West Texas',method:'shale',market:'wti',theme:'desert_scrub',hq:3,cost:1.5e9,cm:60,scale:120,
+ {id:'permian',ra0:1.2,rv:4,tier:3,tm:1.8,ad:3,resH:6000,xm:25,name:'Permian Basin',place:'Midland Basin, West Texas',method:'shale',market:'wti',theme:'desert_scrub',hq:3,cost:6e12,cm:60,scale:120,
   blurb:'Caliche pads in the mesquite outside Midland. Wolfcamp and Spraberry benches, cube developments of ten wells at a time, sand trucked from local mines and produced water to disposal wells.',
   rivals:[{n:'Caprock Shale Partners',c:'#4aa3ff'},{n:'Lone Mesa Energy',c:'#b26bff'},{n:'Pecos Basin Oil',c:'#ff4f7b'}],
   home:5,rivalParcels:[[3,7],[12,13],[15,14]],
   blobs:[[1,14,2.4],[3,6,2.8]],
   start:[{t:'shalehub',i:7,j:7,lv:1},{t:'shalepad',i:6,j:7,lv:1,units:1},{t:'fracspread',i:7,j:6,lv:1},{t:'gather',i:8,j:7,lv:1},{t:'swd',i:7,j:8,lv:1}],
   pipeBase:4e6,pipeGrow:1500},
- {id:'northsea',name:'North Sea',place:'East Shetland Basin, offshore',method:'offshore',market:'brent',theme:'ocean',hq:4,cost:3e10,cm:500,scale:1500,
+ {id:'northsea',ra0:1.5,rv:5,tier:4,tm:2.3,ad:1.8,resH:8000,xm:25,name:'North Sea',place:'East Shetland Basin, offshore',method:'offshore',market:'brent',theme:'ocean',hq:4,cost:2e13,cm:500,scale:1500,
   blurb:'Grey water, 12-metre waves and helicopters out of Aberdeen. Subsea templates tie back to your FPSO, which offloads to shuttle tankers priced off Brent.',
   rivals:[{n:'Northern Isles Petroleum',c:'#4aa3ff'},{n:'Viking Graben Energy',c:'#b26bff'},{n:'Fair Isle Offshore',c:'#ff4f7b'}],
   home:5,rivalParcels:[[3,7],[12,13],[15,14]],
   blobs:[],
   start:[{t:'fpso',i:7,j:7,lv:1},{t:'platform',i:6,j:7,lv:1,units:1},{t:'process',i:7,j:6,lv:1},{t:'export',i:8,j:7,lv:1}],
   pipeBase:5e7,pipeGrow:20000},
- {id:'gulf',name:'Arabian Desert',place:'Eastern Province, Arabian Peninsula',method:'conv',market:'dubai',theme:'desert',hq:5,cost:2.5e11,cm:4000,scale:20000,
+ {id:'gulf',ra0:1.5,rv:12,tier:5,tm:2.8,ad:2.2,resH:10000,xm:43,name:'Arabian Desert',place:'Eastern Province, Arabian Peninsula',method:'conv',market:'dubai',theme:'desert',hq:5,cost:8e13,cm:4000,scale:20000,
   blurb:'A super-giant Arab-D carbonate field under the dunes. Drill-sites of a dozen producers, GOSPs, peripheral seawater injection from the Gulf coast, and a production quota negotiated in Vienna.',
   rivals:[{n:'Sabkha Petroleum Co.',c:'#4aa3ff'},{n:'Dunes Crude Holdings',c:'#b26bff'},{n:'Qatif Bay Oil',c:'#ff4f7b'}],
   home:5,rivalParcels:[[3,7],[12,13],[15,14]],
@@ -546,14 +572,14 @@ const BLD={
    levelNames:['Field trailer','Modular office','Franklin Ave office','Edmonton regional office','Beltline office','Stephen Ave headquarters','Plus 15 campus','Downtown tower']},
  camp:{n:'Work camp',d:'Rotational camp with a kitchen, gym and bunk rooms. +1 engineering crew at level 1, 5 and 10. One per region.',m:['*'],role:'camp',cap:1,cost:10e6,g:1,ct:60,opex:300,buildOn:[0,1,3],sprite:'camp',unique:'region',
    levelNames:['Skid shacks','40-person camp','100-person camp','Rotational lodge','Lodge + gym','Lodge + rink','Executive lodge','Fly-in lodge','Lodge + airstrip','Mega-lodge']},
- pipe:{n:'Pipeline',d:'Insulated steam and emulsion lines on pipe rack (subsea flowlines offshore). Double cost on crown land; can cross rivers.',m:['*'],role:'pipe',cap:0,cost:1.2e5,g:1,ct:2,opex:0,buildOn:[0,1,2,3,4],sprite:'pipe'},
+ pipe:{n:'Pipeline',d:'Insulated steam and emulsion lines on pipe rack (subsea flowlines offshore). Double cost on crown land; can cross rivers, roads and pit benches.',m:['*'],role:'pipe',cap:0,cost:1.2e5,g:1,ct:2,opex:0,buildOn:[0,1,2,3,4,5,7],sprite:'pipe'},
  tank:{n:'Tank farm',d:'Sales tankage: soaks up apportioned barrels and lets you sell into a price spike.',m:['sagd','mine','shale','conv'],role:'storage',cap:5e5,cost:15e6,g:1.6,ct:45,opex:400,buildOn:[0,1,3],sprite:'tank'},
  cogen:{n:'Cogen unit',d:'Gas turbine with a heat-recovery steam generator. Sells power into the Alberta grid.',m:['sagd','mine'],role:'power',cap:8000,cost:40e6,g:1.7,ct:90,opex:0,buildOn:[0,1,3],sprite:'cogen'},
  upg:{n:'Upgrader',d:'Delayed coker and hydrotreaters turn bitumen into light sweet synthetic crude: +$18/bbl on its throughput. Needs a 2nd Class ticket.',m:['sagd','mine'],role:'upgrader',cap:15000,cost:6e8,g:3,ct:600,opex:20000,buildOn:[0,1,3],sprite:'upg',tk:3,
    levelNames:['Pilot coker','Single coker train','Twin coker drums','Coker + hydrotreater','Coker + H2 plant','Dual trains','Sulphur recovery','Gas oil hydrocracker','Full upgrader','World-class upgrader']},
  // SAGD
  cpf:{n:'Central processing facility',d:'Control room, separation and hub. Everything must tie back to a hub by pipeline.',m:['sagd'],role:'hub',cap:0,cost:0,g:1,ct:0,opex:0,buildOn:[0,1,3],sprite:'cpf',unique:'region'},
- pad:{n:'Well pad',d:'Drilled from surface into the McMurray Formation. Rate and SOR come from the parcel geology.',m:['sagd'],role:'source',cap:0,cost:8e6,g:1.9,ct:20,opex:0,buildOn:[0,1,3],sprite:'pad',
+ pad:{n:'Well pad',d:'Drilled from surface into the McMurray Formation. Rate and SOR come from the parcel geology.',m:['sagd'],role:'source',cap:0,cost:8e6,g:1.4,ct:20,opex:0,buildOn:[0,1,3],sprite:'pad',
    unit:{n:'well pair',max:8,cost:2.5e6,rate:800,curve:'sagd',opex:500}},
  otsg:{n:'OTSG',d:'Once-through steam generator burning natural gas: 80% quality steam to the injectors.',m:['sagd'],role:'stage',stage:'steam',cap:3500,cost:6e6,g:1.5,ct:25,opex:1000,buildOn:[0,1,3],sprite:'otsg',
    levelNames:['OTSG','OTSG + economizer','High-pressure OTSG','OTSG + BFW preheat','Twin-pass OTSG','OTSG + SCR','Large OTSG','Drum boiler','Twin drum boilers','Steam island']},
@@ -561,7 +587,7 @@ const BLD={
  trt:{n:'Oil treater',d:'FWKO, treaters and diluent blending to pipeline spec (BS&W under 0.5%).',m:['sagd'],role:'stage',stage:'treat',cap:3000,cost:4e6,g:1.45,ct:20,opex:600,buildOn:[0,1,3],sprite:'trt'},
  // Mining
  minehub:{n:'Mine operations centre',d:'Dispatch, maintenance shops and the control room for the whole mine.',m:['mine'],role:'hub',cap:0,cost:0,g:1,ct:0,opex:0,buildOn:[0,1,3],sprite:'minehub',unique:'region'},
- shovel:{n:'Shovel & mine face',d:'Electric rope shovel loading 400-tonne haul trucks at the bench. Must sit in the pit.',m:['mine'],role:'source',cap:12000,cost:1.2e8,g:1.6,ct:120,opex:30000,buildOn:[7],sprite:'shovel',
+ shovel:{n:'Shovel & mine face',d:'Electric rope shovel loading 400-tonne haul trucks at the bench. Must sit in the pit.',m:['mine'],role:'source',cap:12000,cost:1.2e8,g:1.4,ct:120,opex:30000,buildOn:[7],sprite:'shovel',
    levelNames:['Hydraulic shovel','Rope shovel','Twin shovels','Shovel + dozer fleet','Benched face','Double bench','Triple bench','Ultra-class shovels','Autonomous face','Mega pit face']},
  haul:{n:'Haul fleet & crusher',d:'Ultra-class trucks to the crusher, then slurried and hydrotransported down the line to extraction.',m:['mine'],role:'stage',stage:'haul',cap:14000,cost:6e7,g:1.5,ct:90,opex:25000,buildOn:[0,1,3],sprite:'haul'},
  extract:{n:'Extraction plant',d:'Primary separation vessels float bitumen froth off the warm slurry.',m:['mine'],role:'stage',stage:'extract',cap:13000,cost:9e7,g:1.55,ct:100,opex:30000,buildOn:[0,1,3],sprite:'extract'},
@@ -569,7 +595,7 @@ const BLD={
  tailings:{n:'Tailings facility',d:'Ponds behind engineered dykes, with fluid fine tailings treatment. The regulator watches every metre of freeboard.',m:['mine'],role:'stage',stage:'tailings',cap:15000,cost:5e7,g:1.5,ct:80,opex:15000,buildOn:[0,1,3],sprite:'tailings'},
  // Shale
  shalehub:{n:'Central tank battery',d:'Separators, heater treaters and LACT units for the whole development.',m:['shale'],role:'hub',cap:0,cost:0,g:1,ct:0,opex:0,buildOn:[0,1,3],sprite:'shalehub',unique:'region'},
- shalepad:{n:'Multi-well pad',d:'A caliche pad for cube development: ten wells at a time across the Wolfcamp A, B and Lower Spraberry.',m:['shale'],role:'source',cap:0,cost:6e8,g:1.5,ct:180,opex:0,buildOn:[0,1,3],sprite:'shalepad',
+ shalepad:{n:'Multi-well pad',d:'A caliche pad for cube development: ten wells at a time across the Wolfcamp A, B and Lower Spraberry.',m:['shale'],role:'source',cap:0,cost:6e8,g:1.35,ct:180,opex:0,buildOn:[0,1,3],sprite:'shalepad',
    unit:{n:'well cube (10 wells)',max:3,cost:4e8,rate:20000,curve:'shale',opex:20000}},
  fracspread:{n:'Frac fleet',d:'Pump trucks, blenders, sand kings and a data van. Completions limit how fast new wells come on.',m:['shale'],role:'stage',stage:'frac',cap:40000,cost:3e8,g:1.5,ct:150,opex:40000,buildOn:[0,1,3],sprite:'fracspread',
    levelNames:['Diesel spread','Dual-fuel spread','Zipper frac spread','E-frac spread','Simul-frac spread','Trimul-frac','Grid-powered fleet','Autonomous frac','Continuous pumping','Frac factory']},
@@ -577,13 +603,13 @@ const BLD={
  swd:{n:'Saltwater disposal',d:'Disposal wells into the Delaware and San Andres. Shale wells make three to four barrels of water per barrel of oil.',m:['shale'],role:'stage',stage:'swd',cap:45000,cost:2e8,g:1.5,ct:120,opex:25000,buildOn:[0,1,3],sprite:'swd'},
  // Offshore
  fpso:{n:'FPSO',d:'Floating production, storage and offloading vessel on a turret mooring. Your hub at sea.',m:['offshore'],role:'hub',cap:0,cost:0,g:1,ct:0,opex:0,buildOn:[2],sprite:'fpso',unique:'region'},
- platform:{n:'Subsea manifold',d:'Seabed manifold with wellhead templates tied back by flowline and umbilical.',m:['offshore'],role:'source',cap:0,cost:1.2e10,g:1.5,ct:600,opex:0,buildOn:[2],sprite:'platform',
+ platform:{n:'Subsea manifold',d:'Seabed manifold with wellhead templates tied back by flowline and umbilical.',m:['offshore'],role:'source',cap:0,cost:1.2e10,g:1.35,ct:600,opex:0,buildOn:[2],sprite:'platform',
    unit:{n:'subsea template (4 wells)',max:4,cost:3e9,rate:80000,curve:'offshore',opex:200000}},
  process:{n:'Topsides module',d:'Separation trains, produced water handling and gas compression added to the FPSO topsides.',m:['offshore'],role:'stage',stage:'process',cap:150000,cost:6e9,g:1.5,ct:480,opex:250000,buildOn:[2],sprite:'process'},
  export:{n:'Export system',d:'Offloading buoy for shuttle tankers plus a gas export riser to the trunk line.',m:['offshore'],role:'stage',stage:'export',cap:180000,cost:4e9,g:1.5,ct:420,opex:150000,buildOn:[2],sprite:'export'},
  // Conventional
  gulfhub:{n:'Field operations centre',d:'Control centre, oil terminal tie-in and the camp for the whole field.',m:['conv'],role:'hub',cap:0,cost:0,g:1,ct:0,opex:0,buildOn:[0,1,3],sprite:'gulfhub',unique:'region'},
- wellcluster:{n:'Drill-site',d:'A cluster of producers into the Arab-D carbonate, many of them maximum-reservoir-contact multilaterals.',m:['conv'],role:'source',cap:0,cost:6e10,g:1.5,ct:900,opex:0,buildOn:[0,1,3],sprite:'wellcluster',
+ wellcluster:{n:'Drill-site',d:'A cluster of producers into the Arab-D carbonate, many of them maximum-reservoir-contact multilaterals.',m:['conv'],role:'source',cap:0,cost:6e10,g:1.35,ct:900,opex:0,buildOn:[0,1,3],sprite:'wellcluster',
    unit:{n:'drill-site (12 producers)',max:4,cost:2e10,rate:500000,curve:'conv',opex:1.5e6}},
  gosp:{n:'GOSP',d:'Gas-oil separation plant: multi-stage separation, stabilisation and wet-crude handling.',m:['conv'],role:'stage',stage:'gosp',cap:800000,cost:3e10,g:1.5,ct:720,opex:1e6,buildOn:[0,1,3],sprite:'gosp'},
  inject:{n:'Seawater injection plant',d:'Treats and pumps Gulf seawater to the flank injectors to hold reservoir pressure.',m:['conv'],role:'stage',stage:'inject',cap:900000,cost:2.5e10,g:1.5,ct:720,opex:8e5,buildOn:[0,1,3],sprite:'inject'},
@@ -592,13 +618,13 @@ const BLD={
 // HQ level L (index L-1). cost/ct = price & seconds to REACH that level.
 const HQ_LEVELS=[
  {n:'Field trailer · Fort McMurray',crews:2,maxLv:3,cost:0,ct:0,unlock:'fmm'},
- {n:'Modular office · Fort McMurray',crews:3,maxLv:4,cost:2.5e7,ct:60,unlock:'mine'},
- {n:'Franklin Ave office · Fort McMurray',crews:3,maxLv:5,cost:4e8,ct:600,unlock:'permian'},
- {n:'Regional office · Edmonton',crews:4,maxLv:6,cost:6e10,ct:1800,unlock:'northsea'},
- {n:'Beltline office · Calgary',crews:4,maxLv:7,cost:3e12,ct:3600,unlock:'gulf'},
- {n:'Stephen Ave headquarters · Calgary',crews:5,maxLv:8,cost:8e12,ct:7200},
- {n:'Plus 15 campus · Calgary',crews:5,maxLv:9,cost:2.5e13,ct:14400},
- {n:'Tower · Calgary downtown',crews:6,maxLv:10,cost:8e13,ct:28800},
+ {n:'Modular office · Fort McMurray',crews:3,maxLv:4,cost:1.5e11,ct:4*3600,unlock:'mine'},
+ {n:'Franklin Ave office · Fort McMurray',crews:3,maxLv:5,cost:6e12,ct:12*3600,unlock:'permian'},
+ {n:'Regional office · Edmonton',crews:4,maxLv:6,cost:2e13,ct:24*3600,unlock:'northsea'},
+ {n:'Beltline office · Calgary',crews:4,maxLv:7,cost:1e14,ct:48*3600,unlock:'gulf'},
+ {n:'Stephen Ave headquarters · Calgary',crews:5,maxLv:8,cost:1e15,ct:72*3600},
+ {n:'Plus 15 campus · Calgary',crews:5,maxLv:9,cost:5e15,ct:96*3600},
+ {n:'Tower · Calgary downtown',crews:6,maxLv:10,cost:2e16,ct:120*3600},
 ];
 
 const TICKETS=[
@@ -794,8 +820,10 @@ function rsOf(rid){return S.regions[rid||S.region];}
 function bump(rid){rid=rid||S.region;VER[rid]=(VER[rid]||0)+1;}
 // ---------- tech ----------
 function tlv(id){return (S.tech&&S.tech[id])||0;}
-function teff(key,m){let v=0;for(const t of TECH){const l=tlv(t.id);if(!l||!t.eff)continue;if(t.m!=='*'&&t.m!==m)continue;const e=t.eff[key];if(typeof e==='number')v+=e*l;}return v;}
-function teffStage(stage,m){let v=0;for(const t of TECH){const l=tlv(t.id);if(!l||!t.eff||!t.eff.stage)continue;if(t.m!=='*'&&t.m!==m)continue;const e=t.eff.stage[stage];if(e)v+=e*l;}return v;}
+let TEV=0,TEC={o:null,v:-1,c:{}};
+function tecC(){if(TEC.o!==S.tech||TEC.v!==TEV)TEC={o:S.tech,v:TEV,c:{}};return TEC.c;}
+function teff(key,m){const C_=tecC(),ck=key+'|'+m;if(C_[ck]!==undefined)return C_[ck];let v=0;for(const t of TECH){const l=tlv(t.id);if(!l||!t.eff)continue;if(t.m!=='*'&&t.m!==m)continue;const e=t.eff[key];if(typeof e==='number')v+=e*l;}return (C_[ck]=v);}
+function teffStage(stage,m){const C_=tecC(),ck='$st|'+stage+'|'+m;if(C_[ck]!==undefined)return C_[ck];let v=0;for(const t of TECH){const l=tlv(t.id);if(!l||!t.eff||!t.eff.stage)continue;if(t.m!=='*'&&t.m!==m)continue;const e=t.eff.stage[stage];if(e)v+=e*l;}return (C_[ck]=v);}
 function techCost(t){return t.b*Math.pow(t.k||1,tlv(t.id));}
 // ---------- money/format ----------
 function fm(n){if(!isFinite(n))n=0;const s=n<0?'-':'';n=Math.abs(n);const u=['','K','M','B','T','Qa','Qi','Sx','Sp'];let i=0;while(n>=1000&&i<u.length-1){n/=1000;i++;}if(i&&n>=999.5&&i<u.length-1){n/=1000;i++;}return s+'$'+(i?n.toFixed(n<10?2:n<100?1:0):n.toFixed(0))+u[i];}
@@ -822,38 +850,41 @@ function crewsMax(){let c=(HQ_LEVELS[(S.hq||1)-1]||HQ_LEVELS[0]).crews+(S.crewsB
   for(const [,,b] of allMine(b=>b.t==='camp'&&!(b.up&&b.up.nb)))c+=1+(b.lv>=5?1:0)+(b.lv>=10?1:0);return c;}
 function crewsBusy(){return allMine(b=>b.up&&b.t!=='pipe').length;}
 function crewsFree(){return crewsMax()-crewsBusy();}
-function crewCost(){return 2e7*Math.pow(5,S.crewsBought||0);}
+function crewCost(){return 2e7*soft(5,S.crewsBought||0);}
 function cmul(t,rid){return SHARED.includes(t)?(RD(rid).cm||1):1;}
+function xmul(t,rid){return t==='pipe'?1:(RD(rid).xm||1);} // v4.1 region tier: everything but pipe costs more in later regions
 function cntIn(t,rid){const rs=rsOf(rid);let n=0;for(const k in rs.b)if(rs.b[k].o===0&&rs.b[k].t===t)n++;return n;}
 function startCnt(t,rid){return (RD(rid).start||[]).filter(s=>s.t===t).length;}
 function tmul(rs,i,j){const t=rs.ter[j*N+i];return t===3?1.4:t===1?1.15:1;}
 function bcost(t,i,j){const B=BLD[t];if(!B)return 0;const rs=cur();
-  let c=(B.cost||0)*Math.pow(B.g||1,Math.max(0,cntIn(t)-startCnt(t)))*cmul(t);
+  let c=(B.cost||0)*soft(B.g||1,cntIn(t)-startCnt(t))*cmul(t)*xmul(t);
   if(i!=null){if(t==='pipe'){if(rs.par[parOf(i,j)].o!==0)c*=1.5;}else c*=tmul(rs,i,j);}return c;}
-function baseCost(b,rid){const B=BLD[b.t];if(HUBS.includes(b.t))return 1e7*(RD(rid).cm||1)*(b.t==='hq'?1:3);return Math.max(1e5,(B.cost||0)*cmul(b.t,rid));}
-function upCost(b,rid){if(b.t==='hq'){const H=HQ_LEVELS[b.lv];return H?H.cost:Infinity;}return baseCost(b,rid)*Math.pow(1.9,b.lv)*(P('pl2')?0.85:1);}
+function baseCost(b,rid){const B=BLD[b.t];if(HUBS.includes(b.t))return 1e7*(RD(rid).cm||1)*(b.t==='hq'?1:3)*xmul(b.t,rid);return Math.max(1e5,(B.cost||0)*cmul(b.t,rid)*xmul(b.t,rid));}
+function upCost(b,rid){rid=rid||bRid(b);if(b.t==='hq'){const H=HQ_LEVELS[b.lv];return H?H.cost:Infinity;}return baseCost(b,rid)*Math.pow(1.9,b.lv)*(P('pl2')?0.85:1);}
 function tScale(){return Math.max(0.3,1+teff('time','*'))*(P('pl4')?0.8:1);}
-function upTime(b){if(b.t==='hq'){const H=HQ_LEVELS[b.lv];return H?H.ct*tScale():0;}const B=BLD[b.t];return Math.max(5,(B.ct||10)*Math.pow(2,b.lv-1)*tScale());}
+function upTime(b,rid){if(b.t==='hq'){const H=HQ_LEVELS[b.lv];return H?H.ct*tScale():0;}const B=BLD[b.t];return Math.max(5,(B.ct||10)*Math.pow(2,b.lv-1)*tScale()*tierTM(rid||bRid(b)));}
 function rushCost(b){const left=Math.max(0,(b.up?b.up.end-Date.now():0)/1000);return Math.max(1e5,left*Math.max(5000,RALL.net||0)*0.6*(P('ops3')?0.7:1));}
 function unitMax(b){const U=BLD[b.t].unit;if(!U)return 0;return U.max+Math.floor((b.lv-1)/2)+(MD().unitName&&teff('unitMax',RD().method)||0)+P('res3');}
+// soft growth: compounding for the first few, then gentle linear, so late-game prices never run away
+function soft(g,n){n=Math.max(0,n||0);const k=8;return n<=k?Math.pow(g,n):Math.pow(g,k)*(1+(g-1)*0.5*(n-k));}
 function unitCost(b){const U=BLD[b.t].unit;if(!U)return 0;const rs=cur();let n=0;for(const k in rs.b){const x=rs.b[k];if(x.o===0&&x.t===b.t)n+=x.u.length;}
-  const g=RD().method==='sagd'?1.13:1.22;return U.cost*Math.pow(g,Math.max(0,n-1));}
+  const g={sagd:1.13,shale:1.12,offshore:1.15,conv:1.15}[RD().method]||1.22;return U.cost*soft(Math.min(g,1.1),n-1)*xmul(b.t);}
 function infillCost(b){return 0.35*unitCost(b)*Math.max(1,b.u.length)*(P('res4')?0.5:1);}
-function coreCost(){const rs=cur();return 2e6*(RD().cm||1)*Math.pow(1.5,rs.cores||0)*(tlv('seis')?0.5:1);}
+function coreCost(){const rs=cur();return 2e6*(RD().cm||1)*soft(1.5,rs.cores||0)*(tlv('seis')?0.5:1);}
 function firmAdd(rid){return Math.round((RD(rid).pipeBase||45000)/9/1000)*1000||5000;}
-function firmCost(){const rs=cur();return 3e7*(RD().cm||1)*Math.pow(1.6,rs.firmN||0);}
+function firmCost(){const rs=cur();return 3e7*(RD().cm||1)*soft(1.6,rs.firmN||0);}
 function regionAge(rs){return rs.age||0;}
 // ---------- unit curves ----------
 function life(c,a){
   if(c==='mine')return 1;
   if(c==='sagd'){if(a<CIRC)return 0;if(a<CIRC+RAMP)return (a-CIRC)/RAMP;const dm=1+teff('decline','sagd');const d=Math.max(0,a-PLAT)/6000*dm;return Math.max(0.55,1-0.45*d);}
-  if(c==='shale'){if(a<10)return 0;if(a<20)return (a-10)/10;const dm=Math.max(0.2,1+teff('decline','shale'));return Math.max(0.12,1/Math.pow(1+(a-20)/500*dm,1.1));}
+  if(c==='shale'){if(a<10)return 0;if(a<20)return (a-10)/10;const dm=Math.max(0.2,1+teff('decline','shale'));return Math.max(0.25,1/Math.pow(1+(a-20)/500*dm,1.1));}
   if(c==='offshore'){if(a<30)return 0;if(a<60)return (a-30)/30;const d=Math.max(0,a-2400)/8000;return Math.max(0.35,1-0.65*d);}
   if(c==='conv'){if(a<20)return 0;if(a<50)return (a-20)/30;const dm=Math.max(0.2,1+teff('decline','conv'));const d=Math.max(0,a-5000)/20000*dm;return Math.max(0.5,1-0.5*d);}
   return 1;
 }
 // ---------- world gen ----------
-function genRegion(rid){N=N0;NP=NP0;let rs;try{rs=genRegion0(rid);}finally{N=NBIG;NP=NPBIG;}growRegion(rid,rs);return rs;}
+function genRegion(rid){N=N0;NP=NP0;let rs;try{rs=genRegion0(rid);}finally{N=NBIG;NP=NPBIG;}growRegion(rid,rs);ensureRegion(rid,rs,true);return rs;}
 // grow a region to the current N (20->90 or 45->90). The old map is pasted in the middle, roads and rivers run on to the edge,
 // rival holdings move out to their own corners, and the player gets every crown parcel touching their lease.
 function growRegion(rid,rs){if(!rs||!rs.ter)return false;const n0=Math.round(Math.sqrt(rs.ter.length));if(n0>=N)return false;
@@ -886,10 +917,101 @@ function growRegion(rid,rs){if(!rs||!rs.ter)return false;const n0=Math.round(Mat
       if(R.method!=='offshore'){const pi=d%NP,pj=Math.floor(d/NP);for(let i=pi*PS;i<pi*PS+PS;i++)for(let j=pj*PS;j<pj*PS+PS;j++)if(ter[j*N+i]===2)ter[j*N+i]=0;}
       if(v.alive)rivalBuild(rid,rs,d,x+1);});});
   for(const p of mine){const pi=p%NP,pj=Math.floor(p/NP);for(const [a,c] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=pi+a,y=pj+c;if(x<0||y<0||x>=NP||y>=NP)continue;const q=par[y*NP+x];if(q.o===-1){q.o=0;q.k=1;}}}
-  rs.grown=2;return true;}
+  rs.grown=2;ensureRegion(rid,rs,false);return true;}
+// ---------- v4.1 geology, depletion, layout and region tiers ----------
+// 1) Rock quality is a smooth field per region: a fairway (trend) crossing the map plus a few sweet spots, and it gets
+//    better the farther you go from where you started. Stored as a seed (rs.qf) so it is the same every load.
+// 2) Every parcel holds a fixed amount of oil (parRes). Production drains it (pa.dp, bbl-seconds); a drained parcel's wells
+//    flow at down to 35%. Fresh land flows at full rate, so spreading out pays.
+// 3) Wells flow at full rate within FLOW_R tiles of any plant building (hub, stage, tank, camp, power). Farther out, long
+//    flowlines lose up to 30%. Put a plant unit near remote pads (it still pipes back to the hub).
+// 4) Region tiers: REGIONS[].tm stretches build/upgrade timers, .ad slows well ageing (ramp-up and decline), .cm scales costs.
+const FLOW_R=12,FLOW_MIN=0.7;
+function srnd(seed){let a=seed>>>0;return ()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
+function regionTier(rid){const R=RD(rid);const i=REGIONS.indexOf(R);return {tier:R.tier||(i+1)||1,timeMult:R.tm||1,costMult:(R.cm||1)*(R.xm||1),xm:R.xm||1};}
+function tierTM(rid){return RD(rid).tm||1;}
+const QMC={};
+function qMap(rid,rs){rs=rs||rsOf(rid);if(!rs||!rs.qf)return null;const c=QMC[rid];if(c&&c.s===rs.qf.s&&c.n===NP)return c;
+  const r=srnd(rs.qf.s),cx=rs.qf.cx,cy=rs.qf.cy,sw=[],ns=4+Math.floor(r()*3);
+  for(let k=0;k<60&&sw.length<ns;k++){const x=r()*NP,y=r()*NP;if(Math.hypot(x-cx,y-cy)<4.5)continue;sw.push([x,y,0.3+0.3*r(),1.4+1.2*r()]);}
+  const th=r()*Math.PI,fx=cx+(r()-0.5)*3,fy=cy+(r()-0.5)*3,ux=Math.cos(th),uy=Math.sin(th);
+  const q=[],s=[];
+  for(let p=0;p<NP*NP;p++){const x=p%NP,y=Math.floor(p/NP),d=Math.hypot(x-cx,y-cy);
+    const trend=0.3*Math.min(1,d/(NP*0.6)),dl=Math.abs((x-fx)*uy-(y-fy)*ux),fair=0.2*Math.exp(-((dl/1.8)**2));
+    let sweet=0;for(const [a,b,amp,rad] of sw)sweet+=amp*Math.exp(-((x-a)**2+(y-b)**2)/(rad*rad));
+    const v=0.8+trend+fair+sweet+(r()-0.5)*0.12;q.push(+Math.max(0.55,Math.min(1.6,v)).toFixed(2));s.push(sweet>0.18?1:0);}
+  return (QMC[rid]={s:rs.qf.s,n:NP,q,sw:s});}
+// give a region its geology field (new regions: every parcel but the hub's and rivals'; old saves: only unexplored crown land)
+function ensureRegion(rid,rs,fresh){if(!rs||!rs.par||!rs.ter||rs.ter.length!==N*N||rs.par.length!==NP*NP)return false;if(rs.qf&&!fresh)return false;
+  const R=RD(rid),own=rs.par.map((p,i)=>p&&p.o===0?i:-1).filter(i=>i>=0);
+  const cx=own.length?own.reduce((a,p)=>a+p%NP,0)/own.length:NP/2,cy=own.length?own.reduce((a,p)=>a+Math.floor(p/NP),0)/own.length:NP/2;
+  rs.qf={s:(rs.qf&&rs.qf.s)||1+Math.floor(R_()*2147483000),cx:+cx.toFixed(2),cy:+cy.toFixed(2),v:1,pit:(rs.qf&&rs.qf.pit)||0};
+  const F=qMap(rid,rs),hubP=new Set();for(const k in rs.b){const b=rs.b[k];if(b.o===0&&HUBS.includes(b.t)){const [i,j]=ij(k);hubP.add(parOf(i,j));}}
+  const r=srnd(rs.qf.s^0x5bd1e995);
+  rs.par.forEach((pa,p)=>{if(!pa)return;const ok=fresh?(pa.o===-1||(pa.o===0&&!hubP.has(p))):(pa.o===-1&&!pa.k);if(!ok)return;
+    pa.q=F.q[p];pa.sor=+Math.max(2.1,Math.min(4.2,3.3-(pa.q-1)*1.4+(r()-0.5)*0.3)).toFixed(2);pa.gn=grade(pa.q+(r()-0.5)*0.3);});
+  if(R.method==='mine'&&!rs.qf.pit){rs.qf.pit=1;// rich ore outcrops: open-pit benches on the best crown land
+    const busy=new Set();for(const k in rs.b){const [i,j]=ij(k);busy.add(parOf(i,j));}
+    rs.par.forEach((pa,p)=>{if(!pa||pa.o!==-1||busy.has(p)||!(F.sw[p]||pa.q>=1.12))return;const ci=(p%NP)*PS+2,cj=Math.floor(p/NP)*PS+2;
+      for(let i=ci-2;i<=ci+2;i++)for(let j=cj-2;j<=cj+2;j++){const t=rs.ter[j*N+i];if((i-ci)**2+(j-cj)**2<=5&&[0,1,3].includes(t))rs.ter[j*N+i]=7;}});}
+  if(typeof S!=='undefined'&&S)bump(rid);return true;}
+const REFR={};
+function refRate(rid){const m=RD(rid).method;if(REFR[m])return REFR[m];const B=BLD[methodTypes(m).src];return (REFR[m]=B?(B.unit?B.unit.rate:B.cap):1000);}
+function parRes(rid,p){const pa=rsOf(rid).par[p];return refRate(rid)*(pa?pa.q:1)*(RD(rid).resH||600)*3600;}
+function parDepl(rid,p){const pa=rsOf(rid).par[p];if(!pa||!pa.dp)return 0;return Math.min(1,pa.dp/parRes(rid,p));}
+function deplMult(d){return 1-0.45*Math.pow(Math.max(0,Math.min(1,d||0)),1.5);}
+function flowMult(d){return d<=FLOW_R?1:Math.max(FLOW_MIN,1-0.015*(d-FLOW_R));}
+const FLC={};
+// distance (tiles) from each connected source building to the nearest working plant building
+function flowMap(rid){rid=rid||S.region;const v=VER[rid]||0,c=FLC[rid];if(c&&c.v===v)return c.m;const rs=rsOf(rid),C=conn(rid),pl=[],src=[];
+  for(const k in rs.b){const b=rs.b[k];if(b.o!==0||!C.has(k))continue;const B=BLD[b.t];if(!B)continue;if(B.role==='source')src.push(k);else if(B.role!=='pipe'&&!(b.up&&b.up.nb))pl.push(ij(k));}
+  const m={};for(const k of src){const [i,j]=ij(k);let d=1e9;for(const [a,c2] of pl){const x=Math.hypot(a-i,c2-j);if(x<d)d=x;}m[k]=+d.toFixed(1);}
+  FLC[rid]={v,m};return m;}
+const BRID=new WeakMap();
+function bRid(b){const c=BRID.get(b);if(c&&S.regions[c])return c;for(const rid in S.regions){const rs=S.regions[rid];for(const k in rs.b)if(rs.b[k]===b){BRID.set(b,rid);return rid;}}return S.region;}
+// ---- helpers for the UI ----
+const QEST={A:1.35,B:1.15,C:0.95,D:0.75};
+function srcOk(rid,p){const rs=rsOf(rid),T=methodTypes(RD(rid).method),B=BLD[T.src];if(!B)return 0;const okT=B.buildOn&&B.buildOn.length?B.buildOn:[0,1,3];
+  const off=RD(rid).method==='offshore';let n=0;const pi=(p%NP)*PS,pj=Math.floor(p/NP)*PS;
+  for(let i=pi;i<pi+PS;i++)for(let j=pj;j<pj+PS;j++){if(rs.b[K(i,j)])continue;const t=rs.ter[j*N+i];if(okT.includes(t)||(off&&t===2))n++;}return n;}
+function parInfo(rid,p){rid=rid||S.region;const rs=rsOf(rid),pa=rs&&rs.par&&rs.par[p];if(!pa)return null;
+  const known=!!(pa.k||pa.o===0||tlv('seis')),F=qMap(rid,rs),sweet=!!(F&&F.sw[p]),depl=parDepl(rid,p),g=known?grade(pa.q):(pa.gn||grade(pa.q));
+  const q=known?pa.q:QEST[g]||1;let note;
+  if(pa.o>0)note=`${(RD(rid).rivals[pa.o-1]||{}).n||'A rival'} holds this land`;
+  else if(depl>=0.6)note='Mostly drained: new wells belong on fresh land';
+  else if(depl>=0.3)note='Wells here are past their best';
+  else if(sweet)note=known?'Sweet spot: thick, rich rock':'Seismic hints at a sweet spot';
+  else if(q>=1.12)note='Good rock';
+  else if(q<0.8)note='Thin, poor rock';
+  else note='Average rock';
+  if(pa.o===0&&depl<0.3&&!srcOk(rid,p))note+=' · no room left for new '+(METHODS[RD(rid).method].unitName?'pads':'sites');
+  return {q:+q.toFixed(2),grade:g,depl:+depl.toFixed(3),sweet,note,known};}
+function bestParcels(rid,n){rid=rid||S.region;n=n||3;const rs=rsOf(rid);if(!rs||!rs.on)return [];const out=[];
+  rs.par.forEach((pa,p)=>{if(pa.o!==-1)return;const auc=rs.auc&&rs.auc.p===p;if(!auc&&!parNextToMine(rs,p))return;
+    const room=srcOk(rid,p);if(!room)return;const I=parInfo(rid,p);const price=auc?(rs.auc.bid>0?rs.auc.bid*1.15:rs.auc.st):leasePrice(p,rid);
+    const v=I.q*I.q*(I.sweet?1.15:1)*Math.min(1,room/8);out.push([p,v/Math.max(1,price)]);});
+  return out.sort((a,b)=>b[1]-a[1]).slice(0,n).map(x=>x[0]);}
+let EXH={};
+function expandHint(rid){rid=rid||S.region;const rs=rsOf(rid);if(!rs||!rs.on)return '';const key=(VER[rid]||0)+'|'+Math.floor(Date.now()/3000)+'|'+Math.floor(Math.log10(Math.max(1,S.cash)));
+  if(EXH[rid]&&EXH[rid].k===key)return EXH[rid].h;let h='';
+  try{const M=METHODS[RD(rid).method],T=methodTypes(RD(rid).method),srcN=BLD[T.src]?BLD[T.src].n.toLowerCase():'well site';
+    const dev={},fresh=[];for(const k in rs.b){const b=rs.b[k];if(b.o===0&&BLD[b.t]&&BLD[b.t].role==='source'){const [i,j]=ij(k);dev[parOf(i,j)]=1;}}
+    let dw=0,dn=0;for(const p in dev){dw+=parDepl(rid,+p);dn++;}const avgD=dn?dw/dn:0;
+    rs.par.forEach((pa,p)=>{if(pa.o===0&&!dev[p]&&parDepl(rid,p)<0.2&&srcOk(rid,p)>=3)fresh.push(p);});
+    const best=bestParcels(rid,1)[0],bi=best!=null?parInfo(rid,best):null,bp=best!=null?(rs.auc&&rs.auc.p===best?null:leasePrice(best,rid)):null;
+    const buy=best!=null?`parcel ${parName(best)} next door (grade ${bi.grade}${bi.sweet?', sweet spot':''}${bp?', '+fm(bp):', at the land sale'})`:'';
+    const fm_=fresh.slice().sort((a,b)=>rs.par[b].q-rs.par[a].q)[0];
+    const fl=flowMap(rid);let far=0;for(const k in fl)if(fl[k]>FLOW_R)far++;
+    if(dn&&avgD>=0.3&&!fresh.length&&buy)h=`Your wells have drained ${Math.round(avgD*100)}% of their land. Buy ${buy}: fresh rock flows at full rate.`;
+    else if(dn&&avgD>=0.3&&fresh.length)h=`Your wells have drained ${Math.round(avgD*100)}% of their land. Put the next ${srcN} on parcel ${parName(fm_)}, which you already own.`;
+    else if(far)h=`${far} ${srcN}${far>1?'s are':' is'} over ${FLOW_R} tiles from any plant and lose${far>1?'':'s'} oil in long flowlines. Build a plant unit or tank near ${far>1?'them':'it'}.`;
+    else if(!fresh.length&&buy)h=`All your land has ${M.unitName?'pads':'sites'} on it. Next: ${buy}.`;
+    else if(fresh.length&&dn&&rs.par[fm_].q>1.1*(Object.keys(dev).reduce((a,p)=>a+rs.par[p].q,0)/dn))h=`Parcel ${parName(fm_)} is grade ${grade(rs.par[fm_].q)} rock you already own. Put your next ${srcN} there.`;
+  }catch(e){h='';}
+  EXH[rid]={k:key,h};return h;}
 // auto-route pipeline from a building back to the connected plant over your land or crown land
 function pipeRoute(rid,k){const rs=rsOf(rid),C=conn(rid);if(C.has(k))return [];const m=RD(rid).method;
-  const ok=(i,j)=>{if(i<0||j<0||i>=N||j>=N)return 0;const kk=K(i,j);if(rs.b[kk])return 0;const o=rs.par[parOf(i,j)].o;if(o!==0&&o!==-1)return 0;const t=rs.ter[j*N+i];return [0,1,2,3,4].includes(t)||(m==='offshore'&&t===2);};
+  const ok=(i,j)=>{if(i<0||j<0||i>=N||j>=N)return 0;const kk=K(i,j);if(rs.b[kk])return 0;const o=rs.par[parOf(i,j)].o;if(o!==0&&o!==-1)return 0;const t=rs.ter[j*N+i];return [0,1,2,3,4,5,7].includes(t)||(m==='offshore'&&t===2);};
   const [si,sj]=ij(k),prev=new Map([[k,null]]),q=[k];let end=null;
   while(q.length&&!end){const cur_=q.shift();const [i,j]=ij(cur_);for(const [a,d] of [[1,0],[-1,0],[0,1],[0,-1]]){const ni=i+a,nj=j+d,nk=K(ni,nj);if(prev.has(nk))continue;
       if(C.has(nk)){end=cur_;break;}
@@ -917,7 +1039,7 @@ function genRegion0(rid){
     rs.b[K(s.i,s.j)]={t:s.t,o:0,lv:s.lv||1,u:Array.from({length:s.units||0},()=>({a:0,f:0})),h:0,up:null};}
   rs.riv=(R.rivals||[]).map(()=>({cash:25e6*(R.cm||1),prod:0,inv:0,alive:1}));
   rp.forEach((ps,x)=>ps.forEach(p=>{rs.par[p].o=x+1;rivalBuild(rid,rs,p,x+1);}));
-  rs.riv.forEach((v,x)=>{v.prod=rivalTarget(rid,rs,x);});
+  rs.ra=RIVAL_T*(R.ra0||0);rs.riv.forEach((v,x)=>{v.prod=rivalTarget(rid,rs,x);});
   return rs;
 }
 function methodTypes(m){const hub=Object.keys(BLD).find(t=>BLD[t].role==='hub'&&BLD[t].m.includes(m));
@@ -936,7 +1058,7 @@ function rivalBuild(rid,rs,p,o){
     let x=i,y=j;while(x!==ci){x+=Math.sign(ci-x);if(x===ci&&y===cj)break;put(x,y,'pipe');}
     while(y!==cj){y+=Math.sign(cj-y);if(x===ci&&y===cj)break;put(x,y,'pipe');}}
 }
-function rivalTarget(rid,rs,x){let q=0;rs.par.forEach(p=>{if(p.o===x+1)q+=p.q;});q=Math.min(3,q);const ref=(typeof RIVAL_REF!=='undefined'&&RIVAL_REF[rid])||(RD(rid).pipeBase||45000);const mat=1-Math.exp(-(rs.ra!=null?rs.ra:(rs.age||0))/RIVAL_T);return (S.hard?1:0.7)*ref*q*(S.hard?0.04+0.11*mat:0.015+0.12*mat)*([0.35,0.8,1.2][x]||1);}
+function rivalTarget(rid,rs,x){let q=0;rs.par.forEach(p=>{if(p.o===x+1)q+=p.q;});q=Math.max(2,Math.min(3,q));const ref=(typeof RIVAL_REF!=='undefined'&&RIVAL_REF[rid])||(RD(rid).pipeBase||45000);const mat=1-Math.exp(-(rs.ra!=null?rs.ra:(rs.age||0))/RIVAL_T);return (S.hard?1:0.7)*(RD(rid).rv||1)*ref*q*(S.hard?0.04+0.11*mat:0.015+0.12*mat)*([0.35,0.8,1.2][x]||1);}
 function fresh(keep){
   const s={v:3,cash:3e6,run:0,life:0,bbl:0,rk:0,tk:0,tech:{},hq:1,crewsBought:0,region:'fmm',view:'map',tab:null,mode:null,sel:null,
     wti:75,brentSpread:3,dubaiSpread:-1.5,diffBase:14,quota:0.9,regions:{},cam:{},t:Date.now(),seen:{},champ:{},goal:0,st:{},lvl:1,xp:0,ep:0,pk:{}};
@@ -945,7 +1067,9 @@ function fresh(keep){
   s.sel=K(6,7);
   return s;
 }
-function load(){try{const j=JSON.parse(localStorage.getItem(KEY3));if(j&&j.v===3)return j;}catch(e){}return null;}
+function load(){try{const j=JSON.parse(localStorage.getItem(KEY3));if(j&&j.v===3){migrate(j);return j;}}catch(e){}return null;}
+// v4.1: fill in fields older saves lack. Regions still at the old size get their geology after growRegion() runs.
+function migrate(j){if(!j.regions)j.regions={};for(const rid in j.regions){const rs=j.regions[rid];if(!rs)continue;if(!rs.b)rs.b={};if(!rs.ups)rs.ups=[];if(!rs.riv)rs.riv=[];if(!rs.par)rs.par=[];try{if(!rs.qf)ensureRegion(rid,rs,false);}catch(e){}}return j;}
 function save(){if(!S)return;S.t=Date.now();try{localStorage.setItem(KEY3,JSON.stringify(S));}catch(e){}}
 // ---------- connectivity ----------
 function conn(rid){rid=rid||S.region;const v=VER[rid]||0;const c=CONV[rid];if(c&&c.v===v)return c.s;
@@ -961,7 +1085,7 @@ function upActive(rs,sp){return rs.ups.some(u=>UPSETS[u.k]&&UPSETS[u.k].eff&&UPS
 function rates(rid){
   rid=rid||S.region;const rs=rsOf(rid),R=RD(rid),M=METHODS[R.method],m=R.method,C=conn(rid);
   const gM=(1+0.05*(S.rk||0))*(1+0.04*(S.tk||0))*(1+0.1*P('res1'))*(1+0.1*Object.keys(S.champ||{}).filter(k=>S.champ[k]).length);
-  const n={};let dis=0,hubLv=1,D=0,pot=0,prod=0,raw=0,unitsN=0,peak=0;
+  const n={};let dis=0,hubLv=1,D=0,pot=0,prod=0,raw=0,unitsN=0,peak=0,far=0;const pp={},FM=flowMap(rid),refR=refRate(rid),rH=(R.resH||600)*3600;
   const stCap={};for(const s of M.chain)stCap[s]=0;
   let tankCap=0,cog=0,upgCap=0,opex=0;
   // sagd controls
@@ -982,13 +1106,15 @@ function rates(rid){
     else if(B.role==='power')cog+=B.cap*L*(RD(rid).cm||1);
     else if(B.role==='upgrader')upgCap+=B.cap*L*(RD(rid).cm||1);
     else if(B.role==='source'){
-      const [i,j]=ij(k),pa=rs.par[parOf(i,j)]||{q:1,sor:3};
+      const [i,j]=ij(k),pI=parOf(i,j),pa=rs.par[pI]||{q:1,sor:3};
       if(b.h)continue;
-      if(B.unit){const U=B.unit;for(const p of b.u){if(p.f)continue;unitsN++;opex+=U.opex||0;const pk=U.rate*pa.q;
+      const fd=FM[k]||0,gq=deplMult(pa.dp?pa.dp/(refR*pa.q*rH):0)*flowMult(fd);if(fd>FLOW_R)far++;let pr=0;
+      if(B.unit){const U=B.unit;for(const p of b.u){if(p.f)continue;unitsN++;opex+=U.opex||0;const pk=U.rate*pa.q*gq;
           const lf=life(U.curve,p.a);
-          if(m==='sagd'){if(p.a<CIRC){D+=0.35*pk*pa.sor;continue;}const r=pk*lf*rateM;pot+=r;D+=r*pa.sor*sorM;prod++;}
-          else{const r=pk*lf*rateM*(1+0.04*(b.lv-1));raw+=r;peak+=pk*rateM;if(lf>0)prod++;}}}
-      else{const r=B.cap*L*pa.q*(1+teff('source',m))*gM;raw+=r;peak+=r;prod++;}
+          if(m==='sagd'){if(p.a<CIRC){D+=0.35*pk*pa.sor;continue;}const r=pk*lf*rateM;pot+=r;pr+=r;D+=r*pa.sor*sorM;prod++;}
+          else{const r=pk*lf*rateM*(1+0.04*(b.lv-1));raw+=r;pr+=r;peak+=pk*rateM;if(lf>0)prod++;}}}
+      else{const r=B.cap*L*pa.q*gq*(1+teff('source',m))*gM;raw+=r;pr+=r;peak+=r;prod++;}
+      if(pr>0)pp[pI]=(pp[pI]||0)+pr;
     }
   }
   opex*=Math.max(0.3,1+teff('opex',m));
@@ -1038,7 +1164,7 @@ function rates(rid){
   if(lost>1)lim='Takeaway apportioned: oil backing out. Build tanks, sign firm or rail';
   if(dis)lim+=` · ${dis} unconnected`;
   return {rid,out,treated:out,raw:m==='sagd'?pot:raw,pipe,rail,tankIn,lost,steam,sCap,wCap,D,share,on:Math.max(0,(n.otsg||0)-otsgDown),n,chain,sor:m==='sagd'&&out>1?steam/out:0,sc,
-    price:nb,nb,diff,net,top,rev,fuel,mk,opex,cog,lim,ap,cap,nom,rivP,tankCap,upg,dis,units:unitsN};
+    price:nb,nb,diff,net,top,rev,fuel,mk,opex,cog,lim,ap,cap,nom,rivP,tankCap,upg,dis,units:unitsN,pp,far};
 }
 // ---------- upsets ----------
 function spawn(rid){
@@ -1056,7 +1182,7 @@ function spawn(rid){
   if(e.special==='shutin'){const c=Object.keys(rs.b).filter(x=>rs.b[x].o===0&&BLD[rs.b[x].t].role==='source'&&C.has(x)&&!rs.b[x].h);if(!c.length)return;u.key=c[Math.floor(R_()*c.length)];rs.b[u.key].h=1;}
   if(e.special==='unit'){const c=[];for(const x in rs.b){const b=rs.b[x];if(b.o!==0||!BLD[b.t].unit||!C.has(x))continue;b.u.forEach((q,j)=>{if(!q.f&&life(BLD[b.t].unit.curve,q.a)>0)c.push([x,j]);});}
     if(!c.length)return;const [x,j]=c[Math.floor(R_()*c.length)];u.key=x;u.u=j;rs.b[x].u[j].f=1;const pb=rs.b[x];
-    const prevR=S.region;S.region=rid;u.cost=0.3*unitCost(pb);S.region=prevR;}
+    const prevR=S.region;S.region=rid;u.cost=0.15*(BLD[pb.t].unit.cost||0)*xmul(pb.t,rid);S.region=prevR;}
   rs.ups.push(u);if(rid===S.region){buzz();if(U.ev)toast(U.t);}
 }
 function fixUp(rid,i){const rs=rsOf(rid),u=rs.ups[i];if(!u)return false;const b=u.key&&rs.b[u.key];
@@ -1072,7 +1198,7 @@ function startAuction(rid){const rs=rsOf(rid),R=RD(rid);
   const base=15e6*(R.cm||1)*pa.q*Math.pow(S.hard?1.45:1.12,Math.min(rs.aucN,20)),res=!S.hard&&parNextToMine(rs,p);
   rs.auc={p,t:S.hard?40:90,bid:0,who:-1,res:res?1:0,st:base*(res?0.2:0.3),mx:rs.riv.map(v=>v.alive&&!res?base*(S.hard?0.55+R_()*0.9:0.4+R_()*0.6)*(P('cmp3')?0.85:1):0)};
   if(rid===S.region)toast(res?`Parcel ${parName(p)} next to your lease is for sale. Neighbour's right: rivals can't bid on it.`:`Land sale in ${R.name}: parcel ${parName(p)} is up for bid`);}
-function leasePrice(p){const rs=cur(),R=RD(),n=rs.par.filter(x=>x.o===0).length;return 8e6*(R.cm||1)*(rs.par[p]?rs.par[p].q:1)*Math.pow(1.06,Math.max(0,n-5));}
+function leasePrice(p,rid){rid=rid||S.region;const rs=rsOf(rid),R=RD(rid),n=rs.par.filter(x=>x.o===0).length,q=rs.par[p]?rs.par[p].q:1;return 8e6*(R.cm||1)*(R.xm||1)*(0.45+0.55*q)*soft(1.05,n-9);}
 function parNextToMine(rs,p){const pi=p%NP,pj=Math.floor(p/NP);return [[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>{const x=pi+a,y=pj+b;return x>=0&&y>=0&&x<NP&&y<NP&&rs.par[y*NP+x]&&rs.par[y*NP+x].o===0;});}
 function endAuction(rid,cancel){const rs=rsOf(rid),R=RD(rid),a=rs.auc;rs.auc=null;rs.nauc=S.hard?100+R_()*60:480+R_()*240;if(!a)return;
   if(cancel){if(a.who===0)S.cash+=a.bid;return;}
@@ -1082,7 +1208,7 @@ function endAuction(rid,cancel){const rs=rsOf(rid),R=RD(rid),a=rs.auc;rs.auc=nul
   else{rs.riv[a.who-1].cash-=a.bid;rivalBuild(rid,rs,a.p,a.who);if(rid===S.region)toast(`${R.rivals[a.who-1].n} won parcel ${parName(a.p)} for ${fm(a.bid)}`);}
   bump(rid);}
 function canTake(x,rid){const v=rsOf(rid).riv[x];return v&&v.alive&&(rid&&rid!==S.region?myOut(rid):(RT?RT.out:myOut()))>v.prod;}
-function rivVal(x,rid){const v=rsOf(rid).riv[x],R=RD(rid);const nb=Math.max(20,price(R.method==='mine'?'wcs':R.market)-((METHODS[R.method]||{}).transport||5));return v.prod*nb*1500+Math.max(0,v.cash);}
+function rivVal(x,rid){const v=rsOf(rid).riv[x],R=RD(rid);const nb=Math.max(20,price(R.method==='mine'?'wcs':R.market)-((METHODS[R.method]||{}).transport||5));return v.prod*nb*1500*(R.xm||1)+Math.max(0,v.cash);}
 function takeover(x){const rs=cur(),R=RD(),price_=takePrice(x);if(S.cash<price_)return;if(!canTake(x)){toast('Outproduce them first');return;}
   S.cash-=price_;rs.riv[x].alive=0;rs.riv[x].prod=0;
   rs.par.forEach(p=>{if(p.o===x+1){p.o=0;p.k=1;}});
@@ -1100,13 +1226,15 @@ function startJob(b,secs,to,nb){const now=Date.now();b.up={st:now,end:now+secs*1
 // ---------- tick ----------
 function regionTick(rid,dt,off,eff){
   const rs=rsOf(rid),R=RD(rid),m=R.method;rs.age=(rs.age||0)+dt;if(rs.ra==null)rs.ra=Math.min(rs.age,RIVAL_T)*0.6;rs.ra+=dt*(off?0.2:1)*(P('cmp1')?0.8:1)*(S.hard?1:0.5);
+  if(!rs.qf)ensureRegion(rid,rs,false);
   const r=rates(rid);
   let inc=r.net*dt;if(off)inc=Math.max(0,inc)*eff;
+  {const rw=m==='sagd'?r.raw:r.raw,f=rw>0?Math.min(1,r.out/rw):0;if(f>0&&r.pp){const w=f*dt*(off?eff:1);for(const p in r.pp){const pa=rs.par[p];if(pa)pa.dp=Math.round((pa.dp||0)+r.pp[p]*w);}}}
   S.cash+=inc;if(inc>0){S.run+=inc;S.life+=inc;}
   S.bbl+=(r.pipe+r.rail)*dt*(off?eff:1);
   {const base=(R.pipeBase||45000)+(R.pipeGrow||18)*rs.age;if(!rs.pcap||rs.pcap<base)rs.pcap=base;if(r.nom>rs.pcap)rs.pcap+=(r.nom*1.1-rs.pcap)*0.0004*dt;}
   rs.inv=Math.min(r.tankCap,(rs.inv||0)+r.tankIn*dt*(off?eff:1));
-  for(const b of Object.values(rs.b)){if(b.o!==0||b.h||!b.u||!b.u.length||(b.up&&b.up.nb))continue;for(const p of b.u)if(!p.f)p.a+=dt*(off?0.25:1)*(P('res2')?0.85:1);}
+  for(const b of Object.values(rs.b)){if(b.o!==0||b.h||!b.u||!b.u.length||(b.up&&b.up.nb))continue;for(const p of b.u)if(!p.f)p.a+=dt*(off?0.25:1)*(P('res2')?0.85:1)/(R.ad||1);}
   rs.riv.forEach((v,x)=>{if(!v.alive)return;const tg=rivalTarget(rid,rs,x);v.prod+=(tg-v.prod)*Math.min(1,(S.hard?0.002:tg<v.prod?0.004:0.001)*dt);v.cash+=v.prod*Math.max(5,r.nb)*0.15*dt*r.ap;const g=Math.max(0,v.cash)*0.01*dt;v.cash-=g;v.inv+=g;});
   if(off)return r;
   orderTick(rid,dt,r);
@@ -1159,7 +1287,7 @@ function place(i,j){
   const c=bcost(t,i,j);if(S.cash<c){toast('Not enough cash: '+fm(c));return;}
   const inst=t==='pipe'||!B.ct;
   if(!inst&&crewsFree()<1){toast('All engineering crews are busy. Rush a job or hire a crew in Company.');return;}
-  S.cash-=c;const b={t,o:0,lv:1,u:[],h:0,up:null};if(!inst)startJob(b,Math.max(3,B.ct*tScale()),1,1);
+  S.cash-=c;const b={t,o:0,lv:1,u:[],h:0,up:null};if(!inst)startJob(b,Math.max(3,B.ct*tScale()*tierTM()),1,1);
   rs.b[K(i,j)]=b;bump();
   if(B.role==='source'||B.unique){S.mode=null;S.sel=K(i,j);S.tab='site';}
   if(t!=='pipe'&&!conn().has(K(i,j))){if(!autoPipe(K(i,j),true)&&!inst)toast(`${B.n} under construction. Tap it and press Connect to pipe it to your plant.`);else if(!inst)toast(`${B.n} under construction, piped to your plant`);}
@@ -1182,10 +1310,10 @@ function act(a,arg){
   else if(a==='upgrade'){const [rid,k]=keyArg(arg),r2=rsOf(rid),b=r2&&r2.b[k];if(b&&!b.up){
       const mx=b.t==='hq'?HQ_LEVELS.length:Math.min(10,maxLv());if(b.lv>=mx){toast('Upgrade your head office to raise the level cap');}
       else if(crewsFree()<1)toast('All engineering crews are busy');
-      else{const c=upCost(b,rid);if(S.cash>=c){S.cash-=c;startJob(b,upTime(b),b.lv+1,0);toast(`${BLD[b.t].n} upgrading to Lv ${b.lv+1}`);}}}}
+      else{const c=upCost(b,rid);if(S.cash>=c){S.cash-=c;startJob(b,upTime(b,rid),b.lv+1,0);toast(`${BLD[b.t].n} upgrading to Lv ${b.lv+1}`);}}}}
   else if(a==='rush'){const [rid,k]=keyArg(arg),r2=rsOf(rid),b=r2&&r2.b[k];if(b&&b.up){const c=rushCost(b);if(S.cash>=c){S.cash-=c;b.up.end=Date.now()-1;checkTimers();}}}
   else if(a==='core'){const c=coreCost(),p=rs.par[+arg];if(p&&S.cash>=c&&!p.k){S.cash-=c;rs.cores=(rs.cores||0)+1;p.k=1;toast(`Results for ${parName(+arg)}: quality ${Math.round(p.q*100)}%`+(RD().method==='sagd'?`, net pay ${Math.round(18*p.q)} m, SOR ${p.sor}`:''));}}
-  else if(a==='tech'){const t=TECH.find(x=>x.id===arg);if(t&&tlv(t.id)<t.mx){const c=techCost(t);if(S.cash>=c){S.cash-=c;S.tech[t.id]=tlv(t.id)+1;toast(t.n+' researched');}}}
+  else if(a==='tech'){const t=TECH.find(x=>x.id===arg);if(t&&tlv(t.id)<t.mx){const c=techCost(t);if(S.cash>=c){S.cash-=c;S.tech[t.id]=tlv(t.id)+1;TEV++;toast(t.n+' researched');}}}
   else if(a==='ticket'){const x=TICKETS[S.tk+1];if(x&&S.cash>=x.c){S.cash-=x.c;S.tk++;toast(`Passed! You hold a ${x.n} Power Engineer ticket.`);}}
   else if(a==='crew'){const c=crewCost();if(S.cash>=c){S.cash-=c;S.crewsBought=(S.crewsBought||0)+1;toast('New engineering crew hired');}}
   else if(a==='firm'){const c=firmCost();if(S.cash>=c){S.cash-=c;rs.firmN=(rs.firmN||0)+1;rs.firm=(rs.firm||0)+firmAdd();toast(`Firm service signed: +${fn(firmAdd())} bbl/d`);}}
@@ -1309,9 +1437,20 @@ const outIn=rid=>onR(rid)?myOut(rid):0;
 const ordIn=rid=>(S.st&&S.st['ord_'+rid])||0;
 function G(id,t,d,chk,rw,go,prog){return {id,t,d,chk,rw,go,prog};}
 function findB(rid,t){const rs=S.regions[rid];if(!rs)return null;for(const k in rs.b){const b=rs.b[k];if(b.o===0&&b.t===t)return k;}return null;}
+// spreading out: land beyond the free ring around your plant, and a connected satellite field on it
+function gHub(rid){const rs=S.regions[rid];if(!rs)return null;for(const k in rs.b){const b=rs.b[k];if(b.o===0&&HUBS.includes(b.t)&&b.t!=='hq')return k;}return null;}
+function gParDist(rid,p){const h=gHub(rid);if(!h)return 0;const [i,j]=ij(h),hp=Math.floor(j/PS)*NP+Math.floor(i/PS);return Math.abs(p%NP-hp%NP)+Math.abs(Math.floor(p/NP)-Math.floor(hp/NP));}
+function gFarLand(rid){const rs=S.regions[rid];return !!rs&&rs.par.some((pa,p)=>pa.o===0&&gParDist(rid,p)>=2);}
+function gSrcType(rid){try{return methodTypes(RD(rid).method).src;}catch(e){return null;}}
+function gSatSrc(rid){const rs=S.regions[rid];if(!rs||!rs.on)return null;let C;try{C=conn(rid);}catch(e){return null;}
+  for(const k in rs.b){const b=rs.b[k];if(b.o!==0||!BLD[b.t]||BLD[b.t].role!=='source'||(b.up&&b.up.nb)||!C.has(k))continue;const [i,j]=ij(k);if(gParDist(rid,Math.floor(j/PS)*NP+Math.floor(i/PS))>=2)return k;}return null;}
+function spreadGoals(rid,rw){const n=RN(rid),st=gSrcType(rid),sn=st&&BLD[st]?BLD[st].n.toLowerCase():'source';
+  return [G(rid+'_land',`Buy new land in ${n}`,`The free land around your plant fills up fast. Buy a parcel beyond it: Survey view tints rich rock green, and the gold marker shows the best buy.`,()=>gFarLand(rid),rw,{region:rid,fn:'land'}),
+   G(rid+'_sat',`Start a satellite field in ${n}`,`Build a ${sn} on your new land, away from the plant. Pipe back to the plant is laid for you, so it starts producing as soon as it's built.`,()=>!!gSatSrc(rid),rw*2,{region:rid,fn:'sat'})].map(g=>(g.nw=1,g));}
 function regionGoals(rid,nxt,target,cmRw){const n=RN(rid),nx=nxt?RD(nxt):null;
   const g=[
    G(rid+'_out',`Reach ${fn(target)} bbl/d in ${n}`,`Build out the chain here. The red pill on the map always names the slowest link.`,()=>outIn(rid)>=target,cmRw*2,{region:rid},()=>[outIn(rid),target]),
+   ...spreadGoals(rid,cmRw*1.5),
    G(rid+'_ord',`Fill a buyer order in ${n}`,`Hold oil in tanks, then ship a whole order before the rival does.`,()=>ordIn(rid)>=1||RD(rid).method==='offshore',cmRw*2,{region:rid,tab:'market'}),
    G(rid+'_top',`Become #1 producer in ${n}`,`Outproduce every operator here. #1 is operator of record: pipeline priority and +$2/bbl.`,()=>onR(rid)&&isTop(rid),cmRw*5,{region:rid,tab:'market'},()=>{const s=onR(rid)?standings(rid):[];const me=s.find(r=>r.me),top=s.find(r=>!r.me);return [me?me.v:0,top?Math.max(top.v,1):1];})];
   if(nx){g.push(G('hq'+nx.hq,`Move head office up to Lv ${nx.hq}`,`${HQ_LEVELS[nx.hq-1].n}. More crews, a higher level cap, and it unlocks ${nx.name}.`,()=>(S.hq||1)>=nx.hq,cmRw*4,{tab:'empire'}));
@@ -1326,10 +1465,12 @@ function buildGoals(){
    G('tank','Build a tank farm','Tanks hold barrels for buyer orders and soak up oil when the pipeline is full.',()=>has('fmm','tank'),3e6,{region:'fmm',tab:'build'}),
    G('ord1','Fill your first buyer order','Market tab: switch to Holding so oil fills the tanks, then ship a whole order. Orders pay well over the pipeline price.',()=>ordIn('fmm')>=1,6e6,{region:'fmm',tab:'market'}),
    G('land','Win a land sale','Bid when a parcel comes up. More land, more room for well pads.',()=>parcels('fmm')>=2,1e7,{region:'fmm',tab:'market'}),
+   spreadGoals('fmm',8e6)[0],
    G('tk1','Write your 4th Class ticket','A better ticket lets you run more OTSGs and your crew clears plant upsets on its own.',()=>(S.tk||0)>=1,1e7,{tab:'empire'}),
    G('hq2','Move head office up to Lv 2','Modular office: one more crew, Lv 4 cap, and it unlocks the Athabasca Mine.',()=>(S.hq||1)>=2,2e7,{tab:'empire'}),
    G('open_mine','Open the Athabasca Mine','Surface mining with haul trucks and an extraction plant. A second basin to win.',()=>onR('mine'),6e7,{tab:'empire'}),
    G('fmm_10k','Reach 10,000 bbl/d in Fort McMurray','Upgrade the pad and plant, drill more pairs, add OTSGs.',()=>outIn('fmm')>=1e4,2e7,{region:'fmm'},()=>[outIn('fmm'),1e4]),
+   spreadGoals('fmm',8e6)[1],
    G('pass1','Pass a rival in Fort McMurray','Climb the basin standings. Your rank is oil per day, nothing else.',()=>rankIn('fmm').rank<=3,8e6,{region:'fmm',tab:'market'},()=>{const s=standings('fmm');const me=s.find(r=>r.me),last=s.filter(r=>!r.me).pop();return [me?me.v:0,last?Math.max(1,last.v):1];}),
    G('fmm_top','Become #1 producer in Fort McMurray','Outproduce all three rivals. #1 is operator of record: pipeline priority and +$2/bbl.',()=>isTop('fmm'),1.2e8,{region:'fmm',tab:'market'},()=>{const s=standings('fmm');const me=s.find(r=>r.me),top=s.find(r=>!r.me);return [me?me.v:0,top?Math.max(top.v,1):1];}),
    G('take1','Buy out a rival in Fort McMurray','Once you outproduce a rival, make them an offer from the Compete tab. Their land and plant become yours.',()=>bought('fmm')>=1,1.5e8,{region:'fmm',tab:'market'}),
@@ -1347,23 +1488,28 @@ function buildGoals(){
   ];return L;}
 let GOALS=null;
 function goalList(){if(!GOALS)GOALS=buildGoals();return GOALS;}
-function goalCur(){const L=goalList();S.goal=S.goal||0;return L[S.goal]||null;}
+function goalCur(){const L=goalList();S.goal=S.goal||0;
+  if(S.gid&&S.gid!=='_end'&&(!L[S.goal]||L[S.goal].id!==S.gid)){const x=L.findIndex(g=>g.id===S.gid);if(x>=0)S.goal=x;}
+  else if(!S.gid&&S.goal>0){const og=L.filter(g=>!g.nw)[S.goal];S.goal=og?L.indexOf(og):L.length;}// pre-4.1 save: index into the old chain
+  const g=L[S.goal]||null;S.gid=g?g.id:'_end';return g;}
 function goalDone(g){g=g||goalCur();try{return !!(g&&g.chk());}catch(e){return false;}}
 function goalProg(g){g=g||goalCur();if(!g)return 1;if(goalDone(g))return 1;if(!g.prog)return 0;try{const [a,b]=g.prog();return Math.max(0,Math.min(1,a/Math.max(1e-9,b)));}catch(e){return 0;}}
-function claimGoal(){const g=goalCur();if(!g||!goalDone(g))return;S.cash+=g.rw;S.goal++;gainXP(40+10*S.goal);
+function claimGoal(){const g=goalCur();if(!g||!goalDone(g))return;S.cash+=g.rw;S.goal++;S.gid=(goalList()[S.goal]||{}).id||'_end';gainXP(40+10*S.goal);
   toast(`Goal complete: ${g.t}${g.rw?' · +'+fm(g.rw):''}`);buzz();
   if(g.id==='w1')modal(`<h2>World's #1 producer</h2><p>From a field trailer south of Fort McMurray to the biggest oil company on the planet.</p><p style="color:var(--dim)">Sell the company from the Company tab to start over with know-how and do it faster.</p><button class="btn w" data-a="close">Keep producing</button>`);
   const n=goalCur();if(n&&goalDone(n))toast('Next goal already done: claim it');}
 function goalGo(){const g=goalCur();if(!g||!g.go)return;const o=g.go;
   if(o.region&&o.region!==S.region&&onR(o.region))act('region',o.region);
   S.view='map';S.mode=null;
+  if(o.fn&&typeof goalFn==='function'&&goalFn(o.fn))return;
   if(o.sel){const k=findB(o.region||S.region,o.sel);if(k){S.sel=k;S.tab='site';const [i,j]=ij(k);if(typeof focusTile==='function')focusTile(i,j);return;}}
   S.tab=o.tab||null;autoPg(S.tab,g.t+' '+g.d);}
 function autoPg(tab,t){if(!tab)return;S.pg=S.pg||{};t=t||'';let pg=null;
   if(tab==='market')pg=/ship|order|pipeline|firm|tank|cargo/i.test(t)?'orders':/land|parcel|bid/i.test(t)?'land':'rank';
   else if(tab==='empire')pg=/ticket|sell/i.test(t)?'more':/open |region|world|basin/i.test(t)?'regions':/perk/i.test(t)?'perks':/research/i.test(t)?'research':'office';
   if(pg)S.pg[tab]=pg;}
-function focusTile(i,j){try{const c=rcam();c.x=-(i-j)*TW/2;c.y=-(i+j)*TH/2+ (RH*0.18)/c.z;rClamp(c);}catch(e){}}
+// centre a tile in the part of the map the sheet leaves visible
+function focusTile(i,j){try{const c=rcam(),ty=RH*(S.tab==='site'?0.26:S.tab?0.22:0.48);c.x=-(i-j)*TW/2;c.y=(ty-RH/2)/c.z-(i+j+1)*TH/2;rClamp(c);}catch(e){}}
 
 // ---------- advisor: what to do now, where, and why ----------
 const TAB_INTRO={
@@ -1382,46 +1528,53 @@ function neckInfo(r){r=r||RT;const m=RD().method;if(!r)return null;
   return {kind:'source',t:methodTypes(m).src};}
 function bestOf(t){const rs=cur();let best=null;for(const k in rs.b){const b=rs.b[k];if(b.o!==0||b.t!==t)continue;if(!best||(!b.up&&(best[1].up||b.lv<best[1].lv)))best=[k,b];}return best;}
 function advice(){const rs=cur(),r=RT,R=RD(),m=R.method,A=[];if(!r||S.view==='world')return A;
-  const add=(p,t,why,go,btn)=>A.push({p,t,why,go,btn:btn||'Show me'});
+  // every item: t = what to do, why = why it matters, how = where to tap; tag = short label for the map marker
+  const add=(p,t,why,go,btn,how,tag)=>A.push({p,t,why,go,btn:btn||'Show me',how:how||'',tag:tag||''});
+  const un=METHODS[m].unitName||'well';
   // 1 alarms
-  rs.ups.forEach((u,i)=>{const U=UPSETS[u.k];if(!U||U.ev)return;add(100,`Fix: ${U.t}`,`${U.s||'Production is down.'} Your crew fixes it on its own in about ${Math.max(0,Math.ceil((U.plant?1:2)*((TICKETS[S.tk]||{}).af||120)*(P('ops1')?0.5:1)-u.a))}s, or fix it now.`,{tab:'site',sel:u.key||null},'Fix it');});
+  rs.ups.forEach((u,i)=>{const U=UPSETS[u.k];if(!U||U.ev)return;const left=Math.max(0,Math.ceil((U.plant?1:2)*((TICKETS[S.tk]||{}).af||120)*(P('ops1')?0.5:1)-u.a));
+    add(100,`Fix: ${U.t}`,`${U.s||'Production is down.'} Until it's fixed you lose oil every second.`,{tab:'site',sel:u.key||null,fix:i},'Fix it',`Tap Fix it${u.cost?' ('+fm(u.cost)+')':''}. ${!U.plant&&u.cost&&S.cash<u.cost?' Your crew needs the cash on hand to do it.':left>0?' Or wait: your crew clears it in about '+left+'s.':' Your crew is on it now.'}`,'Fix');});
   // 2 goal claim
-  const g=goalCur();if(g&&goalDone(g))add(95,`Claim goal: ${g.t}`,`Free ${fm(g.rw)} for finishing it.`,{claim:1},'Claim');
+  const g=goalCur();if(g&&goalDone(g))add(95,`Claim goal: ${g.t}`,`You finished it. Claiming pays ${fm(g.rw)} and shows your next goal.`,{claim:1},'Claim','Tap Claim on the goal card at the bottom of the map.');
   // 3 order ready
-  (rs.ord||[]).forEach(o=>{if((rs.inv||0)>=o.q)add(90,`Ship ${fn(o.q)} bbl to ${o.b}`,`Your tanks hold enough. Pays ${fm(orderVal(o))}, well above pipeline price. A rival takes it in ${uiT(o.t)}.`,{tab:'market'},'Go ship');});
+  (rs.ord||[]).forEach(o=>{if((rs.inv||0)>=o.q)add(90,`Ship ${fn(o.q)} bbl to ${o.b}`,`Your tanks hold enough. It pays ${fm(orderVal(o))}, well above the pipeline price, but a rival takes it in ${uiT(o.t)}.`,{tab:'market',ship:o.id},'Go ship','Open Compete › Orders and tap Ship.');});
   // 4 sagd controls
   if(m==='sagd'){const sc=r.sc;
-    if(rs.P>MOP)add(88,'Lower chamber pressure below 3,000 kPa',`You're above the caprock limit. The regulator can fine you and cut pressure.`,{ctl:1},'Open controls');
-    else if(sc<5)add(87,'Raise the subcool setpoint',`Subcool is ${sc.toFixed(1)}°. Steam is breaking through to your producers, which costs oil and causes upsets. Aim for 10 to 20°.`,{ctl:1},'Open controls');
-    else if(sc>25)add(86,'Lower the subcool setpoint',`Subcool is ${sc.toFixed(1)}°. A pool that cold chokes your oil rate by ${Math.round(Math.min(65,(sc-25)*2.5))}%. Aim for 10 to 20°.`,{ctl:1},'Open controls');}
+    if(rs.P>MOP)add(88,'Lower chamber pressure below 3,000 kPa',`You're above the caprock limit. The regulator can fine you and cut your pressure.`,{ctl:1},'Open controls','Open the reservoir controls and drag pressure left, out of the red.');
+    else if(sc<5)add(87,'Raise the subcool setpoint',`Subcool is ${sc.toFixed(1)}°. Steam is breaking through to your producers, which costs oil and causes upsets.`,{ctl:1},'Open controls','Open the reservoir controls and drag subcool up to 10 to 20°.');
+    else if(sc>25)add(86,'Lower the subcool setpoint',`Subcool is ${sc.toFixed(1)}°. A pool that cold chokes your oil rate by ${Math.round(Math.min(65,(sc-25)*2.5))}%.`,{ctl:1},'Open controls','Open the reservoir controls and drag subcool down to 10 to 20°.');}
   // 5 unconnected
-  if(r.dis)add(84,`Connect ${r.dis} building${r.dis>1?'s':''} to your hub`,'Unconnected buildings do nothing. One tap routes pipeline back to your plant.',{autopipe:1},'Connect');
+  if(r.dis)add(84,`Connect ${r.dis} building${r.dis>1?'s':''} to your plant`,`${r.dis>1?'They are':'It is'} not linked to your plant, by touching it or by pipe, so ${r.dis>1?'they make':'it makes'} nothing.`,{autopipe:1},'Connect','Tap Connect. Pipe is laid over your land and crown land for you.','Not connected');
   // 6 bottleneck
   const nk=neckInfo(r),free=crewsFree()>0;
-  if(nk&&nk.t&&r.out>=0){const B=BLD[nk.t],bb=bestOf(nk.t),why0=nk.kind==='stage'?`${B.n} is your bottleneck (${fn(nk.c.used)} of ${fn(nk.c.cap)} used). Everything upstream is waiting on it.`:`Your plant has spare room. More ${METHODS[m].unitName||'source'} capacity means more oil right away.`;
-    if(nk.kind==='source'&&bb&&B.unit&&bb[1].u.length<unitMax(bb[1])&&!(bb[1].up&&bb[1].up.nb))add(80,`Drill a ${B.unit.n} (${fm(unitCost(bb[1]))})`,why0,{tab:'site',sel:bb[0]},'Go drill');
-    else if(bb&&!bb[1].up&&bb[1].lv<Math.min(10,maxLv()))add(80,`Upgrade ${B.n} to Lv ${bb[1].lv+1} (${fm(upCost(bb[1]))})`,why0+(free?'':' All crews are busy, so it waits for the next free one.'),{tab:'site',sel:bb[0]},'Go upgrade');
-    else if(bb&&bb[1].up)add(60,`${B.n} upgrade is underway`,why0+` Done in ${uiT((bb[1].up.end-Date.now())/1000)}. Rush it from its card if you have spare cash.`,{tab:'site',sel:bb[0]},'Show me');
-    else add(78,`Build another ${B.n} (${fm(bcost(nk.t))})`,why0+(bb?' Yours is at the level cap.':''),{mode:nk.t},'Place it');}
+  if(nk&&nk.t&&r.out>=0){const B=BLD[nk.t],bb=bestOf(nk.t),why0=nk.kind==='stage'?`${B.n} is your bottleneck: ${fn(nk.c.used)} of ${fn(nk.c.cap)} used. Everything before it is waiting.`:`Your plant has spare room. More ${un} capacity means more oil right away.`;
+    if(nk.kind==='source'&&bb&&B.unit&&bb[1].u.length<unitMax(bb[1])&&!(bb[1].up&&bb[1].up.nb))add(80,`Drill a ${B.unit.n} (${fm(unitCost(bb[1]))})`,why0,{tab:'site',sel:bb[0],unit:bb[0]},'Go drill',`Tap your ${B.n} (marked on the map), then Drill.`,'Drill here');
+    else if(bb&&!bb[1].up&&bb[1].lv<Math.min(10,maxLv()))add(80,`Upgrade ${B.n} to Lv ${bb[1].lv+1} (${fm(upCost(bb[1]))})`,why0+(free?'':' All crews are busy, so it waits for the next free one.'),{tab:'site',sel:bb[0],up:bb[0]},'Go upgrade',`Tap the ${B.n} (marked on the map), then Upgrade. One crew takes ${uiT(upTime(bb[1]))}.`,'Upgrade');
+    else if(bb&&bb[1].up)add(60,`${B.n} upgrade is underway`,why0+` It's done in ${uiT((bb[1].up.end-Date.now())/1000)}.`,{tab:'site',sel:bb[0]},'Show me','Nothing to do but wait. Tap it and Rush if you have spare cash.','Upgrading');
+    else add(78,`Build another ${B.n} (${fm(bcost(nk.t))})`,why0+(bb?' Yours is at the level cap.':''),{mode:nk.t},'Place it',`Pick ${B.n} in Build, then tap the tile marked Best spot. Pipe is laid for you.`,'Build here');}
   // 7 takeaway
-  if(r.ap<0.98)add(70,'Pipeline is full: hold oil or sign firm service',`${Math.round((1-r.ap)*100)}% of your barrels can't get on the line. Tanks and buyer orders turn that into cash.`,{tab:'market'},'Open Compete');
+  if(r.ap<0.98)add(70,'Pipeline is full: hold oil or sign firm service',`${Math.round((1-r.ap)*100)}% of your barrels can't get on the line, so that oil earns nothing.`,{tab:'market'},'Open Compete','Open Compete › Orders. Tap Hold to fill your tanks, or sign firm service.');
   // 8 land sale
-  if(rs.auc&&rs.auc.who!==0)add(65,`Bid on parcel ${parName(rs.auc.p)}`,rs.auc.res?`It touches your lease, so only you can bid. One bid wins it at the opening price. ${Math.ceil(rs.auc.t)}s left.`:`More land means room for more ${METHODS[m].unitName||'wells'}. If a rival wins it they grow. ${Math.ceil(rs.auc.t)}s left.`,{tab:'market'},'Bid');
+  if(rs.auc&&rs.auc.who!==0)add(65,`Bid on parcel ${parName(rs.auc.p)}`,rs.auc.res?`It touches your lease, so only you can bid. One bid wins it at the opening price. ${Math.ceil(rs.auc.t)}s left.`:`More land means room for more ${un}s. If a rival wins it they grow. ${Math.ceil(rs.auc.t)}s left.`,{tab:'market',bid:1},'Bid','Open Compete › Land and tap Bid.','Land sale');
   // 9 takeover
-  rs.riv.forEach((v,x)=>{if(v.alive&&canTake(x)&&S.cash>=takePrice(x))add(64,`Buy out ${R.rivals[x].n}`,`You outproduce them and can afford ${fm(takePrice(x))}. Their land and plant become yours.`,{tab:'market'},'Open Compete');});
+  rs.riv.forEach((v,x)=>{if(v.alive&&canTake(x)&&S.cash>=takePrice(x))add(64,`Buy out ${R.rivals[x].n}`,`You outproduce them and can afford ${fm(takePrice(x))}. Their land and plant become yours.`,{tab:'market'},'Open Compete','Open Compete › Rank and tap Buy next to their name.');});
   // 10 hq
-  const hb=hqB();if(hb&&!hb.up&&HQ_LEVELS[hb.lv]&&S.cash>=upCost(hb,'fmm')&&free)add(62,`Upgrade head office to Lv ${hb.lv+1}`,'More crews, a higher building level cap'+(REGIONS.find(x=>x.hq===hb.lv+1)?`, and it unlocks ${REGIONS.find(x=>x.hq===hb.lv+1).name}`:'')+'.',{tab:'empire'},'Go');
+  const hb=hqB();if(hb&&!hb.up&&HQ_LEVELS[hb.lv]&&S.cash>=upCost(hb,'fmm')&&free)add(62,`Upgrade head office to Lv ${hb.lv+1}`,'More crews, a higher building level cap'+(REGIONS.find(x=>x.hq===hb.lv+1)?`, and it unlocks ${REGIONS.find(x=>x.hq===hb.lv+1).name}`:'')+'.',{tab:'empire'},'Go','Open Company › Office and tap Upgrade HQ.');
   // perk points
-  if((S.ep||0)>0)add(83,`Spend ${S.ep} perk point${S.ep>1?'s':''}`,'You levelled up. Perks are permanent boosts: more oil, cheaper upgrades, slower rivals.',{tab:'tech'},'Open perks');
-  // 11 idle crews
-  if(free&&!A.some(a=>a.p>=78&&a.p<=80))add(40,`${crewsFree()} crew${crewsFree()>1?'s are':' is'} idle`,'Crews sitting still is time lost. One tap puts them on the best upgrades you can afford.',{collect:1},'Put to work');
+  if((S.ep||0)>0)add(83,`Spend ${S.ep} perk point${S.ep>1?'s':''}`,'You levelled up. Perks are permanent boosts: more oil, cheaper upgrades, slower rivals.',{tab:'tech'},'Open perks','Open Company › Perks and tap a lit button.');
+  // 11 expand: a good parcel next door you can comfortably afford
+  if(typeof gdPicks==='function'&&!A.some(a=>a.p>=78)){const pk=gdPicks(1)[0];if(pk!=null){const lp=leasePrice(pk),I=gdPar(pk);
+    if(S.cash>=lp*1.5&&I&&'AB'.includes(I.grade))add(45,`Buy parcel ${parName(pk)} (grade ${I.grade})`,(typeof expandHint==='function'&&expandHint(S.region))||`More land means room for more ${un}s, and grade ${I.grade} rock makes more oil per ${un}.`,{land:pk},'Show me',`Tap the parcel marked on the map, then Buy this lease (${fm(lp)}).`,'Buy next');}}
+  // 12 idle crews
+  if(free&&!A.some(a=>a.p>=78&&a.p<=80))add(40,`${crewsFree()} crew${crewsFree()>1?'s are':' is'} idle`,'Crews sitting still is time lost.',{collect:1},'Put to work','Tap Put to work: they start the best upgrades you can afford.');
   return A.sort((a,b)=>b.p-a.p);}
-function doAdvice(i){const a=advice()[i];if(!a)return;const o=a.go;
+function doAdvice(i){const a=advice()[i];if(!a)return;const o=a.go;S.view='map';
   if(o.claim){claimGoal();return;}
   if(o.collect){collectAll();return;}
   if(o.autopipe){autoPipeAll();return;}
   if(o.tab==='tech'){S.tab='empire';S.pg=S.pg||{};S.pg.empire='perks';return;}
-  if(o.mode){S.mode=o.mode;S.tab=null;return;}
+  if(o.mode){S.mode=o.mode;S.tab=null;S.sel=null;const sp=typeof gdSpot==='function'?gdSpot(o.mode):null;if(sp)focusTile(sp.i,sp.j);return;}
+  if(o.land!=null){gdShowParcel(o.land);return;}
   if(o.ctl){const k=bestOf(methodTypes('sagd').src);S.sel=k?k[0]:S.sel;S.tab='site';UI.openCtl=1;return;}
   if(o.sel){S.sel=o.sel;S.tab='site';const [i2,j2]=ij(o.sel);focusTile(i2,j2);return;}
   S.tab=o.tab||null;autoPg(S.tab,(a.t||'')+' '+(a.why||''));}
@@ -1485,7 +1638,9 @@ function rTheme(){const r=RD();return RTHEME[(r&&r.theme)||'boreal']||RTHEME.bor
 function rcam(){S.cam=S.cam||{};const id=S.view==='world'?'world':S.region;if(!S.cam[id]){S.cam[id]=id==='world'?{x:-36,y:24,z:Math.max(1.4,(RW||390)/190)}:{x:0,y:0,z:0.9,u:1};if(id!=='world')rCentreMap(S.cam[id]);}return S.cam[id];}
 function scr(i,j){const c=rcam();return [RW/2+(c.x+(i-j)*TW/2)*c.z,RH/2+(c.y+(i+j)*TH/2)*c.z];}
 function pick(sx,sy){const c=rcam();const dx=((sx-RW/2)/c.z-c.x)/(TW/2),dy=((sy-RH/2)/c.z-c.y)/(TH/2);return [Math.floor((dx+dy)/2),Math.floor((dy-dx)/2)];}
-function rShade(hex,f){if(hex[0]!=='#')return hex;let h=hex.slice(1);if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16);const r=n>>16,g=n>>8&255,b=n&255;const m=v=>Math.max(0,Math.min(255,Math.round(f<1?v*f:v+(255-v)*(f-1))));return `rgb(${m(r)},${m(g)},${m(b)})`;}
+const RSHC=new Map();
+function rShade(hex,f){if(hex[0]!=='#')return hex;const ck=hex+'|'+f;let cv=RSHC.get(ck);if(cv)return cv;cv=rShade0(hex,f);if(RSHC.size<6000)RSHC.set(ck,cv);return cv;}
+function rShade0(hex,f){let h=hex.slice(1);if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16);const r=n>>16,g=n>>8&255,b=n&255;const m=v=>Math.max(0,Math.min(255,Math.round(f<1?v*f:v+(255-v)*(f-1))));return `rgb(${m(r)},${m(g)},${m(b)})`;}
 function rHash(i,j){return ((i*73856093)^(j*19349663))>>>0;}
 function rTime(ms){const s=Math.max(0,Math.ceil(ms/1000));if(s>=3600)return Math.floor(s/3600)+'h '+String(Math.floor(s%3600/60)).padStart(2,'0')+'m';if(s>=60)return Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s';return s+'s';}
 function rZ(){return rcam().z;}
@@ -1509,12 +1664,6 @@ function rHcyl(x1,y1,x2,y2,r,col){const c=RCX,z=rZ();c.lineCap='round';c.strokeS
 function rLine(pts,col,w){const c=RCX;c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(pts[0][0],pts[0][1]);for(let k=1;k<pts.length;k++)c.lineTo(pts[k][0],pts[k][1]);c.stroke();}
 function rFlame(x,y,s,t){const z=rZ(),c=RCX;c.fillStyle=`rgba(255,${150+Math.random()*70|0},40,0.92)`;c.beginPath();c.ellipse(x,y-4*z*s,2.6*z*s,(5.5+Math.sin(t*9)*1.8)*z*s,0,0,7);c.fill();c.fillStyle='rgba(255,240,180,0.9)';c.beginPath();c.ellipse(x,y-2.5*z*s,1.1*z*s,2.6*z*s,0,0,7);c.fill();}
 function rPuff(x,y,a,col,big){if(RPUFF.length>220)return;const c=rcam();RPUFF.push({x:(x-RW/2)/c.z-c.x,y:(y-RH/2)/c.z-c.y,r:big?4:3,a,col:col||'#f6f1e8',g:big?0.24:0.16});}
-function rTree(kind,x,y,h){const z=rZ(),c=RCX;
-  if(kind==='spruce'||kind==='pine'){c.fillStyle=kind==='pine'?'#2f5a3a':'#24503d';c.beginPath();c.moveTo(x,y-h*z);c.lineTo(x+4*z,y);c.lineTo(x-4*z,y);c.fill();
-    if(kind==='spruce'){c.fillStyle='#f2f6f8';c.beginPath();c.moveTo(x,y-h*z);c.lineTo(x+1.6*z,y-h*z*0.62);c.lineTo(x-1.6*z,y-h*z*0.62);c.fill();}}
-  else if(kind==='mesquite'){c.fillStyle='#6b5a3a';c.fillRect(x-0.6*z,y-4*z,1.2*z,4*z);c.fillStyle='#7a8a4a';c.beginPath();c.ellipse(x,y-5*z,5*z,3*z,0,0,7);c.fill();c.fillStyle='#93a35a';c.beginPath();c.ellipse(x-1*z,y-6*z,3*z,1.8*z,0,0,7);c.fill();}
-  else{c.strokeStyle='#7a5a32';c.lineWidth=1.6*z;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+2*z,y-h*z*0.5,x+1*z,y-h*z);c.stroke();c.fillStyle='#3f7a3a';for(let k=0;k<5;k++){const a=k/5*Math.PI*2;c.beginPath();c.ellipse(x+1*z+Math.cos(a)*3.5*z,y-h*z+Math.sin(a)*1.2*z,3.6*z,1.2*z,a,0,7);c.fill();}}
-}
 // ---------- camera ----------
 function rCentreMap(c){
   const r=S.regions&&S.regions[S.region];let i=10,j=10;
@@ -1524,53 +1673,236 @@ function rCentreMap(c){
 function centre(){const c=rcam();if(S.view==='world'){c.x=-36;c.y=24;c.z=Math.max(1.4,RW/190);}else rCentreMap(c);}
 function rClamp(c){if(S.view==='world'){c.x=Math.max(-170,Math.min(170,c.x));c.y=Math.max(-50,Math.min(78,c.y));c.z=Math.max(1,Math.min(14,c.z));return;}const lim=N*TW/2;c.x=Math.max(-lim,Math.min(lim,c.x));c.y=Math.max(-N*TH,Math.min(0,c.y));c.z=Math.max(0.08,Math.min(2.4,c.z));}
 // ---------- terrain ----------
-const RBK=document.createElement('canvas');let RBKK='',RBAKING=0;const RBS=0.6;
-function rTerrainBake(R,th,t,own){const key=[S.region,own,Object.keys(R.b).length,S.mode||'',R.auc?R.auc.p:-1,N].join('|');
-  const W=Math.round(N*TW*RBS),H=Math.round((N*TH+40)*RBS),cyb=-(H/2-4)/RBS;
-  if(key!==RBKK){RBKK=key;RBK.width=W;RBK.height=H;const bc=RBK.getContext('2d');bc.setTransform(1,0,0,1,0,0);bc.clearRect(0,0,W,H);
-    const id=S.region,keep=S.cam[id],rw=RW,rh=RH;S.cam[id]={x:0,y:cyb,z:RBS};RW=W;RH=H;RCX=bc;RBAKING=1;try{rTerrainDraw(R,th,t,false);}finally{RBAKING=0;RCX=RMAIN;RW=rw;RH=rh;S.cam[id]=keep;}}
-  const c=rcam(),wx0=-W/(2*RBS),wy0=-H/(2*RBS)-cyb;
-  RCX.drawImage(RBK,RW/2+(c.x+wx0)*c.z,RH/2+(c.y+wy0)*c.z,W/RBS*c.z,H/RBS*c.z);}
-function rTerrain(R,th,t){
-  const cm=rcam();let own='';for(const p of R.par)own+=p.o;
-  if(cm.z<=0.45){rTerrainBake(R,th,t,own);rTerrainDraw(R,th,t,true);return;}
-  const key=[S.region,cm.x.toFixed(2),cm.y.toFixed(2),cm.z.toFixed(4),RW,RH,RDPR,S.mode||'',Object.keys(R.b).length,own,R.auc?R.auc.p:-1].join('|');
-  if(key!==RTK||RTC.width!==RCV.width||RTC.height!==RCV.height){RTK=key;if(RTC.width!==RCV.width)RTC.width=RCV.width;if(RTC.height!==RCV.height)RTC.height=RCV.height;
-    const tc=RTC.getContext('2d');tc.setTransform(1,0,0,1,0,0);tc.clearRect(0,0,RTC.width,RTC.height);tc.setTransform(RDPR,0,0,RDPR,0,0);RCX=tc;try{rTerrainDraw(R,th,t,false);}finally{RCX=RMAIN;}}
-  RCX.drawImage(RTC,0,0,RW,RH);
-  rTerrainDraw(R,th,t,true);
+// Static terrain (ground, detail, trees, towns, roads, rail, lease pads, facility build-out) is drawn into
+// parcel-sized chunk canvases at a quantised zoom and blitted every frame; zoomed far out it uses one baked image.
+for(const k in RTHEME)RTHEME[k].nm=k;
+const RTX={
+  boreal:{grav:'#c4c0b8',gd:'#8f8a82',shrub:'#5a4636',rock:'#7d848c',hi:'#ffffff',lo:'#c3d1de',floor:'#d5dee5',bank:'#8a7764',beach:'#e9eef2',cut:'#fbfcfd',ball:'#8b847a',walls:['#8a5a3a','#5f7486','#a8432f','#cdbf9f','#6d7c5a'],roofs:['#f4f7f9','#eef2f5'],pitch:1,leaf:['#1f4a39','#2b5c46','#173d2f']},
+  minesite:{grav:'#aaa398',gd:'#7a7369',shrub:'#5a4a3a',rock:'#6c675f',hi:'#f6f7f5',lo:'#b7bdb9',floor:'#c9cfcb',bank:'#5e5446',beach:'#dfe2de',cut:'#f3f4f1',ball:'#7d766c',walls:['#7d6a55','#5f7486','#9a5a3a','#c2b8a0'],roofs:['#eef1ee','#e6e9e6'],pitch:1,leaf:['#22483a','#2d5847','#1a3c30']},
+  desert_scrub:{grav:'#ece2cb',gd:'#c2a985',shrub:'#6d7a3e',rock:'#9a8064',hi:'#f6e6c4',lo:'#b9925f',floor:'#c9a571',bank:'#a17c52',beach:'#e8d2a6',cut:'#e3c999',ball:'#8a7a66',walls:['#d8cdb8','#b8b0a0','#e8e2d4','#a89a84'],roofs:['#6d6d6d','#8a5a3a','#9aa3ab','#5d6a72'],pitch:0,leaf:['#6d7a3e','#7f8c48','#5c6a34']},
+  ocean:{grav:'#9a9488',gd:'#6e695f',shrub:'#55704a',rock:'#5f5b55',hi:'#b5ae9f',lo:'#6e685e',floor:'#7f786b',bank:'#6e685e',beach:'#c9c2b0',cut:'#a59e90',ball:'#6e695f',walls:['#d9d5cc','#b9442f','#3f6c8f','#e8e4da'],roofs:['#4a4f55','#6d3a2e','#3a4a5a'],pitch:1,leaf:['#2f5a3a','#3b6a46','#264b30']},
+  desert:{grav:'#efe0bf',gd:'#c9ab76',shrub:'#8a8a4a',rock:'#b48a58',hi:'#fbecc6',lo:'#cfa66a',floor:'#ddb87a',bank:'#b08a5a',beach:'#f4e4bf',cut:'#e9cf98',ball:'#9a8466',walls:['#efe6d6','#e4d6bc','#f6f0e4','#d9c7a6'],roofs:['#efe6d6','#e4d6bc'],pitch:0,leaf:['#3f7a3a','#4d8a44','#356a30']},
+};
+function rNoise(i,j){return 0.5*(Math.sin(i*0.21+j*0.11)+Math.sin(i*0.07-j*0.19+2.1));}
+const RRAILC={};
+function rRail(R){if(!R||!R.ter)return -1;const key=S.region+'|'+N;if(key in RRAILC)return RRAILC[key];let best=-1,bs=1e9;
+  if(rTheme()!==RTHEME.ocean)for(let j=3;j<=7;j++){let s=0;for(let i=0;i<N;i++){const t=R.ter[j*N+i];s+=t===7||t===6?3:t===2?2:t===4?1:0;}if(s<bs){bs=s;best=j;}}
+  if(bs>N*0.8)best=-1;return RRAILC[key]=best;}
+const RKIJ=new Map();function rKij(k){let v=RKIJ.get(k);if(!v){v=k.split(',').map(Number);if(RKIJ.size<20000)RKIJ.set(k,v);}return v;}
+function rStrH(s){let h=7;for(let q=0;q<s.length;q++)h=(h*31+s.charCodeAt(q))|0;return h;}
+let RBSIG=new Int32Array(1),RTSIG=new Int32Array(1),RSIGT=NaN,RSIGR='',RBSUM=0,RTSUM=0;
+function rSig(R){const np=NP*NP;if(RBSIG.length!==np){RBSIG=new Int32Array(np);RTSIG=new Int32Array(np);RSIGT=NaN;}
+  const bs=RBSIG;bs.fill(0);let sum=0;
+  for(const k in R.b){const b=R.b[k],ij=rKij(k),p=Math.floor(ij[1]/PS)*NP+Math.floor(ij[0]/PS);if(p<0||p>=np)continue;const v=(rStrH(b.t)+(b.lv|0)*977+(b.o+2)*7919+(b.up&&b.up.nb?131:0)+ij[0]*3+ij[1]*101)|0;bs[p]=(bs[p]+(v^(v>>>7)))|0;sum=(sum+v)|0;}
+  RBSUM=sum;const ter=R.ter;let ts=0;for(let k=0;k<ter.length;k++)ts=(ts+ter[k]*((k%13)+1))|0;
+  if(ts!==RSIGT||RSIGR!==S.region){RSIGT=ts;RSIGR=S.region;RTSIG.fill(0);for(let j=0;j<N;j++)for(let i=0;i<N;i++){const p=Math.floor(j/PS)*NP+Math.floor(i/PS);RTSIG[p]=(RTSIG[p]*7+ter[j*N+i]+1)|0;}}
+  RTSUM=ts;}
+// ----- small static detail primitives (all in screen px at zoom z) -----
+function rdRock(c,x,y,s,col){c.fillStyle=rShade(col,0.75);c.beginPath();c.ellipse(x,y,2.6*s,1.5*s,0,0,7);c.fill();c.fillStyle=rShade(col,1.15);c.beginPath();c.ellipse(x-0.4*s,y-0.6*s,1.8*s,1*s,0,0,7);c.fill();}
+function rdTuft(c,x,y,s,col){c.strokeStyle=col;c.lineWidth=Math.max(0.6,0.5*s);c.beginPath();c.moveTo(x-1.6*s,y-1.6*s);c.lineTo(x,y);c.lineTo(x+1.6*s,y-1.8*s);c.moveTo(x,y);c.lineTo(x+0.2*s,y-2.4*s);c.stroke();}
+function rdShrub(c,x,y,s,col){c.fillStyle=rShade(col,0.75);c.beginPath();c.ellipse(x+0.6*s,y,2.4*s,1.3*s,0,0,7);c.fill();c.fillStyle=col;c.beginPath();c.ellipse(x,y-0.8*s,1.9*s,1.2*s,0,0,7);c.fill();}
+function rdArc(c,x,y,w,b,col,lw){c.strokeStyle=col;c.lineWidth=lw;c.beginPath();c.moveTo(x-w,y);c.quadraticCurveTo(x,y-b,x+w,y+b*0.2);c.stroke();}
+// layered conifer / mesquite / palm, s=zoom, h=height in px at zoom 1
+function rTree(kind,x,y,h,s,lod,X,shade){const c=RCX;s=s||rZ();lod=lod===undefined?2:lod;
+  if(kind==='spruce'||kind==='pine'){const L=X?X.leaf:['#24503d','#2f5a3a','#1b3f30'],w=h*0.3*s,H=h*s,dk=L[(shade||0)%3];
+    c.fillStyle='rgba(40,60,80,0.18)';c.beginPath();c.ellipse(x+w*0.6,y+0.6*s,w*1.1,w*0.4,0,0,7);c.fill();
+    if(lod<1){c.fillStyle=dk;c.beginPath();c.moveTo(x,y-H);c.lineTo(x+w,y);c.lineTo(x-w,y);c.fill();if(kind==='spruce'){c.fillStyle='#f2f6f8';c.beginPath();c.moveTo(x,y-H);c.lineTo(x+w*0.4,y-H*0.62);c.lineTo(x-w*0.4,y-H*0.62);c.fill();}return;}
+    c.fillStyle='#4a3a2c';c.fillRect(x-0.5*s,y-1.6*s,1*s,1.8*s);
+    for(let k=0;k<3;k++){const b=y-1.2*s-H*k*0.27,tp=b-H*(0.5-k*0.06),ww=w*(1-k*0.24);
+      c.fillStyle=dk;c.beginPath();c.moveTo(x,tp);c.lineTo(x+ww,b);c.lineTo(x-ww,b);c.fill();
+      c.fillStyle=rShade(dk,1.28);c.beginPath();c.moveTo(x,tp);c.lineTo(x-ww,b);c.lineTo(x-ww*0.15,b);c.fill();
+      if(kind==='spruce'){c.fillStyle='rgba(246,250,252,0.92)';c.beginPath();c.moveTo(x-ww*0.85,b-0.3*s);c.lineTo(x,b-ww*0.35);c.lineTo(x+ww*0.7,b-0.2*s);c.lineTo(x,b+0.2*s);c.fill();}}
+    if(kind==='spruce'){c.fillStyle='#f4f8fa';c.beginPath();c.moveTo(x,y-H-1.2*s);c.lineTo(x+w*0.3,y-H*0.8);c.lineTo(x-w*0.3,y-H*0.8);c.fill();}}
+  else if(kind==='mesquite'){const sz=h/14*s,L=X?X.leaf:['#7a8a4a'];c.fillStyle='rgba(90,60,30,0.2)';c.beginPath();c.ellipse(x+2*sz,y,5*sz,1.8*sz,0,0,7);c.fill();
+    c.strokeStyle='#5e4b30';c.lineWidth=Math.max(0.7,1.1*sz);c.beginPath();c.moveTo(x,y);c.lineTo(x-0.4*sz,y-3.5*sz);c.moveTo(x,y-1.5*sz);c.lineTo(x+2*sz,y-3.8*sz);c.stroke();
+    c.fillStyle=L[(shade||0)%3];c.beginPath();c.ellipse(x,y-5*sz,4.6*sz,2.6*sz,0,0,7);c.fill();if(lod>=1){c.fillStyle=rShade(L[(shade||0)%3],1.25);c.beginPath();c.ellipse(x-1.2*sz,y-6*sz,2.6*sz,1.5*sz,0,0,7);c.fill();}}
+  else{c.fillStyle='rgba(90,60,30,0.18)';c.beginPath();c.ellipse(x+3*s,y,5*s,1.6*s,0,0,7);c.fill();
+    c.strokeStyle='#7a5a32';c.lineWidth=1.6*s;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+2*s,y-h*s*0.5,x+1*s,y-h*s);c.stroke();const L=X?X.leaf:['#3f7a3a'];
+    for(let k=0;k<(lod<1?4:6);k++){const a=k/(lod<1?4:6)*Math.PI*2+(shade||0);c.fillStyle=k%2?L[0]:rShade(L[0],1.2);c.beginPath();c.ellipse(x+1*s+Math.cos(a)*3.5*s,y-h*s+Math.sin(a)*1.3*s,3.8*s,1.2*s,a,0,7);c.fill();}}
 }
-function rTerrainDraw(R,th,t,anim){
-  const c=RCX,z=rZ(),hw=TW/2*z,hh=TH/2*z,ter=R.ter,par=R.par;
-  for(let d=0;d<2*N-1;d++)for(let i=Math.max(0,d-N+1);i<=Math.min(d,N-1);i++){const j=d-i;const [x,y]=scr(i,j);if(x<-hw||x>RW+hw||y<-hh*2||y>RH+hh)continue;
-    const tt=ter[j*N+i],h=rHash(i,j),cy=y+hh;
-    let col;
-    if(tt===2)col=th.water[h%2];else if(tt===3)col=th.soft[h%2];else if(tt===4)col=th.river[h%2];else if(tt===5)col=th.road;else if(tt===6)col=th.g[h%2];else if(tt===7)col=th.pit[h%2];else col=th.g[h%3?0:1];
-    if(anim){if(tt===2&&th===RTHEME.ocean&&(h%5)===0){const ph=(t*0.8+h%17)%3;c.strokeStyle=`rgba(200,230,255,${0.35*(1-ph/3)})`;c.lineWidth=1.2;c.beginPath();c.arc(x+((h>>3)%20-10)*z*0.6,cy,(4+ph*4)*z,Math.PI*1.1,Math.PI*1.9);c.stroke();}
-    else if(tt===4){c.strokeStyle=`rgba(255,255,255,${0.25+0.15*Math.sin(t*2+i*0.7+j*0.5)})`;c.lineWidth=1.2;c.beginPath();c.moveTo(x-10*z,cy+Math.sin(t+i)*1.5*z);c.lineTo(x+8*z,cy+3*z+Math.sin(t+j)*1.5*z);c.stroke();}continue;}
-    rDia(x,cy,1.01,col);
-    if(tt===2&&rTheme()===RTHEME.boreal&&(h%4)===0){c.strokeStyle='rgba(255,255,255,0.5)';c.lineWidth=1;c.beginPath();c.moveTo(x-8*z,cy-1*z);c.lineTo(x+6*z,cy+2*z);c.stroke();}
-    if(tt===5){c.strokeStyle='#f4c430';c.lineWidth=Math.max(1,1.3*z);c.setLineDash([3*z,4*z]);c.beginPath();let any=0;
-      for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const ni=i+a,nj=j+b;if(ni<0||nj<0||ni>=N||nj>=N||ter[nj*N+ni]!==5)continue;any=1;const [nx,ny]=scr(ni,nj);c.moveTo(x,cy);c.lineTo((x+nx)/2,(cy+ny+hh)/2);}
-      if(any)c.stroke();c.setLineDash([]);}
-    else if((tt===0||tt===3)&&(th===RTHEME.desert||th===RTHEME.desert_scrub)&&(h%3)===0){c.strokeStyle='rgba(255,245,220,0.35)';c.lineWidth=1;c.beginPath();c.moveTo(x-12*z,cy);c.quadraticCurveTo(x-2*z,cy-4*z,x+10*z,cy+1*z);c.stroke();}
-    else if(tt===7){c.strokeStyle='rgba(255,255,255,0.08)';c.lineWidth=1;for(let s=0.3;s<1;s+=0.35){rDia(x,cy+2*z,s);c.stroke();}}
-    const o=par[Math.floor(j/PS)*NP+Math.floor(i/PS)].o;if(o>=0)rDia(x,cy,1.01,o===0?(RBAKING?'rgba(255,107,26,0.38)':'rgba(255,107,26,0.12)'):rOC(o)+(RBAKING?'66':'24'));
-    if(S.mode&&typeof canPlace==='function'&&canPlace(S.mode,i,j))rDia(x,cy,0.9,'rgba(127,209,174,0.5)');
-  }
-  if(!anim){// slab sides
-  const e1=scr(0,N),e2=scr(N,N),e3=scr(N,0),sd=16*z;
+function rHouse(x,y,a,b,h,wall,roof,pitch,lit,z,lod){const c=RCX;rPrism(x,y,a,b,h,wall,pitch?wall:roof);
+  if(pitch){const rh=h*0.55,P=(u,v,H)=>[x+(u-v)*TW/2*z,y+(u+v)*TH/2*z-H*z];const r1=P(-a,0,h+rh),r2=P(a,0,h+rh);
+    let q=[P(-a,-b,h),P(a,-b,h),r2,r1];c.fillStyle=rShade(roof,0.92);c.beginPath();c.moveTo(...q[0]);for(const p of q)c.lineTo(...p);c.fill();
+    q=[P(a,-b,h),P(a,b,h),r2];c.fillStyle=rShade(wall,0.95);c.beginPath();c.moveTo(...q[0]);for(const p of q)c.lineTo(...p);c.fill();
+    q=[P(-a,b,h),P(a,b,h),r2,r1];c.fillStyle=roof;c.beginPath();c.moveTo(...q[0]);for(const p of q)c.lineTo(...p);c.fill();}
+  else if(lod>=1){c.strokeStyle='rgba(0,0,0,0.12)';c.lineWidth=0.8;const P=(u,v)=>[x+(u-v)*TW/2*z,y+(u+v)*TH/2*z-h*z];const q=[P(-a,b),P(a,b),P(a,-b)];c.beginPath();c.moveTo(...q[0]);c.lineTo(...q[1]);c.lineTo(...q[2]);c.stroke();}
+  if(lit&&lod>=1){c.fillStyle='rgba(255,214,120,0.95)';const p=[x+(-a*0.3-b)*TW/2*z,y+(-a*0.3+b)*TH/2*z-h*0.5*z];c.fillRect(p[0]-0.8*z,p[1]-0.8*z,1.6*z,1.8*z);const p2=[x+(a-b*0.2)*TW/2*z,y+(a+b*0.2)*TH/2*z-h*0.5*z];c.fillRect(p2[0]-0.8*z,p2[1]-1*z,1.4*z,1.8*z);}}
+// gradual facility build-out: more vessels, racks, sheds and light masts around a pad as it levels up
+const RBO_SKIP={pipe:1,hq:1,camp:1,shovel:1,haul:1,tailings:1,fpso:1,platform:1,process:1,export:1};
+function rBuildOut(x,y,z,b,lod,X){const lv=b.lv||1;if(lv<2||RBO_SKIP[b.t])return;const c=RCX,ac=b.o?rShade(rOC(b.o),1.15):'#e0e4e8',P=(u,v,H)=>[x+(u-v)*TW/2*z,y+(u+v)*TH/2*z-(H||0)*z];
+  const mast=(u,v)=>{const p=P(u,v);c.strokeStyle='#8d959c';c.lineWidth=Math.max(0.8,1*z);c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(p[0],p[1]-17*z);c.stroke();c.fillStyle='#5b636b';c.fillRect(p[0]-2*z,p[1]-18*z,4*z,1.4*z);
+    if(lod>=1){c.fillStyle='rgba(255,236,170,0.28)';c.beginPath();c.arc(p[0],p[1]-17*z,3.6*z,0,7);c.fill();c.fillStyle='#fff3c4';c.fillRect(p[0]-1.6*z,p[1]-17.4*z,1.2*z,1*z);c.fillRect(p[0]+0.4*z,p[1]-17.4*z,1.2*z,1*z);}};
+  const rack=(u0,v0,u1,v1)=>{const n=3,H=6;c.strokeStyle='#6f777e';c.lineWidth=Math.max(0.7,0.9*z);c.beginPath();for(let k=0;k<=n;k++){const p=P(u0+(u1-u0)*k/n,v0+(v1-v0)*k/n);c.moveTo(p[0],p[1]);c.lineTo(p[0],p[1]-H*z);}c.stroke();
+    const a=P(u0,v0,H),e=P(u1,v1,H);c.strokeStyle='#c9ced3';c.lineWidth=Math.max(1,1.6*z);c.beginPath();c.moveTo(a[0],a[1]-0.8*z);c.lineTo(e[0],e[1]-0.8*z);c.stroke();c.strokeStyle=ac;c.lineWidth=Math.max(0.8,1.1*z);c.beginPath();c.moveTo(a[0],a[1]+0.8*z);c.lineTo(e[0],e[1]+0.8*z);c.stroke();};
+  const items=[];// [depth,fn]
+  if(lv>=2)items.push([0,()=>mast(0.45,-0.45)]);
+  if(lv>=3)items.push([-0.4,()=>{const a=P(-0.32,-0.47,3),e=P(0.08,-0.47,3);rHcyl(a[0],a[1],e[0],e[1],2.2,'#e8ecef');}]);
+  if(lv>=4&&lod>=1)items.push([-0.25,()=>{const p=P(-0.47,0.22);rPrism(p[0],p[1],0.06,0.1,5,'#7b8794',ac);}]);
+  if(lv>=5)items.push([-0.9,()=>{const p=P(-0.44,-0.44);rCyl(p[0],p[1],3.4,8,'#dfe3e6');}]);
+  if(lv>=6&&lod>=1)items.push([-0.5,()=>rack(-0.48,-0.3,-0.48,0.05)]);
+  if(lv>=7)items.push([-0.47,()=>{const p=P(0.02,-0.47);rCyl(p[0],p[1],3,10,'#cfd6dc');}]);
+  if(lv>=8)items.push([0.01,()=>mast(-0.46,0.46)]);
+  if(lv>=9&&lod>=1)items.push([0.66,()=>{const p=P(0.46,0.2);rPrism(p[0],p[1],0.09,0.05,4,'#b5562f','#c96a3e');const q=P(0.46,0.2,4);rPrism(q[0],q[1],0.09,0.05,4,'#3f6c8f','#5a86a8');}]);
+  if(lv>=10)items.push([-0.45,()=>{const p=P(0.47,-0.02);c.strokeStyle='#9aa3ab';c.lineWidth=Math.max(1,1.6*z);c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(p[0],p[1]-24*z);c.stroke();c.fillStyle=RGOLD;c.fillRect(p[0]-1.2*z,p[1]-25*z,2.4*z,2*z);}]);
+  items.sort((a,b)=>a[0]-b[0]);for(const it of items)it[1]();}
+// one tile of static terrain. (x,cy)=tile centre
+function rTileS(R,th,X,i,j,x,cy,z,lod,rail){const c=RCX,ter=R.ter,tt=ter[j*N+i],h=rHash(i,j),hw=TW/2*z,hh=TH/2*z,nm=th.nm;
+  const T=(a,b)=>(a<0||b<0||a>=N||b>=N)?-1:ter[b*N+a];
+  const P=(u,v,H)=>[x+(u-v)*hw,cy+(u+v)*hh-(H||0)*z];
+  const quad=(u0,v0,u1,v1,col)=>{const a=P(u0,v0),b=P(u1,v0),d=P(u1,v1),e=P(u0,v1);c.fillStyle=col;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.lineTo(d[0],d[1]);c.lineTo(e[0],e[1]);c.closePath();c.fill();};
+  const bk=R.b[i+','+j],wet=tt===2||tt===4,nk=Math.round(rNoise(i,j)*2+((h>>>5)%3-1)*0.6);
+  const sh=col=>nk?rShade(col,1+nk*0.022):col;
+  let col;
+  if(tt===2)col=th.water[h%2];else if(tt===3)col=th.soft[h%2];else if(tt===4)col=th.river[h%2];else if(tt===5||tt===6)col=nm==='desert'||nm==='desert_scrub'?th.g[0]:X.grav;else if(tt===7)col=th.pit[h%2];else if(tt===1)col=nm==='boreal'||nm==='minesite'?X.floor:nm==='desert_scrub'?th.soft[0]:th.g[0];else col=th.g[h%3?0:1];
+  if(tt===2&&nm==='ocean'){const d=Math.round(rNoise(i*0.7,j*0.7)*3);col=d?rShade(col,1+d*0.04):col;}else col=sh(col);
+  rDia(x,cy,RBAKING?1.05:1.025,col);
+  const NB=[[-1,0,-0.5,-0.5,-0.5,0.5],[0,-1,-0.5,-0.5,0.5,-0.5],[1,0,0.5,-0.5,0.5,0.5],[0,1,-0.5,0.5,0.5,0.5]];
+  // ---- shorelines & banks ----
+  if(lod>=1||RBAKING){
+    if(wet){for(const [di,dj] of NB){const n=T(i+di,j+dj);if(n<0||n===2||n===4||(n===5&&tt===4))continue;
+        const w=0.16;const [u0,v0,u1,v1]=di<0?[-0.5,-0.5,-0.5+w,0.5]:di>0?[0.5-w,-0.5,0.5,0.5]:dj<0?[-0.5,-0.5,0.5,-0.5+w]:[-0.5,0.5-w,0.5,0.5];
+        quad(u0,v0,u1,v1,nm==='boreal'||nm==='minesite'?'rgba(235,242,248,0.55)':'rgba(190,235,240,0.38)');
+        if(lod>=1){const a=di?P(di*(0.5-w),-0.5):P(-0.5,dj*(0.5-w)),b=di?P(di*(0.5-w),0.5):P(0.5,dj*(0.5-w));c.strokeStyle='rgba(255,255,255,0.45)';c.lineWidth=Math.max(0.6,0.8*z);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();}}}
+    else if(tt!==7){for(const [di,dj] of NB){const n=T(i+di,j+dj);if(n!==2&&n!==4)continue;const w=0.13;const [u0,v0,u1,v1]=di<0?[-0.5,-0.5,-0.5+w,0.5]:di>0?[0.5-w,-0.5,0.5,0.5]:dj<0?[-0.5,-0.5,0.5,-0.5+w]:[-0.5,0.5-w,0.5,0.5];quad(u0,v0,u1,v1,n===4?X.bank:X.beach);}}}
+  // ---- pits: terraced benches and highwalls ----
+  if(tt===7){c.strokeStyle='rgba(255,255,255,0.09)';c.lineWidth=1;for(let s=0.3;s<1;s+=0.35){rDia(x,cy+2*z,s);c.stroke();}
+    if(lod>=1&&(h%3)===0){c.fillStyle='rgba(10,8,6,0.45)';c.beginPath();c.ellipse(x+((h>>>4)%9-4)*z,cy+((h>>>8)%5-2)*z,5*z,1.6*z,0,0,7);c.fill();}
+    for(const [di,dj] of NB){const n=T(i+di,j+dj);if(n===7||n<0)continue;
+      if(di<0||dj<0){const a=P(di<0?-0.5:-0.5,di<0?-0.5:-0.5),b=di<0?P(-0.5,0.5):P(0.5,-0.5),D=9*z;c.fillStyle=di<0?th.side[0]:th.side[1];c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.lineTo(b[0]+(di<0?3:-3)*z,b[1]+D);c.lineTo(a[0],a[1]+D);c.closePath();c.fill();
+        if(lod>=1){c.strokeStyle='rgba(255,255,255,0.12)';c.lineWidth=0.8;c.beginPath();c.moveTo(a[0],a[1]+D*0.45);c.lineTo(b[0]+(di<0?1.5:-1.5)*z,b[1]+D*0.45);c.stroke();}
+        c.strokeStyle='rgba(255,255,255,0.35)';c.lineWidth=Math.max(0.8,1.2*z);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();}
+      else{const a=di>0?P(0.5,-0.5):P(-0.5,0.5),b=P(0.5,0.5);c.strokeStyle='rgba(0,0,0,0.35)';c.lineWidth=Math.max(1,2*z);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();}}}
+  // ---- roads: asphalt carriageway on gravel shoulders, centre line, power line ----
+  let road=null;
+  if(tt===5){const cn=NB.filter(([di,dj])=>T(i+di,j+dj)===5),aI=cn.some(d=>d[0]),aJ=cn.some(d=>d[1]),wv=0.34,asp=sh(th.road);
+    quad(-wv,-wv,wv,wv,asp);for(const [di,dj] of cn){if(di<0)quad(-0.5,-wv,-wv,wv,asp);if(di>0)quad(wv,-wv,0.5,wv,asp);if(dj<0)quad(-wv,-0.5,wv,-wv,asp);if(dj>0)quad(-wv,wv,wv,0.5,asp);}
+    if(!cn.length)quad(-0.5,-0.5,0.5,0.5,asp);
+    if(lod>=1&&aI!==aJ){c.strokeStyle='rgba(255,255,255,0.35)';c.lineWidth=Math.max(0.6,0.8*z);c.beginPath();for(const s of [-1,1]){const a=aI?P(-0.5,s*0.3):P(s*0.3,-0.5),b=aI?P(0.5,s*0.3):P(s*0.3,0.5);c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);}c.stroke();
+      if(nm==='boreal'||nm==='minesite'){c.strokeStyle='rgba(255,255,255,0.85)';c.lineWidth=Math.max(1,2*z);c.beginPath();for(const s of [-1,1]){const a=aI?P(-0.45,s*0.42):P(s*0.42,-0.45),b=aI?P(0.45,s*0.42):P(s*0.42,0.45);c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);}c.stroke();}}
+    c.strokeStyle='#f4c430';c.lineWidth=Math.max(1,1.3*z);c.setLineDash([3*z,4*z]);c.beginPath();for(const [di,dj] of cn){const e=P(di*0.5,dj*0.5);c.moveTo(x,cy);c.lineTo(e[0],e[1]);}if(cn.length)c.stroke();c.setLineDash([]);
+    if(lod>=1&&aI!==aJ&&!wet&&((aI?i:j)%2===0))road={aI,pole:1};}
+  // ---- rail line (static decor) ----
+  if(rail&&tt!==7&&tt!==6){const isW=wet;if(isW){quad(-0.5,-0.2,0.5,0.2,'#5b524a');if(lod>=1){const p=P(0,0.2);c.fillStyle='#3d3631';c.fillRect(p[0]-1.5*z,p[1],3*z,6*z);}}
+    else if(tt!==5)quad(-0.5,-0.17,0.5,0.17,sh(X.ball));
+    if(lod>=1){c.strokeStyle='#5a4636';c.lineWidth=Math.max(0.8,1.4*z);c.beginPath();for(let u=-0.42;u<0.5;u+=0.14){const a=P(u,-0.11),b=P(u,0.11);c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);}c.stroke();}
+    c.strokeStyle='#c7ccd1';c.lineWidth=Math.max(0.6,0.9*z);c.beginPath();for(const v of [-0.06,0.06]){const a=P(-0.5,v),b=P(0.5,v);c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);}c.stroke();}
+  // ---- lease pads & right-of-way under facilities ----
+  if(bk&&!wet&&bk.t!=='shovel'){if(bk.t==='pipe'){const ow=bk.o;let any=0;for(const [di,dj] of NB){const n=R.b[(i+di)+','+(j+dj)];if(!n||n.o!==ow)continue;any=1;const w=0.17;quad(di<0?-0.5:di>0?-w:-w,dj<0?-0.5:dj>0?-w:-w,di>0?0.5:di<0?w:w,dj>0?0.5:dj<0?w:w,X.cut);}
+      if(!any)quad(-0.2,-0.2,0.2,0.2,X.cut);}
+    else{rDia(x,cy,0.92,X.gd);rDia(x,cy-0.6*z,0.86,sh(X.grav));if(lod>=1){c.strokeStyle='rgba(0,0,0,0.1)';c.lineWidth=0.8;c.beginPath();for(let s=-0.3;s<=0.3;s+=0.2){const a=P(-0.38,s),b=P(0.38,s);c.moveTo(a[0],a[1]-0.6*z);c.lineTo(b[0],b[1]-0.6*z);}c.stroke();}}}
+  // ---- ground detail ----
+  const cutI=tt===1&&(nm==='boreal'||nm==='minesite')&&i%9===4,cutJ=tt===1&&(nm==='boreal'||nm==='minesite')&&j%11===6;
+  if(cutI)quad(-0.07,-0.5,0.07,0.5,X.cut);if(cutJ)quad(-0.5,-0.07,0.5,0.07,X.cut);
+  const ru=((h>>>3)%100)/100-0.5,rv=((h>>>10)%100)/100-0.5,q=P(ru*0.7,rv*0.7),s=z;
+  if(!bk&&!rail&&lod>=1){
+    if(tt===0){const k=h%11;
+      if(nm==='boreal'){if(k<3)rdArc(c,q[0],q[1],9*s,3*s,X.lo,Math.max(0.8,1.4*s)),rdArc(c,q[0],q[1]-1.2*s,8*s,3*s,X.hi,Math.max(0.8,1.2*s));else if(k===4)rdRock(c,q[0],q[1],s,X.rock),c.fillStyle='#fff',c.beginPath(),c.ellipse(q[0]-0.4*s,q[1]-1.2*s,1.6*s,0.6*s,0,0,7),c.fill();else if(k<7)rdTuft(c,q[0],q[1],s*1.2,X.shrub);else if(k===7&&lod>=2)rTree('spruce',q[0],q[1],10,s,lod,X,h);}
+      else if(nm==='minesite'){if(k<3){const a=P(-0.5,rv*0.5),b=P(0.5,rv*0.5);c.strokeStyle='rgba(90,84,76,0.18)';c.lineWidth=Math.max(0.8,1.2*s);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.moveTo(a[0]+2*s,a[1]+2*s);c.lineTo(b[0]+2*s,b[1]+2*s);c.stroke();}else if(k<5)rdRock(c,q[0],q[1],s,X.rock);else if(k===6)rdTuft(c,q[0],q[1],s,X.shrub);}
+      else if(nm==='desert_scrub'){if(k<3)rdShrub(c,q[0],q[1],s,X.shrub);else if(k<5)rdArc(c,q[0],q[1],10*s,3*s,'rgba(255,245,220,0.4)',1);else if(k===5)rdRock(c,q[0],q[1],s,X.rock);else if(k===6){c.fillStyle='rgba(255,250,235,0.35)';c.beginPath();c.ellipse(q[0],q[1],6*s,2.4*s,0,0,7);c.fill();}else if(k===7)rdTuft(c,q[0],q[1],s,'#8a7a4a');}
+      else if(nm==='desert'){if(k<4){rdArc(c,q[0],q[1],12*s,3.5*s,'rgba(160,110,50,0.22)',Math.max(0.8,1.5*s));rdArc(c,q[0],q[1]-1.5*s,11*s,3.5*s,'rgba(255,248,225,0.5)',1);}else if(k===5)rdRock(c,q[0],q[1],s*0.9,X.rock);else if(k===6)rdTuft(c,q[0],q[1],s,'#9a8a52');}
+      else{if(k<5)rdRock(c,q[0],q[1],s*(0.8+(h%3)*0.3),X.rock);else rdTuft(c,q[0],q[1],s,X.shrub);}}
+    else if(tt===3){const k=h%7;
+      if(nm==='boreal'){if(k<3){c.fillStyle='#7b8f96';c.beginPath();c.ellipse(q[0],q[1],5*s,2*s,0,0,7);c.fill();c.fillStyle='rgba(230,240,246,0.8)';c.beginPath();c.ellipse(q[0]-1*s,q[1]-0.4*s,3.2*s,1.1*s,0,0,7);c.fill();}rdTuft(c,q[0]+6*s,q[1]+2*s,s,'#7a6248');if(k===4)rdTuft(c,q[0]-7*s,q[1]-1*s,s,'#7a6248');}
+      else if(nm==='minesite'){c.strokeStyle='rgba(70,60,48,0.25)';c.lineWidth=1;c.beginPath();c.moveTo(q[0]-8*s,q[1]);c.quadraticCurveTo(q[0],q[1]+3*s,q[0]+8*s,q[1]-1*s);c.stroke();if(k<2){c.fillStyle='rgba(60,70,70,0.4)';c.beginPath();c.ellipse(q[0],q[1]+3*s,4*s,1.4*s,0,0,7);c.fill();}}
+      else if(nm==='desert_scrub'||nm==='desert'){if(k<4){c.strokeStyle='rgba(140,100,60,0.25)';c.lineWidth=0.8;c.beginPath();c.moveTo(q[0]-7*s,q[1]);c.lineTo(q[0]-2*s,q[1]+1*s);c.lineTo(q[0]+1*s,q[1]-1.5*s);c.lineTo(q[0]+6*s,q[1]);c.moveTo(q[0]-2*s,q[1]+1*s);c.lineTo(q[0]-1*s,q[1]+4*s);c.stroke();}else rdArc(c,q[0],q[1],12*s,4*s,'rgba(255,248,225,0.45)',1.2);}
+      else rdTuft(c,q[0],q[1],s,X.shrub);}
+    else if(tt===2&&nm==='ocean'){for(let k=0;k<1+(h%3===0);k++){const qx=q[0]+k*9*s-4*s,qy=q[1]+k*5*s-2*s;c.strokeStyle='rgba(220,240,255,0.2)';c.lineWidth=Math.max(0.7,1*z);c.beginPath();c.moveTo(qx-7*s,qy);c.quadraticCurveTo(qx-3*s,qy-1.6*s,qx,qy);c.quadraticCurveTo(qx+3*s,qy+1.6*s,qx+7*s,qy);c.stroke();}}
+    else if(tt===2&&(h%4)===0){if(nm==='boreal'){c.strokeStyle='rgba(255,255,255,0.5)';c.lineWidth=1;c.beginPath();c.moveTo(x-8*z,cy-1*z);c.lineTo(x+6*z,cy+2*z);c.lineTo(x+9*z,cy);c.stroke();}
+      else{c.strokeStyle='rgba(220,240,255,0.22)';c.lineWidth=Math.max(0.7,1*z);c.beginPath();c.moveTo(q[0]-7*s,q[1]);c.quadraticCurveTo(q[0]-3*s,q[1]-1.6*s,q[0],q[1]);c.quadraticCurveTo(q[0]+3*s,q[1]+1.6*s,q[0]+7*s,q[1]);c.stroke();}}}
+  else if(!bk&&!rail&&tt===0&&(h%6)===0&&(nm==='desert_scrub')){rdShrub(c,q[0],q[1],s,X.shrub);}
+  // ---- trees ----
+  if(tt===1&&!bk){const kd=th.tree,n=kd==='palm'?2:lod<1?3:lod<2?4:5,pts=[];
+    for(let k=0;k<n;k++){const hk=rHash(i*7+k*31,j*13+k*17);let u=((hk%97)/97-0.5)*0.84,v=(((hk>>>9)%89)/89-0.5)*0.84;
+      if(cutI&&Math.abs(u)<0.16)u=u<0?-0.2:0.2;if(cutJ&&Math.abs(v)<0.16)v=v<0?-0.2:0.2;if(rail&&Math.abs(v)<0.26)continue;pts.push([u,v,hk]);}
+    pts.sort((a,b)=>a[0]+a[1]-b[0]-b[1]);
+    for(const [u,v,hk] of pts){const p=P(u,v);rTree(kd,p[0],p[1],kd==='palm'?13+hk%4:kd==='mesquite'?11+hk%5:12+hk%8,z,lod,X,hk>>>4);}}
+  // ---- towns ----
+  if(tt===6&&!bk){const n=lod<1?2:4,W=X.walls,Rf=X.roofs,pts=[];
+    if(lod>=1){c.strokeStyle='rgba(90,90,90,0.35)';c.lineWidth=Math.max(1,3*z);c.beginPath();const a=P(-0.5,0.02),b=P(0.5,0.02);c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();}
+    for(let k=0;k<n;k++){const u=k%2?0.22:-0.22,v=k<2?-0.24:0.26;pts.push([u+((h>>>k*3)%5-2)*0.02,v,h>>>(k*4)]);}
+    for(const [u,v,hk] of pts){const p=P(u,v),wl=W[hk%W.length],rf=X.pitch?Rf[(hk>>>3)%Rf.length]:Rf[(hk>>>3)%Rf.length];
+      if(X.pitch)rHouse(p[0],p[1],0.15,0.1,5+(hk%3),wl,nm==='boreal'||nm==='minesite'?'#f4f7f9':rf,1,(hk%3)!==0,z,lod);
+      else rHouse(p[0],p[1],0.14+(hk%2)*0.03,0.12,5+(hk%4)*1.5,wl,rf,0,(hk%3)!==0,z,lod);}
+    if(lod>=1&&(h%3)===0){const p=P(0.42,0.42);rTree(th.tree,p[0],p[1],th.tree==='palm'?12:9,z,lod,X,h);}}
+  // power line: pole on the far shoulder, wire back to the previous pole (drawn by the nearer pole so chunk order stays right)
+  if(road){const o=-0.44,p=road.aI?P(0,o):P(o,0),tp=[p[0],p[1]-15*z];c.strokeStyle='#6b5a46';c.lineWidth=Math.max(0.8,1.2*z);c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(tp[0],tp[1]);c.moveTo(tp[0]-3*z,tp[1]+1.5*z);c.lineTo(tp[0]+3*z,tp[1]-1.5*z);c.stroke();
+    const pi=road.aI?i-2:i,pj=road.aI?j:j-2;if(T(pi,pj)===5&&T(road.aI?i-1:i,road.aI?j:j-1)===5){const q2=road.aI?P(-2,o,15):P(o,-2,15);c.strokeStyle='rgba(40,40,40,0.55)';c.lineWidth=0.7;c.beginPath();c.moveTo(tp[0],tp[1]);c.quadraticCurveTo((tp[0]+q2[0])/2,(tp[1]+q2[1])/2+4*z,q2[0],q2[1]);c.stroke();}}
+  // facility build-out sits on the pad, under the main sprite
+  if(bk&&!(bk.up&&bk.up.nb)&&lod>=0.5)rBuildOut(x,cy,z,bk,lod,X);
+  // ownership tint & build-mode highlight
+  const o=R.par[Math.floor(j/PS)*NP+Math.floor(i/PS)].o;if(o>=0)rDia(x,cy,1.01,o===0?(RBAKING?'rgba(255,107,26,0.30)':'rgba(255,107,26,0.10)'):rOC(o)+(RBAKING?'55':'1c'));
+  if(S.mode&&typeof canPlace==='function'&&canPlace(S.mode,i,j))rDia(x,cy,0.9,'rgba(127,209,174,0.5)');
+}
+function rTiles(R,th,i0,i1,j0,j1,lod,dd){const X=RTX[th.nm]||RTX.boreal,hh=TH/2*rZ(),z=rZ(),rj=rRail(R);
+  for(let d=dd===undefined?i0+j0:dd;d<=(dd===undefined?i1+j1:dd);d++)for(let i=Math.max(i0,d-j1);i<=Math.min(i1,d-j0);i++){const j=d-i;const [x,y]=scr(i,j);rTileS(R,th,X,i,j,x,y+hh,z,lod,j===rj);}}
+function rSlab(th){const c=RCX,z=rZ(),e1=scr(0,N),e2=scr(N,N),e3=scr(N,0),sd=16*z;
   c.fillStyle=th.side[0];c.beginPath();c.moveTo(...e1);c.lineTo(...e2);c.lineTo(e2[0],e2[1]+sd);c.lineTo(e1[0],e1[1]+sd);c.fill();
   c.fillStyle=th.side[1];c.beginPath();c.moveTo(...e2);c.lineTo(...e3);c.lineTo(e3[0],e3[1]+sd);c.lineTo(e2[0],e2[1]+sd);c.fill();
-  // parcel borders
-  c.lineWidth=Math.max(1,1.5*z);
-  for(let p=0;p<NP*NP;p++){const pi=p%NP*PS,pj=Math.floor(p/NP)*PS,o=par[p].o;
-    c.strokeStyle=o>=0?rOC(o):'rgba(90,110,130,0.55)';c.setLineDash(o>=0?[]:[5,5]);c.beginPath();c.moveTo(...scr(pi,pj));c.lineTo(...scr(pi+PS,pj));c.lineTo(...scr(pi+PS,pj+PS));c.lineTo(...scr(pi,pj+PS));c.closePath();c.stroke();}
+  c.strokeStyle='rgba(255,255,255,0.08)';c.lineWidth=1;c.beginPath();for(const f of [0.35,0.7]){c.moveTo(e1[0],e1[1]+sd*f);c.lineTo(e2[0],e2[1]+sd*f);c.lineTo(e3[0],e3[1]+sd*f);}c.stroke();}
+function rBorders(R,vis){const c=RCX,z=rZ(),par=R.par;c.lineWidth=Math.max(1,1.5*z);
+  const grp={};for(let p=0;p<NP*NP;p++){if(vis&&!vis(p))continue;const o=par[p].o,k=o>=0?rOC(o):'';(grp[k]=grp[k]||[]).push(p);}
+  for(const k in grp){c.strokeStyle=k||'rgba(90,110,130,0.55)';c.setLineDash(k?[]:[5,5]);c.beginPath();
+    for(const p of grp[k]){const pi=p%NP*PS,pj=Math.floor(p/NP)*PS;c.moveTo(...scr(pi,pj));c.lineTo(...scr(pi+PS,pj));c.lineTo(...scr(pi+PS,pj+PS));c.lineTo(...scr(pi,pj+PS));c.closePath();}c.stroke();}
   c.setLineDash([]);}
-  if(anim&&R.auc){const p=R.auc.p,pi=p%NP*PS,pj=Math.floor(p/NP)*PS;c.strokeStyle=`rgba(244,196,48,${0.5+0.5*Math.sin(t*5)})`;c.lineWidth=3;c.beginPath();c.moveTo(...scr(pi,pj));c.lineTo(...scr(pi+PS,pj));c.lineTo(...scr(pi+PS,pj+PS));c.lineTo(...scr(pi,pj+PS));c.closePath();c.stroke();}
+// ----- far zoom: one baked image of the whole region, built progressively (a few ms per frame) -----
+const RBK=document.createElement('canvas'),RBN=document.createElement('canvas');let RBKK='',RBKB=0,RBKT=0,RBAKING=0,RBJ=null;const RBS=0.6;
+function rBakeKey(R,th){let own='';for(const p of R.par)own+=p.o;return [S.region,own,RTSUM,S.mode?S.mode+Object.keys(R.b).length:'',N,th.nm].join('|');}
+function rBakeGeo(){const W=Math.round(N*TW*RBS),H=Math.round((N*TH+40)*RBS);return [W,H,-(H/2-4)/RBS];}
+// advance (or start) the background bake; returns true when RBK is current
+function rBakeStep(R,th,budget){const key=rBakeKey(R,th),now=performance.now();
+  const fresh=RBKK===key&&(RBKB===RBSUM||now-RBKT<6000);if(fresh&&!RBJ)return true;
+  if(!RBJ||RBJ.key!==key){if(fresh)return true;const [W,H]=rBakeGeo();RBN.width=W;RBN.height=H;RBJ={key,b:RBSUM,d:0,cx:RBN.getContext('2d')};RBJ.cx.setTransform(1,0,0,1,0,0);RBJ.cx.clearRect(0,0,W,H);}
+  const [W,H,cyb]=rBakeGeo(),id=S.region,keep=S.cam[id],rw=RW,rh=RH,t0=performance.now(),J=RBJ;S.cam[id]={x:0,y:cyb,z:RBS};RW=W;RH=H;RCX=J.cx;RBAKING=1;
+  try{if(J.d===0)rSlab(th);while(J.d<=2*N-2){const d=J.d;rTiles(R,th,Math.max(0,d-N+1),Math.min(d,N-1),d-Math.min(d,N-1),d-Math.max(0,d-N+1),0.5,d);J.d++;if(performance.now()-t0>budget)break;}
+    if(J.d>2*N-2){rBorders(R);const bc=RBK.getContext('2d');if(RBK.width!==W||RBK.height!==H){RBK.width=W;RBK.height=H;}bc.setTransform(1,0,0,1,0,0);bc.clearRect(0,0,W,H);bc.drawImage(RBN,0,0);RBKK=J.key;RBKB=J.b;RBKT=performance.now();RBJ=null;}}
+  finally{RBAKING=0;RCX=RMAIN;RW=rw;RH=rh;S.cam[id]=keep;}
+  return !RBJ;}
+function rTerrainBake(R,th,t){const same=RBKK.split('|')[0]===S.region&&RBKK.split('|')[4]===String(N);
+  rBakeStep(R,th,same?10:1e9);
+  const [W,H,cyb]=rBakeGeo(),c=rcam(),wx0=-W/(2*RBS),wy0=-H/(2*RBS)-cyb;
+  RCX.drawImage(RBK,RW/2+(c.x+wx0)*c.z,RH/2+(c.y+wy0)*c.z,W/RBS*c.z,H/RBS*c.z);}
+// ----- near zoom: per-parcel chunk cache -----
+const RCH=new Map(),RCPX=40,RCPT=40,RCPB=24;let RCHF=0,RCHR='',RCHN=0;
+function rChunkKey(R,p){const bs=RBSIG,ts=RTSIG,np=NP*NP,nb=q=>q>=0&&q<np?bs[q]+ts[q]*3:0;
+  return R.par[p].o+'|'+(bs[p]+ts[p]*3)+'|'+nb(p-1)+'|'+nb(p+1)+'|'+nb(p-NP)+'|'+nb(p+NP)+'|'+(S.mode?S.mode+Object.keys(R.b).length:'')+'|'+th0();}
+function th0(){return rTheme().nm;}
+function rChunkRender(R,th,p,e,zq){const pi=p%NP,pj=Math.floor(p/NP),Wc=(2*PS*TW/2+2*RCPX)*zq,Hc=(PS*TH+RCPT+RCPB)*zq,d=RDPR;
+  const cw=Math.ceil(Wc*d),chh=Math.ceil(Hc*d);if(!e.cv)e.cv=document.createElement('canvas');if(e.cv.width!==cw||e.cv.height!==chh){e.cv.width=cw;e.cv.height=chh;}
+  const cx=e.cv.getContext('2d');cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cw,chh);cx.setTransform(d,0,0,d,0,0);
+  const wx0=(pi-pj)*PS*TW/2,wy0=(pi+pj)*PS*TH/2,id=S.region,keep=S.cam[id],rw=RW,rh=RH;
+  S.cam[id]={x:-wx0,y:RCPT-Hc/(2*zq)-wy0,z:zq};RW=Wc;RH=Hc;RCX=cx;
+  const lod=zq<0.55?0:zq<1.05?1:2;
+  try{rTiles(R,th,pi*PS,pi*PS+PS-1,pj*PS,pj*PS+PS-1,lod);}finally{RCX=RMAIN;RW=rw;RH=rh;S.cam[id]=keep;}
+  e.zq=zq;e.d=d;e.wx=wx0-PS*TW/2-RCPX;e.wy=wy0-RCPT;e.ww=Wc/zq;e.wh=Hc/zq;}
+function rChunks(R,th,cm){const z=cm.z,zq=Math.pow(2,Math.round(Math.log2(z)*6)/6),f=++RCHF;
+  if(RCHR!==S.region+'|'+N){RCH.clear();RCHR=S.region+'|'+N;}
+  const ox=RW/2+cm.x*z,oy=RH/2+cm.y*z,W2=(PS*TW/2+RCPX)*z,list=[];
+  for(let p=0;p<NP*NP;p++){const pi=p%NP,pj=Math.floor(p/NP),wx=(pi-pj)*PS*TW/2,wy=(pi+pj)*PS*TH/2,sx=ox+wx*z,sy=oy+wy*z;
+    if(sx+W2<0||sx-W2>RW||sy+(PS*TH+RCPB)*z<0||sy-RCPT*z>RH)continue;list.push(p);}
+  list.sort((a,b)=>(a%NP+Math.floor(a/NP))-(b%NP+Math.floor(b/NP)));
+  const t0=performance.now();RCHN=0;
+  for(const p of list){let e=RCH.get(p);const key=rChunkKey(R,p);
+    if(!e){e={};RCH.set(p,e);rChunkRender(R,th,p,e,zq);e.k=key;RCHN++;}
+    else if((e.k!==key||e.zq!==zq||e.d!==RDPR)&&(performance.now()-t0<7||e.k!==key&&S.mode)){rChunkRender(R,th,p,e,zq);e.k=key;RCHN++;}
+    e.f=f;RCX.drawImage(e.cv,ox+e.wx*z,oy+e.wy*z,e.ww*z,e.wh*z);}
+  if(RCH.size>list.length+40){const old=[...RCH.entries()].filter(([p,e])=>e.f!==f).sort((a,b)=>a[1].f-b[1].f);for(let k=0;k<old.length&&RCH.size>list.length+40;k++)RCH.delete(old[k][0]);}
+  return list;}
+function rTerrain(R,th,t){
+  const cm=rcam();rSig(R);
+  if(cm.z<=0.45)rTerrainBake(R,th,t);
+  else{rSlab(th);const vis=rChunks(R,th,cm),vs=new Set(vis);rBorders(R,p=>vs.has(p));if(!S.mode&&!RCHN&&RCHF>45){if(cm.z<0.8)rBakeStep(R,th,2.5);else if(RCHF%3===0)rBakeStep(R,th,2);}}
+  rTerrainAnim(R,th,t);
 }
-function rTown(x,y,h,th){const z=rZ();const cols=['#b9442f','#3f6c8f','#6d6d6d','#8a5a3a'];
-  rPrism(x-8*z,y-2*z,0.16,0.13,7,th.town,cols[h%4]);rPrism(x+7*z,y+1*z,0.15,0.12,6,th.town,cols[(h>>2)%4]);rPrism(x-1*z,y+6*z,0.13,0.15,6,th.town,cols[(h>>4)%4]);}
+// visible tile bounds (with margins for tall sprites below the screen edge)
+function rVis(mt,mb){const a=pick(0,-mt),b=pick(RW,-mt),c=pick(0,RH+mb),d=pick(RW,RH+mb);
+  return [Math.max(0,Math.min(a[0],b[0],c[0],d[0])-2),Math.min(N-1,Math.max(a[0],b[0],c[0],d[0])+2),Math.max(0,Math.min(a[1],b[1],c[1],d[1])-2),Math.min(N-1,Math.max(a[1],b[1],c[1],d[1])+2)];}
+function rTerrainAnim(R,th,t){const c=RCX,z=rZ(),hw=TW/2*z,hh=TH/2*z,ter=R.ter,oc=th===RTHEME.ocean;
+  if(z>=0.3){const [i0,i1,j0,j1]=rVis(20,20);
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const tt=ter[j*N+i];if(tt!==2&&tt!==4)continue;const [x,y]=scr(i,j);if(x<-hw||x>RW+hw||y<-hh*2||y>RH+hh)continue;const h=rHash(i,j),cy=y+hh;
+      if(tt===2&&oc&&(h%5)===0){const ph=(t*0.8+h%17)%3;c.strokeStyle=`rgba(200,230,255,${0.35*(1-ph/3)})`;c.lineWidth=1.2;c.beginPath();c.arc(x+((h>>>3)%20-10)*z*0.6,cy,(4+ph*4)*z,Math.PI*1.1,Math.PI*1.9);c.stroke();}
+      else if(tt===4){c.strokeStyle=`rgba(255,255,255,${0.25+0.15*Math.sin(t*2+i*0.7+j*0.5)})`;c.lineWidth=1.2;c.beginPath();c.moveTo(x-10*z,cy+Math.sin(t+i)*1.5*z);c.lineTo(x+8*z,cy+3*z+Math.sin(t+j)*1.5*z);c.stroke();}}}
+  if(R.auc){const p=R.auc.p,pi=p%NP*PS,pj=Math.floor(p/NP)*PS;c.strokeStyle=`rgba(244,196,48,${0.5+0.5*Math.sin(t*5)})`;c.lineWidth=3;c.beginPath();c.moveTo(...scr(pi,pj));c.lineTo(...scr(pi+PS,pj));c.lineTo(...scr(pi+PS,pj+PS));c.lineTo(...scr(pi,pj+PS));c.closePath();c.stroke();}
+}
 // ---------- sprites ----------
 function rTier(lv){lv=lv||1;return lv>=10?3:lv>=7?2:lv>=4?1:0;}
 const RS={
@@ -1701,24 +2033,25 @@ function rMap(t){
   rTerrain(R,th,t);
   let C=null;try{C=conn(S.region);}catch(e){C=null;}
   const ups=R.ups||[];
-  for(let d=0;d<2*N-1;d++)for(let i=Math.max(0,d-N+1);i<=Math.min(d,N-1);i++){const j=d-i;const [x,y0]=scr(i,j),y=y0+hh;if(x<-hw*1.6||x>RW+hw*1.6||y<-30||y>RH+110*z)continue;
+  const [I0,I1,J0,J1]=rVis(40,120*z+40),RJ=rRail(R);
+  for(let d=I0+J0;d<=I1+J1;d++)for(let i=Math.max(I0,d-J1);i<=Math.min(I1,d-J0);i++){const j=d-i;const [x,y0]=scr(i,j),y=y0+hh;if(x<-hw*1.6||x>RW+hw*1.6||y<-30||y>RH+110*z)continue;
     const k=i+','+j,b=R.b[k],tt=R.ter[j*N+i],h=rHash(i,j);
     if(b){rDrawBld(R,b,k,x,y,t);if(b.o===0)rFxCheck(R,k,b,x,y);
       if(b.o===0&&C&&!C.has(k)&&b.t!=='pipe'&&!(b.up&&b.up.nb)){c.fillStyle='#ff4d4d';c.beginPath();if(z<0.8){c.arc(x,y-30*z,3.5,0,7);c.fill();}else{c.arc(x,y-34*z,7,0,7);c.fill();c.fillStyle='#fff';c.font='800 11px system-ui';c.textAlign='center';c.fillText('!',x,y-30*z);c.textAlign='left';}}
       const al=ups.find(u=>u.key===k);
       if(al&&al.k!=='otsg'){const bx=x,by=y-40*z;c.fillStyle=Math.sin(t*8)>0?'#ff4d4d':'#ffd34d';c.beginPath();c.moveTo(bx,by-8);c.lineTo(bx+7,by+5);c.lineTo(bx-7,by+5);c.closePath();c.fill();c.fillStyle='#1b0c02';c.font='900 10px system-ui';c.textAlign='center';c.fillText('!',bx,by+3.5);c.textAlign='left';}
       if(b.o===0&&b.t!=='pipe'&&!b.up&&z>=0.8&&(b.lv||1)>1)rBadge(x,y,b.lv,z);
-    }else if(tt===1){const kd=th.tree;if(kd==='palm'){rTree(kd,x-6*z,y,14);}else{rTree(kd,x-10*z+(h%7)*z,y-2*z,14+(h%5));rTree(kd,x+8*z,y-5*z+(h%3)*z,12+(h%4));if(kd!=='mesquite')rTree(kd,x-1*z,y+5*z,15);}}
-    else if(tt===6)rTown(x,y,h,th);
-    else if(tt===5)rTraffic(R,i,j,x,y,t,th);
+    }else if(tt===5)rTraffic(R,i,j,x,y,t,th);
+    if(j===RJ&&typeof rTrainAt==='function')rTrainAt(R,i,j,x,y,t);
     if(S.sel===k){c.strokeStyle='#fff';c.lineWidth=2.5;rDia(x,y,1);c.stroke();}
   }
   rFlow(R,C,t);rChainHL(R,t);
-  for(let d=0;d<2*N-1;d++)for(let i=Math.max(0,d-N+1);i<=Math.min(d,N-1);i++){const j=d-i,b=R.b[i+','+j];if(b&&b.up){const [x,y0]=scr(i,j);if(x<-40||x>RW+40||y0<-20||y0>RH+120)continue;rUpgradeInfo(b,x,y0+hh,z);}}
+  for(let d=I0+J0;d<=I1+J1;d++)for(let i=Math.max(I0,d-J1);i<=Math.min(I1,d-J0);i++){const j=d-i,b=R.b[i+','+j];if(b&&b.up){const [x,y0]=scr(i,j);if(x<-40||x>RW+40||y0<-20||y0>RH+120)continue;rUpgradeInfo(b,x,y0+hh,z);}}
   const cm=rcam();
   for(let q=RPUFF.length-1;q>=0;q--){const p=RPUFF[q];p.y-=0.55;p.x+=0.25;p.r+=p.g;p.a-=0.012;if(p.a<=0){RPUFF.splice(q,1);continue;}
     c.globalAlpha=p.a;c.fillStyle=p.col;c.beginPath();c.arc(RW/2+(cm.x+p.x)*z,RH/2+(cm.y+p.y)*z,p.r*z,0,7);c.fill();}
   c.globalAlpha=1;
+  if(typeof rGuideDraw==='function')rGuideDraw(R,t);
   {const nw=performance.now();const fdt=Math.min(0.1,(nw-(rMap.lt||nw))/1000);rMap.lt=nw;rFxDraw(fdt);rMap.fdt=fdt;}
   if(z>0.45){c.font=`800 ${Math.round(Math.max(12,14*z))}px system-ui,sans-serif`;c.textAlign='center';
     for(let p=0;p<NP*NP;p++){const pa=R.par[p],[lx,ly]=scr(p%NP*PS+0.4,Math.floor(p/NP)*PS+0.4);if(lx<-60||lx>RW+60||ly<-20||ly>RH+20)continue;
@@ -1961,6 +2294,12 @@ function rFlow(R,C,t){const c=RCX,z=rZ();if(z<0.5)return;c.fillStyle='rgba(30,22
 function rWeather(th,dt){const snow=th===RTHEME.boreal||th===RTHEME.minesite;if(!snow)return;const c=RCX;
   if(!RSNOW||RSNOW.w!==RW){RSNOW={w:RW,f:Array.from({length:70},()=>({x:Math.random()*RW,y:Math.random()*RH,r:0.6+Math.random()*1.6,s:12+Math.random()*26,d:Math.random()*6}))};}
   c.fillStyle='rgba(255,255,255,0.75)';for(const p of RSNOW.f){p.y+=p.s*dt;p.x+=Math.sin(p.d+p.y*0.02)*0.4;if(p.y>RH){p.y=-4;p.x=Math.random()*RW;}c.beginPath();c.arc(p.x,p.y,p.r,0,7);c.fill();}}
+// ---- freight train on the region's rail line (drawn per tile so it sorts with buildings) ----
+function rTrainAt(R,i,j,x,y,t){const z=rZ();if(z<0.3)return;const tt=R.ter[j*N+i];if(tt===6||tt===7||R.b[i+','+j])return;
+  const L=N+40,head=((t*0.9)%L)-20,cars=9;
+  for(let k=0;k<cars;k++){const u=head-k*0.92;if(Math.floor(u+0.5)!==i)continue;const [px,py]=rP(x,y,u-i,0,0);
+    if(k===0){rPrism(px,py,0.4,0.11,7,'#c0392b','#d9d9d9');const f=rP(px,py,0.42,0,4);RCX.fillStyle='rgba(255,240,180,0.9)';RCX.fillRect(f[0]-1*z,f[1]-1*z,2*z,2*z);if(Math.random()<0.05)rPuff(px,py-9*z,0.35,'#c8ccd0');}
+    else{const kd=(k*7+3)%3;rPrism(px,py,0.4,0.1,kd===0?7:5,kd===0?'#3f6c8f':kd===1?'#2b2b2b':'#8a5a3a',kd===1?'#1a1a1a':null);}}}
 // ================= 40-ui.js : HUD, panels, tabs =================
 const TICON={
  site:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
@@ -2026,10 +2365,11 @@ function hud(){
     ui$('l4').textContent='Crews';k4.textContent=Math.max(0,crewsFree())+'/'+crewsMax();k4.style.color=crewsFree()>0?'var(--ok)':'var(--warn)';
   }
   const sc=r.sc;
-  {const adv=advice(),a0=adv[0],L=ui$('lim');const txt=a0?'Next: '+a0.t:(r.lim||'');
-    if(L.textContent!==txt)L.textContent=txt;L.className=a0?(a0.p>=84?'urgent':'go'):'';L.dataset.a=a0?'adv':'';L.dataset.i='0';UI.adv=adv;}
+  {const adv=advice(),a0=adv[0],L=ui$('lim'),g0=goalCur();const txt=a0?'Next: '+a0.t:g0&&!goalDone(g0)?'Goal: '+g0.t:(r.lim||'What now?');
+    if(L.textContent!==txt)L.textContent=txt;L.className=a0&&a0.p>=84?'urgent':'go';L.dataset.a='whatnow';L.dataset.i='';UI.adv=adv;
+    GD.tg=gdTarget();const sv=ui$('zsv');if(sv)sv.classList.toggle('on',!!S.survey);const lg=ui$('svleg');if(lg)lg.classList.toggle('on',!!S.survey&&!S.tab&&!S.mode&&S.view!=='world');}
   // SAGD controls
-  {const sb=S.sel&&rs.b[S.sel];const hasU=sb&&BLD[sb.t]&&BLD[sb.t].unit&&sb.o===0;const showCtl=S.view!=='world'&&((sagd&&(UI.openCtl||!sb||['pad','cpf','otsg'].includes(sb.t)))||hasU);ui$('sagdctl').style.display=showCtl?'block':'none';ui$('sagdctl').classList.toggle('nos',!sagd);
+  {const sb=S.sel&&rs.b[S.sel];const hasU=sb&&BLD[sb.t]&&BLD[sb.t].unit&&sb.o===0;const showCtl=S.view!=='world'&&((sagd&&(UI.openCtl||!S.sel||(sb&&['pad','cpf','otsg'].includes(sb.t))))||hasU);ui$('sagdctl').style.display=showCtl?'block':'none';ui$('sagdctl').classList.toggle('nos',!sagd);
     if(UI.openCtl&&S.tab==='site'){ui$('sagdctl').open=true;UI.openCtl=0;}}
   if(sagd){ui$('prv').textContent=rs.P+' kPa';ui$('scv').textContent=rs.sc+' °C';ui$('scm').style.left=(Math.max(0,Math.min(50,sc??rs.sc))/50*100)+'%';
     if(document.activeElement!==ui$('pr')&&+ui$('pr').value!==rs.P)ui$('pr').value=rs.P;
@@ -2115,12 +2455,15 @@ function uiSelCard(){
     }else if(b&&b.o>0){
       h+=`<div class="card"><h3><span class="sw" style="background:${(rv[b.o-1]||{}).c||'#888'}"></span>${uiEsc((rv[b.o-1]||{}).n||'Rival')}</h3><small class="sub">${uiEsc((BLD[b.t]||{}).n||b.t)} on parcel ${uiParName(p)}. Grow big enough and you can take them over from the Compete tab.</small></div>`;
     }else{
-      h+=`<div class="card"><div class="row"><h3>Parcel ${uiParName(p)}</h3><small class="sub"><span class="sw" style="background:${pa.o>0?(rv[pa.o-1]||{}).c:pa.o===0?'#ff6b1a':'#8899aa'}"></span>${own}</small></div><small class="sub">${uiEsc(terN)} · ${geo}</small>`;
+      const gI=pa.o>0?null:gdPar(p);
+      h+=`<div class="card"><div class="row"><h3>${gI?`<span class="gch sm" style="--gc:${GRADE_C[gI.grade]}">${gI.grade}${gI.known?'':'?'}</span>`:''}Parcel ${uiParName(p)}</h3><small class="sub"><span class="sw" style="background:${pa.o>0?(rv[pa.o-1]||{}).c:pa.o===0?'#ff6b1a':'#8899aa'}"></span>${own}</small></div><small class="sub">${uiEsc(terN)} · ${geo}</small>`;
       if(!pa.k&&pa.o<=0){const cc=typeof coreCost==='function'?coreCost():null;h+=`<div style="margin-top:8px"><button class="btn sec" data-a="core" data-i="${p}"${cc!=null&&S.cash<cc?' disabled':''}>${m==='offshore'?'Shoot seismic':'Drill core holes'}${cc!=null?' '+fm(cc):''}</button></div>`;}
       if(pa.o===0)h+=`<small class="sub" style="margin-top:6px">Empty ground on your lease. Choose a facility in the Build tab, then tap here to place it.</small>`;
+      if(pa.o===-1&&parNextToMine(cur(),p)){const pk=gdPicks(3),rk=pk.indexOf(p);
+        h+=`<div class="explain">${rk===0?'<b style="color:var(--gold)">Best parcel you can buy right now.</b> ':rk>0?`<b>Pick #${rk+1}</b> of the land next door. `:''}${uiEsc(gdWhy(p))}.${rk!==0&&pk.length?` <button class="lnk3" data-a="landshow" data-i="${pk[0]}">Best: ${uiParName(pk[0])} ›</button>`:''}</div>`;}
       if(pa.o===-1){const lp=leasePrice(p),nx=parNextToMine(cur(),p),au=cur().auc&&cur().auc.p===p;
         h+=nx&&!au?`<button class="btn gold w" style="margin-top:8px" data-a="buylease" data-i="${p}"${S.cash<lp?' disabled':''}>Buy this lease now · ${fm(lp)}<small>Touches your land, so you can buy it outright</small></button>`:`<small class="sub" style="margin-top:6px">${au?'This parcel is in a land sale right now: bid in Compete.':'Crown land. Parcels touching your lease can be bought outright, others come up in land sales. You can run pipeline across it.'}</small>`;}
-      h+='</div>'+uiFocus('site');
+      h+='</div>'+uiFocus('site',1);
     }
   }else if(S.view!=='world'){
     h=uiFocus('site');
@@ -2188,9 +2531,12 @@ function uiMarket(part){
       ${a.who===0?'<small class="sub">You lead. Your bid is held until the sale closes.</small>':`<button class="btn w" data-a="bid"${S.cash<nb?' disabled':''}>Bid ${fm(nb)}</button>`}
       ${!pa.k?`<button class="btn sec w" style="margin-top:6px" data-a="core" data-i="${a.p}">Core holes first${typeof coreCost==='function'?' '+fm(coreCost()):''}</button>`:''}
       <small class="sub" style="margin-top:6px">${a.res?'<b style="color:var(--ok)">Neighbour\'s right:</b> only you can bid. One bid wins it.':'Land a rival wins makes them bigger.'}</small></div>`;}
-  else h+=`<div class="card"><h3>Land sales</h3><small class="sub">${rs.par.filter(p=>p.o===-1).length?`Next land sale in ${uiT(rs.nauc||0)}. ${rs.par.filter(p=>p.o===-1).length} open parcels left. Win land to fit more wells; every parcel a rival wins makes them bigger.`:'Every parcel here is taken. Buy out a rival to grow.'}</small></div>`;
-  {const mine=rs.par.map((p,i)=>i).filter(i=>rs.par[i].o===-1&&parNextToMine(rs,i)&&!(rs.auc&&rs.auc.p===i)).sort((a,b)=>rs.par[b].q-rs.par[a].q).slice(0,rs.auc?2:4);
-   if(mine.length)h+=`<div class="card"><h3>Buy land next door</h3><small class="sub">Touching your lease, so no auction needed.</small>${mine.map(p=>{const pa=rs.par[p],lp=leasePrice(p);return uiItem(`Parcel ${uiParName(p)}`,pa.k?`Quality ${Math.round(pa.q*100)}%`:`Seismic grade ${uiTech('seis')?uiGrade(pa.q):pa.gn}`,'Buy '+fm(lp),'buylease',p,S.cash<lp);}).join('')}</div>`;}
+  {const picks=gdPicks(rs.auc?2:3),open=rs.par.filter(p=>p.o===-1).length,hint=(typeof expandHint==='function'&&expandHint(S.region))||'';
+   h+=`<div class="card"><div class="row"><h3>Grow your lease</h3><button class="btn sec sm2${S.survey?' on':''}" data-a="survey">${S.survey?'Survey on':'Survey view'}</button></div>
+   <small class="sub">${uiEsc(hint||'Rich rock makes more oil per well. Land touching yours can be bought outright; farther parcels come up in land sales.')}</small>`;
+   h+=picks.length?picks.map((p,n)=>{const I=gdPar(p),lp=leasePrice(p);return `<div class="lrow"><span class="gch" style="--gc:${GRADE_C[I.grade]}">${I.grade}${I.known?'':'?'}</span><div><b>Parcel ${uiParName(p)}${n===0?' <em class="tag">Best buy</em>':''}</b><small>${uiEsc(gdWhy(p))}</small></div><button class="lnk3" data-a="landshow" data-i="${p}">Map</button><button class="btn" data-a="buylease" data-i="${p}"${S.cash<lp?' disabled':''}>${fm(lp)}</button></div>`;}).join(''):`<div class="empty">No open parcel touches your land.</div>`;
+   if(!rs.auc)h+=`<small class="sub" style="margin-top:6px">${open?`Next land sale in ${uiT(rs.nauc||0)} · ${open} open parcels left. A = rich rock, D = poor; ? = seismic guess.`:'Every parcel here is taken. Buy out a rival to grow.'}</small>`;
+   h+='</div>';}
   return h;}
   h+=`<div class="card"><h3>World crude benchmarks</h3><div class="board">`;
   for(const k in MARKETS){const a=UI.hist[k]||[],v=uiPrice(k),d=a.length>1?v-a[0]:0;
@@ -2294,9 +2640,9 @@ function uiTechP(){
   if(locked.length)h+=`<small class="sub">Open more regions for ${locked.map(m=>uiEsc(METHODS[m].n)).join(', ')} research.</small>`;
   return h;
 }
-function uiFocus(tab){const adv=(UI.adv||advice()).slice(0,tab==='site'?3:2);
-  let h=`<div class="card focus"><small class="sub">${uiEsc(TAB_INTRO[tab]||'')}</small>`;
-  if(adv.length){h+=`<h4>Focus now</h4>`;adv.forEach((a,i)=>{h+=`<div class="adv${a.p>=84?' urgent':''}"><div><b>${uiEsc(a.t)}</b><small>${uiEsc(a.why)}</small></div><button class="btn${i===0?'':' sec'}" data-a="adv" data-i="${i}">${uiEsc(a.btn)}</button></div>`;});}
+function uiFocus(tab,n){const adv=(UI.adv||advice()).slice(0,n||(tab==='site'?3:2));
+  let h=`<div class="card focus">${n?'':`<small class="sub">${uiEsc(TAB_INTRO[tab]||'')}</small>`}`;
+  if(adv.length){h+=`<h4>Focus now</h4>`;adv.forEach((a,i)=>{h+=`<div class="adv${a.p>=84?' urgent':''}"><div><b>${uiEsc(a.t)}</b><small>${uiEsc(a.why)}${i===0&&a.how?` <span class="how">${uiEsc(a.how)}</span>`:''}</small></div><button class="btn${i===0?'':' sec'}" data-a="adv" data-i="${i}">${uiEsc(a.btn)}</button></div>`;});}
   else h+=`<small class="sub" style="margin-top:6px;color:var(--ok)">Nothing urgent. Work on your goal, or start upgrades with any idle crews.</small>`;
   return h+`</div>`;}
 const PAGES={
@@ -2339,7 +2685,9 @@ function initUI(){
     const b=e.target.closest('[data-a],[data-tab]');if(!b||b.disabled)return;
     if(b.dataset.tab){const t=b.dataset.tab;S.tab=(S.tab===t&&ui$('sheet').classList.contains('open'))?null:t;S.mode=null;refresh(true);return;}
     const a=b.dataset.a,i=b.dataset.i;
-    act(a,i===''||i==null?undefined:i);
+    if(Object.prototype.hasOwnProperty.call(UXA,a)){UXA[a](i);RT=rates();refresh(true);save();return;}
+    const r0=S.region;act(a,i===''||i==null?undefined:i);
+    if(S.region!==r0&&briefNeeded()&&!ui$('modal').classList.contains('on')){briefOpen(S.region);}
   });
   ui$('alm').addEventListener('click',()=>{
     const rs=cur();if(!(rs.ups||[]).some(u=>UPSETS[u.k]&&!UPSETS[u.k].ev)){const r=uiOwnedRegions().find(R=>(S.regions[R.id].ups||[]).some(u=>UPSETS[u.k]&&!UPSETS[u.k].ev));if(r){act('region',r.id);}}
@@ -2450,7 +2798,7 @@ function uiDailyCard(){const n=S.dlyP?(S.dlyN||1):((S.dly&&S.dly.n)||0),w=((n-1)
 const TUT=[
  {t:'This is your well pad. Tap it.',tg:()=>(S.tab&&S.tab!=='site')?null:tileRect('pad'),ok:()=>S.tab==='site'&&S.sel&&cur().b[S.sel]&&cur().b[S.sel].t==='pad'},
  {t:'Drill a new well pair. More pairs means more oil.',tg:()=>elRect('[data-a=unit]'),ok:()=>units('fmm','pad')>(UI.tutU||0),next:1},
- {t:'This green pill always shows your best next move. Tap it whenever you’re unsure what to do.',tg:()=>elRect('#lim'),next:1},
+ {t:'This pill always shows your best next move. Tap it for step-by-step help, and look for the gold arrow on the map.',tg:()=>elRect('#lim'),next:1},
  {t:'Goals guide you through the game and pay cash. When the card turns gold, claim it.',tg:()=>elRect('#goal'),next:1,pre:()=>{S.tab=null;}},
  {t:'Compete shows your rank against the three rival plants. Oil per day is your score.',tg:()=>elRect('[data-tab=market]'),ok:()=>S.tab==='market',next:1},
  {t:'Everything you do earns XP. Each level gives a perk point to spend in Company.',tg:()=>elRect('#lvc'),next:1,pre:()=>{S.tab=null;}},
@@ -2482,10 +2830,200 @@ function initUX(){
     const anyUp=uiAllUps()>0;S.st=S.st||{};S.st.calm=anyUp?0:(S.st.calm||0)+1;
     const nt=document.getElementById('notes');let ch=document.getElementById('chestc');
     if(!ch){ch=document.createElement('div');ch.id='chestc';ch.dataset.a='chest';nt.appendChild(ch);}ch.className=chestReady()?'on':'';ch.textContent='🎁 Chest';
+    let bc=document.getElementById('briefc');if(!bc){bc=document.createElement('div');bc.id='briefc';bc.dataset.a='brief';nt.insertBefore(bc,nt.firstChild);}bc.className=briefNeeded()&&!S.mode?'on':'';bc.textContent='📋 Region briefing';
     let dl=document.getElementById('dailyc');if(!dl){dl=document.createElement('div');dl.id='dailyc';dl.dataset.a='daily';nt.appendChild(dl);}dl.className=S.dlyP?'on':'';dl.textContent='📅 Daily';
   }catch(e){console.error(e);}},1000);
   setInterval(()=>{try{tutDraw();}catch(e){}},200);
 }
+// ===================== v4.1 guidance: map marker, What now?, survey view, land picks, region briefings =====================
+const GD={tg:null,spot:null,spotK:'',spotT:0,vis:null,visT:0,picks:null,picksK:'',sv:null,svK:'',svT:0};
+const GRADE_C={A:'#38d996',B:'#a8d64a',C:'#f2c14e',D:'#ff6b5a'};
+const GRADE_W={A:'rich',B:'good',C:'fair',D:'poor'};
+// parcel quality with the economy helper when present, else the raw parcel record
+function gdPar(p,rid){rid=rid||S.region;const rs=rsOf(rid),pa=rs&&rs.par[p];if(!pa)return null;
+  let I=null;if(typeof parInfo==='function'){try{I=parInfo(rid,p)||null;}catch(e){I=null;}}
+  const known=!!(pa.k||pa.o===0||uiTech('seis'));const q=I&&I.q!=null?+I.q:pa.q;
+  let grade=I&&I.grade?String(I.grade).charAt(0).toUpperCase():(known?uiGrade(q):(pa.gn||'C'));if(!GRADE_C[grade])grade=uiGrade(q);
+  const depl=I&&I.depl?Math.min(0.9,+I.depl||0):0,sweet=!!(I&&I.sweet);
+  const eq=known?q*(1-depl)*(sweet?1.1:1):({A:1.35,B:1.15,C:0.95,D:0.75}[grade]||1);
+  return {q,grade,known,eq,depl,sweet,note:I&&I.note?String(I.note):''};}
+function gdRoom(p,t){const rs=cur(),pi=p%NP,pj=Math.floor(p/NP),B=BLD[t]||{},okT=B.buildOn&&B.buildOn.length?B.buildOn:[0,1,3];let n=0;
+  for(let i=pi*PS;i<pi*PS+PS;i++)for(let j=pj*PS;j<pj*PS+PS;j++)if(!rs.b[K(i,j)]&&okT.includes(rs.ter[j*N+i]))n++;return n;}
+function gdBuyable(){const rs=cur(),L=[];for(let p=0;p<rs.par.length;p++)if(rs.par[p].o===-1&&parNextToMine(rs,p)&&!(rs.auc&&rs.auc.p===p))L.push(p);return L;}
+// best parcels to buy outright now, best first
+function gdPicks(n){const rs=cur();if(!rs||!rs.par)return [];const key=[S.region,VER[S.region]||0,rs.cores||0,rs.auc?rs.auc.p:-1,uiTech('seis')].join('|');
+  if(GD.picksK!==key||!GD.picks){const ok=new Set(gdBuyable());let L=null;
+    if(typeof bestParcels==='function'){try{L=(bestParcels(S.region,8)||[]).map(Number).filter(p=>ok.has(p));}catch(e){L=null;}}
+    if(!L||!L.length){const st=gSrcType(S.region);L=[...ok].map(p=>({p,v:gdPar(p).eq*(gdRoom(p,st)>=3?1:0.4)})).sort((a,b)=>b.v-a.v).map(x=>x.p);}
+    GD.picks=L;GD.picksK=key;}
+  return GD.picks.slice(0,n||3);}
+function gdFarPick(){const L=gdPicks(12);return L.find(p=>gParDist(S.region,p)>=2)??L[0];}
+function gdWhy(p){const I=gdPar(p);if(!I)return '';if(I.note)return I.note;const st=gSrcType(S.region),un=METHODS[RD().method].unitName||'well';
+  let s=I.known?`${Math.round(I.q*100)}% rock: each ${un} makes ${Math.abs(Math.round((I.q-1)*100))}% ${I.q>=1?'more':'less'} oil`:`Seismic guess grade ${I.grade}. Core holes confirm it`;
+  if(st&&gdRoom(p,st)<3)s+=` · little room for a ${BLD[st].n.toLowerCase()}`;return s;}
+function gdTile(p){const rs=cur(),pi=p%NP*PS,pj=Math.floor(p/NP)*PS;for(const [a,b] of [[2,2],[1,2],[2,1],[3,2],[2,3],[1,1],[3,3]])if(!rs.b[K(pi+a,pj+b)])return [pi+a,pj+b];return [pi+2,pj+2];}
+function gdFocus(i,j,zm){try{const c=rcam();if(c.z<zm)c.z=zm;}catch(e){}focusTile(i,j);}
+function gdShowParcel(p){const [i,j]=gdTile(p);S.view='map';S.mode=null;S.sel=K(i,j);S.tab='site';gdFocus(i,j,0.5);}
+function gdSatWanted(t){const g=goalCur();return !!(g&&g.id===S.region+'_sat'&&!goalDone(g)&&BLD[t]&&BLD[t].role==='source'&&gFarLand(S.region));}
+// best tile to place a building: on your land, needing the least new pipe, rich rock for sources
+function gdSpot(t){if(!t||S.view==='world')return null;const rs=cur();if(!rs||!rs.ter)return null;const sat=gdSatWanted(t);
+  const key=[S.region,t,VER[S.region]||0,sat?1:0].join('|'),now=Date.now();if(GD.spotK===key&&now-GD.spotT<5000)return GD.spot;
+  GD.spotK=key;GD.spotT=now;try{GD.spot=gdSpotCalc(t,sat)||(sat?gdSpotCalc(t,false):null);}catch(e){GD.spot=null;}return GD.spot;}
+function gdSpotCalc(t,sat){const rs=cur(),C=conn(),m=RD().method,B=BLD[t];if(!B)return null;
+  if(t==='pipe'){for(const k in rs.b){const b=rs.b[k];if(b.o!==0||b.t==='pipe'||C.has(k))continue;const r=pipeRoute(S.region,k);if(r&&r.length){const [i,j]=ij(r[0]);return {i,j,lbl:'Lay pipe here'};}}return null;}
+  const NN=N*N,d=new Int32Array(NN).fill(-1),q=new Int32Array(NN);let h=0,tl=0;
+  for(const k of C){const [i,j]=ij(k);const x=j*N+i;if(d[x]<0){d[x]=0;q[tl++]=x;}}
+  while(h<tl){const x=q[h++],i=x%N,j=(x-i)/N;for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const ni=i+a,nj=j+b;if(ni<0||nj<0||ni>=N||nj>=N)continue;const nx=nj*N+ni;if(d[nx]>=0)continue;
+    if(rs.b[K(ni,nj)])continue;const o=rs.par[parOf(ni,nj)].o;if(o!==0&&o!==-1)continue;if(rs.ter[nx]>4)continue;d[nx]=d[x]+1;q[tl++]=nx;}}
+  const hk=gHub(S.region),[hi,hj]=hk?ij(hk):[N/2,N/2],src=B.role==='source',pq={};let best=null;
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=j*N+i;if(d[x]===0)continue;let pp=1e9;// pipe tiles needed = nearest reachable neighbour's distance
+    if(i>0&&d[x-1]>=0)pp=d[x-1];if(i<N-1&&d[x+1]>=0&&d[x+1]<pp)pp=d[x+1];if(j>0&&d[x-N]>=0&&d[x-N]<pp)pp=d[x-N];if(j<N-1&&d[x+N]>=0&&d[x+N]<pp)pp=d[x+N];
+    if(pp>=1e9||!canPlace(t,i,j))continue;const p=parOf(i,j);if(sat&&gParDist(S.region,p)<2)continue;
+    let sc=pp+(rs.ter[x]===3?1.5:0)+(Math.abs(i-hi)+Math.abs(j-hj))*0.01;
+    if(src){if(!(p in pq))pq[p]=gdPar(p).eq;sc-=(pq[p]-1)*14;}
+    if(!best||sc<best.sc)best={i,j,sc,pipes:pp};}
+  if(!best)return null;best.lbl=sat?'Satellite here':'Best spot';return best;}
+// what the marker points at: placement spot, else the top advice, else the goal
+function gdAdvTarget(a){const o=(a&&a.go)||{},rs=cur();
+  if(o.sel){const [i,j]=ij(o.sel);return {i,j,k:o.sel,lbl:a.tag||'Here'};}
+  if(o.mode){const s=gdSpot(o.mode);return s?{i:s.i,j:s.j,lbl:a.tag||'Build here'}:null;}
+  if(o.autopipe){const C=conn();for(const k in rs.b){const b=rs.b[k];if(b.o===0&&b.t!=='pipe'&&!C.has(k)&&!(b.up&&b.up.nb)){const [i,j]=ij(k);return {i,j,k,lbl:'Not connected'};}}return null;}
+  if(o.ctl){const k=findB(S.region,'pad');if(k){const [i,j]=ij(k);return {i,j,k,lbl:'Controls'};}return null;}
+  if(o.land!=null)return {p:o.land,lbl:'Buy next'};
+  if(o.bid&&rs.auc)return {p:rs.auc.p,lbl:'Land sale'};
+  return null;}
+function gdGoalTarget(){const g=goalCur();if(!g||goalDone(g))return null;const o=g.go||{};if(o.region&&o.region!==S.region)return null;
+  if(o.fn==='land'||(o.fn==='sat'&&!gFarLand(S.region))){const p=gdFarPick();return p!=null?{p,lbl:'Buy next'}:null;}
+  if(o.fn==='sat'){const s=gdSpot(gSrcType(S.region));return s?{i:s.i,j:s.j,lbl:s.lbl}:null;}
+  if(o.sel){const k=findB(S.region,o.sel);if(k){const [i,j]=ij(k);return {i,j,k,lbl:'Goal'};}}
+  return null;}
+function gdTarget(){if(S.view==='world'||!RT||!cur())return null;
+  if(S.mode){const s=gdSpot(S.mode);return s?{i:s.i,j:s.j,lbl:s.lbl,spot:1}:null;}
+  if(S.tab&&S.tab!=='site')return null;
+  let tg=null;try{tg=gdAdvTarget((UI.adv||[])[0])||gdGoalTarget();}catch(e){tg=null;}
+  if(tg&&tg.k&&tg.k===S.sel&&S.tab==='site')return null;return tg;}
+// visible part of the map canvas (between header and sheet / dock), in canvas px
+function gdVis(){const now=Date.now();if(GD.vis&&now-GD.visT<400)return GD.vis;const cv=document.getElementById('cv').getBoundingClientRect();
+  const hd=document.querySelector('header').getBoundingClientRect();let top=hd.bottom-cv.top+(S.mode?50:4),bot=cv.height;
+  const sh=document.getElementById('sheet'),dk=document.getElementById('dock');
+  if(sh.classList.contains('open'))bot=Math.min(bot,sh.getBoundingClientRect().top-cv.top);else if(dk&&dk.offsetParent)bot=Math.min(bot,dk.getBoundingClientRect().top-cv.top);
+  GD.vis={l:6,r:cv.width-6,t:top,b:bot-6};GD.visT=now;return GD.vis;}
+function gdPill(c,x,y,txt,col){c.font='800 12px system-ui,sans-serif';const w=c.measureText(txt).width+16,V=gdVis();x=Math.max(V.l+w/2,Math.min(V.r-w/2,x));
+  c.fillStyle='#14100aee';c.strokeStyle=col;c.lineWidth=1.5;c.beginPath();if(c.roundRect)c.roundRect(x-w/2,y-11,w,22,11);else c.rect(x-w/2,y-11,w,22);c.fill();c.stroke();
+  c.fillStyle='#fff3d6';c.textAlign='center';c.textBaseline='middle';c.fillText(txt,x,y+0.5);}
+// called by rMap after buildings are drawn
+function rGuideDraw(R,t){if(S.view==='world'||!R||!R.par)return;const c=RCX;c.save();
+  try{if(S.survey)gdSurveyDraw(R,t);const tg=GD.tg;if(tg)gdMarker(c,tg,t);}catch(e){}
+  c.restore();c.setLineDash([]);c.textAlign='left';c.textBaseline='alphabetic';}
+function gdXY(tg){if(tg.p!=null){const pi=tg.p%NP*PS,pj=Math.floor(tg.p/NP)*PS;return scr(pi+PS/2,pj+PS/2);}const s=scr(tg.i,tg.j);return [s[0],s[1]+TH/2*rZ()];}
+function gdMarker(c,tg,t){const z=rZ(),V=gdVis(),pul=0.5+0.5*Math.sin(t*4),col=`rgba(243,205,114,${0.6+0.4*pul})`;let x,y,poly=null;
+  if(tg.p!=null){const pi=tg.p%NP*PS,pj=Math.floor(tg.p/NP)*PS;poly=[scr(pi,pj),scr(pi+PS,pj),scr(pi+PS,pj+PS),scr(pi,pj+PS)];[x,y]=scr(pi+PS/2,pj+PS/2);}
+  else{const s=scr(tg.i,tg.j);x=s[0];y=s[1]+TH/2*z;}
+  c.setLineDash([]);
+  if(poly){c.beginPath();poly.forEach((q,n)=>n?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.closePath();c.fillStyle=`rgba(243,205,114,${0.08+0.08*pul})`;c.fill();c.lineWidth=2.5;c.strokeStyle=col;c.stroke();}
+  else if(z>=0.35){rDia(x,y,1.08+0.1*pul);c.lineWidth=3;c.strokeStyle=col;c.stroke();}
+  else{c.beginPath();c.arc(x,y,8+4*pul,0,7);c.lineWidth=2.5;c.strokeStyle=col;c.stroke();}
+  const on=x>=V.l+10&&x<=V.r-10&&y>=V.t+8&&y<=V.b-8;
+  if(on){const up=poly?6:Math.max(12,44*z);let tip=y-up-5*pul,dir=-1;if(tip-46<V.t){tip=y+(poly?6:Math.max(10,14*z))+5*pul;dir=1;}
+    c.fillStyle='#f3cd72';c.strokeStyle='#14100a';c.lineWidth=2;c.beginPath();c.moveTo(x,tip);c.lineTo(x-9,tip+dir*12);c.lineTo(x-3.5,tip+dir*12);c.lineTo(x-3.5,tip+dir*20);c.lineTo(x+3.5,tip+dir*20);c.lineTo(x+3.5,tip+dir*12);c.lineTo(x+9,tip+dir*12);c.closePath();c.stroke();c.fill();
+    gdPill(c,x,tip+dir*33,tg.lbl,'#f3cd72');return;}
+  // off screen: badge on the edge pointing at it
+  const r2=V.r-52,cx0=(V.l+r2)/2,cy0=(V.t+V.b)/2,dx=x-cx0,dy=y-cy0,sx=(r2-V.l)/2-18,sy=(V.b-V.t)/2-18,k=Math.min(sx/Math.max(1e-6,Math.abs(dx)),sy/Math.max(1e-6,Math.abs(dy))),ex=cx0+dx*k,ey=cy0+dy*k,ang=Math.atan2(dy,dx);
+  c.fillStyle='#f3cd72';c.beginPath();c.arc(ex,ey,13+1.5*pul,0,7);c.fill();c.save();c.translate(ex,ey);c.rotate(ang);c.fillStyle='#14100a';c.beginPath();c.moveTo(8,0);c.lineTo(-5,-6);c.lineTo(-2,0);c.lineTo(-5,6);c.closePath();c.fill();c.restore();
+  c.font='800 12px system-ui,sans-serif';const tb=Math.abs(dy*k)>=sy-1,hw=c.measureText(tg.lbl).width/2+8;
+  gdPill(c,tb?ex:ex+(dx>0?-1:1)*(hw+18),tb?ey+(dy>0?-28:28):ey,tg.lbl,'#f3cd72');}
+// Survey view: tint every parcel you could use by rock quality
+function gdSurveyDraw(R,t){const c=RCX,z=rZ(),now=Date.now(),key=[S.region,VER[S.region]||0,R.cores||0,uiTech('seis')].join('|');
+  if(GD.svK!==key||now-GD.svT>3000){GD.svK=key;GD.svT=now;GD.sv=R.par.map((pa,p)=>pa.o>0?null:gdPar(p));}
+  const buy=new Set(gdBuyable()),best=gdPicks(1)[0],pw=PS*TW*z,txt=pw>=30;
+  c.font=`800 ${Math.round(Math.max(11,Math.min(18,pw/7)))}px system-ui,sans-serif`;c.textAlign='center';c.textBaseline='middle';
+  for(let p=0;p<NP*NP;p++){const I=GD.sv[p];if(!I)continue;const pi=p%NP*PS,pj=Math.floor(p/NP)*PS;const a=scr(pi,pj),b=scr(pi+PS,pj),cc=scr(pi+PS,pj+PS),d=scr(pi,pj+PS);
+    if(b[0]<0||d[0]>RW||cc[1]<0||a[1]>RH)continue;const own=R.par[p].o===0;
+    c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.lineTo(cc[0],cc[1]);c.lineTo(d[0],d[1]);c.closePath();
+    c.globalAlpha=own?0.2:I.known?0.36:0.24;c.fillStyle=GRADE_C[I.grade];c.fill();c.globalAlpha=1;
+    if(p===best&&!(GD.tg&&GD.tg.p===p)){c.lineWidth=2.5;c.strokeStyle='#f3cd72';c.stroke();}
+    else if(buy.has(p)){c.setLineDash([6,4]);c.lineWidth=1.5;c.strokeStyle='#ffffffcc';c.stroke();c.setLineDash([]);}
+    if(txt&&(own||(z<=0.45&&buy.has(p)))){const mx=(a[0]+cc[0])/2,my=(a[1]+cc[1])/2;if(mx>0&&mx<RW&&my>0&&my<RH){const s=I.grade+(I.known?'':'?');c.lineWidth=3;c.strokeStyle='#0b1622cc';c.strokeText(s,mx,my);c.fillStyle=GRADE_C[I.grade];c.fillText(s,mx,my);}}}
+  const selP=S.sel?(([i,j])=>parOf(i,j))(ij(S.sel)):-1;
+  if(best!=null&&best!==selP&&!(GD.tg&&GD.tg.p===best)){const pi=best%NP*PS,pj=Math.floor(best/NP)*PS,[bx,by]=scr(pi+PS/2,pj+PS/2),V=gdVis();const tq=GD.tg?gdXY(GD.tg):null;
+    if(bx>V.l&&bx<V.r&&by>V.t+20&&by<V.b-20&&!(tq&&Math.abs(tq[0]-bx)<130&&Math.abs(tq[1]-by)<70))gdPill(c,bx,by-(txt&&z<=0.45?22:0),'Best buy','#f3cd72');}
+  c.textAlign='left';c.textBaseline='alphabetic';}
+// ---------- "What now?" card: the current objective as numbered steps with buttons ----------
+function wnShow(k){return ()=>{S.view='map';S.mode=null;S.sel=k;S.tab='site';const [i,j]=ij(k);gdFocus(i,j,0.7);};}
+function wnPage(tab,pg){return ()=>{S.view='map';S.mode=null;S.tab=tab;S.pg=S.pg||{};S.pg[tab]=pg;};}
+function wnSteps(a,ai){const o=a.go||{},L=[],add=(t,b,fn)=>L.push({t,b,fn}),rs=cur(),un=METHODS[RD().method].unitName||'well';
+  if(o.claim){add('Your goal is done. Claim the reward.','Claim',()=>claimGoal());add('Your next goal then shows on the card at the bottom of the map.');}
+  else if(o.fix!=null){const u=rs.ups[o.fix];if(u&&u.key&&rs.b[u.key])add('The broken unit is marked on the map.','Show it',wnShow(u.key));add(a.how,'Fix now',()=>act('fix',o.fix));}
+  else if(o.ship!=null){add('Open Compete › Orders to see the order and its timer.','Open orders',wnPage('market','orders'));add('Tap Ship. The cash lands right away.','Ship now',()=>{shipOrder(o.ship);});}
+  else if(o.ctl){add('Open the reservoir controls on your well pad.','Open controls',()=>doAdvice(ai));add(a.how.replace(/^Open the reservoir controls and /,'').replace(/^./,x=>x.toUpperCase()));add('The KPIs at the top update as you drag.');}
+  else if(o.autopipe){const tg=gdAdvTarget(a);if(tg&&tg.k)add('Buildings with a red ! are not connected.','Show one',wnShow(tg.k));add('Lay pipe back to your plant automatically, over your land and crown land.','Connect all',()=>autoPipeAll());}
+  else if(o.unit&&rs.b[o.unit]){const b=rs.b[o.unit],B=BLD[b.t];add(`Your ${B.n} is marked on the map.`,'Show it',wnShow(o.unit));add(`Drill a new ${B.unit.n} for ${fm(unitCost(b))}. It ramps up to full rate over a few minutes.`,'Drill now',()=>act('unit',o.unit));}
+  else if(o.up&&rs.b[o.up]){const b=rs.b[o.up],B=BLD[b.t];add(`Your ${B.n} is marked on the map.`,'Show it',wnShow(o.up));add(`Upgrade it to Lv ${b.lv+1} for ${fm(upCost(b))}. One crew takes ${uiT(upTime(b))}.`,'Upgrade now',()=>act('upgrade',o.up));add('Oil goes up when the timer ends, even with the game closed.');}
+  else if(o.mode){const B=BLD[o.mode];add(`Pick ${B.n} (${fm(bcost(o.mode))}).`,'Pick it',()=>{S.mode=o.mode;S.tab=null;S.sel=null;});
+    add('Tap the lit tile marked Best spot. Any lit tile works; that one needs the least pipe.','Show spot',()=>{S.mode=o.mode;S.tab=null;S.sel=null;const sp=gdSpot(o.mode);if(sp)focusTile(sp.i,sp.j);});
+    add(`A crew builds it in about ${uiT((B.ct||10)*(typeof tScale==='function'?tScale():1))}. Pipe to the plant is laid for you.`);}
+  else if(o.land!=null){add(`Parcel ${parName(o.land)}: ${gdWhy(o.land)}.`,'Show it',()=>gdShowParcel(o.land));add(`Buy it outright for ${fm(leasePrice(o.land))}. It touches your land, so there's no auction.`,'Buy now',()=>act('buylease',o.land));add('Then build on it. Sources on rich rock make the most oil.');}
+  else if(o.bid){add('Open Compete › Land to see the parcel and the high bid.','Open land',wnPage('market','land'));add('Tap Bid. Whoever holds the high bid when the timer ends wins.','Bid now',()=>act('bid'));}
+  else if(o.collect){add(a.how,'Put to work',()=>collectAll());add('Check Company › Office to see every running job.','Open office',wnPage('empire','office'));}
+  if(!L.length)add(a.how||a.why,a.btn,()=>doAdvice(ai));
+  return L.slice(0,4);}
+function wnGoalSteps(g){const o=g.go||{},L=[],add=(t,b,fn)=>L.push({t,b,fn});
+  if(o.region&&o.region!==S.region&&onR(o.region))add(`Go to ${RD(o.region).name}.`,'Go there',()=>act('region',o.region));
+  if(o.fn==='land'||(o.fn==='sat'&&!gFarLand(o.region||S.region))){add('Survey view tints parcels by rock: green is rich, red is poor.','Survey on',()=>{S.survey=1;S.tab=null;S.mode=null;});add('Tap the parcel marked Buy next, then Buy this lease.','Show best',()=>goalFn('land'));}
+  else if(o.fn==='sat'){const st=gSrcType(o.region||S.region);add(`Pick a ${BLD[st].n} and tap the tile marked Satellite here.`,'Show spot',()=>goalFn('sat'));add('Pipe back to the plant is laid for you.');}
+  else add(g.d,'Show me',()=>goalGo());
+  if(g.rw)add(`Then claim ${fm(g.rw)} from the goal card.`);return L.slice(0,4);}
+function whatNow(){const A=advice();UI.adv=A;const a=A[0],g=goalCur();let ttl,why,steps;
+  if(a){ttl=a.t;why=a.why;steps=wnSteps(a,0);}else if(g&&!goalDone(g)){ttl=g.t;why=g.d;steps=wnGoalSteps(g);}
+  else{ttl='All caught up';why='Nothing needs you right now. Your plant keeps running, even with the game closed.';steps=[];}
+  UI.wn=steps;const more=A.slice(1,3);
+  modal(`<div class="wn"><small class="wk">What now?</small><h2>${uiEsc(ttl)}</h2><p class="wy">${uiEsc(why)}</p>
+  ${steps.length?`<ol class="wsteps">${steps.map((s,i)=>`<li><span>${uiEsc(s.t)}</span>${s.b?`<button class="btn${i?' sec':''}" data-a="wstep" data-i="${i}">${uiEsc(s.b)}</button>`:''}</li>`).join('')}</ol>`:''}
+  ${g&&a&&!goalDone(g)&&!(g.go&&g.go.sel&&a.go&&(a.go.sel||'')&&cur().b[a.go.sel]&&cur().b[a.go.sel].t===g.go.sel)?`<div class="wline"><div><small class="wk">Your goal</small><b>${uiEsc(g.t)}</b></div><button class="btn sec" data-a="wgoal">Show me</button></div>`:''}
+  ${more.map((x,i)=>`<div class="wline"><div><small class="wk">${i?'':'Also worth doing'}</small><b>${uiEsc(x.t)}</b></div><button class="btn sec" data-a="wadv" data-i="${i+1}">Go</button></div>`).join('')}
+  <button class="btn sec w" style="margin-top:10px" data-a="close">Close</button></div>`);}
+function goalFn(f){const g=goalCur(),rid=(g&&g.go&&g.go.region)||S.region;S.pg=S.pg||{};
+  if(f==='land'||(f==='sat'&&!gFarLand(rid))){S.survey=1;S.mode=null;const pk=gdFarPick();
+    if(pk==null){S.tab='market';S.pg.market='land';toast('No open parcel touches your land. Watch for land sales.');return true;}
+    gdShowParcel(pk);toast('Survey view on: green parcels are rich rock. Gold outline is the best buy.');return true;}
+  if(f==='sat'){const st=gSrcType(rid);S.sel=null;S.tab=null;S.mode=st;GD.spotK='';const sp=gdSpot(st);if(sp)focusTile(sp.i,sp.j);toast('Tap the lit tile marked Satellite here.');return true;}
+  return false;}
+// ---------- region briefings ----------
+const BRIEF={
+ sagd:{d:['Steam goes down one well, hot oil comes up its pair. More well pairs means more oil.','Steam, water treatment and oil treating must keep up with your wells.'],
+   s:[['Tap your well pad and drill another well pair.','Show pad','src'],['Open the plant chain. The red line is your bottleneck.','Open chain','chain'],['Survey view shows rich rock to grow onto.','Survey on','survey']]},
+ mine:{d:['No wells here. Shovels dig ore from the black pit, and they only go on pit tiles.','Ore runs through haul, extraction, froth treatment and tailings in a row. The slowest stage sets your output.','Everything is bigger: it costs more and takes longer than a SAGD lease.'],
+   s:[['Tap your shovel and upgrade it. It is your only source of ore.','Show shovel','src'],['Open the plant chain and upgrade whatever is red.','Open chain','chain'],['Survey view shows rich ground to expand onto.','Survey on','survey']]},
+ shale:{d:['Wells come ten at a time as a well cube. They start fast and fall off within hours, so keep drilling or refrac.','The frac fleet, gathering and water disposal must keep up with new wells.','Rock quality varies a lot across the basin. Put new pads on rich parcels.'],
+   s:[['Drill another well cube on your pad.','Show pad','src'],['Open the plant chain and upgrade whatever is red.','Open chain','chain'],['Survey for rich parcels, then put your next pad there.','Survey on','survey']]},
+ offshore:{d:['Everything stands on open water. Subsea templates tie back to your FPSO.','No tank farm and no buyer orders: shuttle tankers lift all your oil at Brent.','Topsides processing and export capacity cap how much flows.'],
+   s:[['Drill another subsea template on your manifold.','Show manifold','src'],['Open the plant chain and upgrade whatever is red.','Open chain','chain'],['Buy the sea next door to spread out.','Open land','land']]},
+ conv:{d:['A giant reservoir. Each drill-site holds a dozen producers.','Seawater injection holds pressure up. Let it fall behind and output sags.','An OPEC+ quota caps how much of your capacity you may sell.'],
+   s:[['Drill more producers at your drill-site.','Show drill-site','src'],['Open the plant chain and keep injection out of the red.','Open chain','chain'],['Check your quota on the Prices page.','Open prices','prices']]}};
+function briefStep(rid,kind){return ()=>{if(S.region!==rid&&onR(rid))act('region',rid);S.view='map';S.mode=null;S.pg=S.pg||{};
+  if(kind==='src'){const k=findB(rid,gSrcType(rid));if(k)wnShow(k)();}
+  else if(kind==='chain'){S.tab='build';S.pg.build='chain';}
+  else if(kind==='survey'){S.survey=1;S.tab=null;const p=gdPicks(1)[0];try{const c=rcam();if(c.z>0.55)c.z=0.45;}catch(e){}if(p!=null){const [i,j]=gdTile(p);focusTile(i,j);}}
+  else if(kind==='land'){S.tab='market';S.pg.market='land';}
+  else if(kind==='prices'){S.tab='market';S.pg.market='prices';}};}
+function briefOpen(rid){rid=rid||S.region;const R=RD(rid);if(!R)return;S.brief=S.brief||{};S.brief[rid]=1;const M=METHODS[R.method]||{},B=BRIEF[R.method]||BRIEF.sagd;
+  let tier='';if(typeof regionTier==='function'){try{const T=regionTier(rid);if(T&&T.tier!=null)tier=`Tier ${T.tier} basin: jobs take ${(+T.timeMult||1).toFixed(1)}× as long and cost ${(+T.costMult||1).toFixed(1)}× as much.`;}catch(e){}}
+  UI.wn=B.s.map(([t,b,k])=>({t,b,fn:briefStep(rid,k)}));
+  modal(`<div class="wn"><small class="wk">Region briefing</small><h2>${uiEsc(R.name)}</h2><p class="wy"><b>${uiEsc(M.n||R.method)}</b> · sells into ${uiEsc((MARKETS[R.market]||{}).n||R.market)}</p>
+  <ul class="wdiff">${B.d.map(x=>`<li>${uiEsc(x)}</li>`).join('')}</ul>${tier?`<p class="wy">${uiEsc(tier)}</p>`:''}
+  <small class="wk">First 3 steps</small><ol class="wsteps">${UI.wn.map((s,i)=>`<li><span>${uiEsc(s.t)}</span><button class="btn${i?' sec':''}" data-a="wstep" data-i="${i}">${uiEsc(s.b)}</button></li>`).join('')}</ol>
+  <button class="btn sec w" style="margin-top:10px" data-a="close">Got it</button></div>`);}
+function briefNeeded(){return S.view!=='world'&&S.region!=='fmm'&&!(S.brief&&S.brief[S.region])&&onR(S.region);}
+// UI-only actions (handled before core act)
+const UXA={
+ whatnow:()=>whatNow(),
+ wstep:i=>{const s=(UI.wn||[])[+i];document.getElementById('modal').classList.remove('on');if(s&&s.fn)s.fn();},
+ wgoal:()=>{document.getElementById('modal').classList.remove('on');goalGo();},
+ wadv:i=>{document.getElementById('modal').classList.remove('on');doAdvice(+i||0);},
+ survey:()=>{S.survey=S.survey?0:1;GD.svK='';if(S.survey){S.tab=null;try{const c=rcam();if(c.z>0.55){c.z=0.45;const p=gdPicks(1)[0];if(p!=null){const [i,j]=gdTile(p);focusTile(i,j);}}}catch(e){}toast('Survey view: green is rich rock, red is poor. Dashed parcels can be bought now.');}},
+ brief:()=>briefOpen(S.region),
+ landshow:i=>{S.survey=1;gdShowParcel(+i);},
+};
 // ===================== 90-boot.js =====================
 (function boot(){
   let away=null,first=false,note=null;
@@ -2519,7 +3057,7 @@ function initUX(){
     acc+=dt;if(acc>5){acc=0;save();}},250);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
   window.addEventListener('pagehide',save);
-  window.__S=()=>S;window.__G={BLD,REGIONS,rates,fm,fn,crewsBusy,crewsMax,all:()=>RALL};window.__tick=(n,d)=>{for(let i=0;i<n;i++)tick(d||1,false);RT=rates();refresh(true);};window.__act=act;window.__R={goalCur,goalDone,goalList,rankIn,worldRank,standings,claimGoal};window.__tap=tapTile;
+  window.__S=()=>S;window.__G={BLD,REGIONS,rates,fm,fn,crewsBusy,crewsMax,all:()=>RALL};window.__tick=(n,d)=>{for(let i=0;i<n;i++)tick(d||1,false);RT=rates();refresh(true);};window.__act=act;window.__R={goalCur,goalDone,goalList,rankIn,worldRank,standings,claimGoal};window.__tap=tapTile;window.__UX={gd:()=>GD,gdSpot,gdPicks,gdPar,gdTarget,whatNow,briefOpen,briefNeeded,goalFn,advice,gSatSrc,gFarLand,focusTile};
   const loop=ts=>{try{frame(ts);}catch(e){console.error(e);}requestAnimationFrame(loop);};requestAnimationFrame(loop);
 })();
 }
