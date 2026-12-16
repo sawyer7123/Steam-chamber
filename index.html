@@ -473,7 +473,7 @@ details.more>summary{list-style:none;cursor:pointer;position:relative;padding-ri
 //   TECH[].eff keys: rate, sor, fuel, drift, offline, water, netback, rail, seis, decline, crews, time,
 //                    stage:{stageId:+mult}, unitMax, storm, quota, opex, source   (all "per level")
 //   UPSETS[].w weight, .eff one of {stage,mult} | {source:mult} | {all:mult} | {special:'otsg'|'shutin'|'unit'|'pipeline'|'price'|'quota'|'slowbuild'}, .immune techId
-let N=45,NP=9;const PS=5,TW=64,TH=32,N0=20,NP0=4,NBIG=45,NPBIG=9,POFF=2; // v3.9: map grown 20->45 (old 4x4 parcels sit at parcel offset 2)
+let N=90,NP=18;const PS=5,TW=64,TH=32,N0=20,NP0=4,NBIG=90,NPBIG=18; // v4.0: regions are 90x90; the classic 20x20 layout is generated first and grown (growRegion)
 
 const MARKETS={
  wti:{n:'WTI Cushing',vs:null,spread:0},
@@ -546,7 +546,7 @@ const BLD={
    levelNames:['Field trailer','Modular office','Franklin Ave office','Edmonton regional office','Beltline office','Stephen Ave headquarters','Plus 15 campus','Downtown tower']},
  camp:{n:'Work camp',d:'Rotational camp with a kitchen, gym and bunk rooms. +1 engineering crew at level 1, 5 and 10. One per region.',m:['*'],role:'camp',cap:1,cost:10e6,g:1,ct:60,opex:300,buildOn:[0,1,3],sprite:'camp',unique:'region',
    levelNames:['Skid shacks','40-person camp','100-person camp','Rotational lodge','Lodge + gym','Lodge + rink','Executive lodge','Fly-in lodge','Lodge + airstrip','Mega-lodge']},
- pipe:{n:'Pipeline',d:'Insulated steam and emulsion lines on pipe rack (subsea flowlines offshore). Double cost on crown land; can cross rivers.',m:['*'],role:'pipe',cap:0,cost:3e5,g:1,ct:2,opex:0,buildOn:[0,1,2,3,4],sprite:'pipe'},
+ pipe:{n:'Pipeline',d:'Insulated steam and emulsion lines on pipe rack (subsea flowlines offshore). Double cost on crown land; can cross rivers.',m:['*'],role:'pipe',cap:0,cost:1.2e5,g:1,ct:2,opex:0,buildOn:[0,1,2,3,4],sprite:'pipe'},
  tank:{n:'Tank farm',d:'Sales tankage: soaks up apportioned barrels and lets you sell into a price spike.',m:['sagd','mine','shale','conv'],role:'storage',cap:5e5,cost:15e6,g:1.6,ct:45,opex:400,buildOn:[0,1,3],sprite:'tank'},
  cogen:{n:'Cogen unit',d:'Gas turbine with a heat-recovery steam generator. Sells power into the Alberta grid.',m:['sagd','mine'],role:'power',cap:8000,cost:40e6,g:1.7,ct:90,opex:0,buildOn:[0,1,3],sprite:'cogen'},
  upg:{n:'Upgrader',d:'Delayed coker and hydrotreaters turn bitumen into light sweet synthetic crude: +$18/bbl on its throughput. Needs a 2nd Class ticket.',m:['sagd','mine'],role:'upgrader',cap:15000,cost:6e8,g:3,ct:600,opex:20000,buildOn:[0,1,3],sprite:'upg',tk:3,
@@ -785,7 +785,7 @@ const rn=()=>(R_()+R_()+R_()-1.5)*1.15;
 const K=(i,j)=>i+','+j;
 const ij=k=>k.split(',').map(Number);
 const parOf=(i,j)=>Math.floor(j/PS)*NP+Math.floor(i/PS);
-const parName=p=>'ABCDEFGHI'[Math.floor(p/NP)]+(p%NP+1);
+const parName=p=>'ABCDEFGHIJKLMNOPQR'[Math.floor(p/NP)]+(p%NP+1);
 function grade(q){return q>1.25?'A':q>1.05?'B':q>0.85?'C':'D';}
 function RD(rid){rid=rid||S.region;return REGIONS.find(r=>r.id===rid)||REGIONS[0];}
 function MD(rid){return METHODS[RD(rid).method];}
@@ -829,7 +829,7 @@ function startCnt(t,rid){return (RD(rid).start||[]).filter(s=>s.t===t).length;}
 function tmul(rs,i,j){const t=rs.ter[j*N+i];return t===3?1.4:t===1?1.15:1;}
 function bcost(t,i,j){const B=BLD[t];if(!B)return 0;const rs=cur();
   let c=(B.cost||0)*Math.pow(B.g||1,Math.max(0,cntIn(t)-startCnt(t)))*cmul(t);
-  if(i!=null){if(t==='pipe'){if(rs.par[parOf(i,j)].o!==0)c*=2;}else c*=tmul(rs,i,j);}return c;}
+  if(i!=null){if(t==='pipe'){if(rs.par[parOf(i,j)].o!==0)c*=1.5;}else c*=tmul(rs,i,j);}return c;}
 function baseCost(b,rid){const B=BLD[b.t];if(HUBS.includes(b.t))return 1e7*(RD(rid).cm||1)*(b.t==='hq'?1:3);return Math.max(1e5,(B.cost||0)*cmul(b.t,rid));}
 function upCost(b,rid){if(b.t==='hq'){const H=HQ_LEVELS[b.lv];return H?H.cost:Infinity;}return baseCost(b,rid)*Math.pow(1.9,b.lv)*(P('pl2')?0.85:1);}
 function tScale(){return Math.max(0.3,1+teff('time','*'))*(P('pl4')?0.8:1);}
@@ -854,27 +854,53 @@ function life(c,a){
 }
 // ---------- world gen ----------
 function genRegion(rid){N=N0;NP=NP0;let rs;try{rs=genRegion0(rid);}finally{N=NBIG;NP=NPBIG;}growRegion(rid,rs);return rs;}
-// v3.9: grow a 20x20 region to 45x45. Old map is pasted at tile offset 10; roads and rivers run on to the edge; the player gets every crown parcel touching their lease.
-function growRegion(rid,rs){if(!rs||!rs.ter||rs.ter.length!==N0*N0)return false;
-  const R=RD(rid),O=POFF*PS,old=rs.ter,ter=new Array(N*N).fill(R.method==='offshore'?2:0),inOld=(i,j)=>i>=O&&j>=O&&i<O+N0&&j<O+N0;
-  for(const [t,n,rad] of (R.blobs||[])){for(let k=0;k<n*4;k++){const ci=R_()*N,cj=R_()*N,r=rad*(0.6+R_()*0.8);
+// grow a region to the current N (20->90 or 45->90). The old map is pasted in the middle, roads and rivers run on to the edge,
+// rival holdings move out to their own corners, and the player gets every crown parcel touching their lease.
+function growRegion(rid,rs){if(!rs||!rs.ter)return false;const n0=Math.round(Math.sqrt(rs.ter.length));if(n0>=N)return false;
+  const np0=n0/PS,po=Math.floor((NP-np0)/2),R=RD(rid),O=po*PS,old=rs.ter,ter=new Array(N*N).fill(R.method==='offshore'?2:0),inOld=(i,j)=>i>=O&&j>=O&&i<O+n0&&j<O+n0;
+  const sc=(N*N)/(n0*n0);
+  for(const [t,n,rad] of (R.blobs||[])){for(let k=0;k<n*sc;k++){const ci=R_()*N,cj=R_()*N,r=rad*(0.6+R_()*0.8);
     for(let i=Math.max(0,Math.floor(ci-r-2));i<Math.min(N,ci+r+2);i++)for(let j=Math.max(0,Math.floor(cj-r-2));j<Math.min(N,cj+r+2);j++)if(!inOld(i,j)&&Math.hypot(i-ci,j-cj)+R_()*1.2<r)ter[j*N+i]=t;}}
-  for(let i=0;i<N0;i++)for(let j=0;j<N0;j++)ter[(j+O)*N+i+O]=old[j*N0+i];
+  for(let i=0;i<n0;i++)for(let j=0;j<n0;j++)ter[(j+O)*N+i+O]=old[j*n0+i];
   const run=(i,j,di,dj,t)=>{i+=di;j+=dj;while(i>=0&&j>=0&&i<N&&j<N){ter[j*N+i]=t;i+=di;j+=dj;}};
-  for(let k=0;k<N0;k++){const e=[[0,k,-1,0],[N0-1,k,1,0],[k,0,0,-1],[k,N0-1,0,1]];for(const [i,j,di,dj] of e){const t=old[j*N0+i];if(t===4||t===5)run(i+O,j+O,di,dj,t);}}
-  const par=[];for(let p=0;p<N/PS*(N/PS);p++){const pi=p%NP,pj=Math.floor(p/NP),oi=pi-POFF,oj=pj-POFF;
-    if(oi>=0&&oj>=0&&oi<NP0&&oj<NP0)par.push(rs.par[oj*NP0+oi]);
-    else{const q=+(0.65+R_()*0.85).toFixed(2),sor=+(2.3+R_()*1.6-(q-1)*0.6).toFixed(2);par.push({o:-1,q,sor:Math.max(2.1,sor),k:0,gn:grade(q+(R_()-0.5)*0.45)});}}
+  for(let k=0;k<n0;k++){for(const [i,j,di,dj] of [[0,k,-1,0],[n0-1,k,1,0],[k,0,0,-1],[k,n0-1,0,1]]){const t=old[j*n0+i];if(t===4||t===5)run(i+O,j+O,di,dj,t);}}
+  const newPar=()=>{const q=+(0.65+R_()*0.85).toFixed(2),sor=+(2.3+R_()*1.6-(q-1)*0.6).toFixed(2);return {o:-1,q,sor:Math.max(2.1,sor),k:0,gn:grade(q+(R_()-0.5)*0.45)};};
+  const par=[];for(let p=0;p<NP*NP;p++){const oi=p%NP-po,oj=Math.floor(p/NP)-po;par.push(oi>=0&&oj>=0&&oi<np0&&oj<np0?rs.par[oj*np0+oi]:newPar());}
   const mv=k=>{if(!k||typeof k!=='string')return k;const [i,j]=k.split(',').map(Number);return K(i+O,j+O);};
   const b={};for(const k in rs.b)b[mv(k)]=rs.b[k];
   rs.ter=ter;rs.par=par;rs.b=b;
   for(const u of (rs.ups||[]))if(u.key)u.key=mv(u.key);
-  if(rs.auc)rs.auc.p=(Math.floor(rs.auc.p/NP0)+POFF)*NP+(rs.auc.p%NP0+POFF);
+  if(rs.auc)rs.auc.p=(Math.floor(rs.auc.p/np0)+po)*NP+(rs.auc.p%np0+po);
   if(S&&S.region===rid&&S.sel)S.sel=mv(S.sel);
   if(S&&S.cam)delete S.cam[rid];
+  // spread rivals: each living rival's parcels move to its own corner, far from the player
+  const cx=NP/2,anchors=[[2,2],[NP-3,2],[2,NP-3],[NP-3,NP-3]];
   const mine=par.map((p,i)=>p.o===0?i:-1).filter(i=>i>=0);
+  const myC=mine.length?[mine.reduce((a,p)=>a+p%NP,0)/mine.length,mine.reduce((a,p)=>a+Math.floor(p/NP),0)/mine.length]:[cx,cx];
+  anchors.sort((a,c)=>Math.hypot(c[0]-myC[0],c[1]-myC[1])-Math.hypot(a[0]-myC[0],a[1]-myC[1]));
+  (rs.riv||[]).forEach((v,x)=>{const own=par.map((p,i)=>p.o===x+1?i:-1).filter(i=>i>=0);if(!own.length)return;const [ax,ay]=anchors[x%anchors.length];
+    own.forEach((p,n)=>{const q=par[p].q;for(const k of Object.keys(rs.b)){const [i,j]=ij(k);if(parOf(i,j)===p&&rs.b[k].o===x+1)delete rs.b[k];}
+      par[p]=newPar();
+      const spots=[[0,0],[1,0],[0,1],[1,1],[-1,0],[0,-1],[2,0],[0,2]];let d=null;for(const [dx,dy] of spots){const t=(ay+dy)*NP+(ax+dx);if(par[t]&&par[t].o===-1){d=t;break;}}
+      if(d==null)return;par[d].o=x+1;par[d].q=q;par[d].k=1;
+      if(R.method!=='offshore'){const pi=d%NP,pj=Math.floor(d/NP);for(let i=pi*PS;i<pi*PS+PS;i++)for(let j=pj*PS;j<pj*PS+PS;j++)if(ter[j*N+i]===2)ter[j*N+i]=0;}
+      if(v.alive)rivalBuild(rid,rs,d,x+1);});});
   for(const p of mine){const pi=p%NP,pj=Math.floor(p/NP);for(const [a,c] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=pi+a,y=pj+c;if(x<0||y<0||x>=NP||y>=NP)continue;const q=par[y*NP+x];if(q.o===-1){q.o=0;q.k=1;}}}
-  rs.grown=1;return true;}
+  rs.grown=2;return true;}
+// auto-route pipeline from a building back to the connected plant over your land or crown land
+function pipeRoute(rid,k){const rs=rsOf(rid),C=conn(rid);if(C.has(k))return [];const m=RD(rid).method;
+  const ok=(i,j)=>{if(i<0||j<0||i>=N||j>=N)return 0;const kk=K(i,j);if(rs.b[kk])return 0;const o=rs.par[parOf(i,j)].o;if(o!==0&&o!==-1)return 0;const t=rs.ter[j*N+i];return [0,1,2,3,4].includes(t)||(m==='offshore'&&t===2);};
+  const [si,sj]=ij(k),prev=new Map([[k,null]]),q=[k];let end=null;
+  while(q.length&&!end){const cur_=q.shift();const [i,j]=ij(cur_);for(const [a,d] of [[1,0],[-1,0],[0,1],[0,-1]]){const ni=i+a,nj=j+d,nk=K(ni,nj);if(prev.has(nk))continue;
+      if(C.has(nk)){end=cur_;break;}
+      if(ok(ni,nj)){prev.set(nk,cur_);q.push(nk);}}if(prev.size>6000)break;}
+  if(!end)return null;const path=[];let c=end;while(c&&c!==k){path.push(c);c=prev.get(c);}return path;}
+function pipeRouteCost(rid,path){let c=0;for(const kk of path){const [i,j]=ij(kk);c+=bcost('pipe',i,j);}return c;}
+function autoPipe(k,quiet){const path=pipeRoute(S.region,k);if(!path||!path.length){if(path===null&&!quiet)toast('No open route back to your plant. Buy the land in between.');return 0;}
+  const c=pipeRouteCost(S.region,path);if(S.cash<c){if(!quiet)toast(`Pipeline back to the plant needs ${fm(c)}`);return 0;}
+  S.cash-=c;const rs=cur();for(const kk of path)rs.b[kk]={t:'pipe',o:0,lv:1,u:[],h:0,up:null};bump();if(!quiet)toast(`Laid ${path.length} pipe tiles back to the plant for ${fm(c)}`);return path.length;}
+function autoPipeAll(){const rs=cur(),C=conn();let n=0,t=0;for(const k in rs.b){const b=rs.b[k];if(b.o!==0||b.t==='pipe'||C.has(k))continue;if(conn().has(k))continue;const r=autoPipe(k,true);if(r){n++;t+=r;}}
+  toast(n?`Connected ${n} building${n>1?'s':''} with ${t} pipe tiles`:'Could not route pipe: buy the land in between or add cash');}
 function genRegion0(rid){
   const R=RD(rid),rs={on:1,ter:new Array(N*N).fill(0),par:[],b:{},riv:[],auc:null,nauc:420,aucN:0,cores:0,age:0,ups:[],nu:40,rc:0,P:2400,sc:15,dr:0,store:0,inv:0,firm:0,firmN:0};
   const ter=rs.ter;
@@ -1043,10 +1069,10 @@ function calm(){for(const rid in S.regions){const rs=S.regions[rid];if(!rs.on)co
 function startAuction(rid){const rs=rsOf(rid),R=RD(rid);
   const crown=rs.par.map((p,i)=>p.o===-1?i:-1).filter(i=>i>=0);if(!crown.length)return;
   const p=crown[Math.floor(R_()*crown.length)],pa=rs.par[p];
-  const base=15e6*(R.cm||1)*pa.q*Math.pow(S.hard?1.45:1.3,rs.aucN),res=!S.hard&&parNextToMine(rs,p);
+  const base=15e6*(R.cm||1)*pa.q*Math.pow(S.hard?1.45:1.12,Math.min(rs.aucN,20)),res=!S.hard&&parNextToMine(rs,p);
   rs.auc={p,t:S.hard?40:90,bid:0,who:-1,res:res?1:0,st:base*(res?0.2:0.3),mx:rs.riv.map(v=>v.alive&&!res?base*(S.hard?0.55+R_()*0.9:0.4+R_()*0.6)*(P('cmp3')?0.85:1):0)};
   if(rid===S.region)toast(res?`Parcel ${parName(p)} next to your lease is for sale. Neighbour's right: rivals can't bid on it.`:`Land sale in ${R.name}: parcel ${parName(p)} is up for bid`);}
-function leasePrice(p){const rs=cur(),R=RD(),n=rs.par.filter(x=>x.o===0).length;return 15e6*(R.cm||1)*(rs.par[p]?rs.par[p].q:1)*Math.pow(1.22,Math.max(0,n-5));}
+function leasePrice(p){const rs=cur(),R=RD(),n=rs.par.filter(x=>x.o===0).length;return 8e6*(R.cm||1)*(rs.par[p]?rs.par[p].q:1)*Math.pow(1.06,Math.max(0,n-5));}
 function parNextToMine(rs,p){const pi=p%NP,pj=Math.floor(p/NP);return [[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>{const x=pi+a,y=pj+b;return x>=0&&y>=0&&x<NP&&y<NP&&rs.par[y*NP+x]&&rs.par[y*NP+x].o===0;});}
 function endAuction(rid,cancel){const rs=rsOf(rid),R=RD(rid),a=rs.auc;rs.auc=null;rs.nauc=S.hard?100+R_()*60:480+R_()*240;if(!a)return;
   if(cancel){if(a.who===0)S.cash+=a.bid;return;}
@@ -1136,7 +1162,8 @@ function place(i,j){
   S.cash-=c;const b={t,o:0,lv:1,u:[],h:0,up:null};if(!inst)startJob(b,Math.max(3,B.ct*tScale()),1,1);
   rs.b[K(i,j)]=b;bump();
   if(B.role==='source'||B.unique){S.mode=null;S.sel=K(i,j);S.tab='site';}
-  if(!inst)toast(`${B.n} under construction`+(conn().has(K(i,j))?'':'. Pipe it back to your hub!'));
+  if(t!=='pipe'&&!conn().has(K(i,j))){if(!autoPipe(K(i,j),true)&&!inst)toast(`${B.n} under construction. Tap it and press Connect to pipe it to your plant.`);else if(!inst)toast(`${B.n} under construction, piped to your plant`);}
+  else if(!inst)toast(`${B.n} under construction`);
 }
 function tapTile(i,j){if(S.mode)place(i,j);else{S.sel=K(i,j);S.tab='site';}RT=rates();refresh(true);save();}
 function tapRegion(rid){const rs=S.regions[rid],R=RD(rid);
@@ -1187,6 +1214,7 @@ function act(a,arg){
   else if(a==='chest'){chestOpen();}
   else if(a==='sub'){S.tab='empire';S.pg=S.pg||{};S.pg.empire=arg==='settings'?'more':arg;S.mode=null;}
   else if(a==='rg'){UI.rg=arg;}
+  else if(a==='autopipe'){if(arg)autoPipe(arg);else autoPipeAll();}
   else if(a==='pg'){S.pg=S.pg||{};S.pg[S.tab]=arg;}
   else if(a==='tut'){document.getElementById('modal').classList.remove('on');tutStart();}
   else if(a==='snd'){S.snd=S.snd?0:1;if(S.snd)sfx('coin');}
@@ -1367,7 +1395,7 @@ function advice(){const rs=cur(),r=RT,R=RD(),m=R.method,A=[];if(!r||S.view==='wo
     else if(sc<5)add(87,'Raise the subcool setpoint',`Subcool is ${sc.toFixed(1)}°. Steam is breaking through to your producers, which costs oil and causes upsets. Aim for 10 to 20°.`,{ctl:1},'Open controls');
     else if(sc>25)add(86,'Lower the subcool setpoint',`Subcool is ${sc.toFixed(1)}°. A pool that cold chokes your oil rate by ${Math.round(Math.min(65,(sc-25)*2.5))}%. Aim for 10 to 20°.`,{ctl:1},'Open controls');}
   // 5 unconnected
-  if(r.dis)add(84,`Connect ${r.dis} building${r.dis>1?'s':''} to your hub`,'Unconnected buildings do nothing. Lay pipeline from them back to your plant.',{mode:'pipe'},'Lay pipe');
+  if(r.dis)add(84,`Connect ${r.dis} building${r.dis>1?'s':''} to your hub`,'Unconnected buildings do nothing. One tap routes pipeline back to your plant.',{autopipe:1},'Connect');
   // 6 bottleneck
   const nk=neckInfo(r),free=crewsFree()>0;
   if(nk&&nk.t&&r.out>=0){const B=BLD[nk.t],bb=bestOf(nk.t),why0=nk.kind==='stage'?`${B.n} is your bottleneck (${fn(nk.c.used)} of ${fn(nk.c.cap)} used). Everything upstream is waiting on it.`:`Your plant has spare room. More ${METHODS[m].unitName||'source'} capacity means more oil right away.`;
@@ -1391,6 +1419,7 @@ function advice(){const rs=cur(),r=RT,R=RD(),m=R.method,A=[];if(!r||S.view==='wo
 function doAdvice(i){const a=advice()[i];if(!a)return;const o=a.go;
   if(o.claim){claimGoal();return;}
   if(o.collect){collectAll();return;}
+  if(o.autopipe){autoPipeAll();return;}
   if(o.tab==='tech'){S.tab='empire';S.pg=S.pg||{};S.pg.empire='perks';return;}
   if(o.mode){S.mode=o.mode;S.tab=null;return;}
   if(o.ctl){const k=bestOf(methodTypes('sagd').src);S.sel=k?k[0]:S.sel;S.tab='site';UI.openCtl=1;return;}
@@ -1493,10 +1522,18 @@ function rCentreMap(c){
   c.z=0.9;c.x=-(i-j)*TW/2;c.y=-(i+j+1)*TH/2;
 }
 function centre(){const c=rcam();if(S.view==='world'){c.x=-36;c.y=24;c.z=Math.max(1.4,RW/190);}else rCentreMap(c);}
-function rClamp(c){if(S.view==='world'){c.x=Math.max(-170,Math.min(170,c.x));c.y=Math.max(-50,Math.min(78,c.y));c.z=Math.max(1,Math.min(14,c.z));return;}const lim=N*TW/2;c.x=Math.max(-lim,Math.min(lim,c.x));c.y=Math.max(-N*TH,Math.min(0,c.y));c.z=Math.max(0.25,Math.min(2.4,c.z));}
+function rClamp(c){if(S.view==='world'){c.x=Math.max(-170,Math.min(170,c.x));c.y=Math.max(-50,Math.min(78,c.y));c.z=Math.max(1,Math.min(14,c.z));return;}const lim=N*TW/2;c.x=Math.max(-lim,Math.min(lim,c.x));c.y=Math.max(-N*TH,Math.min(0,c.y));c.z=Math.max(0.08,Math.min(2.4,c.z));}
 // ---------- terrain ----------
+const RBK=document.createElement('canvas');let RBKK='',RBAKING=0;const RBS=0.6;
+function rTerrainBake(R,th,t,own){const key=[S.region,own,Object.keys(R.b).length,S.mode||'',R.auc?R.auc.p:-1,N].join('|');
+  const W=Math.round(N*TW*RBS),H=Math.round((N*TH+40)*RBS),cyb=-(H/2-4)/RBS;
+  if(key!==RBKK){RBKK=key;RBK.width=W;RBK.height=H;const bc=RBK.getContext('2d');bc.setTransform(1,0,0,1,0,0);bc.clearRect(0,0,W,H);
+    const id=S.region,keep=S.cam[id],rw=RW,rh=RH;S.cam[id]={x:0,y:cyb,z:RBS};RW=W;RH=H;RCX=bc;RBAKING=1;try{rTerrainDraw(R,th,t,false);}finally{RBAKING=0;RCX=RMAIN;RW=rw;RH=rh;S.cam[id]=keep;}}
+  const c=rcam(),wx0=-W/(2*RBS),wy0=-H/(2*RBS)-cyb;
+  RCX.drawImage(RBK,RW/2+(c.x+wx0)*c.z,RH/2+(c.y+wy0)*c.z,W/RBS*c.z,H/RBS*c.z);}
 function rTerrain(R,th,t){
   const cm=rcam();let own='';for(const p of R.par)own+=p.o;
+  if(cm.z<=0.45){rTerrainBake(R,th,t,own);rTerrainDraw(R,th,t,true);return;}
   const key=[S.region,cm.x.toFixed(2),cm.y.toFixed(2),cm.z.toFixed(4),RW,RH,RDPR,S.mode||'',Object.keys(R.b).length,own,R.auc?R.auc.p:-1].join('|');
   if(key!==RTK||RTC.width!==RCV.width||RTC.height!==RCV.height){RTK=key;if(RTC.width!==RCV.width)RTC.width=RCV.width;if(RTC.height!==RCV.height)RTC.height=RCV.height;
     const tc=RTC.getContext('2d');tc.setTransform(1,0,0,1,0,0);tc.clearRect(0,0,RTC.width,RTC.height);tc.setTransform(RDPR,0,0,RDPR,0,0);RCX=tc;try{rTerrainDraw(R,th,t,false);}finally{RCX=RMAIN;}}
@@ -1518,7 +1555,7 @@ function rTerrainDraw(R,th,t,anim){
       if(any)c.stroke();c.setLineDash([]);}
     else if((tt===0||tt===3)&&(th===RTHEME.desert||th===RTHEME.desert_scrub)&&(h%3)===0){c.strokeStyle='rgba(255,245,220,0.35)';c.lineWidth=1;c.beginPath();c.moveTo(x-12*z,cy);c.quadraticCurveTo(x-2*z,cy-4*z,x+10*z,cy+1*z);c.stroke();}
     else if(tt===7){c.strokeStyle='rgba(255,255,255,0.08)';c.lineWidth=1;for(let s=0.3;s<1;s+=0.35){rDia(x,cy+2*z,s);c.stroke();}}
-    const o=par[Math.floor(j/PS)*NP+Math.floor(i/PS)].o;if(o>=0)rDia(x,cy,1.01,o===0?'rgba(255,107,26,0.12)':rOC(o)+'24');
+    const o=par[Math.floor(j/PS)*NP+Math.floor(i/PS)].o;if(o>=0)rDia(x,cy,1.01,o===0?(RBAKING?'rgba(255,107,26,0.38)':'rgba(255,107,26,0.12)'):rOC(o)+(RBAKING?'66':'24'));
     if(S.mode&&typeof canPlace==='function'&&canPlace(S.mode,i,j))rDia(x,cy,0.9,'rgba(127,209,174,0.5)');
   }
   if(!anim){// slab sides
@@ -1685,10 +1722,17 @@ function rMap(t){
   {const nw=performance.now();const fdt=Math.min(0.1,(nw-(rMap.lt||nw))/1000);rMap.lt=nw;rFxDraw(fdt);rMap.fdt=fdt;}
   if(z>0.45){c.font=`800 ${Math.round(Math.max(12,14*z))}px system-ui,sans-serif`;c.textAlign='center';
     for(let p=0;p<NP*NP;p++){const pa=R.par[p],[lx,ly]=scr(p%NP*PS+0.4,Math.floor(p/NP)*PS+0.4);if(lx<-60||lx>RW+60||ly<-20||ly>RH+20)continue;
-      const nm='ABCDEFGHI'[Math.floor(p/NP)]+(p%NP+1);
+      const nm='ABCDEFGHIJKLMNOPQR'[Math.floor(p/NP)]+(p%NP+1);
       const lbl=nm+(pa.o===-1?' · '+(pa.k?Math.round(18*pa.q)+'m pay':'grade '+(pa.gn||'?')):'');
       const tw=c.measureText(lbl).width/2,ty=ly+hh;if(lx-tw<4||lx+tw>RW-4||ty<14||ty>RH-4)continue;if((S.mode&&ty<76)||(lx+tw>RW-136&&ty<58)||(lx+tw>RW-64&&ty>RH-168)||(ty>RH-46&&lx-tw<Math.min(RW*0.85,340)))continue;
       c.lineWidth=3;c.strokeStyle='#0b1622aa';c.strokeText(lbl,lx,ly+hh);c.fillStyle=pa.o>=0?rShade(rOC(pa.o),1.3):'#eef3f7';c.fillText(lbl,lx,ly+hh);}
+    c.textAlign='left';}
+  else{// zoomed out: name each company over its land
+    const g={};R.par.forEach((pa,p)=>{if(pa.o<0)return;const q=g[pa.o]=g[pa.o]||{x:0,y:0,n:0};q.x+=p%NP*PS+PS/2;q.y+=Math.floor(p/NP)*PS+PS/2;q.n++;});
+    c.font='800 13px system-ui,sans-serif';c.textAlign='center';
+    for(const o in g){const q=g[o];const [lx,ly]=scr(q.x/q.n,q.y/q.n);if(lx<-80||lx>RW+80||ly<0||ly>RH)continue;const nm=+o===0?'YOU':((RD().rivals||[])[o-1]||{}).n||'Rival';
+      if(+o>0&&R.riv[o-1]&&!R.riv[o-1].alive)continue;
+      c.lineWidth=4;c.strokeStyle='#0b1622cc';c.strokeText(nm,lx,ly);c.fillStyle=rShade(rOC(+o),1.35);c.fillText(nm,lx,ly);}
     c.textAlign='left';}
   // night tint for boreal edges (subtle vignette)
   const vg=c.createRadialGradient(RW/2,RH/2,Math.min(RW,RH)*0.35,RW/2,RH/2,Math.max(RW,RH)*0.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,8,20,0.35)');c.fillStyle=vg;c.fillRect(0,0,RW,RH);
@@ -1904,7 +1948,7 @@ function rTraffic(R,i,j,x,y,t,th){const h=rHash(i,j);if(h%3!==0)return;const ter
   const alongI=isR(i+1,j)||isR(i-1,j),z=rZ();
   const mine=th===RTHEME.minesite,cols=mine?['#f2b705','#f2b705','#e8e8e8']:th===RTHEME.desert||th===RTHEME.desert_scrub?['#e8e8e8','#c0392b','#3f6c8f','#f2b705']:['#e8e8e8','#c0392b','#2c3e50','#f5821f'];
   for(const lane of [-1,1]){const ph=((t*0.22*lane+(h%97)/97)%1+1)%1,s=ph-0.5,off=0.13*lane;
-    const [px,py]=alongI?rP(x,y,s,off,0):rP(x,y,off,s,0),col=cols[(h>>2+lane+1)%cols.length];
+    const [px,py]=alongI?rP(x,y,s,off,0):rP(x,y,off,s,0),col=cols[((h>>>0)>>>(2+lane+1))%cols.length];
     const big=mine&&lane>0;rPrism(px,py,alongI?(big?0.16:0.11):0.06,alongI?0.06:(big?0.16:0.11),big?6:3.5,col);
     if(th===RTHEME.boreal||th===RTHEME.minesite){RCX.fillStyle='rgba(255,240,180,0.8)';const [lx,ly]=alongI?rP(x,y,s+0.12*lane,off,2):rP(x,y,off,s+0.12*lane,2);RCX.fillRect(lx-1*z,ly-1*z,2*z,2*z);}}}
 // ---- oil moving through pipelines ----
@@ -1928,7 +1972,7 @@ const TICON={
 const UI={lastPanel:'',lastSel:'',lastAl:'',lastX:'',lastT:0,hist:{},histT:0,lastTab:null,lastRegion:null};
 const ui$=id=>document.getElementById(id);
 function uiT(s){s=Math.max(0,Math.ceil(s));if(s<60)return s+'s';const m=Math.floor(s/60),x=s%60;if(m<60)return m+'m '+String(x).padStart(2,'0')+'s';const h=Math.floor(m/60);if(h<24)return h+'h '+String(m%60).padStart(2,'0')+'m';return Math.floor(h/24)+'d '+(h%24)+'h';}
-function uiParName(p){return 'ABCDEFGHI'[Math.floor(p/NP)]+(p%NP+1);}
+function uiParName(p){return 'ABCDEFGHIJKLMNOPQR'[Math.floor(p/NP)]+(p%NP+1);}
 function uiParOf(i,j){return Math.floor(j/PS)*NP+Math.floor(i/PS);}
 function uiGrade(q){return q>1.25?'A':q>1.05?'B':q>0.85?'C':'D';}
 function uiEsc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -2043,7 +2087,7 @@ function uiSelCard(){
       h+=`<div class="card"><div class="row"><h3>${uiEsc(B.n)} ${uiLv(b.lv,mx)}</h3><small class="sub">${uiParName(p)} · ${own}</small></div>`;
       if(lname)h+=`<small class="sub" style="color:var(--gold)">${uiEsc(lname)}</small>`;
       {const ex=bldExplain(b,k);h+=ex?`<div class="explain">${ex}</div>`:`<small class="sub">${uiEsc(B.d||'')}</small>`;}
-      if(!ok&&b.t!=='pipe'&&!b.up)h+=`<small style="color:var(--bad);display:block;margin-top:4px">Not connected to a hub. Run pipeline from here to your hub.</small>`;
+      if(!ok&&b.t!=='pipe'){const pr=pipeRoute(S.region,k),pc=pr?pipeRouteCost(S.region,pr):0;h+=`<div class="explain" style="border-color:var(--bad)"><b style="color:var(--bad)">Not connected to your plant.</b> ${pr?`${pr.length} pipe tiles reach it.`:'No open route: buy the land in between.'}${pr?` <button class="btn sm" data-a="autopipe" data-i="${k}"${S.cash<pc?' disabled':''}>Connect ${fm(pc)}</button>`:''}</div>`;}
       // capacity line
       const capNow=(B.cap||0)*lvMult(b.lv),capNext=(B.cap||0)*lvMult(Math.min(mx,b.lv+1));
       if(B.cap&&B.role!=='hq'){const unit=B.role==='power'?'$/s':B.role==='storage'?'bbl':B.role==='stage'?((METHODS[m].stageNames||{})[B.stage]||'capacity')+' units':'bbl/d';
@@ -2450,7 +2494,7 @@ function initUX(){
     fresh(old?{rk:old.rk,tk:old.tk,life:old.life,bbl:old.bbl}:null);first=true;
     if(old&&(old.tk||old.rk))note=`Your ${TICKETS[S.tk].n} ticket and ${S.rk} know-how carried over from your last company.`;}
   else{
-    {let g=0;for(const rid in S.regions)if(growRegion(rid,S.regions[rid]))g++;if(g)note='Your leases just got much bigger: the map is 5x larger and you got the land next to your plant for free.';}
+    {let g=0;for(const rid in S.regions)if(growRegion(rid,S.regions[rid]))g++;if(g)note='Every region is now 90 by 90 tiles. Rivals moved out to their own corners, you got the land next to your plant for free, and new buildings pipe themselves back to your plant. Pinch out to see it all.';}
     for(const rid in S.regions)bump(rid);
     const el=Math.min(24*3600,Math.max(0,(Date.now()-(S.t||Date.now()))/1000));
     if(el>60){calm();const c0=S.cash,b0=S.bbl,l0=S.lvl||1,r0=rankIn('fmm').rank;S._quiet=1;let left=el;while(left>0){const d=Math.min(10,left);tick(d,true);left-=d;}delete S._quiet;
