@@ -346,6 +346,24 @@ header .row>div:first-child{white-space:nowrap;flex:none}
 .node.buy .cost{color:var(--ink)}
 .node.lock{opacity:.45}
 .nodes .node+.node::before{content:"";position:absolute;left:-6px;top:50%;width:6px;height:2px;background:#33404c}
+/* v3.7 ux */
+#tut{position:fixed;inset:0;z-index:60;pointer-events:none;display:none}#tut.on{display:block}
+#tuth{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(4,8,12,.62);border:2px solid var(--acc);animation:tutp 1.4s ease-in-out infinite;transition:all .25s}
+@keyframes tutp{50%{border-color:#ffd08a;box-shadow:0 0 0 9999px rgba(4,8,12,.62),0 0 18px var(--acc)}}
+#tutb{position:fixed;left:14px;right:14px;pointer-events:auto;background:linear-gradient(#1b2430,#121921);border:1px solid var(--acc);border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#tutb p{margin:0 0 10px;font-size:15px;line-height:1.35;color:var(--ink)}#tutb .row{align-items:center}#tuts{color:var(--dim)}
+#chestc,#dailyc{display:none;margin-top:6px;padding:6px 10px;border-radius:999px;font-size:13px;font-weight:700;background:linear-gradient(#f3cd72,#c99a2e);color:#2a1d00;box-shadow:0 2px 10px rgba(243,205,114,.4);animation:bob 1.6s ease-in-out infinite;pointer-events:auto;width:max-content}
+#chestc.on,#dailyc.on{display:block}@keyframes bob{50%{transform:translateY(-2px)}}
+.clist{list-style:none;padding:0;margin:8px 0}.clist li{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px}
+.streak{display:flex;gap:6px;margin-top:8px}.streak span{flex:1;text-align:center;padding:7px 0;border-radius:8px;background:rgba(255,255,255,.05);color:var(--dim);font-weight:700;font-size:13px}.streak span.on{background:linear-gradient(#f3cd72,#c99a2e);color:#2a1d00}
+.chest{font-size:64px;text-align:center;animation:chb .8s ease-out}@keyframes chb{0%{transform:scale(.3) rotate(-12deg)}60%{transform:scale(1.15) rotate(4deg)}100%{transform:none}}
+.achs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.ach{padding:8px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);opacity:.55}.ach.on{opacity:1;border-color:rgba(243,205,114,.45);background:rgba(243,205,114,.07)}
+.ach i{font-style:normal;float:right}.ach b{display:block;font-size:13px}.ach small{color:var(--dim);font-size:11px;line-height:1.25;display:block}
+.seg{display:flex;gap:4px;background:rgba(0,0,0,.3);padding:4px;border-radius:12px;margin-bottom:10px;position:sticky;top:0;z-index:2}.seg button{flex:1;border:0;background:none;color:var(--dim);font:600 13px inherit;padding:8px 2px;border-radius:9px}.seg button.on{background:#26313d;color:var(--ink);box-shadow:inset 0 0 0 1px rgba(245,130,31,.5)}
+.tog{min-width:58px;border:0;border-radius:999px;padding:7px 12px;font-weight:700;background:#2a333d;color:var(--dim)}.tog.on{background:var(--ok);color:#06210f}
+details.more>summary{list-style:none;cursor:pointer;position:relative;padding-right:22px}details.more>summary::-webkit-details-marker{display:none}details.more>summary::after{content:'▾';position:absolute;right:2px;top:2px;color:var(--dim);transition:transform .2s}details.more[open]>summary::after{transform:rotate(180deg)}
+.explain{margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(245,130,31,.07);border-left:3px solid var(--acc);font-size:13px;line-height:1.4;color:var(--ink)}
+.card.hl{border-color:rgba(243,205,114,.6)!important;box-shadow:0 0 0 1px rgba(243,205,114,.3),0 0 16px rgba(243,205,114,.15)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0b1622">
@@ -353,7 +371,7 @@ header .row>div:first-child{white-space:nowrap;flex:none}
 <body>
 <div id="app">
 <header>
-  <div class="row"><div><div id="cash">$0</div><div id="ps">+$0/s</div><div id="lvc" data-tab="tech"><b id="lvn">LV 1</b><span class="lvbar"><i id="lvx"></i></span><em id="lvp"></em></div></div><div id="px"><span id="mk">Netback</span> <b id="nb">$0</b><br><span id="rank" data-a="rankgo"></span><span id="appo" hidden></span></div></div>
+  <div class="row"><div><div id="cash">$0</div><div id="ps">+$0/s</div><div id="lvc" data-a="sub" data-i="perks"><b id="lvn">LV 1</b><span class="lvbar"><i id="lvx"></i></span><em id="lvp"></em></div></div><div id="px"><span id="mk">Netback</span> <b id="nb">$0</b><br><span id="rank" data-a="rankgo"></span><span id="appo" hidden></span></div></div>
   <div class="kpis">
     <div class="kpi"><small id="l1">Oil bbl/d</small><b id="k1">0</b></div>
     <div class="kpi"><small id="l2">Steam m³/d</small><b id="k2">0</b></div>
@@ -392,12 +410,12 @@ header .row>div:first-child{white-space:nowrap;flex:none}
 </div>
 </div>
 <nav class="tabs"><div>
-  <button data-tab="site" class="on">Site</button>
   <button data-tab="build">Build</button>
-  <button data-tab="market">Market</button>
-  <button data-tab="empire">Empire</button>
-  <button data-tab="tech">Tech</button>
+  <button data-tab="market">Compete</button>
+  <button data-tab="goals">Goals</button>
+  <button data-tab="empire">Company</button>
 </div></nav>
+<div id="tut"><div id="tuth"></div><div id="tutb"><p id="tutt"></p><div class="row"><small id="tuts"></small><span><button class="btn sec" id="tutx">Skip</button> <button class="btn" id="tutn">Next</button></span></div></div></div>
 <div id="modal"><div class="card" id="mbody"></div></div>
 <script>
 {
@@ -747,7 +765,7 @@ function fm(n){if(!isFinite(n))n=0;const s=n<0?'-':'';n=Math.abs(n);const u=['',
 function fn(n){if(!isFinite(n))n=0;const u=['','k','M','B','T'];let i=0;if(n>=10000)while(n>=1000&&i<u.length-1){n/=1000;i++;}return (i?n.toFixed(1):Math.round(n).toLocaleString())+u[i];}
 function toast(m){const t=document.getElementById('toast');if(!t)return;const p=document.createElement('p');p.textContent=m;t.appendChild(p);while(t.children.length>3)t.firstChild.remove();setTimeout(()=>p.remove(),3400);}
 function modal(html){document.getElementById('mbody').innerHTML=html;document.getElementById('modal').classList.add('on');}
-function buzz(){try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}
+function buzz(){if(S&&S.hap===0)return;try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}
 // ---------- prices ----------
 function price(k){
   const w=S.wti;
@@ -988,7 +1006,7 @@ function takeover(x){const rs=cur(),R=RD(),price_=takePrice(x);if(S.cash<price_)
 function checkTimers(quiet){const done=[];const now=Date.now();
   for(const [rid,k,b] of allMine(b=>b.up&&b.up.end<=now)){const nb=b.up.nb;if(!nb)b.lv=b.up.to;b.up=null;bump(rid);
     if(b.t==='hq'){S.hq=b.lv;}
-    done.push({rid,k,b,nb});gainXP(nb?8:6*b.lv);
+    done.push({rid,k,b,nb});gainXP(nb?8:6*b.lv);S.st=S.st||{};S.st.jobs=(S.st.jobs||0)+1;if(!quiet)sfx('done');
     if(!quiet)toast(nb?`${BLD[b.t].n} construction complete`:`${BLD[b.t].n} upgraded to Lv ${b.lv}${b.t==='hq'?': '+HQ_LEVELS[b.lv-1].n:''}`);}
   return done;}
 function startJob(b,secs,to,nb){const now=Date.now();b.up={st:now,end:now+secs*1000,dur:secs,to,nb:nb?1:0};}
@@ -1053,7 +1071,7 @@ function place(i,j){
   if(B.tk&&S.tk<B.tk){toast('Needs a '+TICKETS[B.tk].n+' ticket');return;}
   const c=bcost(t,i,j);if(S.cash<c){toast('Not enough cash: '+fm(c));return;}
   const inst=t==='pipe'||!B.ct;
-  if(!inst&&crewsFree()<1){toast('All engineering crews are busy. Rush a job or hire a crew in Empire.');return;}
+  if(!inst&&crewsFree()<1){toast('All engineering crews are busy. Rush a job or hire a crew in Company.');return;}
   S.cash-=c;const b={t,o:0,lv:1,u:[],h:0,up:null};if(!inst)startJob(b,Math.max(3,B.ct*tScale()),1,1);
   rs.b[K(i,j)]=b;bump();
   if(B.role==='source'||B.unique){S.mode=null;S.sel=K(i,j);S.tab='site';}
@@ -1102,6 +1120,14 @@ function act(a,arg){
   else if(a==='ship'){shipOrder(+arg);}
   else if(a==='claim'){claimGoal();}
   else if(a==='perk'){buyPerk(arg);}
+  else if(a==='collect'){document.getElementById('modal').classList.remove('on');collectAll();}
+  else if(a==='daily'){dailyOpen();return;}
+  else if(a==='dailyok'){dailyClaim();}
+  else if(a==='chest'){chestOpen();}
+  else if(a==='sub'){S.tab='empire';S.sub=arg;S.mode=null;}
+  else if(a==='tut'){document.getElementById('modal').classList.remove('on');tutStart();}
+  else if(a==='snd'){S.snd=S.snd?0:1;if(S.snd)sfx('coin');}
+  else if(a==='hap'){S.hap=S.hap===0?1:0;}
   else if(a==='adv'){doAdvice(+arg||0);}
   else if(a==='rankgo'){S.mode=null;if(S.view==='world'){S.tab='empire';}else S.tab=S.tab==='market'?null:'market';}
   else if(a==='goalgo'){goalGo();}
@@ -1213,7 +1239,7 @@ function buildGoals(){
    G('fmm_10k','Reach 10,000 bbl/d in Fort McMurray','Upgrade the pad and plant, drill more pairs, add OTSGs.',()=>outIn('fmm')>=1e4,2e7,{region:'fmm'},()=>[outIn('fmm'),1e4]),
    G('pass1','Pass a rival in Fort McMurray','Climb the basin standings. Your rank is oil per day, nothing else.',()=>rankIn('fmm').rank<=3,8e6,{region:'fmm',tab:'market'},()=>{const s=standings('fmm');const me=s.find(r=>r.me),last=s.filter(r=>!r.me).pop();return [me?me.v:0,last?Math.max(1,last.v):1];}),
    G('fmm_top','Become #1 producer in Fort McMurray','Outproduce all three rivals. #1 is operator of record: pipeline priority and +$2/bbl.',()=>isTop('fmm'),1.2e8,{region:'fmm',tab:'market'},()=>{const s=standings('fmm');const me=s.find(r=>r.me),top=s.find(r=>!r.me);return [me?me.v:0,top?Math.max(top.v,1):1];}),
-   G('take1','Buy out a rival in Fort McMurray','Once you outproduce a rival, make them an offer from the Market tab. Their land and plant become yours.',()=>bought('fmm')>=1,1.5e8,{region:'fmm',tab:'market'}),
+   G('take1','Buy out a rival in Fort McMurray','Once you outproduce a rival, make them an offer from the Compete tab. Their land and plant become yours.',()=>bought('fmm')>=1,1.5e8,{region:'fmm',tab:'market'}),
    ...regionGoals('mine','permian',6e4,3e7),
    dom('fmm',3e7),
    ...regionGoals('permian','northsea',2.5e5,4e8),
@@ -1233,7 +1259,7 @@ function goalDone(g){g=g||goalCur();try{return !!(g&&g.chk());}catch(e){return f
 function goalProg(g){g=g||goalCur();if(!g)return 1;if(goalDone(g))return 1;if(!g.prog)return 0;try{const [a,b]=g.prog();return Math.max(0,Math.min(1,a/Math.max(1e-9,b)));}catch(e){return 0;}}
 function claimGoal(){const g=goalCur();if(!g||!goalDone(g))return;S.cash+=g.rw;S.goal++;gainXP(40+10*S.goal);
   toast(`Goal complete: ${g.t}${g.rw?' · +'+fm(g.rw):''}`);buzz();
-  if(g.id==='w1')modal(`<h2>World's #1 producer</h2><p>From a field trailer south of Fort McMurray to the biggest oil company on the planet.</p><p style="color:var(--dim)">Sell the company from the Empire tab to start over with know-how and do it faster.</p><button class="btn w" data-a="close">Keep producing</button>`);
+  if(g.id==='w1')modal(`<h2>World's #1 producer</h2><p>From a field trailer south of Fort McMurray to the biggest oil company on the planet.</p><p style="color:var(--dim)">Sell the company from the Company tab to start over with know-how and do it faster.</p><button class="btn w" data-a="close">Keep producing</button>`);
   const n=goalCur();if(n&&goalDone(n))toast('Next goal already done: claim it');}
 function goalGo(){const g=goalCur();if(!g||!g.go)return;const o=g.go;
   if(o.region&&o.region!==S.region&&onR(o.region))act('region',o.region);
@@ -1244,6 +1270,7 @@ function focusTile(i,j){try{const c=rcam();c.x=-(i-j)*TW/2;c.y=-(i+j)*TH/2+ (RH*
 
 // ---------- advisor: what to do now, where, and why ----------
 const TAB_INTRO={
+ empire:'Your company: head office, crews, regions, perks and research.',
  site:'Tap anything on the map to see it here. Upgrade buildings, drill wells and fix alarms.',
  build:'New facilities for your chain. Oil only flows as fast as the slowest link, marked red below.',
  market:'Where you compete: basin rank, buyer orders, land sales and pipeline space.',
@@ -1280,20 +1307,22 @@ function advice(){const rs=cur(),r=RT,R=RD(),m=R.method,A=[];if(!r||S.view==='wo
     else if(bb&&bb[1].up)add(60,`${B.n} upgrade is underway`,why0+` Done in ${uiT((bb[1].up.end-Date.now())/1000)}. Rush it from its card if you have spare cash.`,{tab:'site',sel:bb[0]},'Show me');
     else add(78,`Build another ${B.n} (${fm(bcost(nk.t))})`,why0+(bb?' Yours is at the level cap.':''),{mode:nk.t},'Place it');}
   // 7 takeaway
-  if(r.ap<0.98)add(70,'Pipeline is full: hold oil or sign firm service',`${Math.round((1-r.ap)*100)}% of your barrels can't get on the line. Tanks and buyer orders turn that into cash.`,{tab:'market'},'Open Market');
+  if(r.ap<0.98)add(70,'Pipeline is full: hold oil or sign firm service',`${Math.round((1-r.ap)*100)}% of your barrels can't get on the line. Tanks and buyer orders turn that into cash.`,{tab:'market'},'Open Compete');
   // 8 land sale
   if(rs.auc&&rs.auc.who!==0)add(65,`Bid on parcel ${parName(rs.auc.p)}`,`More land means room for more ${METHODS[m].unitName||'wells'}. If a rival wins it they grow. ${Math.ceil(rs.auc.t)}s left.`,{tab:'market'},'Bid');
   // 9 takeover
-  rs.riv.forEach((v,x)=>{if(v.alive&&canTake(x)&&S.cash>=takePrice(x))add(64,`Buy out ${R.rivals[x].n}`,`You outproduce them and can afford ${fm(takePrice(x))}. Their land and plant become yours.`,{tab:'market'},'Open Market');});
+  rs.riv.forEach((v,x)=>{if(v.alive&&canTake(x)&&S.cash>=takePrice(x))add(64,`Buy out ${R.rivals[x].n}`,`You outproduce them and can afford ${fm(takePrice(x))}. Their land and plant become yours.`,{tab:'market'},'Open Compete');});
   // 10 hq
   const hb=hqB();if(hb&&!hb.up&&HQ_LEVELS[hb.lv]&&S.cash>=upCost(hb,'fmm')&&free)add(62,`Upgrade head office to Lv ${hb.lv+1}`,'More crews, a higher building level cap'+(REGIONS.find(x=>x.hq===hb.lv+1)?`, and it unlocks ${REGIONS.find(x=>x.hq===hb.lv+1).name}`:'')+'.',{tab:'empire'},'Go');
   // perk points
   if((S.ep||0)>0)add(83,`Spend ${S.ep} perk point${S.ep>1?'s':''}`,'You levelled up. Perks are permanent boosts: more oil, cheaper upgrades, slower rivals.',{tab:'tech'},'Open perks');
   // 11 idle crews
-  if(free&&crewsFree()===crewsMax()&&!A.some(a=>a.p>=78&&a.p<=80))add(40,'Your crews are idle','Every crew sitting still is time lost. Start an upgrade on any building.',{tab:'site'},'Show me');
+  if(free&&!A.some(a=>a.p>=78&&a.p<=80))add(40,`${crewsFree()} crew${crewsFree()>1?'s are':' is'} idle`,'Crews sitting still is time lost. One tap puts them on the best upgrades you can afford.',{collect:1},'Put to work');
   return A.sort((a,b)=>b.p-a.p);}
 function doAdvice(i){const a=advice()[i];if(!a)return;const o=a.go;
   if(o.claim){claimGoal();return;}
+  if(o.collect){collectAll();return;}
+  if(o.tab==='tech'){S.tab='empire';S.sub='perks';return;}
   if(o.mode){S.mode=o.mode;S.tab=null;return;}
   if(o.ctl){const k=bestOf(methodTypes('sagd').src);S.sel=k?k[0]:S.sel;S.tab='site';UI.openCtl=1;return;}
   if(o.sel){S.sel=o.sel;S.tab='site';const [i2,j2]=ij(o.sel);focusTile(i2,j2);return;}
@@ -1333,7 +1362,7 @@ function P(id){return S&&S.pk&&S.pk[id]?1:0;}
 function xpNeed(l){return Math.round(60*Math.pow(1.35,l));}
 function gainXP(n,why){if(!S||!(n>0))return;S.lvl=S.lvl||1;S.xp=(S.xp||0)+n;S.ep=S.ep||0;let up=0;
   while(S.xp>=xpNeed(S.lvl)){S.xp-=xpNeed(S.lvl);S.lvl++;S.ep++;up++;const bonus=Math.max(2e5,(RALL&&RALL.net||0)*60);S.cash+=bonus;
-    if(!S._quiet){toast(`Company level ${S.lvl}! +1 perk point and ${fm(bonus)}`);try{buzz();}catch(e){}}}
+    if(!S._quiet){toast(`Company level ${S.lvl}! +1 perk point and ${fm(bonus)}`);try{buzz();sfx('level');}catch(e){}}}
   return up;}
 function perkState(br,i){const node=PERKS[br].nodes[i];if(P(node.id))return 'own';if(i>0&&!P(PERKS[br].nodes[i-1].id))return 'lock';return (S.ep||0)>=PERK_COST[i]?'buy':'poor';}
 function buyPerk(id){for(let b=0;b<PERKS.length;b++){const i=PERKS[b].nodes.findIndex(n=>n.id===id);if(i<0)continue;
@@ -1578,7 +1607,7 @@ function rMap(t){
     else if(tt===5)rTraffic(R,i,j,x,y,t,th);
     if(S.sel===k){c.strokeStyle='#fff';c.lineWidth=2.5;rDia(x,y,1);c.stroke();}
   }
-  rFlow(R,C,t);
+  rFlow(R,C,t);rChainHL(R,t);
   for(let d=0;d<2*N-1;d++)for(let i=Math.max(0,d-N+1);i<=Math.min(d,N-1);i++){const j=d-i,b=R.b[i+','+j];if(b&&b.up){const [x,y0]=scr(i,j);if(x<-40||x>RW+40||y0<-20||y0>RH+120)continue;rUpgradeInfo(b,x,y0+hh,z);}}
   const cm=rcam();
   for(let q=RPUFF.length-1;q>=0;q--){const p=RPUFF[q];p.y-=0.55;p.x+=0.25;p.r+=p.g;p.a-=0.012;if(p.a<=0){RPUFF.splice(q,1);continue;}
@@ -1825,6 +1854,7 @@ const TICON={
  build:'<svg viewBox="0 0 24 24"><path d="M3 21h18M6 21V4l12 4M6 4h12M18 8v5M16 13h4v3h-4z"/></svg>',
  market:'<svg viewBox="0 0 24 24"><path d="M3 20h18M4 16l5-6 4 3 7-8"/><path d="M16 5h4v4"/></svg>',
  empire:'<svg viewBox="0 0 24 24"><path d="M5 21V9l7-5 7 5v12M10 21v-4h4v4M9 11h1M14 11h1M9 14h1M14 14h1"/></svg>',
+ goals:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/></svg>',
  tech:'<svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 14h9"/></svg>'};
 const UI={lastPanel:'',lastSel:'',lastAl:'',lastX:'',lastT:0,hist:{},histT:0,lastTab:null,lastRegion:null};
 const ui$=id=>document.getElementById(id);
@@ -1916,7 +1946,8 @@ function hud(){
   const ready=uiReady();
   ui$('dock').style.display=world||S.mode?'none':'';
   document.querySelectorAll('.tabs button').forEach(b=>{const t=b.dataset.tab;b.classList.toggle('on',t===S.tab);
-    let v=(TICON[t]||'')+(t==='site'?'Site'+(na?`<b>${na}</b>`:''):t==='empire'?'Empire'+(ready?`<b class="g">${ready}</b>`:''):t==='market'?'Market'+(ordOk?`<b class="g">${ordOk}</b>`:''):t==='build'?'Build':'Tech'+((S.ep||0)>0?`<b class="g">${S.ep}</b>`:''));if(v!==null&&b.innerHTML!==v)b.innerHTML=v;});
+    const gb=(goalCur()&&goalDone(goalCur())?1:0)+(chestReady()?1:0)+(S.dlyP?1:0),cb=ready+(S.ep||0);
+    let v=(TICON[t]||'')+(t==='empire'?'Company'+(cb?`<b class="g">${cb}</b>`:''):t==='market'?'Compete'+(ordOk?`<b class="g">${ordOk}</b>`:''):t==='goals'?'Goals'+(gb?`<b class="g">${gb}</b>`:''):t==='build'?'Build'+(na?`<b>${na}</b>`:''):'');if(b.innerHTML!==v)b.innerHTML=v;});
   // alarms list for this region
   const al=(rs.ups||[]).map((u,i)=>{const U=UPSETS[u.k];if(!U)return '';let t=U.t,s=U.s||'';
     if(u.key&&rs.b[u.key]){const [x,y]=u.key.split(',').map(Number);t+=` · ${(BLD[rs.b[u.key].t]||{}).n||'unit'} at ${uiParName(uiParOf(x,y))}`;}
@@ -1942,7 +1973,7 @@ function uiSelCard(){
       const lname=b.t==='hq'?(HQ_LEVELS[b.lv-1]||{}).n:(B.levelNames&&B.levelNames[b.lv-1]);
       h+=`<div class="card"><div class="row"><h3>${uiEsc(B.n)} ${uiLv(b.lv,mx)}</h3><small class="sub">${uiParName(p)} · ${own}</small></div>`;
       if(lname)h+=`<small class="sub" style="color:var(--gold)">${uiEsc(lname)}</small>`;
-      h+=`<small class="sub">${uiEsc(B.d||'')}</small>`;
+      {const ex=bldExplain(b,k);h+=ex?`<div class="explain">${ex}</div>`:`<small class="sub">${uiEsc(B.d||'')}</small>`;}
       if(!ok&&b.t!=='pipe'&&!b.up)h+=`<small style="color:var(--bad);display:block;margin-top:4px">Not connected to a hub. Run pipeline from here to your hub.</small>`;
       // capacity line
       const capNow=(B.cap||0)*lvMult(b.lv),capNext=(B.cap||0)*lvMult(Math.min(mx,b.lv+1));
@@ -1955,7 +1986,7 @@ function uiSelCard(){
         if(left>0){const rc=rushCost(b);h+=`<button class="btn gold w" data-a="rush" data-i="${k}"${S.cash<rc?' disabled':''}>Rush now ${fm(rc)}</button>`;}
         h+='</div>';}
       else if(b.lv<mx){const c=upCost(b),t=upTime(b),free=crewsFree()>0;
-        h+=`<div style="margin-top:8px"><button class="btn w" data-a="upgrade" data-i="${k}"${(S.cash<c||!free)?' disabled':''}>Upgrade to Lv ${b.lv+1} · ${fm(c)}<small>${free?uiT(t)+' with 1 crew':'All crews busy · hire or rush in Empire'}</small></button></div>`;}
+        h+=`<div style="margin-top:8px"><button class="btn w" data-a="upgrade" data-i="${k}"${(S.cash<c||!free)?' disabled':''}>Upgrade to Lv ${b.lv+1} · ${fm(c)}<small>${free?uiT(t)+' with 1 crew':'All crews busy · hire or rush in Company'}</small></button></div>`;}
       else{const need=b.t!=='hq'&&b.lv>=maxLv()&&maxLv()<10;h+=`<div style="margin-top:8px"><span class="pill ${need?'lock':'ok'}">${need?'Upgrade Head Office to raise the level cap':'Max level'}</span></div>`;}
       // units
       if(B.unit){sec=true;const U=B.unit,mxU=uiUnitMax(b),uc=unitCost(b);
@@ -1969,7 +2000,7 @@ function uiSelCard(){
       if(!hub&&!b.up)h+=`<div style="margin-top:10px;text-align:right"><button class="btn bad sm" data-a="demo" data-i="${k}">Demolish</button></div>`;
       h+='</div>';
     }else if(b&&b.o>0){
-      h+=`<div class="card"><h3><span class="sw" style="background:${(rv[b.o-1]||{}).c||'#888'}"></span>${uiEsc((rv[b.o-1]||{}).n||'Rival')}</h3><small class="sub">${uiEsc((BLD[b.t]||{}).n||b.t)} on parcel ${uiParName(p)}. Grow big enough and you can take them over from the Market tab.</small></div>`;
+      h+=`<div class="card"><h3><span class="sw" style="background:${(rv[b.o-1]||{}).c||'#888'}"></span>${uiEsc((rv[b.o-1]||{}).n||'Rival')}</h3><small class="sub">${uiEsc((BLD[b.t]||{}).n||b.t)} on parcel ${uiParName(p)}. Grow big enough and you can take them over from the Compete tab.</small></div>`;
     }else{
       h+=`<div class="card"><div class="row"><h3>Parcel ${uiParName(p)}</h3><small class="sub"><span class="sw" style="background:${pa.o>0?(rv[pa.o-1]||{}).c:pa.o===0?'#ff6b1a':'#8899aa'}"></span>${own}</small></div><small class="sub">${uiEsc(terN)} · ${geo}</small>`;
       if(!pa.k&&pa.o<=0){const cc=typeof coreCost==='function'?coreCost():null;h+=`<div style="margin-top:8px"><button class="btn sec" data-a="core" data-i="${p}"${cc!=null&&S.cash<cc?' disabled':''}>${m==='offshore'?'Shoot seismic':'Drill core holes'}${cc!=null?' '+fm(cc):''}</button></div>`;}
@@ -1996,11 +2027,11 @@ function uiBuild(){
     if(B.tk&&S.tk<B.tk)lock='Needs '+(TICKETS[B.tk]||{}).n;
     const noCrew=crewsFree()<=0;
     h+=`<button class="bopt${S.mode===t?' on':''}${t===rec?' rec':''}" data-a="mode" data-i="${t}"${lock?' disabled':''}>${t===rec?`<em class="tag">${nk.kind==='stage'?'Bottleneck':'Adds oil'}</em>`:''}<b>${uiEsc(B.n)}${t!=='pipe'?' · '+n:''}</b><small>${lock?lock:`<span class="c">${fm(c)}</span> · ${t==='pipe'?'instant':uiT(B.ct||10)}${noCrew&&t!=='pipe'?' · no crew':''}`}</small></button>`;}
-  h+=`</div><div class="card" style="margin-top:10px"><h3>Processing chain</h3><small class="sub">${uiEsc(r.lim||'')}</small><div class="chain">`;
+  h+=`</div><details class="card more" data-k="chain" style="margin-top:10px"${UI.dk&&UI.dk.chain?' open':''}><summary><h3>Processing chain</h3><small class="sub">${uiEsc(r.lim||'')}</small></summary><div class="chain">`;
   let neck=null;for(const c of (r.chain||[]))if(c.cap>0&&(!neck||c.used/c.cap>neck.used/neck.cap))neck=c;
   for(const c of (r.chain||[])){const isN=neck&&c.id===neck.id&&c.used/c.cap>0.97;h+=`<span class="${isN?'neck':''}">${uiEsc(c.n)}</span>${uiBar(c.used,c.cap)}<em>${fn(c.used)}/${fn(c.cap)}</em>`;}
   if(!(r.chain||[]).length)h+=`<span>No stages yet</span><span></span><span></span>`;
-  h+=`</div><small class="sub" style="margin-top:8px">Per second: revenue ${fm(r.rev||0)}${r.fuel?' · fuel −'+fm(r.fuel):''} · opex −${fm(r.opex||0)} · net <b style="color:${r.net<0?'var(--bad)':'var(--ok)'}">${fm(r.net||0)}</b></small></div>`;
+  h+=`</div><small class="sub" style="margin-top:8px">Per second: revenue ${fm(r.rev||0)}${r.fuel?' · fuel −'+fm(r.fuel):''} · opex −${fm(r.opex||0)} · net <b style="color:${r.net<0?'var(--bad)':'var(--ok)'}">${fm(r.net||0)}</b></small></details>`;
   return h;
 }
 function uiStandCard(){
@@ -2042,10 +2073,10 @@ function uiMarket(){
   else h+=`<div class="card"><h3>Land sales</h3><small class="sub">${rs.par.filter(p=>p.o===-1).length?`Next land sale in ${Math.ceil(rs.nauc||0)}s. ${rs.par.filter(p=>p.o===-1).length} open parcels left. Win land to fit more wells; every parcel a rival wins makes them bigger.`:'Every parcel here is taken. Buy out a rival to grow.'}</small></div>`;
   h+=`<div class="card"><h3>Pipeline takeaway</h3><small class="sub">${r.ap<1?`<b style="color:var(--warn)">Apportioned ${Math.round((1-r.ap)*100)}%</b>: the export line is full, so some barrels back out into tanks and the differential widens.`:'Export capacity is open.'} Firm service: ${fn(rs.firm||0)} bbl/d is never apportioned.</small>
     <div style="margin-top:8px"><button class="btn" data-a="firm"${S.cash<firmCost()?' disabled':''}>Sign +${fn(firmAdd())} bbl/d firm ${fm(firmCost())}</button></div></div>`;
-  h+=`<div class="card"><h3>World crude benchmarks</h3><div class="board">`;
+  h+=`<details class="card more" data-k="bench"${UI.dk&&UI.dk.bench?' open':''}><summary><h3>World crude benchmarks</h3><small class="sub">Tap to compare prices around the world.</small></summary><div class="board">`;
   for(const k in MARKETS){const a=UI.hist[k]||[],v=uiPrice(k),d=a.length>1?v-a[0]:0;
     h+=`<div class="bm${k===R.market?' mine':''}"><small>${uiEsc(MARKETS[k].n)}</small><b>$${v.toFixed(2)}</b><i class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'}${Math.abs(d).toFixed(2)}</i>${uiSpark(k)}</div>`;}
-  h+=`</div><small class="sub" style="margin-top:6px">${uiEsc(R.name)} sells into ${uiEsc((MARKETS[R.market]||{}).n||R.market)}. Your netback is <b style="color:var(--ink)">$${(r.price||0).toFixed(2)}</b>/bbl after differential and transport.${R.method==='conv'&&S.quota!=null?` OPEC+ quota lets you produce ${Math.round(S.quota*100)}% of capacity.`:''}</small></div>`;
+  h+=`</div><small class="sub" style="margin-top:6px">${uiEsc(R.name)} sells into ${uiEsc((MARKETS[R.market]||{}).n||R.market)}. Your netback is <b style="color:var(--ink)">$${(r.price||0).toFixed(2)}</b>/bbl after differential and transport.${R.method==='conv'&&S.quota!=null?` OPEC+ quota lets you produce ${Math.round(S.quota*100)}% of capacity.`:''}</small></details>`;
   return h;
 }
 function uiGoals(){
@@ -2110,11 +2141,17 @@ function uiEmpire(){
   h+=`<div class="card"><h3>Sell the company</h3><small class="sub">Cash out to a supermajor and start over in Fort McMurray with Reservoir know-how: each point is +5% rate and −1% SOR forever. You keep your ticket.</small>
     <p>Know-how now: <b>${S.rk||0}</b> · selling now earns <b style="color:var(--acc)">+${g}</b></p>
     <button class="btn" data-a="sell"${g<1?' disabled':''}>${g<1?'Earn '+fm(1.12e8)+' this run to sell':'Sell for +'+g+' know-how'}</button></div>
-    <div class="card"><h3>Career</h3><small class="sub">Earned this run ${fm(S.run||0)} · all time ${fm(S.life||0)}<br>Barrels shipped ${fn(S.bbl||0)}<br>${uiOwnedRegions().length} of ${REGIONS.length} regions open</small></div>
-    <div class="card"><h3>How to play</h3><small class="sub">Follow the goal card on the map: it walks you through every system. Drag to pan, pinch to zoom, tap tiles to inspect. Builds and upgrades take an engineering crew and real time, and keep going while you're away. The plant runs at 75% for up to 24 hours offline, and your crews fix breakdowns on their own.</small><button class="btn sec w" style="margin-top:8px" data-a="goals">Goals and how it all fits</button></div>
-    <div class="card"><h3>Move your save</h3><small class="sub">Moving to the installed app or a new phone? Copy a save code here and load it there.</small><div class="row wrap" style="margin-top:8px"><button class="btn sec" data-a="exportsave">Copy save code</button><button class="btn sec" data-a="importsave">Load a save code</button></div></div><div class="card"><button class="btn sec" data-a="wipe">Reset save</button></div>`;
+    <div class="card"><h3>Career</h3><small class="sub">Earned this run ${fm(S.run||0)} · all time ${fm(S.life||0)}<br>Barrels shipped ${fn(S.bbl||0)}<br>${uiOwnedRegions().length} of ${REGIONS.length} regions open</small></div>`;
+
+
   return h;
 }
+function uiSettings(){const on=v=>v?'on':'';
+  return `<div class="card"><h3>Sound and feel</h3><div class="item"><div><b>Sound effects</b><small>Short tones for taps, coins and finished jobs.</small></div><button class="tog ${on(S.snd)}" data-a="snd">${S.snd?'On':'Off'}</button></div>
+  <div class="item"><div><b>Vibration</b><small>A small buzz when something finishes.</small></div><button class="tog ${on(S.hap!==0)}" data-a="hap">${S.hap!==0?'On':'Off'}</button></div>
+  <div class="item"><div><b>Guided tour</b><small>Replay the first-time walkthrough.</small></div><button class="btn sec" data-a="tut">Replay</button></div></div>
+<div class="card"><h3>How to play</h3><small class="sub">Follow the goal card on the map: it walks you through every system. Drag to pan, pinch to zoom, tap tiles to inspect. Builds and upgrades take an engineering crew and real time, and keep going while you're away. The plant runs at 75% for up to 24 hours offline, and your crews fix breakdowns on their own.</small><button class="btn sec w" style="margin-top:8px" data-a="goals">Goals and how it all fits</button></div>
+    <div class="card"><h3>Move your save</h3><small class="sub">Moving to the installed app or a new phone? Copy a save code here and load it there.</small><div class="row wrap" style="margin-top:8px"><button class="btn sec" data-a="exportsave">Copy save code</button><button class="btn sec" data-a="importsave">Load a save code</button></div></div><div class="card"><button class="btn sec" data-a="wipe">Reset save</button></div>`;}
 function uiPerks(){const L=S.lvl||1,need=xpNeed(L),ep=S.ep||0;
   let h=`<div class="card"><div class="lvhero"><div class="big">${L}<small>LEVEL</small></div><div style="flex:1"><h3>Company level</h3><small class="sub">${fn(S.xp||0)} / ${fn(need)} XP · everything you do earns XP: oil, finished builds and upgrades, buyer orders, goals, land and buyouts.</small><div class="gbar" style="height:7px;margin-top:6px"><i style="width:${Math.min(100,(S.xp||0)/need*100).toFixed(1)}%;background:linear-gradient(90deg,#c9952a,#f3cd72)"></i></div></div></div>
     <p style="margin:10px 0 0"><b style="color:${ep?'var(--acc)':'var(--dim)'}">${ep} perk point${ep===1?'':'s'}</b> <small class="sub" style="display:inline">· each level gives 1. Tiers unlock left to right and cost 1, 2, 3, 4.</small></p>`;
@@ -2141,7 +2178,8 @@ function uiFocus(tab){const adv=(UI.adv||advice()).slice(0,tab==='site'?3:2);
   return h+`</div>`;}
 function panel(){
   const sh=ui$('sheet'),open=!!S.tab&&!S.mode;sh.classList.toggle('open',open);sh.classList.toggle('short',S.tab==='site');
-  const TT={site:'Site',build:'Build',market:'Market',empire:'Empire',tech:'Perks & research',goals:'Goals'};ui$('sht').textContent=S.tab==='site'?(S.sel&&cur().b[S.sel]&&BLD[cur().b[S.sel].t]?BLD[cur().b[S.sel].t].n:'Site'):(TT[S.tab]||'');
+  if(S.tab==='tech'){S.tab='empire';S.sub='perks';}
+  const TT={site:'Site',build:'Build',market:'Compete',empire:'Company',goals:'Goals'};ui$('sht').textContent=S.tab==='site'?(S.sel&&cur().b[S.sel]&&BLD[cur().b[S.sel].t]?BLD[cur().b[S.sel].t].n:'Site'):(TT[S.tab]||'');
   if(!open){return;}
   const site=S.tab==='site';
   ui$('site').style.display=site?'block':'none';
@@ -2149,9 +2187,11 @@ function panel(){
   if(site){uiSelCard();h='';}
   else if(S.tab==='build')h=uiFocus('build')+uiBuild();
   else if(S.tab==='market')h=uiFocus('market')+uiMarket();
-  else if(S.tab==='empire')h=uiFocus('empire')+uiEmpire();
-  else if(S.tab==='goals')h=uiGoals();
-  else h=uiFocus('tech')+uiPerks()+uiTechP();
+  else if(S.tab==='empire'){const sb=S.sub||'office',SG=[['office','Office'],['perks','Perks'+((S.ep||0)>0?' •':'')],['research','Research'],['settings','Settings']];
+    h=`<div class="seg">${SG.map(([k,n])=>`<button data-a="sub" data-i="${k}" class="${k===sb?'on':''}">${n}</button>`).join('')}</div>`;
+    if(sb==='perks')h+=uiPerks();else if(sb==='research')h+=uiTechP();else if(sb==='settings')h+=uiSettings();
+    else h+=uiFocus('empire')+`<div class="card"><h3>Back from a break?</h3><small class="sub">One tap claims finished goals, ships ready orders, fixes alarms and puts every idle crew on the best upgrade.</small><button class="btn gold w" style="margin-top:8px" data-a="collect">Collect &amp; put crews to work</button></div>`+uiEmpire();}
+  else if(S.tab==='goals')h=uiGoals()+uiMilestones()+uiDailyCard()+uiAch();
   if(h!==UI.lastPanel){ui$('panel').innerHTML=h;UI.lastPanel=h;}
   if(UI.lastTab!==S.tab||UI.lastRegion!==S.region){UI.lastTab=S.tab;UI.lastRegion=S.region;ui$('sheet').scrollTop=0;}
 }
@@ -2162,6 +2202,7 @@ function refresh(force){
   else if(S.tab==='site')uiSelCard();
 }
 function initUI(){
+  ui$('panel').addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.k){UI.dk=UI.dk||{};UI.dk[d.dataset.k]=d.open;}},true);
   document.addEventListener('click',e=>{
     const b=e.target.closest('[data-a],[data-tab]');if(!b||b.disabled)return;
     if(b.dataset.tab){const t=b.dataset.tab;S.tab=(S.tab===t&&ui$('sheet').classList.contains('open'))?null:t;S.mode=null;refresh(true);return;}
@@ -2183,6 +2224,136 @@ function initUI(){
   ui$('zo').addEventListener('click',()=>zoomOut());
   ui$('zc').addEventListener('click',()=>{if(typeof centre==='function')centre();});
 }
+// ================= 45-ux.js : tutorial, collect-all, explainers, daily, chests, sound, achievements =================
+// ---------- sound ----------
+let SFX=null;
+function sfx(kind){if(!S||!S.snd)return;try{if(!SFX)SFX=new (window.AudioContext||window.webkitAudioContext)();const a=SFX,t=a.currentTime;
+  const tone=(f,d,st,typ,v)=>{const o=a.createOscillator(),g=a.createGain();o.type=typ||'sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t+st);g.gain.exponentialRampToValueAtTime(v||0.12,t+st+0.012);g.gain.exponentialRampToValueAtTime(0.0001,t+st+d);o.connect(g).connect(a.destination);o.start(t+st);o.stop(t+st+d+0.05);};
+  if(kind==='tap')tone(620,0.05,0,'triangle',0.05);
+  else if(kind==='coin'){tone(988,0.09,0,'square',0.05);tone(1319,0.16,0.07,'square',0.05);}
+  else if(kind==='done'){tone(523,0.12,0,'triangle');tone(659,0.12,0.1,'triangle');tone(784,0.22,0.2,'triangle');}
+  else if(kind==='level'){[523,659,784,1047].forEach((f,i)=>tone(f,0.18,i*0.09,'triangle',0.1));}
+  else if(kind==='chest'){[392,523,659,784,1047,1319].forEach((f,i)=>tone(f,0.2,i*0.07,'square',0.05));}
+  else if(kind==='alarm')tone(220,0.25,0,'sawtooth',0.05);}catch(e){}}
+// ---------- plain-English building explainer ----------
+function bldExplain(b,k){const B=BLD[b.t]||{},r=RT,m=RD().method,M=METHODS[m];if(!r)return '';
+  if(b.t==='hq')return 'Your head office. Upgrading it adds crews, raises every building’s level cap and unlocks new regions.';
+  if(HUBS.includes(b.t))return 'The heart of this plant. Every building must connect back here, by touching it or by pipeline.';
+  if(b.t==='pipe')return 'Pipeline. Links buildings that aren’t touching your plant back to the hub.';
+  if(B.role==='stage'){const ch=(r.chain||[]).find(c=>c.id===B.stage);if(!ch)return B.d||'';const pct=ch.cap>0?Math.round(ch.used/ch.cap*100):0,nk=neckInfo(r);
+    const is=nk&&nk.kind==='stage'&&nk.c.id===B.stage;
+    return `${ch.n}: running at <b>${pct}%</b> of capacity. `+(is?'<b style="color:var(--bad)">This is your bottleneck.</b> Upgrading it adds oil right away.':pct>90?'Close to full. It will be your bottleneck soon.':'Spare room. Upgrading this won’t add oil yet; fix the bottleneck first.');}
+  if(B.role==='source'&&B.unit){const mx=unitMax(b),n=b.u.length;return `Your ${uiPl(B.unit.n)} pump oil from here into the plant. ${n} of ${mx} slots used.`+(n<mx?' <b>Drill more</b> to add oil.':' Full: upgrade for more slots.');}
+  if(B.role==='source')return 'Feeds raw product into your plant. Upgrade to dig or produce more.';
+  if(B.role==='storage')return `Tanks hold oil for buyer orders and catch barrels when the pipeline is full. Holding ${fn(cur().inv||0)} of ${fn(r.tankCap||0)} bbl.`;
+  if(B.role==='power')return 'Cogeneration: sells power to the grid for extra cash every second.';
+  if(B.role==='upgrader')return 'Upgrades bitumen into lighter crude that sells for more.';
+  if(b.t==='camp')return 'Work camp: adds engineering crews at Lv 1, 5 and 10.';
+  return B.d||'';}
+// ---------- collect & get to work ----------
+function autoCrews(){const out=[];let guard=0;
+  while(crewsFree()>0&&guard++<20){let best=null;const nk=neckInfo(RT);
+    for(const [rid,k,b] of allMine(b=>!b.up&&b.t!=='pipe'&&b.t!=='hq')){const mx=Math.min(10,maxLv());if(b.lv>=mx)continue;const c=upCost(b,rid);if(c>S.cash*0.6)continue;
+      let sc=c/(1+b.lv);if(rid===S.region&&nk&&b.t===nk.t)sc*=0.05;if(BLD[b.t].role==='stage'||BLD[b.t].role==='source')sc*=0.5;if(!best||sc<best.sc)best={rid,k,b,c,sc};}
+    if(!best)break;S.cash-=best.c;startJob(best.b,upTime(best.b),best.b.lv+1,0);out.push(`${BLD[best.b.t].n} → Lv ${best.b.lv+1}${best.rid!==S.region?' ('+RD(best.rid).name+')':''}`);}
+  return out;}
+function collectAll(){const L=[];let n=0;
+  while(goalCur()&&goalDone()&&n++<20){const g=goalCur();claimGoal();L.push('Claimed goal: '+g.t);}
+  for(const rid in S.regions){const rs=S.regions[rid];if(!rs.on)continue;
+    for(let i=rs.ups.length-1;i>=0;i--){const U=UPSETS[rs.ups[i].k];if(U&&!U.ev&&fixUp(rid,i))L.push('Fixed: '+U.t);}
+    for(const o of (rs.ord||[]).slice()){if((rs.inv||0)>=o.q){const prev=S.region;S.region=rid;RT=rates(rid);shipOrder(o.id);S.region=prev;RT=rates();L.push(`Shipped ${fn(o.q)} bbl to ${o.b}`);}}}
+  if(chestReady())L.push('A milestone chest is waiting: tap the 🎁 chip');
+  const jobs=autoCrews();jobs.forEach(j=>L.push('Crew started: '+j));
+  modal(`<h2>Back to work</h2>${L.length?`<div class="clist">${L.map(x=>`<div>✓ ${uiEsc(x)}</div>`).join('')}</div>`:'<p style="color:var(--dim)">Nothing needed doing. Your plant is running clean.</p>'}<button class="btn w" data-a="close">Nice</button>`);sfx('coin');}
+// ---------- daily reward ----------
+function dayStr(d){d=d||new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+function dailyCheck(){S.dly=S.dly||{d:'',n:0};const today=dayStr();if(S.dly.d===today||S.dlyP)return;const y=new Date();y.setDate(y.getDate()-1);
+  S.dlyN=S.dly.d===dayStr(y)?S.dly.n+1:1;S.dlyP=1;}
+function dailyReward(){const n=S.dlyN||1;return {cash:Math.max(1e6,(RALL.net||0)*120)*Math.min(7,n),pt:n%7===0?1:0};}
+function dailyOpen(){if(!S.dlyP)return;const n=S.dlyN||1,r=dailyReward();
+  modal(`<h2>Day ${n} on shift</h2><div class="streak">${Array.from({length:7},(_,i)=>`<span class="${i<((n-1)%7)+1?'on':''}">${i+1}</span>`).join('')}</div><p style="color:var(--dim)">Come back every day to grow your streak. Day 7 also pays a perk point.</p><div class="big">+${fm(r.cash)}${r.pt?' · +1 perk point':''}</div><button class="btn gold w" data-a="dailyok">Collect</button>`);}
+function dailyClaim(){if(!S.dlyP)return;const r=dailyReward();S.cash+=r.cash;S.ep=(S.ep||0)+r.pt;S.dly={d:dayStr(),n:S.dlyN||1};S.dlyP=0;document.getElementById('modal').classList.remove('on');toast(`Daily reward: +${fm(r.cash)}`);sfx('coin');}
+// ---------- milestone chests ----------
+const MILESTONES=[1e3,2.5e3,5e3,1e4,2.5e4,5e4,1e5,2.5e5,5e5,1e6,2.5e6,5e6,1e7,2e7];
+function chestReady(){const m=MILESTONES[S.ms||0];return m&&(RALL.out||0)>=m;}
+function chestOpen(){if(!chestReady())return;const i=S.ms||0,m=MILESTONES[i];const cash=Math.max(2e6,(RALL.net||0)*180)*(1+i*0.15),pt=i%2===1?1:0;
+  let rush='';const jobs=allMine(b=>b.up&&b.t!=='pipe').sort((a,b)=>(b[2].up.end-a[2].up.end));if(i%3===2&&jobs.length){const j=jobs[0][2];j.up.end=Date.now()-1;rush=`Free rush: ${BLD[j.t].n} finished instantly`;}
+  S.cash+=cash;S.ep=(S.ep||0)+pt;S.ms=i+1;checkTimers();
+  modal(`<div class="chest">🎁</div><h2 style="text-align:center">${fn(m)} bbl/d milestone</h2><div class="big" style="text-align:center">+${fm(cash)}</div><p style="text-align:center;color:var(--dim)">${pt?'<b style="color:var(--gold)">+1 perk point</b><br>':''}${rush}${MILESTONES[i+1]?`<br>Next chest at ${fn(MILESTONES[i+1])} bbl/d.`:''}</p><button class="btn gold w" data-a="close">Awesome</button>`);
+  sfx('chest');buzz();try{const cv=document.getElementById('cv');rSpark(RW/2,RH/2,60,['#f3cd72','#ffffff','#f5821f','#38d996'],120,1.6);}catch(e){}}
+// ---------- achievements ----------
+const ACH=[
+ {id:'a_pair',n:'Spud',d:'Drill your 2nd well pair',c:()=>units('fmm','pad')>=2},
+ {id:'a_jobs10',n:'Busy site',d:'Finish 10 builds or upgrades',c:()=>(S.st&&S.st.jobs||0)>=10},
+ {id:'a_jobs100',n:'Megaproject',d:'Finish 100 builds or upgrades',c:()=>(S.st&&S.st.jobs||0)>=100},
+ {id:'a_order',n:'First cargo',d:'Fill a buyer order',c:()=>(S.st&&S.st.ord||0)>=1},
+ {id:'a_order25',n:'Trusted supplier',d:'Fill 25 buyer orders',c:()=>(S.st&&S.st.ord||0)>=25},
+ {id:'a_land',n:'Land man',d:'Win a land sale',c:()=>Object.keys(S.regions).some(r=>parcels(r)>=2)},
+ {id:'a_pass',n:'Overtake',d:'Pass a rival in any basin',c:()=>Object.keys(S.regions).some(r=>onR(r)&&rankIn(r).rank<rankIn(r).of)},
+ {id:'a_top',n:'Operator of record',d:'Become #1 in any basin',c:()=>Object.keys(S.regions).some(r=>onR(r)&&isTop(r))},
+ {id:'a_buy',n:'Hostile takeover',d:'Buy out a rival',c:()=>Object.keys(S.regions).some(r=>bought(r)>=1)},
+ {id:'a_dom',n:'Basin baron',d:'Own a whole basin',c:()=>champs()>=1},
+ {id:'a_mine',n:'Truck & shovel',d:'Open the Athabasca Mine',c:()=>onR('mine')},
+ {id:'a_world',n:'Globetrotter',d:'Open all five regions',c:()=>REGIONS.every(r=>onR(r.id))},
+ {id:'a_10k',n:'Ten thousand',d:'Produce 10,000 bbl/d',c:()=>(RALL.out||0)>=1e4},
+ {id:'a_100k',n:'Major producer',d:'Produce 100,000 bbl/d',c:()=>(RALL.out||0)>=1e5},
+ {id:'a_1m',n:'Million barrel club',d:'Produce 1,000,000 bbl/d',c:()=>(RALL.out||0)>=1e6},
+ {id:'a_lv10',n:'Rising star',d:'Reach company level 10',c:()=>(S.lvl||1)>=10},
+ {id:'a_perk5',n:'Specialist',d:'Own 5 perks',c:()=>Object.keys(S.pk||{}).length>=5},
+ {id:'a_branch',n:'Master of a craft',d:'Complete a perk branch',c:()=>PERKS.some(B=>B.nodes.every(n=>P(n.id)))},
+ {id:'a_max',n:'Maxed out',d:'Get a building to Lv 10',c:()=>allMine(b=>b.lv>=10&&b.t!=='hq').length>0},
+ {id:'a_calm',n:'Steady state',d:'Run 30 minutes of play with no alarms',c:()=>(S.st&&S.st.calm||0)>=1800},
+ {id:'a_streak',n:'Rotation',d:'Hit a 7-day streak',c:()=>(S.dly&&S.dly.n||0)>=7},
+ {id:'a_w1',n:'Top of the world',d:"Become the world's #1 producer",c:()=>worldRank().rank===1},
+];
+function achCheck(){S.ach=S.ach||{};for(const a of ACH){if(S.ach[a.id])continue;let ok=false;try{ok=a.c();}catch(e){}
+  if(ok){S.ach[a.id]=Date.now();const cash=Math.max(1e6,(RALL.net||0)*60);S.cash+=cash;toast(`🏅 Achievement: ${a.n} · +${fm(cash)}`);sfx('level');gainXP(50);}}}
+function uiAch(){S.ach=S.ach||{};const got=ACH.filter(a=>S.ach[a.id]).length;
+  return `<div class="card"><div class="row"><h3>Achievements</h3><span class="pill">${got} / ${ACH.length}</span></div><div class="achs">${ACH.map(a=>`<div class="ach${S.ach[a.id]?' on':''}"><i>${S.ach[a.id]?'🏅':'○'}</i><b>${uiEsc(a.n)}</b><small>${uiEsc(a.d)}</small></div>`).join('')}</div></div>`;}
+function uiMilestones(){const i=S.ms||0,m=MILESTONES[i];if(!m)return '';const f=Math.min(1,(RALL.out||0)/m);
+  return `<div class="card${chestReady()?' hl':''}"><div class="row"><h3>🎁 Next milestone chest</h3><span class="pill">${fn(RALL.out||0)} / ${fn(m)}</span></div><small class="sub">Reach ${fn(m)} bbl/d across all regions. Chests pay cash, and some add a perk point or a free rush.</small><div class="gbar" style="height:8px;margin-top:8px"><i style="width:${(f*100).toFixed(1)}%"></i></div>${chestReady()?'<button class="btn gold w" style="margin-top:8px" data-a="chest">Open chest</button>':''}</div>`;}
+function uiDailyCard(){const n=S.dlyP?(S.dlyN||1):((S.dly&&S.dly.n)||0),w=((n-1)%7+7)%7;
+  return `<div class="card${S.dlyP?' hl':''}"><div class="row"><h3>📅 Daily bonus</h3><span class="pill">${n} day streak</span></div><small class="sub">Open the game once a day. The bonus grows each day of the streak, and day 7 adds a perk point.</small><div class="streak">${[1,2,3,4,5,6,7].map(d=>`<span class="${d<=w+1&&n>0?'on':''}">${d===7?'★':d}</span>`).join('')}</div>${S.dlyP?'<button class="btn gold w" style="margin-top:8px" data-a="daily">Claim today’s bonus</button>':'<small class="sub" style="margin-top:6px">Today’s bonus is claimed. Come back tomorrow.</small>'}</div>`;}
+// ---------- tutorial ----------
+const TUT=[
+ {t:'This is your well pad. Tap it.',tg:()=>(S.tab&&S.tab!=='site')?null:tileRect('pad'),ok:()=>S.tab==='site'&&S.sel&&cur().b[S.sel]&&cur().b[S.sel].t==='pad'},
+ {t:'Drill a new well pair. More pairs means more oil.',tg:()=>elRect('[data-a=unit]'),ok:()=>units('fmm','pad')>(UI.tutU||0),next:1},
+ {t:'This green pill always shows your best next move. Tap it whenever you’re unsure what to do.',tg:()=>elRect('#lim'),next:1},
+ {t:'Goals guide you through the game and pay cash. When the card turns gold, claim it.',tg:()=>elRect('#goal'),next:1,pre:()=>{S.tab=null;}},
+ {t:'Compete shows your rank against the three rival plants. Oil per day is your score.',tg:()=>elRect('[data-tab=market]'),ok:()=>S.tab==='market',next:1},
+ {t:'Everything you do earns XP. Each level gives a perk point to spend in Company.',tg:()=>elRect('#lvc'),next:1,pre:()=>{S.tab=null;}},
+];
+function elRect(sel){const e=document.querySelector(sel);if(!e||!e.offsetParent)return null;const r=e.getBoundingClientRect();return r.width?{x:r.left,y:r.top,w:r.width,h:r.height}:null;}
+function tileRect(t){const k=findB(S.region,t);if(!k)return null;const [i,j]=ij(k),[x,y]=scr(i,j),z=rZ(),cv=document.getElementById('cv').getBoundingClientRect();return {x:cv.left+x-34*z,y:cv.top+y-30*z,w:68*z,h:62*z};}
+function tutStart(){S.tut=0;UI.tutU=units('fmm','pad');S.tab=null;S.region==='fmm'||act('region','fmm');tutDraw();}
+function tutEnd(done){S.tut=-1;S.tutDone=1;document.getElementById('tut').classList.remove('on');if(done){toast('Tutorial done. Follow the green pill and the goal card.');sfx('level');}}
+function tutNext(){S.tut++;const st=TUT[S.tut];if(!st){tutEnd(1);return;}if(st.pre)st.pre();UI.tutU=units('fmm','pad');refresh(true);}
+function tutDraw(){const el=document.getElementById('tut');if(!el)return;if(S.tut==null||S.tut<0||!TUT[S.tut]||document.getElementById('modal').classList.contains('on')){el.classList.remove('on');return;}
+  const st=TUT[S.tut];if(st.ok&&st.ok()){tutNext();return;}
+  const r=st.tg();if(!r){el.classList.remove('on');return;}el.classList.add('on');const ho=document.getElementById('tuth'),bb=document.getElementById('tutb');
+  if(r){ho.style.display='block';ho.style.left=(r.x-6)+'px';ho.style.top=(r.y-6)+'px';ho.style.width=(r.w+12)+'px';ho.style.height=(r.h+12)+'px';}else ho.style.display='none';
+  document.getElementById('tutt').textContent=st.t;document.getElementById('tutn').style.display=st.next?'':'none';document.getElementById('tuts').textContent=`${S.tut+1} / ${TUT.length}`;
+  const H=window.innerHeight;const below=r?r.y+r.h+16<H*0.62:true;bb.style.top=r?(below?(r.y+r.h+16)+'px':'auto'):'40%';bb.style.bottom=r&&!below?(H-r.y+16)+'px':'auto';}
+// ---------- chain highlight on the map ----------
+function rChainHL(R,t){const k=S.sel,b=k&&R.b[k];if(!b||b.o!==0||S.tab!=='site')return;let C=null;try{C=conn(S.region);}catch(e){}if(!C||!C.has(k))return;
+  const c=RCX,z=rZ(),hh=TH/2*z;const hub=Object.keys(R.b).find(q=>R.b[q].o===0&&HUBS.includes(R.b[q].t)&&R.b[q].t!=='hq');
+  c.strokeStyle=`rgba(245,130,31,${0.45+0.25*Math.sin(t*4)})`;c.lineWidth=2;c.setLineDash([6,5]);c.lineDashOffset=-t*20;
+  for(const q of C){const bb=R.b[q];if(!bb||bb.t==='pipe'||q===k)continue;const [i,j]=ij(q),[x,y]=scr(i,j);rDia(x,y+hh,0.9);c.stroke();}
+  if(hub&&hub!==k){const [i1,j1]=ij(k),[i2,j2]=ij(hub),[x1,y1]=scr(i1,j1),[x2,y2]=scr(i2,j2);c.lineWidth=3;c.strokeStyle='rgba(243,205,114,0.85)';c.beginPath();c.moveTo(x1,y1+hh-10*z);c.lineTo(x2,y2+hh-10*z);c.stroke();}
+  c.setLineDash([]);c.lineDashOffset=0;}
+// ---------- wiring ----------
+function initUX(){
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-a],[data-tab]');if(!b)return;const a=b.dataset.a;sfx(['claim','ship','collect','dailyok','chest','perk'].includes(a)?'coin':'tap');},true);
+  document.getElementById('tutn').addEventListener('click',()=>tutNext());
+  document.getElementById('tutx').addEventListener('click',()=>tutEnd(0));
+  setInterval(()=>{if(!S)return;try{achCheck();dailyCheck();
+    const anyUp=uiAllUps()>0;S.st=S.st||{};S.st.calm=anyUp?0:(S.st.calm||0)+1;
+    const nt=document.getElementById('notes');let ch=document.getElementById('chestc');
+    if(!ch){ch=document.createElement('div');ch.id='chestc';ch.dataset.a='chest';nt.appendChild(ch);}ch.className=chestReady()?'on':'';ch.textContent='🎁 Chest';
+    let dl=document.getElementById('dailyc');if(!dl){dl=document.createElement('div');dl.id='dailyc';dl.dataset.a='daily';nt.appendChild(dl);}dl.className=S.dlyP?'on':'';dl.textContent='📅 Daily';
+  }catch(e){console.error(e);}},1000);
+  setInterval(()=>{try{tutDraw();}catch(e){}},200);
+}
 // ===================== 90-boot.js =====================
 (function boot(){
   let away=null,first=false,note=null;
@@ -2198,14 +2369,15 @@ function initUI(){
     else checkTimers(true);
   }
   S.mode=null;if(!S.cam)S.cam={};
-  initRender();initUI();syncCtl();
+  initRender();initUI();initUX();syncCtl();if(!S.tutDone&&S.tut==null)S.tut=0;
   if(!S.cam[S.region])centre();
   RT=rates();let n=0,o=0;for(const rid in S.regions)if(S.regions[rid].on){const r=rates(rid);n+=r.net;o+=r.out;}RALL={net:n,out:o};
   refresh(true);
   if(away){const h=Math.floor(away.el/3600),m=Math.floor(away.el%3600/60);
     const dl=away.done.length?`<p><b>Finished while you were away:</b><br>${away.done.slice(0,6).map(d=>`${BLD[d.b.t].n} ${d.nb?'built':'→ Lv '+d.b.lv} · ${RD(d.rid).name}`).join('<br>')}${away.done.length>6?'<br>…and '+(away.done.length-6)+' more':''}</p>`:'';
-    modal(`<h2>Shift handover</h2><p>You were away ${h?h+'h ':''}${m}m. The night crews kept every region running at ${Math.round(Math.min(1,0.75+teff('offline','*'))*100)}%.</p><div class="big">${away.cash>=0?'+':''}${fm(away.cash)}</div><p style="color:var(--dim)">${fn(away.bbl)} bbl shipped.${away.lv?` <b style="color:var(--gold)">+${away.lv} company level${away.lv>1?'s':''}</b>, perk points waiting.`:''}<br>Rivals grow much slower while you're off shift. Fort McMurray rank: #${away.r0} → <b style="color:var(--ink)">#${rankIn('fmm').rank}</b> of ${rankIn('fmm').of}.</p>${dl}<button class="btn w" data-a="close">Back to the control room</button>`);}
+    modal(`<h2>Shift handover</h2><p>You were away ${h?h+'h ':''}${m}m. The night crews kept every region running at ${Math.round(Math.min(1,0.75+teff('offline','*'))*100)}%.</p><div class="big">${away.cash>=0?'+':''}${fm(away.cash)}</div><p style="color:var(--dim)">${fn(away.bbl)} bbl shipped.${away.lv?` <b style="color:var(--gold)">+${away.lv} company level${away.lv>1?'s':''}</b>, perk points waiting.`:''}<br>Rivals grow much slower while you're off shift. Fort McMurray rank: #${away.r0} → <b style="color:var(--ink)">#${rankIn('fmm').rank}</b> of ${rankIn('fmm').of}.</p>${dl}<button class="btn gold w" data-a="collect">Collect &amp; get to work</button><button class="btn sec w" style="margin-top:6px" data-a="close">Just look around</button>`);}
   else if(first)modal(`<h2>Steam Chamber</h2><p>It's −38 °C south of Fort McMurray. You run one SAGD lease (orange) from a field trailer, and three bigger operators are already producing around you.</p><p><b>Your score is oil per day.</b> Out-produce the rivals to become #1 in the basin, buy them out, then take the company to the mines, Texas, the North Sea and Arabia.</p><p style="color:var(--dim)">The goal card at the bottom of the map tells you what to do next.${note?'<br><br>'+note:''}</p><button class="btn w" data-a="close">Start up the plant</button>`);
+  setTimeout(()=>{try{dailyCheck();if(S.dlyP&&!document.getElementById('modal').classList.contains('on')&&(S.tutDone||S.tut<0))dailyOpen();}catch(e){}},1500);
   let last=performance.now(),acc=0;
   setInterval(()=>{const now=performance.now();let dt=(now-last)/1000;last=now;
     try{if(dt>5){S._quiet=1;dt=Math.min(dt,24*3600);calm();let l=dt;while(l>0){const d=Math.min(10,l);tick(d,true);l-=d;}delete S._quiet;checkTimers();}else tick(dt,false);
