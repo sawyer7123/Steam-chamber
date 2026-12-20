@@ -1829,7 +1829,6 @@ function regionTick(rid,dt,off,eff){
   const r=rates(rid);
   let inc=r.net*dt;if(off)inc=Math.max(0,inc)*eff;
   {const rw=m==='sagd'?r.raw:r.raw,f=rw>0?Math.min(1,r.out/rw):0;if(f>0&&r.pp){const w=f*dt*(off?eff:1);for(const p in r.pp){const pa=rs.par[p];if(pa)pa.dp=Math.round((pa.dp||0)+r.pp[p]*w);}}}
-  if(inc<0)inc=Math.max(inc,-Math.max(0,S.cash)); // running costs never push you into debt
   S.cash+=inc;if(inc>0){S.run+=inc;S.life+=inc;}
   S.bbl+=(r.pipe+r.rail)*dt*(off?eff:1);
   {const base=(R.pipeBase||45000)+(R.pipeGrow!=null?R.pipeGrow:18)*rs.age;if(!rs.pcap||rs.pcap<base)rs.pcap=base;if(r.nom>rs.pcap&&!R.tcap)rs.pcap+=(r.nom*1.1-rs.pcap)*0.0004*dt;}
@@ -1841,8 +1840,8 @@ function regionTick(rid,dt,off,eff){
   if(m==='sagd'){rs.dr+=rn()*0.65*Math.sqrt(dt)*Math.max(0.1,1+teff('drift','sagd'))-rs.dr*0.004*dt;rs.dr=Math.max(-22,Math.min(22,rs.dr));
     if(r.sc<5&&R_()<0.01*(5-r.sc)*dt)rs.nu=0;
     if(rs.P>MOP&&R_()<0.004*(rs.P-MOP)/50*dt){
-      // first breach in a region is a warning letter; after that the fine is sized to the operation and never takes more than a quarter of your cash
-      const fine=rs.mopW?Math.min(Math.max(0,S.cash)*0.25,Math.max((r.rev||0)*600,S.cash*0.05))*infX(typeof infFineMult==='function'&&infFineMult,rid):0;rs.mopW=1;
+      // first breach in a region is a warning letter; after that the fine is sized to the operation (about 10 min of its revenue, or 5% of cash if bigger); it can put you in debt
+      const fine=rs.mopW?Math.max((r.rev||0)*600,S.cash*0.05)*infX(typeof infFineMult==='function'&&infFineMult,rid):0;rs.mopW=1;
       S.cash-=fine;rs.P=2900;const el=document.getElementById('pr');if(el&&rid===S.region)el.value=2900;
       toast(fine>0?`Regulator compliance order: above caprock MOP. Fined ${fm(fine)}, pressure cut to 2900 kPa`:`Regulator warning letter: you ran above the 3,000 kPa caprock limit. Pressure cut to 2900 kPa. Next time it's a fine.`);buzz();}}
   rs.rc=Math.max(0,(rs.rc||0)-dt);
