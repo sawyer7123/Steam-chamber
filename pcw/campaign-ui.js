@@ -10,6 +10,8 @@ const $ = id => document.getElementById(id);
 const KEY = 'pcw-campaign-v1';
 const BACK = KEY + '-back';
 const PREF = KEY + '-preferences';
+const BATTLE_REQ = 'pcw-battle-req';
+const BATTLE_RES = 'pcw-battle-res';
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const kinds = ['shields', 'bikers', 'shooters', 'bruisers'];
 const emblems = { shields: 'sec', bikers: 'bik', shooters: 'sht', bruisers: 'enf' };
@@ -389,6 +391,146 @@ function odds(pct) {
   return `<div class="odds ${pct >= 65 ? 'good' : pct < 40 ? 'bad' : ''}">
     <strong>${pct}%</strong><span>${word}</span></div>`;
 }
+function battleSquads(a, i) {
+  const list = rules.foeSquads(S, a.id, i);
+  const guards = list.filter(q => q.from === 'guard');
+  const crew = list.filter(q => q.from === 'crew');
+  const extra = [];
+  const owner = S.own[i];
+
+  if (!owner && i === MARK) {
+    for (let n = 0; n < 2; n++) {
+      extra.push({ kind: 'shooters', hp: 100, rank: 2, from: 'guard' });
+    }
+  } else if (owner && guards.length) {
+    for (let n = 0; n < S.G[owner].guards - 1; n++) {
+      extra.push({ ...guards[n % guards.length] });
+    }
+  }
+  return [...guards, ...extra, ...crew];
+}
+
+function battleSquad({ kind, hp, rank }) {
+  return { kind, hp, rank };
+}
+
+function startBattle() {
+  const a = current(), i = target;
+  if (!started || busy || page !== 'attack' || !a || a.o !== 1) return;
+  const p = rules.preview(S, a.id, i);
+  if (!p.ok) {
+    announce(p.why);
+    render();
+    return;
+  }
+
+  const list = battleSquads(a, i);
+  const dozer = p.owner === 2 || list.some(q => q.from === 'crew');
+  const from = p.path[p.path.length - 2] ?? a.at;
+  const req = {
+    id: `${S.seed}-${S.turn}-${a.id}-${i}-${Date.now()}`,
+    i, name: here(i), army: a.id,
+    seed: S.seed, level: S.level,
+    mine: a.squads.map(battleSquad),
+    foe: {
+      who: dozer ? 'dozer' : 'locals',
+      name: dozer ? "Dozer's crew" : 'The locals',
+      squads: list.map(battleSquad)
+    },
+    odds: p.pct, from, turn: S.turn
+  };
+
+  if (!save()) {
+    say('Could not save your game. Your crew is still ready.');
+    return;
+  }
+  remove(BATTLE_RES);
+  if (!write(BATTLE_REQ, req)) {
+    say('Could not start the battle. Your crew is still ready.');
+    return;
+  }
+  location.href = 'battle.html';
+}
+
+function returnFromBattle() {
+  const req = read(BATTLE_REQ);
+  const res = read(BATTLE_RES);
+  try {
+    if (!saved || !req || !res ||
+        typeof req.id !== 'string' || !req.id || req.id !== res.id ||
+        S.phase !== 'you' || S.turn !== req.turn ||
+        S.seed !== req.seed || S.level !== req.level) return;
+
+    const failed = () => {
+      announce('That battle could not be counted. Your crew is still ready.');
+    };
+    const a = army(req.army);
+    if (!a || a.o !== 1 || a.id !== req.army || !IDS.includes(req.i)) {
+      failed();
+      return;
+    }
+    const p = rules.preview(S, a.id, req.i);
+    if (!p.ok) {
+      failed();
+      return;
+    }
+
+    const list = battleSquads(a, req.i);
+    const same = (sent, expected) =>
+      Array.isArray(sent) && sent.length === expected.length &&
+      expected.every((q, n) => sent[n]?.kind === q.kind &&
+        sent[n]?.hp === q.hp && sent[n]?.rank === q.rank);
+    const validHp = (values, length) =>
+      Array.isArray(values) && values.length === length &&
+      values.every(n => Number.isInteger(n) && n >= 0 && n <= 100);
+
+    if (!same(req.mine, a.squads) || !same(req.foe?.squads, list) ||
+        typeof res.win !== 'boolean' || typeof res.quit !== 'boolean' ||
+        !validHp(res.hp, a.squads.length) ||
+        !validHp(res.foeHp, list.length)) {
+      failed();
+      return;
+    }
+
+    // Only live helper squads went into the battle.
+    const h = p.helper === null ? null : army(p.helper);
+    const survivors = res.foeHp.filter((v, n) => list[n].from === 'crew');
+    let n = 0;
+    const foeHp = h ? h.squads.map(q => q.hp > 0 ? survivors[n++] : 0) : [];
+
+    const out = rules.act(S, {
+      t: 'fought', army: a.id, i: req.i,
+      win: res.win && !res.quit, hp: res.hp, foeHp
+    });
+    if (!out.ok) {
+      failed();
+      return;
+    }
+
+    const fight = out.events.find(e => e.t === 'fight' && e.o === 1);
+    if (!fight) {
+      failed();
+      return;
+    }
+    S = out.S;
+    ui = {
+      ...ui,
+      fight,
+      battle: { pay: p.pay, loot: p.loot, max: p.room.max, manual: true }
+    };
+    result = fight;
+    started = true;
+    armed = false;
+    reopen = false;
+    clearSelection();
+    closePage();
+    save();
+  } finally {
+    remove(BATTLE_REQ);
+    remove(BATTLE_RES);
+  }
+}
+
 function attackSheet() {
   const p = rules.preview(S, selected, target);
   const a = current(), helper = army(p.helper);
@@ -417,8 +559,11 @@ function attackSheet() {
       ${parts('Their strength', p.parts.def, p.def)}
       <p>One roll at ${p.pct}%. Odds of 92% or more become 100%. Odds of 8% or less become 0%.</p>
       </div>` : ''}
-    <div class="sticky">${button('attack', `${svg('bolt')} Attack`,
-      { cls: 'primary wide' })}</div>`;
+    <div class="sticky">
+      ${button('attack', `${svg('bolt')} Attack`, { cls: 'primary wide' })}
+      ${button('battle', 'Fight it yourself', { cls: 'secondary wide' })}
+      <p class="muted">Play the battle on the real streets. The odds above are for a quick attack.</p>
+    </div>`;
 }
 function blockSheet() {
   const i = target, p = rules.preview(S, ours()[0].id, i);
@@ -471,6 +616,7 @@ function fightSheet() {
     </div>
     <div class="spread"><strong>${esc(here(i))}</strong>
       ${f ? `<span>${f.pct}% odds</span>` : ''}</div>
+    ${details.manual ? '<p class="muted">You fought it yourself.</p>' : ''}
     ${a && f ? `<div class="squads">${a.squads.map((q, n) =>
       squad({ ...q, hp: f.after[n] ?? q.hp }, n, f.before[n])).join('')}</div>` : ''}
     ${won ? `<div class="choices">
@@ -971,6 +1117,7 @@ $('campaign').addEventListener('click', event => {
     case 'why': whyOpen = !whyOpen; break;
     case 'move': return act({ t: 'move', army: selected, i: target });
     case 'attack': return act({ t: 'attack', army: selected, i: target });
+    case 'battle': return startBattle();
     case 'take':
     case 'loot': return act({ t: 'claim', how: action });
     case 'end':
@@ -982,7 +1129,7 @@ $('campaign').addEventListener('click', event => {
   render();
 });
 
-window.pcwCampaign = {
+window.pcwCampaign = { onBlock: i => { onBlock(i); render(); },
   get S() { return S; },
   act,
   get busy() { return busy; }
@@ -1005,8 +1152,15 @@ function mapReady() {
   map.overview();
   render();
 }
+returnFromBattle();
 render();
 positionRing();
+
+// A cached campaign page may still show the crew before it fought.
+window.addEventListener('pageshow', event => {
+  if (event.persisted) location.reload();
+});
+
 if (terrain.hooks) {
   const previous = terrain.hooks.ready;
   terrain.hooks.ready = (...args) => {
