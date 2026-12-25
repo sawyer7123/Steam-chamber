@@ -1960,13 +1960,22 @@ function fresh(keep){
   {const rs=s.regions[st],src=methodTypes(RD(st).method).src;s.sel=Object.keys(rs.b).find(k=>rs.b[k].o===0&&rs.b[k].t===src)||null;}
   return s;
 }
-function load(){try{const j=JSON.parse(localStorage.getItem(KEY3));if(j&&j.v===3){migrate(j);return j;}}catch(e){}return null;}
+// Saves: the live one plus one daily backup. A save that can't be read is kept as "-damaged" and the backup is loaded instead.
+let SAVE_NOTE='';
+const SV_BAK=KEY3+'-backup',SV_DAY=KEY3+'-backup-day',SV_BAD=KEY3+'-damaged';
+function saveParse(raw){try{const j=JSON.parse(raw);if(!j||j.v!==3||!j.regions||typeof j.regions!=='object')return null;migrate(j);return j;}catch(e){return null;}}
+function saveBackup(raw){try{const d=new Date().toDateString();if(localStorage.getItem(SV_DAY)===d)return;localStorage.setItem(SV_BAK,raw);localStorage.setItem(SV_DAY,d);}catch(e){}}
+function load(){let raw=null,bak=null;try{raw=localStorage.getItem(KEY3);bak=localStorage.getItem(SV_BAK);}catch(e){}
+  if(!raw)return null;
+  let j=saveParse(raw);if(j){saveBackup(raw);return j;}
+  try{localStorage.setItem(SV_BAD,raw);}catch(e){}
+  j=bak&&saveParse(bak);SAVE_NOTE=j?'backup':'damaged';return j||null;}
 // v4.1: fill in fields older saves lack. Regions still at the old size get their geology after growRegion() runs.
 function migrate(j){if(!j.regions)j.regions={};
   // v4.2 small start: a save that already runs Fort McMurray keeps its place in the goal chain and has seen the SAGD briefing.
   // The starter play (Drayton Valley) stays closed for them; it can be opened later as an optional small play.
   if(j.regions.fmm&&!j.start){j.start='fmm';j.brief=j.brief||{};j.brief.fmm=1;if(!j.gid&&!(j.goal>0))j.gid='pair2';}for(const rid in j.regions){const rs=j.regions[rid];if(!rs)continue;if(!rs.b)rs.b={};if(!rs.ups)rs.ups=[];if(!rs.riv)rs.riv=[];if(!rs.par)rs.par=[];try{if(!rs.qf)ensureRegion(rid,rs,false);}catch(e){}}return j;}
-function save(){if(!S)return;S.t=Date.now();try{localStorage.setItem(KEY3,JSON.stringify(S));}catch(e){}}
+function save(){if(!S)return;S.t=Date.now();try{const raw=JSON.stringify(S);localStorage.setItem(KEY3,raw);if(SAVE_NOTE!=='damaged')saveBackup(raw);}catch(e){}}
 // ---------- connectivity ----------
 function conn(rid){rid=rid||S.region;const v=VER[rid]||0;const c=CONV[rid];if(c&&c.v===v)return c.s;
   const rs=rsOf(rid),set=new Set(),q=[];
@@ -8015,6 +8024,7 @@ if(typeof window!=='undefined'){window.__save=()=>save();window.__centre=()=>{tr
   if(!first&&S.intro==null)S.intro=(S.goal>0||S.tutDone||Object.keys(S.regions).length>1)?1:0;
   if(first){S.intro=0;S.tut=-1;}
   initRender();initUI();initUX();initHelp();syncCtl();tutResume();
+  if(SAVE_NOTE)setTimeout(()=>toast(SAVE_NOTE==='backup'?'Your last save was damaged, so your latest backup was loaded.':'Your save could not be read. A copy was kept on this phone.'),1500);
   if(!S.cam[S.region])centre();
   RT=rates();let n=0,o=0;for(const rid in S.regions)if(S.regions[rid].on){const r=rates(rid);n+=r.net;o+=r.out;}RALL={net:n,out:o};
   refresh(true);
