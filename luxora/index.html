@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Luxora Empire</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#F6E4E4">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Luxora"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
+<style>html,body{height:100%;margin:0}body{display:grid;place-items:center;background:#F6E4E4;color:#1c1718;font:16px/1.5 system-ui,sans-serif;text-align:center}
+main{width:min(300px,84vw)}img{width:120px;border-radius:26px}input{width:100%;box-sizing:border-box;font:inherit;padding:13px;border:1px solid #d9a9ae;border-radius:14px;text-align:center;margin:12px 0}
+button{width:100%;font:600 16px system-ui;padding:14px;border:0;border-radius:99px;background:#B8860B;color:#fff}form{display:none}</style></head>
+<body><main><img src="icon-512.png" alt=""><p id="msg">Opening...</p><form id="f"><input id="k" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="the words from the link"><button>Yerrrrr</button></form></main>
+<script>
+// The game file is encrypted. The words after # in the private link unlock it.
+(async function () {
+  var KEY = 'luxora-empire-key', $ = function (i) { return document.getElementById(i); };
+  // iPhone keeps the full private link on the home screen when there is no manifest; Android wants one.
+  if (!/iP(hone|ad|od)/.test(navigator.userAgent)) { var l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.appendChild(l); }
+  var b64 = function (u) { return btoa(String.fromCharCode.apply(0, new Uint8Array(u))); }, un = function (s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); };
+  var get = function () { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
+  var data;
+  try { var r = await fetch('game.bin'); if (!r.ok) throw 0; data = new Uint8Array(await r.arrayBuffer()); }
+  catch (e) { $('msg').textContent = 'No connection yet. Open it once with internet and it works offline after that.'; return; }
+  var salt = data.slice(0, 16), iv = data.slice(16, 28), body = data.slice(28);
+  async function derive(words) {
+    var k = await crypto.subtle.importKey('raw', new TextEncoder().encode(words), 'PBKDF2', false, ['deriveBits']);
+    return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt, iterations: 600000 }, k, 256));
+  }
+  async function open(raw) {
+    var k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    var z = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, k, body);
+    var html = await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    try { localStorage.setItem(KEY, b64(raw)); } catch (e) { }
+    window.LUXORA_APP = true;
+    document.open(); document.write(html); document.close();
+  }
+  var words = decodeURIComponent(location.hash.slice(1)).trim().toLowerCase(), saved = get();
+  if (saved) { try { await open(un(saved)); return; } catch (e) { } }
+  if (words) { try { await open(await derive(words)); return; } catch (e) { } }
+  $('msg').textContent = 'This one is just for you, boss.'; $('f').style.display = 'block';
+  $('f').onsubmit = async function (e) {
+    e.preventDefault(); $('msg').textContent = 'Opening...';
+    try { await open(await derive($('k').value.trim().toLowerCase().replace(/.*#/, '').replace(/\s+/g, '-'))); } catch (x) { $('msg').textContent = 'Not quite. Check the words in the link.'; }
+  };
+})();
+</script></body></html>
