@@ -327,6 +327,23 @@ function defender(s, o, i) {
   return best;
 }
 
+export function foeSquads(s, armyId, i) {
+  const a = army(s, armyId);
+  if (!a || !validTile(i)) return [];
+  const owner = s.own[i];
+  const rank = i === MARK ? 2 : owner ? s.G[owner].guards - 1 : 0;
+  const h = defender(s, owner, i);
+  const list = guards(s, i).map(kind => ({
+    kind, hp: T.maxHp, rank, from: 'guard'
+  }));
+  if (h) {
+    for (const q of h.squads) {
+      if (q.hp > 0) list.push({ ...q, from: 'crew' });
+    }
+  }
+  return list;
+}
+
 function damageFor(a, enemies, pct, won) {
   const close = 1 - Math.abs(pct - 50) / 50;
   return a.squads.map(q => {
@@ -436,18 +453,25 @@ a.done = true;
     { o: a.o, army: a.id, i: a.at, out: a.out });
 }
 
-function fight(s, a, p, events) {
+function battleDamage(a, values) {
+  return a.squads.map((q, n) =>
+    q.hp - Math.max(0, Math.min(q.hp, Math.round(values[n]))));
+}
+
+function fight(s, a, p, events, fought = null) {
   const h = p.helper === null ? null : army(s, p.helper);
   const before = a.squads.map(q => q.hp);
   const helperBefore = h ? h.squads.map(q => q.hp) : [];
   const attackingKinds = a.squads.filter(q => q.hp).map(q => q.kind);
   const enemies = [...p.guards, ...(h ? h.squads.filter(q => q.hp).map(q => q.kind) : [])];
-  const roll = Math.floor(random(s) * 100);
-  const won = roll < p.pct;
+  const roll = fought ? null : Math.floor(random(s) * 100);
+  const won = fought ? fought.win : roll < p.pct;
   a.done = true;
   a.held = false;
-  wound(a, damageFor(a, enemies, p.pct, won), won);
-  if (h) wound(h, damageFor(h, attackingKinds, p.pct, !won), !won);
+  wound(a, fought ? battleDamage(a, fought.hp) :
+    damageFor(a, enemies, p.pct, won), won);
+  if (h) wound(h, fought ? battleDamage(h, fought.foeHp) :
+    damageFor(h, attackingKinds, p.pct, !won), !won);
   s.stats.fights++;
   if (a.o === 1) s.stats[won ? 'wins' : 'losses']++;
   emit(s, events, 'fight',
@@ -878,7 +902,7 @@ export function act(S, action) {
   } else if (t === 'build') {
     const why = build(s, 1, action.k, events);
     if (why) return fail(why);
-  } else if (['move', 'attack', 'hold', 'squad', 'fill'].includes(t)) {
+  } else if (['move', 'attack', 'fought', 'hold', 'squad', 'fill'].includes(t)) {
     const a = army(s, action.army);
     if (!a || a.o !== 1) return fail('Choose one of your crews.');
     if (a.out || a.done || !live(a)) return fail(unavailable(s, a, action.i));
@@ -886,10 +910,21 @@ export function act(S, action) {
       const r = routes(s, a).move.find(x => x.i === action.i);
       if (!r) return fail('Choose a free block within three links on your land.');
       march(s, a, r, events);
-    } else if (t === 'attack') {
+    } else if (t === 'attack' || t === 'fought') {
       const p = preview(s, a.id, action.i);
       if (!p.ok) return fail(p.why);
-      fight(s, a, p, events);
+      if (t === 'fought') {
+        const h = p.helper === null ? null : army(s, p.helper);
+        const valid = (values, length) =>
+          Array.isArray(values) && values.length === length &&
+          Array.from(values).every(Number.isFinite);
+        if (typeof action.win !== 'boolean' ||
+            !valid(action.hp, a.squads.length) ||
+            !valid(action.foeHp, h ? h.squads.length : 0)) {
+          return fail('That battle could not be counted.');
+        }
+      }
+      fight(s, a, p, events, t === 'fought' ? action : null);
     } else if (t === 'hold') {
       hold(s, a, events);
     } else {
