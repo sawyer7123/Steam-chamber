@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#142426">
+  <title>Postal Code Wars</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="claude:search" content="Turn-based turf war strategy game on a 3D map of downtown Lloydminster. Move your crew, attack or loot blocks with odds shown, upgrade your base and end your turn while a computer rival named Dozer moves. Hold the landmark block for three turns to win. Plays like the campaign map of a Total War game, on a phone or computer.">
+  <link rel="stylesheet" href="campaign.css">
+</head>
+<body>
+  <main id="world" aria-label="Lloydminster campaign map">
+    <canvas id="map" aria-label="Map of Lloydminster"></canvas>
+    <div id="names" hidden></div>
+    <div id="wtags" hidden></div>
+    <div id="pins" hidden></div>
+  </main>
+
+  <div id="legacy" hidden aria-hidden="true">
+    <div id="bar"></div>
+    <div id="card">
+      <span id="c-dot"></span>
+      <span id="c-title"></span>
+      <span id="c-owner"></span>
+      <button id="c-x" aria-label="Close"></button>
+    </div>
+    <button id="b-turf" aria-label="Blocks"></button>
+    <button id="b-names" aria-label="Names"></button>
+    <button id="b-north" aria-label="North"></button>
+    <nav id="go"></nav>
+    <button id="won"><canvas width="8" height="8"></canvas><span id="w-l"></span><span id="w-k"></span><b id="w-t"></b><span id="w-s"></span></button>
+    <div id="fx"></div><div id="say"></div>
+    <div id="moodbox">
+      <div id="moods"></div>
+      <button id="m-snd" role="switch" aria-checked="true"
+              aria-label="Sound"></button>
+    </div>
+  </div>
+
+  <div id="load">
+    <div id="l-msg">Getting the map ready…</div>
+  </div>
+
+  <div id="campaign">
+    <div id="shade"></div>
+    <header id="hud"></header>
+    <div id="tools"></div>
+    <div id="map-ring" hidden></div>
+    <div id="notice" role="status" aria-live="polite"></div>
+    <section id="dock" aria-label="Campaign controls"></section>
+    <section id="sheet" aria-label="Campaign details" hidden></section>
+    <section id="cover" aria-label="Campaign" hidden></section>
+    <section id="watch" aria-live="polite" hidden></section>
+    <div id="live" class="sr" role="status" aria-live="polite"></div>
+  </div>
+
+  <noscript>Turn on JavaScript to play Postal Code Wars.</noscript>
+  <script>window.pcwCampaignMap = true;</script>
+  <script>
+    // Offline: on the installed site, a service worker keeps every file of the town, so the game opens with no signal.
+    window.pcwOffline = null;
+    try {
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) && !/claude\.ai|claudeusercontent/.test(location.host)) {
+        window.pcwOffline = { ready: false };
+        const sw = navigator.serviceWorker, url = new URL('./sw.js', location.href).href;
+        sw.addEventListener('message', e => {
+          if (e.source?.scriptURL === url && e.data === 'pcw-offline-ready' && window.pcwOffline) window.pcwOffline.ready = true;
+        });
+        const check = () => { if (sw.controller?.scriptURL === url) sw.controller.postMessage('pcw-offline-check'); };
+        sw.addEventListener('controllerchange', check);
+        sw.register(url, { updateViaCache: 'none' }).then(r => { check(); if (navigator.onLine) r.update().catch(() => {}); }).catch(() => { window.pcwOffline = null; });
+        navigator.storage?.persist?.().catch(() => {});
+      }
+    } catch (e) { window.pcwOffline = null; }
+  </script>
+  <script type="module" src="board.js"></script>
+  <script type="module" src="campaign-ui.js"></script>
+</body>
+</html>
