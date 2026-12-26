@@ -461,7 +461,8 @@ button.landmark {
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
-#sheet[data-page="rivals"] > .heading {
+#sheet[data-page="rivals"] > .heading,
+#sheet[data-page="districts"] > .heading {
   position: sticky;
   top: -6px;
   z-index: 1;
@@ -617,6 +618,152 @@ button.style-card {
   margin-top: auto;
   padding-top: 7px;
   border-top: 1px solid var(--line);
+}
+/* Map choices and campaign progress. */
+.continue-game small {
+  display: block;
+  margin-top: 3px;
+  font-size: 14px;
+  font-weight: 600;
+}
+button.map-card {
+  min-height: 126px;
+  gap: 6px;
+  padding: 12px 10px;
+}
+.map-card > span:last-child {
+  width: 100%;
+  margin-top: 0;
+  padding-top: 7px;
+  line-height: 1.35;
+}
+.map-card.chosen > span:last-child {
+  border-color: #83e5b755;
+}
+.town-goal {
+  font-variant-numeric: tabular-nums;
+}
+.town-goal > span:last-child {
+  color: var(--mint);
+  gap: 2px;
+}
+.town-goal .race {
+  font-size: 13px;
+}
+.room-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  padding: 11px 12px;
+  margin-top: 10px;
+  background: #192f32;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.room-line strong { font-size: 18px; }
+.room-line .muted { font-size: 14px; }
+.district-note {
+  display: grid;
+  gap: 4px;
+  padding: 2px 0 8px;
+  line-height: 1.3;
+  font-size: 14px;
+}
+button.district-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  gap: 6px;
+  padding: 11px 12px;
+  border-radius: 9px;
+  background: #192f32;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+}
+.district-row .spread {
+  min-height: 22px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.district-row .spread > strong {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.district-place,
+.district-counts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.district-place {
+  color: var(--ivory);
+  font-size: 15px;
+}
+.district-place .i {
+  width: 17px;
+  height: 17px;
+  flex-basis: 17px;
+  color: var(--mint);
+}
+.district-counts {
+  font-variant-numeric: tabular-nums;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  flex-wrap: wrap;
+}
+.district-counts b { font-size: 16px; }
+.district-row > span:last-child { font-size: 13px; }
+.log-row.milestone,
+.log-row.milestone:disabled {
+  color: var(--amber);
+  font-weight: 800;
+}
+.start-inner > p.finish-event {
+  margin-top: 10px;
+  color: var(--mute);
+  font-size: 16px;
+}
+.three-crews .chip {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 7px;
+  gap: 4px;
+  text-align: center;
+}
+.three-crews .portrait {
+  width: 32px;
+  height: 32px;
+  flex-basis: 32px;
+  align-self: center;
+}
+.three-crews .chip-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  font-size: 13px;
+}
+.three-crews .chip-text strong { margin-bottom: auto; }
+@media (max-width: 380px) {
+  button.town-goal { font-size: 13px; gap: 4px; }
+  .town-goal .race { font-size: 12px; }
+  .town-goal .pips { display: none; }
+  .town-goal > span:first-child .i { display: none; }
+  .three-crews .chip-text { font-size: 12px; }
+  .district-counts { font-size: 13px; }
+  button.map-card { padding: 10px 8px; }
+}
+@media (max-width: 340px) {
+  .map-cards { grid-template-columns: 1fr; }
+  button.map-card { min-height: 0; }
+}
+@media (max-height: 700px) {
+  .three-crews .portrait { display: none; }
 }
 .eyebrow {
   display: flex;
