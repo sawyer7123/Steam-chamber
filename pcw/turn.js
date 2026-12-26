@@ -7,7 +7,8 @@ import {
 export const GANG = {
   1: { name: 'You' },
   2: { name: 'Dozer', boss: 'Dozer', colour: '#e8336d' },
-  3: { name: 'Nikki', boss: 'Nikki', colour: '#22a6d6' }
+  3: { name: 'Nikki', boss: 'Nikki', colour: '#22a6d6' },
+  4: { name: 'Duke', boss: 'Duke', colour: '#8a5cf0', style: 'money' }
 };
 
 export const STYLE = {
@@ -22,8 +23,62 @@ export const STYLE = {
     strength: 'Your Fixer gets 10 extra points and is ready every 2 turns.',
     weakness: 'Your guards are 10% weaker.',
     move: 'Force a feud: end a truce between two other gangs. Every 6 turns.'
+  },
+  money: {
+    name: 'Money',
+    strength: 'Your income is 10% higher.',
+    weakness: 'Your crews gain experience and ranks half as fast.',
+    move: 'Buy out: buy one neighbouring locals’ block for six turns of its pay.'
   }
 };
+
+export const LANDMARK_PERK = {
+  134: { name: 'Downtown trade', text: 'Earn an extra $3,000 a turn.' },
+  188: { name: 'Recovery', text: 'Crews here or next door heal fully each turn.' },
+  152: { name: 'Long reach', text: 'Crews here can attack one link farther.' },
+  158: { name: 'Connections', text: 'Your Fixer is ready one turn sooner.' },
+  299: { name: 'Refinery income', text: 'Earn an extra $4,000 a turn.' },
+  63: { name: 'Neighbourhood watch', text: 'Your Westwood guards are 25% stronger.' },
+  70: { name: 'Fast travel', text: 'Move one crew anywhere on your land each turn.' },
+  16: { name: 'Counterintelligence', text: 'Rival schemes lose 15 points against you.' }
+};
+
+const SPECIAL = {
+  muscle: {
+    kind: 'wrecking',
+    name: 'Wrecking crew',
+    text: 'Stronger against Shields.'
+  },
+  schemer: {
+    kind: 'masked',
+    name: 'Masked crew',
+    text: 'Ignores the first guard bonus.'
+  },
+  money: {
+    kind: 'security',
+    name: 'Hired security',
+    text: 'Stronger when defending.'
+  }
+};
+
+const PERKS = {
+  roadboss: 'Road boss',
+  bulldog: 'Bulldog',
+  ghost: 'Ghost',
+  collector: 'Collector',
+  medic: 'Medic',
+  veteran: 'Veteran'
+};
+
+const BATTLE_KIND = {
+  wrecking: 'run_bruiser',
+  masked: 'run_riders',
+  security: 'zai_riot'
+};
+
+export function specialSquad(style) {
+  return Object.hasOwn(SPECIAL, style) ? { ...SPECIAL[style] } : null;
+}
 
 export const TUNE = {
   version: 2,
@@ -86,12 +141,20 @@ export const TUNE = {
   initial: {
     1: ['shields', 'bikers', 'shooters'],
     2: ['bruisers', 'shields', 'bikers'],
-    3: ['shooters', 'bruisers', 'shields']
+    3: ['shooters', 'bruisers', 'shields'],
+    4: ['shields', 'shooters', 'security']
   },
   names: {
     1: ['Your crew', "Tess Boyko's crew", "Cal Reid's crew"],
     2: ["Dozer's crew", "Moose Lavoie's crew", "Wade Hill's crew"],
-    3: ["Nikki's crew", "Rae Park's crew", "Jo Bell's crew"]
+    3: ["Nikki's crew", "Rae Park's crew", "Jo Bell's crew"],
+    4: ["Duke's crew", "Ivy Shaw's crew", "Len Frost's crew"]
+  },
+  leaderNames: {
+    1: ['Alex Ward', 'Tess Boyko', 'Cal Reid'],
+    2: ['Dozer', 'Moose Lavoie', 'Wade Hill'],
+    3: ['Nikki', 'Rae Park', 'Jo Bell'],
+    4: ['Duke', 'Ivy Shaw', 'Len Frost']
   },
   truce: 10,
   grudge: 8,
@@ -101,6 +164,18 @@ export const TUNE = {
   feud: 6,
   planFloor: 40,
   logLimit: 80,
+  buyTurns: 6,
+  moneyIncome: 1.10,
+  moneyXp: 0.5,
+  maxLeader: 7,
+  ambush: 0.85,
+  tribute: 0.20,
+  challengeHq: 6,
+  challengeBlocks: 8,
+  challengeWindow: 5,
+  challengeLock: 10,
+  securityDefence: 1.5,
+  wreckingStrength: 1.15,
   ai: {
     easy: {
       mil: 0.56, wait: 9, pay: 0.9, risk: 65, retreat: 47, noise: 32,
@@ -168,24 +243,63 @@ const maxLevel = (s, k) => k === 'hq' ? T.hqRoom.length :
 const hp = a => a.squads.reduce((n, q) => n + q.hp, 0) / a.squads.length;
 const live = a => !a.out && !a.resting && a.squads.some(q => q.hp > 0);
 const ready = a => live(a) && !a.done;
-const squad = kind => ({ kind, hp: T.maxHp, rank: 0 });
 const decimal = n => Math.round(n * 10) / 10;
 const validTile = i => Number.isInteger(i) && IDS.includes(i);
 const clone = s => JSON.parse(JSON.stringify(s));
 const home = (s, o) => s.home[o];
 const safe = (s, i) => s.gangs.some(o => home(s, o) === i);
 const rivals = (s, o) => s.gangs.filter(b => b !== o);
-const styleOf = (s, o) => o === 1 ? s.style : o === 2 ? 'muscle' : 'schemer';
+const styleOf = (s, o) => o === 1 ? s.style :
+  o === 2 ? 'muscle' : o === 3 ? 'schemer' : 'money';
 const schemer = (s, o) => styleOf(s, o) === 'schemer';
+const rich = (s, o) => town(s) && styleOf(s, o) === 'money';
+const muscle = (s, o) => styleOf(s, o) === 'muscle';
 const active = (s, v) => !!v && v.until > s.turn;
 const pair = (v, a, b) =>
   (v.a === a && v.b === b) || (v.a === b && v.b === a);
-const treaty = (s, a, b, turn = s.turn) =>
-  s.truce.find(v => pair(v, a, b) && v.until > turn);
 const validRival = (s, o, b) => b !== o && s.gangs.includes(b);
 const factor = (s, o) => o === 1 ? 1 : T.ai[s.level].pay;
 const validHp = (v, n) =>
   Array.isArray(v) && v.length === n && Array.from(v).every(Number.isFinite);
+const owns = (s, o, i) => town(s) && !!o && s.own[i] === o;
+const perk = (a, k) => !!a?.leader?.perks.includes(k);
+const master = (s, o) => town(s) && s.boss?.[o] || 0;
+const side = (s, o) => master(s, o) || o;
+const allied = (s, a, b) => !!a && !!b && side(s, a) === side(s, b);
+const frozenPair = (s, a, b) => !!(master(s, a) || master(s, b));
+const subjects = (s, o) => s.gangs.filter(b => master(s, b) === o);
+const totalBlocks = (s, o) => !town(s) ? count(s, o) :
+  master(s, o) ? 0 :
+    count(s, o) + subjects(s, o).reduce((n, b) => n + count(s, b), 0);
+const treaty = (s, a, b, turn = s.turn) =>
+  s.truce.find(v => pair(v, a, b) && (v.frozen || v.until > turn));
+const specialKind = k => Object.hasOwn(BATTLE_KIND, k);
+const extraCount = a => a.squads.filter(q => q.boss != null).length;
+const normalCount = a => a.squads.length - extraCount(a);
+const hasKind = (a, kind) => a.squads.some(q => q.kind === kind && q.hp > 0);
+const hidden = (s, a) => town(s) && a.stance === 'ambush' && live(a);
+const xpGain = (s, o) => rich(s, o) ? T.moneyXp : 1;
+const levelFor = xp => Math.min(T.maxLeader, 1 + Math.floor(xp / 2));
+const lootValue = (a, i) => rate(i) * T.lootTurns *
+  (perk(a, 'collector') ? 1.5 : 1);
+
+function squad(kind) {
+  const q = { kind, hp: T.maxHp, rank: 0 };
+  if (specialKind(kind)) {
+    const info = Object.values(SPECIAL).find(v => v.kind === kind);
+    q.name = info.name;
+    q.battleKind = BATTLE_KIND[kind];
+  }
+  return q;
+}
+
+function changeKind(q, kind) {
+  const next = squad(kind);
+  next.hp = q.hp;
+  delete q.name;
+  delete q.battleKind;
+  Object.assign(q, next);
+}
 
 function hash(x) {
   x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
@@ -209,7 +323,6 @@ function guards(s, i) {
 }
 
 function emit(s, events, k, text, data = {}) {
-  // Keep t for the old battle and animation screens.
   const e = { ...data, k, t: k, text };
   if (e.by == null && e.o != null) e.by = e.o;
   events.push(e);
@@ -234,18 +347,31 @@ function group(o) {
 }
 
 function crewId(o, n) {
+  if (o === 4) return 10 + n;
   if (n === 2) return 6 + o;
   return o === 3 ? 5 + n : o + n * 2;
 }
 
+function newLeader(o, n) {
+  return { name: T.leaderNames[o][n], xp: 0, level: 1, perks: [] };
+}
+
+function initCrew(a, n) {
+  a.leader ??= newLeader(a.o, n);
+  a.stance ??= 'guard';
+  a.stunAt ??= null;
+}
+
 function makeArmy(s, o, n) {
-  return {
+  const a = {
     id: crewId(o, n),
     o, name: T.names[o][n],
     at: home(s, o),
     squads: T.initial[o].map(squad),
     done: false, held: false, out: 0, resting: false
   };
+  if (town(s)) initCrew(a, n);
+  return a;
 }
 
 function politics(s) {
@@ -266,6 +392,26 @@ function politics(s) {
   }
 }
 
+function initTown(s) {
+  s.townRules = 4;
+  s.boss ??= {};
+  s.taken ??= {};
+  s.locks ??= {};
+  s.frozenOpinions ??= {};
+  s.pick ??= null;
+  for (const o of s.gangs) {
+    s.taken[o] ??= {};
+    s.locks[o] ??= {};
+    s.G[o].buyAt ??= null;
+    s.G[o].travelAt ??= null;
+    s.G[o].hq ??= 1;
+    for (const a of s.armies.filter(a => a.o === o)) {
+      const n = [0, 1, 2].find(n => crewId(o, n) === a.id);
+      initCrew(a, n ?? 0);
+    }
+  }
+}
+
 export function newGame({
   seed = 1, level = 'normal', free = false, style = 'muscle',
   map = 'corner'
@@ -273,7 +419,8 @@ export function newGame({
   useMap(map);
   seed = Number(seed) >>> 0;
   if (!Object.hasOwn(T.ai, level)) level = 'normal';
-  if (!Object.hasOwn(STYLE, style)) style = 'muscle';
+  if (!Object.hasOwn(STYLE, style) ||
+      (map !== 'town' && style === 'money')) style = 'muscle';
   const s = {
     v: T.version, seed, rng: hash(seed), turn: 1, level, free: !!free,
     style, gangs: [1, 2, 3], home: { ...HOME },
@@ -285,9 +432,9 @@ export function newGame({
       changes: 0, completed: 0, endless: false, winner: 0
     }
   };
-  // Leave the shape and key order of corner saves alone.
   if (map === 'town') {
     s.map = 'town';
+    s.gangs.push(4);
     s.stats.border = false;
   }
   politics(s);
@@ -297,14 +444,46 @@ export function newGame({
     for (const i of START[o]) s.own[i] = o;
     s.armies.push(makeArmy(s, o, 0));
   }
+  if (town(s)) initTown(s);
   pay(s, 1, []);
   announce(s, []);
   return s;
 }
 
-// Call on parsed saves before handing them to the map.
+function migrateTown(S) {
+  if (S.townRules === 4) return S;
+  const s = clone(S);
+  if (!s.gangs.includes(4)) {
+    delete s.home[4];
+    const free = START[4].every(i =>
+      s.own[i] === 0 && s.claim?.i !== i);
+    if (free) {
+      s.gangs.push(4);
+      s.home[4] = HOME[4];
+      s.G[4] = { ...group(4), hq: 1 };
+      s.word[4] = 'solid';
+      s.op[4] = {};
+      s.incidents[4] = {};
+      for (const o of rivals(s, 4)) {
+        s.op[o][4] = [];
+        s.op[4][o] = [];
+      }
+      for (const i of START[4]) s.own[i] = 4;
+      s.armies.push(makeArmy(s, 4, 0));
+    }
+  }
+  initTown(s);
+  if (s.defend) {
+    const d = s.defend;
+    const a = army(s, d.army);
+    if (a) d.pct = forecast(s, a, d.i, d.path, true).pct;
+  }
+  return s;
+}
+
 export function migrate(S) {
   selectMap(S);
+  if (S?.map === 'town') return migrateTown(S);
   if (S?.v !== 1) return S;
   const s = clone(S);
   s.v = 2;
@@ -313,7 +492,6 @@ export function migrate(S) {
   s.home = { 1: HOME[1], 2: HOME[2] };
   for (const o of s.gangs) s.G[o] = { ...group(o), ...s.G[o] };
 
-  // Do not turn a pending claim into an attack on a new home.
   const free = i => !s.own[i] && i !== MARK && i !== s.claim?.i;
   const place = [57, 58].find(free) ??
     IDS.find(i => free(i) && hops(i, HOME[1]) === 2 &&
@@ -337,9 +515,87 @@ export function migrate(S) {
   return s;
 }
 
+function perkOptions(a) {
+  const l = a.leader;
+  if (!l) return null;
+  if (l.level >= 3 && !l.perks.length) return ['roadboss', 'bulldog'];
+  if (l.level >= 6 && l.perks.length === 1) {
+    return a.id % 2 ? ['ghost', 'collector'] : ['medic', 'veteran'];
+  }
+  return null;
+}
+
+function findPick(s) {
+  if (!town(s) || s.phase !== 'you') return;
+  s.pick = null;
+  for (const a of s.armies) {
+    if (a.o !== 1) continue;
+    const options = perkOptions(a);
+    if (options) {
+      s.pick = { army: a.id, options };
+      return;
+    }
+  }
+}
+
+function earn(s, a, events) {
+  if (!town(s) || !a) return;
+  const l = a.leader;
+  const before = l.level;
+  l.xp += xpGain(s, a.o);
+  l.level = levelFor(l.xp);
+  if (l.level > before) {
+    emit(s, events, 'level',
+      `${l.name} reached level ${l.level}.`,
+      { o: a.o, army: a.id, level: l.level });
+  }
+  if (a.o !== 1) {
+    let options;
+    while ((options = perkOptions(a))) {
+      l.perks.push(options[0]);
+      emit(s, events, 'perk', `${l.name} learned ${PERKS[options[0]]}.`,
+        { o: a.o, army: a.id, perk: options[0] });
+    }
+  }
+}
+
+function choosePerk(s, action, events) {
+  const p = s.pick;
+  if (!p || action.army !== p.army || !p.options.includes(action.k)) {
+    return 'Choose one of the two abilities for this leader.';
+  }
+  const a = army(s, p.army);
+  a.leader.perks.push(action.k);
+  emit(s, events, 'perk',
+    `${a.leader.name} learned ${PERKS[action.k]}.`,
+    { o: 1, army: a.id, perk: action.k });
+  findPick(s);
+  return '';
+}
+
+export function leaders(S, o = 1) {
+  const s = migrate(S);
+  if (!town(s)) return [];
+  return s.armies.filter(a => a.o === o).map(a => {
+    const { name, level, xp, perks } = a.leader;
+    return {
+      army: a.id, name, level, xp,
+      next: level < T.maxLeader ? level * 2 : null,
+      perks: perks.slice(),
+      canPick: s.phase === 'you' && s.pick?.army === a.id
+    };
+  });
+}
+
+export function vassals(S) {
+  const s = migrate(S);
+  return town(s) ? { ...s.boss } : {};
+}
+
 function districtInfo(s, k) {
   const { name, landmark, ids } = DISTRICTS[k];
   const counts = { 1: 0, 2: 0, 3: 0 };
+  if (s.gangs.includes(4)) counts[4] = 0;
   let total = 0;
   for (const i of ids) {
     if (safe(s, i)) continue;
@@ -366,7 +622,6 @@ export function room(S, o = 1) {
   };
 }
 
-// The existing preview screen reads room.have.
 function previewRoom(s, o) {
   const have = held(s, o);
   if (!town(s)) return { have, max: T.maxBlocks };
@@ -379,6 +634,9 @@ export function goal(S) {
     kind: MAP.goal,
     need: town(s) ? T.townWin : T.hold,
     hold: Object.fromEntries(s.gangs.map(o => [o, s.G[o].hold])),
+    ...(town(s) ? {
+      blocks: Object.fromEntries(s.gangs.map(o => [o, totalBlocks(s, o)]))
+    } : {}),
     text: town(s) ?
       `Hold ${T.townWin} blocks for ${T.hold} checks in a row.` :
       `Hold Downtown West for ${T.hold} checks in a row.`
@@ -386,7 +644,7 @@ export function goal(S) {
 }
 
 function reason(s, a, b, why, n, turns = 0) {
-  if (!validRival(s, a, b)) return;
+  if (!validRival(s, a, b) || frozenPair(s, a, b)) return;
   const r = { why, n };
   if (turns) r.until = s.turn + turns;
   s.op[a][b].push(r);
@@ -394,22 +652,23 @@ function reason(s, a, b, why, n, turns = 0) {
 
 function leader(s) {
   return s.gangs.slice().sort((a, b) =>
-    count(s, b) - count(s, a) ||
+    totalBlocks(s, b) - totalBlocks(s, a) ||
     (!town(s) ? Number(s.own[MARK] === b) - Number(s.own[MARK] === a) : 0) ||
     a - b)[0];
 }
 
 function watching(s) {
   return town(s) && s.stats.border &&
-    rivals(s, 1).every(o => count(s, 1) > count(s, o));
+    rivals(s, 1).every(o => totalBlocks(s, 1) > totalBlocks(s, o));
 }
 
 function border(s, events) {
-  if (!town(s) || s.stats.border || count(s, 1) < T.border) return;
+  if (!town(s) || s.stats.border || totalBlocks(s, 1) < T.border) return;
   s.stats.border = true;
   emit(s, events, 'border',
     `Boss of the Border! You hold ${T.border} blocks.`, { o: 1 });
-  emit(s, events, 'watch',
+  emit(s, events, 'watch', s.gangs.includes(4) ?
+    'Dozer, Nikki and Duke are watching you now.' :
     'Dozer and Nikki are watching you now.', { o: 1 });
 }
 
@@ -418,7 +677,7 @@ function rawOpinion(s, a, b) {
 }
 
 function atWar(s, a, b) {
-  return a !== b && !treaty(s, a, b) &&
+  return a !== b && !allied(s, a, b) && !treaty(s, a, b) &&
     [...rawOpinion(s, a, b), ...rawOpinion(s, b, a)]
       .some(r => r.n < 0);
 }
@@ -428,6 +687,8 @@ export function opinion(S, a, b) {
   if (!s.gangs.includes(a) || !validRival(s, a, b)) {
     return { score: 0, reasons: [] };
   }
+  const saved = s.frozenOpinions?.[`${a}/${b}`];
+  if (saved) return clone(saved);
   const reasons = rawOpinion(s, a, b).map(({ why, n }) => ({ why, n }));
   if (treaty(s, a, b)) reasons.push({ why: 'Truce', n: 2 });
   if (s.word[b] === 'rat') reasons.push({ why: 'Rat', n: -2 });
@@ -440,6 +701,7 @@ export function opinion(S, a, b) {
 
 function cannotDeal(s, a, b) {
   if (!validRival(s, a, b)) return 'Choose another gang.';
+  if (frozenPair(s, a, b)) return 'This gang works for another boss.';
   if (treaty(s, a, b)) return 'You already have a truce.';
   if (s.word[a] === 'rat' || s.word[b] === 'rat') {
     return 'No deals while either gang has a bad name.';
@@ -451,11 +713,12 @@ export function deals(S) {
   const s = migrate(S);
   return rivals(s, 1).map(o => {
     const v = treaty(s, 1, o);
-    const why = s.phase !== 'you' ? 'Finish this choice first.' :
+    const why = s.phase !== 'you' || s.pick ? 'Finish this choice first.' :
       cannotDeal(s, 1, o);
     return {
       with: o, kind: 'truce', active: !!v, until: v?.until ?? null,
-      canOffer: !why, why
+      canOffer: !why, why,
+      ...(town(s) ? { frozen: frozenPair(s, 1, o) } : {})
     };
   });
 }
@@ -478,7 +741,8 @@ function considering(s, o, from) {
   const top = view.reasons.slice().sort((a, b) => Math.abs(b.n) - Math.abs(a.n))[0];
   const yes = !cannotDeal(s, o, from) && (view.score >= 0 || fewest);
   let line;
-  if (fewest && view.score < 0) line = 'I need time to get back on my feet.';
+  if (o === 4) line = yes ? 'Those terms are acceptable.' : 'The price is too high.';
+  else if (fewest && view.score < 0) line = 'I need time to get back on my feet.';
   else if (top) line = `${top.why}.`;
   else line = o === 3 ? 'We can help each other.' : 'Fine by me.';
   return { yes, line };
@@ -513,6 +777,7 @@ function answer(s, yes, events) {
 }
 
 function breakTruce(s, o, b, events) {
+  if (frozenPair(s, o, b)) return 'This truce is frozen.';
   if (!treaty(s, o, b)) return 'There is no truce to break.';
   s.truce = s.truce.filter(v => !pair(v, o, b));
   const g = s.G[o];
@@ -535,7 +800,7 @@ function breakTruce(s, o, b, events) {
 }
 
 function incident(s, o, target, kind, i) {
-  if (!target || target === o) return;
+  if (!target || target === o || frozenPair(s, o, target)) return;
   s.incidents[o][target] = {
     turn: s.turn, kind, i, used: false
   };
@@ -544,13 +809,16 @@ function incident(s, o, target, kind, i) {
 function canFrame(s, o, target, as) {
   const v = s.incidents[o]?.[target];
   return validRival(s, o, target) && validRival(s, o, as) &&
+    !frozenPair(s, o, target) && !master(s, as) &&
     target !== as && v && !v.used && s.turn - v.turn <= 3;
 }
 
 function odds(s, o, target) {
   const den = s.G[o].guards - s.G[target].guards;
+  const style = schemer(s, o) ? 10 : rich(s, o) ? 0 : -10;
+  const protection = owns(s, target, 16) ? 15 : 0;
   return Math.max(20, Math.min(95,
-    Math.round(65 + 5 * den + (schemer(s, o) ? 10 : -10))));
+    Math.round(65 + 5 * den + style - protection)));
 }
 
 const JOBS = {
@@ -575,6 +843,7 @@ export function schemes(S, o = 1) {
   return Object.entries(JOBS).map(([kind, job]) => {
     const targets = [];
     for (const target of rivals(s, o)) {
+      if (frozenPair(s, o, target)) continue;
       const pct = odds(s, o, target);
       if (kind === 'scout') {
         targets.push({ target, pct, name: who(target) });
@@ -594,7 +863,7 @@ export function schemes(S, o = 1) {
         }
       }
     }
-    const why = s.phase !== 'you' ? 'Finish this choice first.' :
+    const why = s.phase !== 'you' || s.pick ? 'Finish this choice first.' :
       s.turn < g.fixerAt ? `Your Fixer is back on turn ${g.fixerAt}.` :
       !targets.length ? (kind === 'frame' ?
         'You need a recent hit and another gang to blame.' :
@@ -620,7 +889,8 @@ function scheme(s, o, action, events) {
   const pct = pick.pct;
   const r = roll(s);
   const won = r < pct;
-  g.fixerAt = s.turn + (schemer(s, o) ? 2 : 3);
+  const sooner = Number(owns(s, o, 158));
+  g.fixerAt = s.turn + (schemer(s, o) ? 2 : 3) - sooner;
   const data = { by: o, o, kind, target, pct, roll: r, won };
   if (kind === 'sabotage') data.i = i;
   if (kind === 'frame') data.as = as;
@@ -633,8 +903,8 @@ function scheme(s, o, action, events) {
       `${who(o)}'s Fixer got caught by ${subject(target)}.`;
     if (g.fails >= 2) {
       g.fails = 0;
-      g.fixerAt = s.turn + 3;
-      text += ' The Fixer is out for 3 turns.';
+      g.fixerAt = s.turn + 3 - sooner;
+      text += ` The Fixer is out for ${3 - sooner} turns.`;
     }
   } else {
     g.fails = 0;
@@ -664,17 +934,76 @@ function cooldown(s, at, turns) {
   return at == null ? 0 : Math.max(0, at + turns - s.turn);
 }
 
+function buyCost(s, i) {
+  return s.free ? 0 : rate(i) * T.buyTurns;
+}
+
+function buyWhy(s, o, i) {
+  if (!rich(s, o)) return 'Buy out belongs to the Money style.';
+  if (s.G[o].buyAt === s.turn) return 'You already bought a block this turn.';
+  if (!validTile(i) || s.own[i] !== 0 || safe(s, i)) {
+    return 'Choose a block held by locals.';
+  }
+  if (!NB[i].some(j => s.own[j] === o)) {
+    return 'Choose a block next to your land.';
+  }
+  if (full(s, o, i)) return 'Upgrade your HQ for more room.';
+  const cost = buyCost(s, i);
+  if (s.G[o].cash < cost) return `Save ${money(cost - s.G[o].cash)} more.`;
+  return '';
+}
+
+function buyTargets(s, o) {
+  if (!rich(s, o)) return [];
+  return IDS.filter(i => !buyWhy(s, o, i))
+    .map(i => ({ i, cost: buyCost(s, i), pay: rate(i), name: NAME[i] }));
+}
+
+function buyout(s, o, i, events) {
+  const why = buyWhy(s, o, i);
+  if (why) return why;
+  const cost = buyCost(s, i);
+  s.G[o].cash -= cost;
+  s.G[o].buyAt = s.turn;
+  s.own[i] = o;
+  s.stats.takes++;
+  if (o === 4) say(s, events, o, 'Everything has a price.', { i });
+  emit(s, events, 'buyout',
+    `${who(o)} bought ${NAME[i]} for ${money(cost)}.`,
+    { o, i, cost, previous: 0 });
+  if (o === 1) border(s, events);
+  return '';
+}
+
+function feudTreaty(s, o) {
+  return s.truce.find(x => x.a !== o && x.b !== o &&
+    !frozenPair(s, x.a, x.b) && active(s, x));
+}
+
 export function specials(S, o = 1) {
   const s = migrate(S);
   if (!s.gangs.includes(o)) return [];
   const g = s.G[o];
+  const pending = s.phase !== 'you' || !!s.pick;
+  if (rich(s, o)) {
+    const targets = buyTargets(s, o);
+    const why = pending ? 'Finish this choice first.' :
+      g.buyAt === s.turn ? 'You already bought a block this turn.' :
+      held(s, o) >= maximum(s, o) ? 'Upgrade your HQ for more room.' :
+      !targets.length ? 'There is no affordable neighbouring block.' : '';
+    return [{
+      kind: 'buyout', name: 'Buy out', text: STYLE.money.move,
+      ready: !why, why, targets
+    }];
+  }
   const feud = schemer(s, o);
   const kind = feud ? 'feud' : 'rampage';
   const wait = feud ? cooldown(s, g.feudAt, T.feud) :
     cooldown(s, g.rampageAt, T.rampage);
-  const v = s.truce.find(x => x.a !== o && x.b !== o && active(s, x));
+  const v = feudTreaty(s, o);
   const a = army(s, s.rampage?.army);
-  const why = s.phase !== 'you' ? 'Finish this choice first.' :
+  const why = pending ? 'Finish this choice first.' :
+    master(s, o) && feud ? 'This gang works for another boss.' :
     wait ? `Ready on turn ${s.turn + wait}.` :
     feud && !v ? 'The other gangs need a truce first.' :
     !feud && (!a || a.o !== o || !live(a) || !a.done ||
@@ -689,6 +1018,7 @@ function special(s, o, action, events) {
   const move = specials(s, o)[0];
   if (!move || action.t !== move.kind) return 'That move belongs to another style.';
   if (!move.ready) return move.why;
+  if (action.t === 'buyout') return buyout(s, o, action.i, events);
   if (action.t === 'rampage') {
     if (action.army !== s.rampage.army) return 'Choose the crew that just won.';
     const a = army(s, action.army);
@@ -702,7 +1032,9 @@ function special(s, o, action, events) {
   } else {
     const { a, b } = action;
     if (!validRival(s, o, a) || !validRival(s, o, b) ||
-        a === b || !treaty(s, a, b)) return 'Choose two other gangs with a truce.';
+        a === b || frozenPair(s, a, b) || !treaty(s, a, b)) {
+      return 'Choose two other gangs with a truce.';
+    }
     s.truce = s.truce.filter(v => !pair(v, a, b));
     reason(s, a, b, 'Forced into a feud', -2);
     reason(s, b, a, 'Forced into a feud', -2);
@@ -717,17 +1049,18 @@ function special(s, o, action, events) {
 
 function expire(s, events) {
   for (const v of s.truce) {
+    if (v.frozen) continue;
     if (!active(s, v)) {
       emit(s, events, 'expired',
         `The truce between ${who(v.a)} and ${who(v.b)} ended.`,
         { by: v.a, with: v.b });
     }
   }
-  s.truce = s.truce.filter(v => active(s, v));
+  s.truce = s.truce.filter(v => v.frozen || active(s, v));
   for (const o of s.gangs) {
     const g = s.G[o];
     for (const b of rivals(s, o)) {
-      s.op[o][b] = rawOpinion(s, o, b);
+      if (!frozenPair(s, o, b)) s.op[o][b] = rawOpinion(s, o, b);
       const v = s.incidents[o][b];
       if (v && s.turn - v.turn > 3) delete s.incidents[o][b];
     }
@@ -747,8 +1080,7 @@ function expire(s, events) {
   s.rampage = null;
 }
 
-export function income(S, o) {
-  const s = migrate(S);
+function grossIncome(s, o) {
   const f = factor(s, o);
   const owners = town(s) ? districts(s).map(d => d.owner) : [];
   let blocks = 0;
@@ -759,13 +1091,38 @@ export function income(S, o) {
   }
   blocks = Math.round(blocks * f);
   const shop = Math.round(T.shop * T.shopGrowth ** (s.G[o].shop - 1) * f);
-  return { total: blocks + shop, blocks, shop };
+  if (!town(s)) return { total: blocks + shop, blocks, shop };
+  const landmarks = (owns(s, o, 134) ? 3000 : 0) +
+    (owns(s, o, 299) ? 4000 : 0);
+  const base = blocks + shop + landmarks;
+  const gross = Math.round(base * (rich(s, o) ? T.moneyIncome : 1));
+  return {
+    blocks, shop, landmarks, bonus: gross - base, gross,
+    tribute: master(s, o) ? Math.round(gross * T.tribute) : 0
+  };
+}
+
+export function income(S, o = 1) {
+  const s = migrate(S);
+  const v = grossIncome(s, o);
+  if (!town(s)) return v;
+  const received = subjects(s, o).reduce((n, b) =>
+    n + grossIncome(s, b).tribute, 0);
+  return { ...v, received, total: v.gross - v.tribute + received };
 }
 
 function pay(s, o, events) {
-  const amount = income(s, o).total;
+  const v = grossIncome(s, o);
+  const amount = town(s) ? v.gross - v.tribute : v.total;
   s.G[o].cash += amount;
   emit(s, events, 'pay', `${who(o)} got ${money(amount)}.`, { o, amount });
+  if (v.tribute) {
+    const to = master(s, o);
+    s.G[to].cash += v.tribute;
+    emit(s, events, 'tribute',
+      `${who(o)} paid ${subject(to)} ${money(v.tribute)}.`,
+      { o, to, amount: v.tribute });
+  }
 }
 
 function effect(s, k, level, f) {
@@ -802,7 +1159,7 @@ export function base(S, o = 1) {
     const cost = upgradeCost(s, k, level);
     const required = k === 'hq' ? hqNeed(g) : 0;
     const why = level === max ? 'Fully upgraded.' :
-      s.phase !== 'you' ? 'Finish this turn first.' :
+      s.phase !== 'you' || s.pick ? 'Finish this turn first.' :
       g.built ? 'One upgrade each turn.' :
       g.barracks < required || g.guards < required ?
         `Upgrade Barracks and Guards to level ${required} first.` :
@@ -847,15 +1204,22 @@ function occupied(s, a, i) {
 function canTarget(s, o, i, turn = s.turn) {
   const b = s.own[i];
   return b !== o && !safe(s, i) &&
-    (!b || !treaty(s, o, b, turn)) &&
+    (!b || (!master(s, o) && !allied(s, o, b) && !treaty(s, o, b, turn))) &&
+    (!master(s, o) || !full(s, o, i)) &&
     (town(s) || i !== MARK || o === 1 || b || turn >= T.ai[s.level].wait) &&
-    !(o !== 1 && turn <= T.peace && b === 1) &&
+    !(o !== 1 && turn <= T.peace && side(s, b) === 1) &&
     (!full(s, o, i) || !(s.looted[i]?.until > turn));
+}
+
+function attackRange(s, a) {
+  return T.attack + Number(perk(a, 'roadboss')) +
+    Number(a.at === 152 && owns(s, a.o, 152));
 }
 
 function routes(s, a, turn = s.turn, ignoreDone = false) {
   const result = { move: [], attack: [] };
   if (!a || !live(a) || (!ignoreDone && a.done)) return result;
+  const range = attackRange(s, a);
   const seen = new Set([a.at]);
   const queue = [[a.at]];
   for (let n = 0; n < queue.length; n++) {
@@ -864,15 +1228,25 @@ function routes(s, a, turn = s.turn, ignoreDone = false) {
     for (const i of NB[at]) {
       if (seen.has(i)) continue;
       if (s.own[i] === a.o) {
-        if (path.length > T.move) continue;
+        if (path.length > Math.max(T.move, range - 1)) continue;
         seen.add(i);
         const next = [...path, i];
         queue.push(next);
-        if (!occupied(s, a, i)) result.move.push({ i, path: next });
-      } else if (path.length <= T.attack && canTarget(s, a.o, i, turn)) {
+        if (path.length <= T.move && !occupied(s, a, i)) {
+          result.move.push({ i, path: next });
+        }
+      } else if (path.length <= range && canTarget(s, a.o, i, turn)) {
         seen.add(i);
         result.attack.push({ i, path: [...path, i] });
       }
+    }
+  }
+  if (owns(s, a.o, 70) && s.G[a.o].travelAt !== turn) {
+    const normal = new Set(result.move.map(r => r.i));
+    for (const i of IDS) {
+      if (s.own[i] !== a.o || i === a.at || normal.has(i) ||
+          occupied(s, a, i)) continue;
+      result.move.push({ i, path: [a.at, i], travel: true });
     }
   }
   return result;
@@ -880,22 +1254,35 @@ function routes(s, a, turn = s.turn, ignoreDone = false) {
 
 export function moves(S, armyId) {
   const s = migrate(S);
-  return s.phase === 'you' ? routes(s, army(s, armyId)) :
+  return s.phase === 'you' && !s.pick ? routes(s, army(s, armyId)) :
     { move: [], attack: [] };
 }
 
-function raw(s, a) {
-  const value = a.squads.reduce((sum, q) =>
-    sum + q.hp / T.maxHp * (1 + q.rank * T.rank), 0);
+function raw(s, a, defending = false) {
+  const value = a.squads.reduce((sum, q) => {
+    const bonus = q.kind === 'wrecking' ? T.wreckingStrength :
+      q.kind === 'security' && defending ? T.securityDefence : 1;
+    return sum + q.hp / T.maxHp * (1 + q.rank * T.rank) * bonus;
+  }, 0);
   const mil = a.o === 1 ? 1 : settings(s).mil;
-  const power = schemer(s, a.o) ? 1 : 1.08;
+  const power = muscle(s, a.o) ? 1.08 : 1;
   return T.strength[s.G[a.o].barracks - 1] *
-    mil * power * value / T.initialSquads;
+    mil * power * value / T.initialSquads *
+    (perk(a, 'veteran') ? 1.10 : 1) *
+    (defending && perk(a, 'bulldog') ? 1.25 : 1);
+}
+
+function ordinaryKind(k) {
+  return k === 'wrecking' ? 'bruisers' :
+    k === 'masked' ? 'bikers' :
+    k === 'security' ? 'shields' : k;
 }
 
 function counter(a, b) {
-  const x = T.kinds.indexOf(a);
-  const y = T.kinds.indexOf(b);
+  if (a === 'wrecking' && ordinaryKind(b) === 'shields') return 2;
+  if (b === 'wrecking' && ordinaryKind(a) === 'shields') return -2;
+  const x = T.kinds.indexOf(ordinaryKind(a));
+  const y = T.kinds.indexOf(ordinaryKind(b));
   return (x + 1) % T.kinds.length === y ? 1 :
     (y + 1) % T.kinds.length === x ? -1 : 0;
 }
@@ -909,15 +1296,29 @@ function matchup(kinds, opponents) {
   return value / (kinds.length * opponents.length);
 }
 
-function defender(s, o, i) {
+function defender(s, o, i, reveal = false) {
   if (!o) return null;
   let best = null;
   for (const a of s.armies) {
     if (a.o !== o || !live(a) || hops(a.at, i) > 1) continue;
-    if (!best || raw(s, a) > raw(s, best) ||
-        (raw(s, a) === raw(s, best) && a.at === i)) best = a;
+    if (!reveal && hidden(s, a)) continue;
+    if (!best || raw(s, a, true) > raw(s, best, true) ||
+        (raw(s, a, true) === raw(s, best, true) && a.at === i)) best = a;
   }
   return best;
+}
+
+function ambusher(s, attacker, i) {
+  if (!town(s)) return null;
+  const owner = s.own[i];
+  return s.armies.filter(a =>
+    hidden(s, a) && !allied(s, a.o, attacker.o) &&
+    !treaty(s, a.o, attacker.o) &&
+    (!master(s, a.o) || a.o === owner) &&
+    hops(a.at, i) <= 1)
+    .sort((a, b) =>
+      Number(b.o === owner) - Number(a.o === owner) ||
+      raw(s, b, true) - raw(s, a, true) || a.id - b.id)[0] || null;
 }
 
 function guardFactor(s, o, i) {
@@ -931,11 +1332,37 @@ function comeback(s, o) {
     (town(s) ? T.townComebackBlocks : T.comebackBlocks);
 }
 
-function defendingSquads(s, i, includeArmy) {
+function guardBonuses(s, o, i, attacker) {
+  const west = owns(s, o, 63) && DISTRICT[i] === DISTRICT[63];
+  const small = comeback(s, o);
+  let masked = !!attacker && hasKind(attacker, 'masked');
+  const result = [];
+  if (west) {
+    if (masked) masked = false;
+    else result.push({ t: 'Neighbourhood watch', f: 1.25 });
+  }
+  if (small && !masked) result.push({ t: 'Last few blocks', f: T.comeback });
+  return result;
+}
+
+function battleSquad(q, defending) {
+  const v = { ...q };
+  if (specialKind(q.kind)) {
+    v.battleKind = BATTLE_KIND[q.kind];
+    v.name = Object.values(SPECIAL).find(x => x.kind === q.kind).name;
+    v.strength = q.kind === 'wrecking' ? T.wreckingStrength :
+      q.kind === 'security' && defending ? T.securityDefence : 1;
+  }
+  return v;
+}
+
+function defendingSquads(s, i, includeArmy, attacker = null, reveal = false) {
   const owner = s.own[i];
   const rank = owner ? s.G[owner].guards - 1 : landmark(i) ? 2 : 0;
-  const h = defender(s, owner, i);
-  const bonus = town(s) && comeback(s, owner) ? T.comeback : 1;
+  const trap = reveal && attacker ? ambusher(s, attacker, i) : null;
+  const h = trap || defender(s, owner, i, reveal);
+  const bonuses = town(s) ? guardBonuses(s, owner, i, attacker) : [];
+  const bonus = bonuses.reduce((v, x) => v * x.f, 1);
   const list = guards(s, i).map(kind => ({
     kind, hp: T.maxHp, rank, from: 'guard',
     strength: guardFactor(s, owner, i) * bonus
@@ -943,8 +1370,13 @@ function defendingSquads(s, i, includeArmy) {
   if (h) {
     for (const q of h.squads) {
       if (q.hp > 0) {
-        const v = { ...q, from: 'crew' };
+        const v = { ...battleSquad(q, true), from: 'crew' };
         if (includeArmy) v.army = h.id;
+        if (town(s) && (perk(h, 'bulldog') || perk(h, 'veteran'))) {
+          v.strength = (v.strength ?? 1) *
+            (perk(h, 'bulldog') ? 1.25 : 1) *
+            (perk(h, 'veteran') ? 1.1 : 1);
+        }
         list.push(v);
       }
     }
@@ -952,15 +1384,50 @@ function defendingSquads(s, i, includeArmy) {
   return list;
 }
 
-export function foeSquads(S, armyId, i) {
+export function foeSquads(S, armyId, i, reveal = false) {
   const s = migrate(S);
-  return army(s, armyId) && validTile(i) ? defendingSquads(s, i, false) : [];
+  const a = army(s, armyId);
+  return a && validTile(i) ?
+    defendingSquads(s, i, false, a, reveal) : [];
 }
 
 export function defenders(S) {
   const s = migrate(S);
   return s.phase === 'defend' && s.defend ?
-    defendingSquads(s, s.defend.i, true) : [];
+    defendingSquads(s, s.defend.i, true, army(s, s.defend.army), true) : [];
+}
+
+// Call when entering a live battle, after the player commits to it.
+export function battleInfo(S, armyId, i) {
+  const s = migrate(S);
+  const a = army(s, armyId);
+  if (!a || !validTile(i)) return null;
+  const d = s.defend;
+  let path;
+  if (d && d.army === armyId && d.i === i) path = d.path;
+  else {
+    const b = s.gangs.find(o => home(s, o) === i);
+    if (b && town(s)) {
+      const c = challengeInfo(s, a.o, b, a);
+      if (!c.can) return null;
+      path = c.path;
+    } else {
+      path = routes(s, a).attack.find(r => r.i === i)?.path;
+    }
+  }
+  if (!path) return null;
+  const p = forecast(s, a, i, path, true);
+  return {
+    army: a.id, i, pct: p.pct, helper: p.helper,
+    ambush: !!p.ambush, flanked: p.ambush ? [0, 1] : [],
+    attackers: a.squads.map((q, n) => {
+      const v = battleSquad(q, false);
+      if (perk(a, 'veteran')) v.strength = (v.strength ?? 1) * 1.1;
+      if (p.ambush && n < 2) v.flanked = true;
+      return v;
+    }),
+    defenders: defendingSquads(s, i, true, a, true)
+  };
 }
 
 function damageFor(a, enemies, pct, won) {
@@ -973,11 +1440,12 @@ function damageFor(a, enemies, pct, won) {
   });
 }
 
-function forecast(s, a, i, path) {
+function forecast(s, a, i, path, reveal = false) {
   const o = a.o;
   const owner = s.own[i];
   const g = guards(s, i);
-  const h = defender(s, owner, i);
+  const trap = reveal ? ambusher(s, a, i) : null;
+  const h = trap || defender(s, owner, i, reveal);
   const kinds = a.squads.filter(q => q.hp).map(q => q.kind);
   const opposing = [...g, ...(h ? h.squads.filter(q => q.hp).map(q => q.kind) : [])];
   const bias = matchup(kinds, opposing);
@@ -986,9 +1454,14 @@ function forecast(s, a, i, path) {
     landmark(i) ? T.landmarkGuard :
     T.locals[SIZE[i]] + T.distance * Math.max(0, hops(home(s, o), i) - 1);
   const guard = plain * guardFactor(s, owner, i);
-  const bonus = comeback(s, owner) ? guard * (T.comeback - 1) : 0;
-  const help = h ? raw(s, h) * T.helper : 0;
-  const atk = strength * (1 + bias * T.match);
+  const bonuses = guardBonuses(s, owner, i, a);
+  let defended = guard;
+  for (const x of bonuses) defended *= x.f;
+  const bonus = town(s) ? defended - guard :
+    comeback(s, owner) ? guard * (T.comeback - 1) : 0;
+  const help = h ? raw(s, h, true) * T.helper : 0;
+  const matched = strength * (1 + bias * T.match);
+  const atk = matched * (trap ? T.ambush : 1);
   const def = (guard + bonus + help) * (1 - bias * T.match);
   let pct = atk <= 0 ? 0 :
     Math.round(100 / (1 + (def / atk) ** T.exponent));
@@ -1007,12 +1480,17 @@ function forecast(s, a, i, path) {
   if (owner && schemer(s, owner)) adjust('Schemer', 0.9);
   if (owner && s.word[owner] === 'rat') adjust('Broken promises', 0.75);
   if (active(s, s.sab[i])) adjust('Sabotage', 0.7);
-  if (bonus) parts.def.push({ t: 'Last few blocks', v: decimal(bonus) });
+  if (town(s)) {
+    for (const x of bonuses) adjust(x.t, x.f);
+  } else if (bonus) {
+    parts.def.push({ t: 'Last few blocks', v: decimal(bonus) });
+  }
   if (h) parts.def.push({ t: h.name, v: decimal(help) });
   if (bias) {
-    parts.atk.push({ t: 'Squad match', v: decimal(atk - strength) });
+    parts.atk.push({ t: 'Squad match', v: decimal(matched - strength) });
     parts.def.push({ t: 'Squad match', v: decimal(def - guard - bonus - help) });
   }
+  if (trap) parts.atk.push({ t: 'Ambush', v: decimal(atk - matched) });
   return {
     ok: true, why: '', i, path, owner, pct,
     sure: pct === 0 || pct === 100,
@@ -1021,20 +1499,24 @@ function forecast(s, a, i, path) {
     matchText: match === 'good' ? 'Your squads have an edge.' :
       match === 'bad' ? 'Their squads have an edge.' : 'The squads are evenly matched.',
     pay: rate(i),
-    loot: s.looted[i]?.until > s.turn ? 0 : rate(i) * T.lootTurns,
-    room: previewRoom(s, o), wear: damageFor(a, opposing, pct, true)
+    loot: s.looted[i]?.until > s.turn ? 0 : lootValue(a, i),
+    room: previewRoom(s, o), wear: damageFor(a, opposing, pct, true),
+    ...(trap ? { ambush: trap.id } : {})
   };
 }
 
 function unavailable(s, a, i) {
   if (!a) return 'Choose a crew.';
-  if (s.phase !== 'you') return 'Finish the current choice first.';
+  if (s.phase !== 'you' || s.pick) return 'Finish the current choice first.';
   if (a.out || a.resting) return `${a.name} is resting at home.`;
+  if (a.stunAt === s.turn) return 'This crew is stunned until next turn.';
   if (a.done) return 'This crew has finished for the turn.';
   if (!live(a)) return 'This crew needs to heal.';
   if (!validTile(i)) return 'Choose a block on the map.';
   if (safe(s, i)) return 'Home blocks are safe.';
   if (s.own[i] === a.o) return 'This block already belongs to this crew’s side.';
+  if (allied(s, a.o, s.own[i])) return 'This gang is on your side.';
+  if (master(s, a.o) && s.own[i]) return 'This crew can only take locals’ blocks.';
   if (treaty(s, a.o, s.own[i])) return 'Break the truce before attacking.';
   if (a.o !== 1 && s.turn <= T.peace && s.own[i] === 1) {
     return `${who(a.o)} is giving you a head start.`;
@@ -1048,7 +1530,7 @@ function unavailable(s, a, i) {
 export function preview(S, armyId, i) {
   const s = migrate(S);
   const a = army(s, armyId);
-  const r = s.phase === 'you' && a ?
+  const r = s.phase === 'you' && !s.pick && a ?
     routes(s, a).attack.find(x => x.i === i) : null;
   if (r) return forecast(s, a, i, r.path);
   return {
@@ -1062,11 +1544,11 @@ export function preview(S, armyId, i) {
   };
 }
 
-function wound(a, damage, won) {
+function wound(s, a, damage, won) {
   a.squads.forEach((q, n) => {
     q.hp = Math.max(0, q.hp - damage[n]);
     if (!q.hp) q.rank = 0;
-    else if (won) q.rank = Math.min(T.maxRank, q.rank + 1);
+    else if (won) q.rank = Math.min(T.maxRank, q.rank + xpGain(s, a.o));
   });
 }
 
@@ -1076,6 +1558,7 @@ function sendHome(s, a, events) {
   a.resting = true;
   a.done = true;
   a.held = false;
+  if (town(s)) a.stance = 'guard';
   emit(s, events, 'home',
     `${a.name} went home to rest for ${T.out} turns.`,
     { o: a.o, army: a.id, i: a.at, out: a.out });
@@ -1086,7 +1569,15 @@ function battleDamage(a, values) {
     q.hp - Math.max(0, Math.min(q.hp, Math.round(values[n]))));
 }
 
-function fight(s, a, p, events, fought = null) {
+function validBattle(s, a, p, action) {
+  const h = p.helper === null ? null : army(s, p.helper);
+  return typeof action.win === 'boolean' &&
+    validHp(action.hp, a.squads.length) &&
+    validHp(action.foeHp, h ? h.squads.length : 0);
+}
+
+function fight(s, a, shown, events, fought = null, challenge = false) {
+  const p = town(s) ? forecast(s, a, shown.i, shown.path, true) : shown;
   const h = p.helper === null ? null : army(s, p.helper);
   const before = a.squads.map(q => q.hp);
   const helperBefore = h ? h.squads.map(q => q.hp) : [];
@@ -1100,27 +1591,46 @@ function fight(s, a, p, events, fought = null) {
   }
   a.done = true;
   a.held = false;
-  wound(a, fought ? battleDamage(a, fought.hp) :
+  if (town(s)) a.stance = 'guard';
+  if (p.ambush) {
+    h.stance = 'guard';
+    if (perk(h, 'ghost')) {
+      a.stunAt = s.turn + 1;
+      emit(s, events, 'stun',
+        `${a.name} will miss its next turn.`,
+        { o: h.o, army: a.id, until: a.stunAt });
+    }
+  }
+  wound(s, a, fought ? battleDamage(a, fought.hp) :
     damageFor(a, enemies, p.pct, won), won);
-  if (h) wound(h, fought ? battleDamage(h, fought.foeHp) :
+  if (h) wound(s, h, fought ? battleDamage(h, fought.foeHp) :
     damageFor(h, attackingKinds, p.pct, !won), !won);
+  if (won) earn(s, a, events);
+  else if (h) earn(s, h, events);
   s.stats.fights++;
   if (a.o === 1) s.stats[won ? 'wins' : 'losses']++;
   emit(s, events, 'fight',
+    (p.ambush ? 'Ambush! ' : '') +
     `${a.name} ${won ? 'won' : 'lost'} at ${NAME[p.i]} with a ${p.pct}% chance.`,
     {
       o: a.o, army: a.id, i: p.i, path: p.path, pct: p.pct,
       won, roll: r, helper: p.helper, before,
       after: a.squads.map(q => q.hp), defender: p.owner,
-      helperBefore, helperAfter: h ? h.squads.map(q => q.hp) : []
+      helperBefore, helperAfter: h ? h.squads.map(q => q.hp) : [],
+      ...(p.ambush ? {
+        ambush: p.ambush, flanked: [0, 1], shownPct: shown.pct
+      } : {}),
+      ...(challenge ? { challenge: true } : {})
     });
   if (!won) {
     sendHome(s, a, events);
     return false;
   }
   if (h) sendHome(s, h, events);
-  s.claim = { army: a.id, i: p.i, from: a.at };
-  s.phase = 'claim';
+  if (!challenge) {
+    s.claim = { army: a.id, i: p.i, from: a.at };
+    s.phase = 'claim';
+  }
   return true;
 }
 
@@ -1133,6 +1643,7 @@ function claim(s, how, events) {
   if (how === 'take') {
     if (full(s, o, i)) return 'Your blocks are full. Loot this one instead.';
     if (old) {
+      if (town(s)) s.taken[o][old] = s.turn;
       reason(s, old, o, 'You took my block', -2);
       emit(s, events, 'lost', `${who(old)} lost ${NAME[i]}.`, { o: old, i });
       for (const b of s.armies) {
@@ -1152,7 +1663,7 @@ function claim(s, how, events) {
     if (o === 1) border(s, events);
   } else if (how === 'loot') {
     if (s.looted[i]?.until > s.turn) return 'This block needs time to recover.';
-    const amount = rate(i) * T.lootTurns;
+    const amount = lootValue(a, i);
     s.G[o].cash += amount;
     a.at = from;
     const first = s.turn + (old && old > o ? 0 : 1);
@@ -1164,8 +1675,103 @@ function claim(s, how, events) {
   } else return 'Choose Take or Loot.';
   s.claim = null;
   s.phase = 'you';
-  s.rampage = !schemer(s, o) && live(a) ?
+  s.rampage = muscle(s, o) && live(a) ?
     { army: id, turn: s.turn } : null;
+  return '';
+}
+
+function challengeInfo(s, o, b, chosen = null) {
+  const no = why => ({ gang: b, can: false, why, pct: 0 });
+  if (!town(s) || !validRival(s, o, b) || b === 1) {
+    return no('Choose a rival boss.');
+  }
+  if (s.phase !== 'you' || s.pick) return no('Finish this choice first.');
+  if (master(s, o)) return no('You already work for another boss.');
+  if (master(s, b)) return no('This boss already works for someone.');
+  if (subjects(s, b).length) return no('Another gang works for this boss.');
+  if (s.G[o].hq < T.challengeHq) return no('Upgrade your HQ to level 6.');
+  if (count(s, b) > T.challengeBlocks) return no('Reduce this gang to 8 blocks.');
+  if (treaty(s, o, b)) return no('Break the truce first.');
+  const until = s.locks[o][b];
+  if (until > s.turn) return no(`Try again on turn ${until}.`);
+  const taken = s.taken[o][b];
+  if (taken == null || taken > s.turn || s.turn - taken >= T.challengeWindow) {
+    return no('Take one of their blocks within the last 5 turns.');
+  }
+  const i = home(s, b);
+  const crews = s.armies.filter(a =>
+    a.o === o && ready(a) && hops(a.at, i) === 1 &&
+    (!chosen || a.id === chosen.id));
+  if (!crews.length) return no('Bring a ready crew next to their home.');
+  const options = crews.map(a => {
+    const path = [a.at, i];
+    const p = forecast(s, a, i, path);
+    return { gang: b, can: true, why: '', pct: p.pct, army: a.id, i, path };
+  });
+  return options.sort((x, y) => y.pct - x.pct || x.army - y.army)[0];
+}
+
+export function challenges(S) {
+  const s = migrate(S);
+  if (!town(s)) return [];
+  return rivals(s, 1).map(b => challengeInfo(s, 1, b));
+}
+
+function recruit(s, o, b, a, events) {
+  for (const x of rivals(s, b)) {
+    for (const [left, right] of [[b, x], [x, b]]) {
+      const key = `${left}/${right}`;
+      s.frozenOpinions[key] ??= opinion(s, left, right);
+    }
+  }
+  s.boss[b] = o;
+  s.G[b].hold = 0;
+  for (const v of s.truce) {
+    if (v.a === b || v.b === b) v.frozen = true;
+  }
+  if (s.offer?.from === b) s.offer = null;
+  delete s.plans[b];
+  if (s.plan?.by === b) s.plan = null;
+
+  const info = specialSquad(styleOf(s, b));
+  const q = squad(info.kind);
+  q.boss = b;
+  q.leader = who(b);
+  a.squads.push(q);
+
+  const former = s.armies.find(x => x.o === b && x.id === crewId(b, 0));
+  if (former) {
+    former.leader.name = `${who(b)}’s deputy`;
+    former.name = `${who(b)}’s home crew`;
+  }
+  emit(s, events, 'vassal',
+    `${who(b)} works for ${subject(o)} now and pays 20% of their income. ` +
+    `${who(b)} joined ${a.name} with a ${info.name}.`,
+    { o, gang: b, army: a.id, kind: info.kind });
+  if (o === 1) border(s, events);
+}
+
+function challenge(s, o, b, events, fought = null, chosen = null) {
+  const c = challengeInfo(s, o, b, chosen);
+  if (!c.can) return c.why;
+  const a = army(s, c.army);
+  const shown = forecast(s, a, c.i, c.path);
+  const actual = forecast(s, a, c.i, c.path, true);
+  if (fought && !validBattle(s, a, actual, fought)) {
+    return 'That battle could not be counted.';
+  }
+  emit(s, events, 'challenge',
+    `${who(o)} challenged ${who(b)} at home.`,
+    { o, gang: b, army: a.id, i: c.i, pct: c.pct });
+  if (fight(s, a, shown, events, fought, true)) {
+    recruit(s, o, b, a, events);
+  } else {
+    const until = s.turn + T.challengeLock;
+    s.locks[o][b] = until;
+    emit(s, events, 'locked',
+      `${who(o)} cannot challenge ${who(b)} again until turn ${until}.`,
+      { o, gang: b, until });
+  }
   return '';
 }
 
@@ -1173,17 +1779,31 @@ function march(s, a, r, events, text = '') {
   a.at = r.i;
   a.done = true;
   a.held = false;
+  if (town(s)) a.stance = 'guard';
+  if (r.travel) s.G[a.o].travelAt = s.turn;
   emit(s, events, 'march',
     text || `${a.name} moved to ${NAME[r.i]}.`,
-    { o: a.o, army: a.id, i: r.i, path: r.path });
+    { o: a.o, army: a.id, i: r.i, path: r.path,
+      ...(r.travel ? { travel: true } : {}) });
 }
 
-function hold(s, a, events, text = '') {
+function hold(s, a, events, text = '', stance = 'guard') {
   a.done = true;
   a.held = true;
+  if (town(s)) {
+    if (a.o !== 1 && stance === 'guard') {
+      const chance = a.o === 4 ? 0.45 : 0.25;
+      if (random(s) < chance) stance = 'ambush';
+    }
+    a.stance = stance;
+  }
+  const ambush = town(s) && stance === 'ambush';
+  if (ambush && a.o !== 1) return;
   emit(s, events, 'hold',
-    text || `${a.name} held ${NAME[a.at]}.`,
-    { o: a.o, army: a.id, i: a.at });
+    ambush ? `${a.name} set an ambush at ${NAME[a.at]}.` :
+      text || `${a.name} held ${NAME[a.at]}.`,
+    { o: a.o, army: a.id, i: a.at,
+      ...(town(s) ? { stance } : {}) });
 }
 
 function begin(s, o, events) {
@@ -1191,17 +1811,24 @@ function begin(s, o, events) {
   for (const a of s.armies) {
     if (a.o !== o) continue;
     const before = a.squads.map(q => q.hp);
-    const amount = a.at === home(s, o) ? T.homeHeal : T.heal;
+    const fullHeal = owns(s, o, 188) && hops(a.at, 188) <= 1;
+    const extra = perk(a, 'medic') ? 25 : 0;
+    const amount = (a.at === home(s, o) ? T.homeHeal : T.heal) + extra;
     for (const q of a.squads) {
       if (!q.hp) {
-        q.hp = T.revive;
+        q.hp = Math.min(T.maxHp, T.revive + extra);
         q.rank = 0;
       } else q.hp = Math.min(T.maxHp, q.hp + amount);
+      if (fullHeal) q.hp = T.maxHp;
     }
     a.held = false;
     a.resting = a.out > 0;
-    a.done = a.resting;
+    a.done = a.resting || a.stunAt === s.turn;
     if (a.out) a.out--;
+    if (town(s)) {
+      a.stance = 'guard';
+      if (a.stunAt != null && a.stunAt < s.turn) a.stunAt = null;
+    }
     if (before.some((v, n) => v !== a.squads[n].hp)) {
       emit(s, events, 'heal', `${a.name} rested and healed.`, {
         o, army: a.id, i: a.at, before, after: a.squads.map(q => q.hp)
@@ -1212,14 +1839,16 @@ function begin(s, o, events) {
 }
 
 function danger(s, o, i) {
-  return s.armies.filter(a => a.o !== o && !treaty(s, a.o, o) &&
+  return s.armies.filter(a => a.o !== o && !allied(s, a.o, o) &&
+    !master(s, a.o) && !treaty(s, a.o, o) && !hidden(s, a) &&
     live(a) && hops(a.at, i) <= 1).length;
 }
 
 function urgent(s, o) {
   if (town(s)) {
     return !s.stats.endless && rivals(s, o).some(b =>
-      s.G[b].hold >= T.hold - 1 && count(s, b) >= T.townWin);
+      !allied(s, o, b) && s.G[b].hold >= T.hold - 1 &&
+      totalBlocks(s, b) >= T.townWin);
   }
   const b = s.own[MARK];
   return !s.stats.endless && b && b !== o && s.G[b].hold >= T.hold - 1;
@@ -1243,15 +1872,20 @@ function townScore(s, a, p, view) {
   if (!p.owner) {
     score += cfg.neutral;
   } else {
+    const boss = side(s, p.owner);
     score += cfg.pressure;
     if (!p.helper) score += 12;
     if (d.owner === p.owner) score += 12;
-    if (p.owner === view.leader) score += 8;
-    if (p.owner === 1 && view.watch) score += cfg.watch;
-    if (s.G[p.owner].hold >= T.hold - 1) score += 500;
+    if (boss === view.leader) score += 8;
+    if (boss === 1 && view.watch) score += cfg.watch;
+    if (s.G[boss].hold >= T.hold - 1) score += 500;
     if (o === 3) {
       const opinion = view.opinion[p.owner] || 0;
       score -= Math.max(-3, Math.min(3, opinion)) * 3;
+    }
+    if (o === 4) {
+      score += Math.max(0, 25 - count(s, p.owner)) * 2;
+      score += p.pct * 0.5;
     }
   }
 
@@ -1329,7 +1963,6 @@ function townBuild(s, o, events) {
   const required = hqNeed(g);
   const can = k => choices.find(b => b.k === k)?.can;
 
-  // Save for an upgrade that is holding up expansion.
   if (space <= 0 && g.hq < T.hqRoom.length) {
     const k = g.barracks < required ? 'barracks' :
       g.guards < required ? 'guards' : 'hq';
@@ -1340,6 +1973,12 @@ function townBuild(s, o, events) {
   if (cfg.buildChance < 1 && random(s) >= cfg.buildChance) return;
 
   const order = [];
+  if (o === 4) {
+    if (g.shop < 2) order.push('shop');
+    if (g.guards < 2) order.push('guards');
+    if (g.barracks >= 3 && g.shop < 3) order.push('shop');
+    if (g.barracks >= 4 && g.guards < 4) order.push('guards');
+  }
   if (g.barracks < T.secondCrew) order.push('barracks');
   if (space <= crewCount(s, g.barracks)) {
     if (g.barracks < required) order.push('barracks');
@@ -1407,15 +2046,37 @@ function aiBuild(s, o, events) {
   if (possible.length) build(s, o, possible[0].k, events);
 }
 
+function aiBuy(s, o, events) {
+  if (!rich(s, o)) return;
+  const targets = buyTargets(s, o);
+  const value = x => x.pay +
+    Number(landmark(x.i)) * 5000 +
+    Number(x.i === 134 || x.i === 299) * 3000;
+  targets.sort((a, b) => value(b) - value(a) || a.i - b.i);
+  if (targets.length) buyout(s, o, targets[0].i, events);
+}
+
+function aiPrepare(s, o, events) {
+  begin(s, o, events);
+  aiBuy(s, o, events);
+  aiBuild(s, o, events);
+  aiBuy(s, o, events);
+}
+
 function refit(s, a, target) {
   if (a.at !== home(s, a.o) || a.out) return;
   const enemies = target ? guards(s, target) : [];
   const picks = T.kinds.slice().sort((x, y) =>
     matchup([y], enemies) - matchup([x], enemies));
-  while (a.squads.length < capacity(s, a.o)) a.squads.push(squad(picks[0]));
+  while (normalCount(a) < capacity(s, a.o)) a.squads.push(squad(picks[0]));
+  if (town(s) && !a.squads.some(q => !q.boss && specialKind(q.kind))) {
+    const q = a.squads.find(q => !q.boss && !q.rank);
+    if (q) changeKind(q, SPECIAL[styleOf(s, a.o)].kind);
+  }
   if (s.level === 'easy' || !target) return;
   for (const q of a.squads) {
-    if (q.rank > 1 || matchup([q.kind], enemies) >= 0) continue;
+    if (q.boss || specialKind(q.kind) ||
+        q.rank > 1 || matchup([q.kind], enemies) >= 0) continue;
     q.kind = picks[0];
     q.rank = 0;
     if (s.level === 'normal') break;
@@ -1424,8 +2085,7 @@ function refit(s, a, target) {
 
 function futureSide(s, o) {
   const f = clone(s);
-  begin(f, o, []);
-  aiBuild(f, o, []);
+  aiPrepare(f, o, []);
   return f;
 }
 
@@ -1444,7 +2104,7 @@ function announce(s, events) {
       if (!town(f) && a.at === MARK && danger(f, o, MARK) && !urgent(f, o)) continue;
       for (const c of candidates(f, a)) {
         if (c.p.pct < T.planFloor &&
-            !((town(f) ? c.p.owner && f.G[c.p.owner].hold >= T.hold - 1 :
+            !((town(f) ? c.p.owner && f.G[side(f, c.p.owner)].hold >= T.hold - 1 :
               c.p.i === MARK) && urgent(f, o) && c.p.pct)) continue;
         if (!best || c.score > best.score) best = { ...c, army: a.id };
       }
@@ -1455,6 +2115,7 @@ function announce(s, events) {
     if (!s.plan) s.plan = { ...plan, by: o };
     emit(s, events, 'plan',
       o === 2 ? `Dozer has his eye on ${NAME[plan.i]}.` :
+        o === 4 ? `Duke is interested in ${NAME[plan.i]}.` :
         `Nikki is watching ${NAME[plan.i]}.`,
       { o, ...plan, path: best.p.path, pct: best.p.pct });
   }
@@ -1463,7 +2124,7 @@ function announce(s, events) {
 export function threats(S) {
   const s = migrate(S);
   const out = [];
-  if (s.phase !== 'you') return out;
+  if (s.phase !== 'you' || s.pick) return out;
   for (const by of rivals(s, 1)) {
     const plan = s.plans[by];
     if (!plan) continue;
@@ -1474,7 +2135,7 @@ export function threats(S) {
     const r = routes(f, a).attack.find(x => x.i === plan.i);
     if (!r) continue;
     const p = forecast(f, a, r.i, r.path);
-    const stop = town(f) ? p.owner && f.G[p.owner].hold >= T.hold - 1 :
+    const stop = town(f) ? p.owner && f.G[side(f, p.owner)].hold >= T.hold - 1 :
       r.i === MARK;
     if (p.pct < T.planFloor && !(stop && urgent(f, by) && p.pct)) continue;
     out.push({ by, army: a.id, armyId: a.id, i: r.i, path: r.path, pct: p.pct });
@@ -1489,21 +2150,23 @@ export function threat(s) {
 
 function weak(s, o, b) {
   return count(s, b) < count(s, o) ||
-    !s.armies.some(a => a.o === b && live(a) && hp(a) >= 50);
+    !s.armies.some(a => a.o === b && !hidden(s, a) && live(a) && hp(a) >= 50);
 }
 
 function aiDeals(s, o, events) {
+  if (master(s, o)) return;
   const g = s.G[o];
   const l = leader(s);
   if (o === 3) {
     for (const b of rivals(s, o)) {
-      if (treaty(s, o, b) && opinion(s, o, b).score < 0 && weak(s, o, b)) {
+      if (!frozenPair(s, o, b) && treaty(s, o, b) &&
+          opinion(s, o, b).score < 0 && weak(s, o, b)) {
         say(s, events, o, 'Nothing personal.');
         breakTruce(s, o, b, events);
         return;
       }
     }
-    const v = s.truce.find(x => x.a !== o && x.b !== o && active(s, x));
+    const v = feudTreaty(s, o);
     if (v && specials(s, o)[0].ready &&
         (l !== o || urgent(s, o))) {
       special(s, o, { t: 'feud', a: v.a, b: v.b }, events);
@@ -1519,30 +2182,32 @@ function aiDeals(s, o, events) {
   g.offerAt = s.turn;
   if (b === 1) {
     s.offer = { from: o, kind: 'truce', until: s.turn + 1 };
-    const line = l !== o ?
-      `Truce? ${who(l)} is getting greedy.` : 'Truce? We both need a break.';
+    const line = o === 4 ? 'A truce would save us both money.' :
+      l !== o ? `Truce? ${who(l)} is getting greedy.` :
+        'Truce? We both need a break.';
     emit(s, events, 'offer', `${who(o)}: ${line}`,
       { by: o, to: 1, kind: 'truce', until: s.offer.until });
   } else {
-    say(s, events, o, `How about a truce, ${who(b)}?`);
+    say(s, events, o, o === 4 ?
+      `Let's discuss terms, ${who(b)}.` : `How about a truce, ${who(b)}?`);
     offerTo(s, o, b, events);
   }
 }
 
 function aiScheme(s, o, events) {
-  if (s.turn < s.G[o].fixerAt) return;
+  if (master(s, o) || s.turn < s.G[o].fixerAt) return;
   const jobs = schemes(s, o);
   const picks = kind => jobs.find(x => x.kind === kind).targets;
   const l = leader(s);
   const plan = s.plans[o];
   const near = i => NB[i].some(j => s.own[j] === o);
-  const enemy = rivals(s, o).sort((a, b) =>
+  const enemy = rivals(s, o).filter(b => !master(s, b)).sort((a, b) =>
     opinion(s, o, a).score - opinion(s, o, b).score ||
     count(s, b) - count(s, a))[0];
   let kind;
   let pick;
-  if (o === 2) {
-    if (!plan || !s.own[plan.i] || random(s) >= 0.18) return;
+  if (o === 2 || o === 4) {
+    if (!plan || !s.own[plan.i] || random(s) >= (o === 4 ? 0.25 : 0.18)) return;
     kind = random(s) < 0.7 ? 'sabotage' : 'scout';
     pick = picks(kind).find(x => kind === 'sabotage' ?
       x.i === plan.i : x.target === s.own[plan.i]);
@@ -1569,7 +2234,6 @@ function aiScheme(s, o, events) {
   if (pick) scheme(s, o, { kind, ...pick }, events);
 }
 
-// Find a frontier through owned land. The actual march still uses routes().
 function frontier(s, a, moves, focus) {
   const o = a.o;
   const seen = new Set([a.at]);
@@ -1592,13 +2256,21 @@ function frontier(s, a, moves, focus) {
       const owner = s.own[i];
       let score = rate(i) / 250 - path.length * 8;
       if (!owner) score += 12;
-      if (focus && owner === focus) score += 55;
-      if (owner && s.G[owner].hold >= T.hold - 1) score += 120;
-      if (path.length <= T.attack) continue;
+      if (focus && side(s, owner) === focus) score += 55;
+      if (owner && s.G[side(s, owner)].hold >= T.hold - 1) score += 120;
+      if (path.length <= attackRange(s, a)) continue;
       const step = path.slice(1, T.move + 1).reverse().find(j => legal.has(j));
       if (step == null) continue;
       if (!best || score > best.score) best = { step, score };
     }
+  }
+  for (const r of moves) {
+    if (!r.travel) continue;
+    const targets = NB[r.i].filter(i => canTarget(s, o, i));
+    if (!targets.length) continue;
+    const score = Math.max(...targets.map(i =>
+      rate(i) / 250 + (focus && side(s, s.own[i]) === focus ? 55 : 0)));
+    if (!best || score > best.score) best = { step: r.i, score };
   }
   return best ? moves.find(r => r.i === best.step) : null;
 }
@@ -1613,7 +2285,7 @@ function townOrder(s, a, events, plan) {
   const back = r.move.find(x => x.i === home(s, o));
 
   const last = options.find(x => x.p.owner &&
-    s.G[x.p.owner].hold >= T.hold - 1 && x.p.pct > 0);
+    s.G[side(s, x.p.owner)].hold >= T.hold - 1 && x.p.pct > 0);
   if (stop && last) return last.p;
 
   if (hp(a) < cfg.retreat && !stop) {
@@ -1624,8 +2296,21 @@ function townOrder(s, a, events, plan) {
 
   const floor = Math.max(T.planFloor, cfg.risk - 8);
   const focus = watch ? 1 : stop ? leader(s) : 0;
+
+  if (o === 4) {
+    const weak = options.filter(x => x.p.owner && x.p.pct >= floor)
+      .sort((x, y) =>
+        count(s, x.p.owner) - count(s, y.p.owner) ||
+        y.p.pct - x.p.pct || y.score - x.score)[0];
+    if (weak) return weak.p;
+    if (danger(s, o, a.at) && hp(a) < 75) {
+      hold(s, a, events, `${a.name} stayed to guard ${NAME[a.at]}.`);
+      return;
+    }
+  }
+
   const target = focus && options.find(x =>
-    x.p.owner === focus && x.p.pct >= floor);
+    side(s, x.p.owner) === focus && x.p.pct >= floor);
   if (target) return target.p;
 
   const promised = plan?.army === a.id ?
@@ -1643,13 +2328,11 @@ function townOrder(s, a, events, plan) {
 
   const fallback = options.find(x => x.p.pct >= floor);
   if (fallback) return fallback.p;
-  if (back && (hp(a) < 75 || a.squads.length < capacity(s, o))) {
+  if (back && (hp(a) < 75 || normalCount(a) < capacity(s, o))) {
     march(s, a, back, events, `${who(o)} pulled back to regroup.`);
     return;
   }
 
-  // A weak crew can be stranded behind a landmark.
-  // Let a healthy crew take a calculated risk if no other route exists.
   const chance = options.find(x => x.p.pct >= 25);
   if (chance && hp(a) >= 85 && !full(s, o, chance.p.i)) return chance.p;
   hold(s, a, events, `${a.name} stayed to guard ${NAME[a.at]}.`);
@@ -1738,6 +2421,18 @@ function aiAttack(s, a, p, events, fought = null) {
   return false;
 }
 
+function aiChallenge(s, a, events) {
+  if (!town(s) || master(s, a.o) || s.G[a.o].hq < T.challengeHq) return false;
+  const best = rivals(s, a.o).filter(b => b !== 1 && !master(s, b))
+    .map(b => challengeInfo(s, a.o, b, a))
+    .filter(c => c.can && c.pct >= 25)
+    .sort((x, y) => y.pct - x.pct || x.gang - y.gang)[0];
+  if (!best) return false;
+  const why = challenge(s, a.o, best.gang, events, null, a);
+  if (why) throw new Error(why);
+  return true;
+}
+
 function startAI(s, o, events, liveDefence) {
   if (!s.gangs.includes(o)) {
     finish(s, events);
@@ -1745,8 +2440,7 @@ function startAI(s, o, events, liveDefence) {
   }
   s.plan = null;
   s.rampage = null;
-  begin(s, o, events);
-  aiBuild(s, o, events);
+  aiPrepare(s, o, events);
   aiDeals(s, o, events);
   aiScheme(s, o, events);
   const plan = s.plans[o] || null;
@@ -1762,24 +2456,31 @@ function continueAI(s, o, events, liveDefence, plan, ids) {
     if (!a || !ready(a)) continue;
     const target = a.id === plan?.army ? plan.i : town(s) ? null : MARK;
     refit(s, a, target);
+    if (aiChallenge(s, a, events)) continue;
     const p = aiOrder(s, a, events, plan);
     if (!p) continue;
     if (p.owner) {
-      const line = p.i === MARK ? 'Downtown West is mine.' :
+      const line = o === 4 ? 'Everything has a price.' :
+        p.i === MARK ? 'Downtown West is mine.' :
         o === 3 ? `I want ${NAME[p.i]}.` : `Move over, ${subject(p.owner)}.`;
       say(s, events, o, line, { i: p.i });
     }
     if (liveDefence && p.owner === 1) {
+      const actual = town(s) ? forecast(s, a, p.i, p.path, true) : p;
       s.phase = 'defend';
       s.defend = {
         by: o, army: a.id, i: p.i, from: p.path[p.path.length - 2],
-        pct: p.pct, path: p.path.slice(), plan, remaining: queue.slice()
+        pct: actual.pct, path: p.path.slice(), plan, remaining: queue.slice(),
+        ...(actual.ambush ? {
+          ambush: actual.ambush, flanked: [0, 1], shownPct: p.pct
+        } : {})
       };
       return;
     }
     if (aiAttack(s, a, p, events)) queue.unshift(a.id);
   }
-  if (o === 2 && s.gangs.includes(3)) startAI(s, 3, events, liveDefence);
+  const next = s.gangs[s.gangs.indexOf(o) + 1];
+  if (next != null) startAI(s, next, events, liveDefence);
   else finish(s, events);
 }
 
@@ -1787,6 +2488,7 @@ function resolveDefence(s, action, events) {
   const d = s.defend;
   const a = army(s, d.army);
   const p = forecast(s, a, d.i, d.path);
+  const actual = town(s) ? forecast(s, a, d.i, d.path, true) : p;
   let fought = null;
   if (action.t === 'defended') {
     const list = defenders(s);
@@ -1795,7 +2497,7 @@ function resolveDefence(s, action, events) {
         !validHp(action.foeHp, list.length)) {
       return 'That battle could not be counted.';
     }
-    const h = p.helper === null ? null : army(s, p.helper);
+    const h = actual.helper === null ? null : army(s, actual.helper);
     const survivors = action.foeHp.filter((v, n) => list[n].from === 'crew');
     let n = 0;
     const foeHp = h ? h.squads.map(q => q.hp > 0 ? survivors[n++] : 0) : [];
@@ -1818,7 +2520,7 @@ function finish(s, events) {
   if (!s.stats.endless) {
     for (const o of s.gangs) {
       const g = s.G[o];
-      const n = town(s) ? count(s, o) : 0;
+      const n = town(s) ? totalBlocks(s, o) : 0;
       const qualifies = town(s) ? n >= T.townWin : s.own[MARK] === o;
       g.hold = qualifies ? g.hold + 1 : 0;
       if (g.hold) {
@@ -1852,6 +2554,7 @@ function nextTurn(s, events) {
   emit(s, events, 'turn', `Turn ${s.turn} has started.`, { o: 1, turn: s.turn });
   begin(s, 1, events);
   announce(s, events);
+  findPick(s);
 }
 
 export function act(S, action) {
@@ -1861,7 +2564,10 @@ export function act(S, action) {
   const t = action.t;
   const s = clone(migrate(S));
   const events = [];
-  const success = () => ({ S: s, ok: true, events, why: '' });
+  const success = () => {
+    if (town(s) && s.phase === 'you') findPick(s);
+    return { S: s, ok: true, events, why: '' };
+  };
 
   if (s.phase === 'won' || s.phase === 'lost') {
     if (t !== 'keepPlaying') return fail('The campaign is over.');
@@ -1871,13 +2577,19 @@ export function act(S, action) {
     return success();
   }
 
+  if (s.pick) {
+    if (t !== 'perk') return fail('Choose your leader’s ability first.');
+    const why = choosePerk(s, action, events);
+    return why ? fail(why) : success();
+  }
+  if (t === 'perk') return fail('There is no ability to choose.');
+
   const defending = t === 'defended' || t === 'roll';
   if (s.phase === 'defend' && !defending) return fail('Defend your block first.');
   if (s.phase !== 'defend' && defending) return fail('There’s no attack to defend.');
   if (s.phase === 'claim' && t !== 'claim') return fail('Choose Take or Loot first.');
   if (s.phase !== 'claim' && t === 'claim') return fail('There’s no block to claim.');
 
-  // A failed order leaves the opportunity intact because S is unchanged.
   if (t !== 'rampage') s.rampage = null;
   let why = '';
   if (defending) {
@@ -1901,9 +2613,12 @@ export function act(S, action) {
     why = answer(s, action.yes, events);
   } else if (t === 'breakTruce') {
     why = breakTruce(s, 1, action.with, events);
-  } else if (t === 'rampage' || t === 'feud') {
+  } else if (t === 'rampage' || t === 'feud' || t === 'buyout') {
     why = special(s, 1, action, events);
-  } else if (['move', 'attack', 'fought', 'hold', 'squad', 'fill'].includes(t)) {
+  } else if (t === 'challenge') {
+    if (!town(s)) return fail('Challenges are available in town.');
+    why = challenge(s, 1, action.gang, events);
+  } else if (['move', 'attack', 'fought', 'hold', 'stance', 'squad', 'fill'].includes(t)) {
     const a = army(s, action.army);
     if (!a || a.o !== 1) return fail('Choose one of your crews.');
     if (!ready(a)) return fail(unavailable(s, a, action.i));
@@ -1912,38 +2627,54 @@ export function act(S, action) {
       if (!r) return fail('Choose a free block within three links on your land.');
       march(s, a, r, events);
     } else if (t === 'attack' || t === 'fought') {
-      const p = preview(s, a.id, action.i);
-      if (!p.ok) return fail(p.why);
-      if (t === 'fought') {
-        const h = p.helper === null ? null : army(s, p.helper);
-        if (typeof action.win !== 'boolean' ||
-            !validHp(action.hp, a.squads.length) ||
-            !validHp(action.foeHp, h ? h.squads.length : 0)) {
-          return fail('That battle could not be counted.');
+      const b = town(s) && t === 'fought' ?
+        rivals(s, 1).find(o => home(s, o) === action.i) : null;
+      if (b) {
+        why = challenge(s, 1, b, events, action, a);
+      } else {
+        const p = preview(s, a.id, action.i);
+        if (!p.ok) return fail(p.why);
+        if (t === 'fought') {
+          const actual = town(s) ? forecast(s, a, p.i, p.path, true) : p;
+          if (!validBattle(s, a, actual, action)) {
+            return fail('That battle could not be counted.');
+          }
         }
+        fight(s, a, p, events, t === 'fought' ? action : null);
       }
-      fight(s, a, p, events, t === 'fought' ? action : null);
     } else if (t === 'hold') {
       hold(s, a, events);
+    } else if (t === 'stance') {
+      if (!town(s) || !['guard', 'ambush'].includes(action.k)) {
+        return fail('Choose Guard or Ambush in town.');
+      }
+      hold(s, a, events, '', action.k);
     } else {
       if (a.at !== home(s, 1)) return fail('Squad changes are available at home.');
       if (t === 'fill') {
-        if (a.squads.length >= capacity(s, 1)) return fail('All squad spots are full.');
-        while (a.squads.length < capacity(s, 1)) {
-          a.squads.push(squad(T.initial[1][a.squads.length % T.initialSquads]));
+        if (normalCount(a) >= capacity(s, 1)) return fail('All squad spots are full.');
+        while (normalCount(a) < capacity(s, 1)) {
+          a.squads.push(squad(T.initial[1][normalCount(a) % T.initialSquads]));
         }
         emit(s, events, 'heal', `${a.name} welcomed a new squad.`, {
           o: 1, army: a.id, i: a.at
         });
       } else {
         const { n, kind } = action;
-        if (!Number.isInteger(n) || !a.squads[n] || !T.kinds.includes(kind)) {
+        const allowed = T.kinds.includes(kind) ||
+          town(s) && kind === SPECIAL[s.style].kind;
+        if (!Number.isInteger(n) || !a.squads[n] || !allowed) {
           return fail('Choose a squad and a kind.');
         }
+        if (a.squads[n].boss) return fail('This squad belongs to a recruited boss.');
         if (a.squads[n].kind === kind) return fail('That squad is already set.');
-        a.squads[n].kind = kind;
-        a.squads[n].rank = 0;
-        emit(s, events, 'heal', `${a.name} switched squad ${n + 1} to ${kind}.`, {
+        if (specialKind(kind) &&
+            a.squads.some(q => !q.boss && specialKind(q.kind))) {
+          return fail('One special squad per crew.');
+        }
+        changeKind(a.squads[n], kind);
+        const label = a.squads[n].name || kind;
+        emit(s, events, 'heal', `${a.name} switched squad ${n + 1} to ${label}.`, {
           o: 1, army: a.id, i: a.at, n, kind
         });
       }
@@ -1957,9 +2688,16 @@ function townAdvice(s, tip) {
   if (s.phase === 'lost') {
     return tip(`${who(s.stats.winner)} held ${T.townWin} blocks for three checks.`);
   }
+  if (s.pick) {
+    const a = army(s, s.pick.army);
+    return tip(`Choose a permanent ability for ${a.leader.name}.`,
+      { t: 'perk', army: a.id, k: s.pick.options[0] });
+  }
   if (s.phase === 'claim') {
     if (full(s, 1, s.claim.i)) return tip('Loot this block and upgrade your HQ.');
-    if (landmark(s.claim.i)) return tip('Take this landmark for double pay.');
+    if (landmark(s.claim.i)) {
+      return tip(`Take this landmark for double pay. ${LANDMARK_PERK[s.claim.i].text}`);
+    }
     const d = districtInfo(s, DISTRICT[s.claim.i]);
     const total = d.ids.filter(i => !safe(s, i)).length;
     if (d.counts[1] === total - 1) {
@@ -1970,6 +2708,12 @@ function townAdvice(s, tip) {
   if (s.rampage && specials(s, 1)[0].ready) {
     return tip('Use Rampage now to send that crew out again.',
       { t: 'rampage', army: s.rampage.army });
+  }
+  const boss = challenges(s).filter(c => c.can && c.pct >= 50)
+    .sort((a, b) => b.pct - a.pct)[0];
+  if (boss) {
+    return tip(`Challenge ${who(boss.gang)} at home with a ${boss.pct}% chance.`,
+      { t: 'challenge', gang: boss.gang });
   }
   const space = room(s, 1);
   const upgrades = base(s, 1);
@@ -1987,13 +2731,18 @@ function townAdvice(s, tip) {
     }
   }
   const stop = options.filter(p => p.owner &&
-    s.G[p.owner].hold >= T.hold - 1 && p.pct > 0)
+    s.G[side(s, p.owner)].hold >= T.hold - 1 && p.pct > 0)
     .sort((a, b) => b.pct - a.pct)[0];
   if (stop) {
-    return tip(`Take ${NAME[stop.i]} to stop ${who(stop.owner)} winning.`,
+    return tip(`Take ${NAME[stop.i]} to stop ${who(side(s, stop.owner))} winning.`,
       { t: 'look', i: stop.i });
   }
   if (s.offer) return tip(`${who(s.offer.from)} wants a truce.`);
+  if (rich(s, 1)) {
+    const target = buyTargets(s, 1).sort((a, b) => b.pay - a.pay)[0];
+    if (target) return tip(`Buy ${target.name} for ${money(target.cost)}.`,
+      { t: 'buyout', i: target.i });
+  }
   const b = upgrades.find(x => x.k === 'barracks');
   if (b.can && b.level < T.thirdCrew) {
     return tip('Upgrade the Barracks to strengthen your crews.', { t: 'base' });
@@ -2041,6 +2790,10 @@ export function advice(S) {
   }
   const crews = s.armies.filter(a => a.o === 1 && ready(a));
   const dangerNow = threats(s).find(x => s.own[x.i] === 1);
+  if (dangerNow && crews.length && gHold(s)) {
+    return tip(`${who(dangerNow.by)} is heading for ${NAME[dangerNow.i]}.`,
+      { t: 'look', i: dangerNow.i });
+  }
   const options = [];
   for (const a of crews) {
     for (const r of routes(s, a).attack) {
@@ -2061,7 +2814,7 @@ export function advice(S) {
     return tip(`${who(dangerNow.by)} is heading for ${NAME[dangerNow.i]}.`,
       { t: 'look', i: dangerNow.i });
   }
-  const barracks = base(s, 1).find(x => x.k === 'barracks');
+  const barracks = base(s, 1).find(b => b.k === 'barracks');
   if (barracks.can && barracks.level < T.secondCrew) {
     return tip('Upgrade the Barracks to strengthen your crews.', { t: 'base' });
   }
@@ -2080,9 +2833,14 @@ export function advice(S) {
   if (base(s, 1).some(b => b.can)) {
     return tip('There’s room for a base upgrade.', { t: 'base' });
   }
-  if (crews.length) return tip('Move closer to Downtown West or hold your ground.',
+  if (crews.length) return tip('Move closer to Downtown West or hold to heal.',
     { t: 'select', army: crews[0].id });
   return tip('Your crews are ready for the next turn.', { t: 'end' });
+}
+
+// The corner advice keeps its original order of suggestions.
+function gHold(s) {
+  return town(s) && s.G[1].hold;
 }
 
 export function check(S) {
@@ -2098,11 +2856,34 @@ export function check(S) {
     test(integer(s.seed, 0, 0xffffffff) && integer(s.rng, 0, 0xffffffff), 'Bad seed.');
     test(integer(s.turn, 1), 'Bad turn.');
     test(Object.hasOwn(T.ai, s.level), 'Bad level.');
-    test(Object.hasOwn(STYLE, s.style), 'Bad style.');
-    test(['1,2', '1,2,3'].includes(s.gangs.join(',')), 'Bad gangs.');
+    test(Object.hasOwn(STYLE, s.style) &&
+      (town(s) || s.style !== 'money'), 'Bad style.');
+    test((town(s) ? ['1,2,3', '1,2,3,4'] : ['1,2', '1,2,3'])
+      .includes(s.gangs.join(',')), 'Bad gangs.');
     if (town(s)) {
-      test(s.gangs.join(',') === '1,2,3', 'Missing town gang.');
+      test(s.townRules === 4, 'Wrong town rules.');
       test(typeof s.stats.border === 'boolean', 'Bad border flag.');
+      test(!s.boss[1], 'The player cannot work for a rival.');
+      for (const [key, owner] of Object.entries(s.boss)) {
+        const b = Number(key);
+        test(s.gangs.includes(b) && b !== 1 && validRival(s, b, owner) &&
+          !master(s, owner) && !subjects(s, b).length, 'Bad boss agreement.');
+        const joined = s.armies.filter(a => a.o === owner)
+          .flatMap(a => a.squads.filter(q => q.boss === b));
+        test(joined.length === 1, 'Missing recruited boss.');
+        test(!s.G[b].hold, 'A recruited boss cannot win alone.');
+      }
+      if (s.pick) {
+        const a = army(s, s.pick.army);
+        test(s.phase === 'you' && a?.o === 1 &&
+          JSON.stringify(s.pick.options) === JSON.stringify(perkOptions(a)),
+          'Bad ability choice.');
+      }
+      if (s.phase === 'you') {
+        const pending = s.armies.find(a => a.o === 1 && perkOptions(a));
+        test((pending?.id ?? null) === (s.pick?.army ?? null),
+          'Missing ability choice.');
+      }
     }
     test(typeof s.free === 'boolean', 'Bad free setting.');
     test(['you', 'claim', 'defend', 'won', 'lost'].includes(s.phase), 'Bad phase.');
@@ -2127,9 +2908,20 @@ export function check(S) {
         test(integer(g[k], 1, maxLevel(s, k)), `Bad ${k} for ${o}.`);
       }
       test(integer(g.hold, 0, T.hold), `Bad hold for ${o}.`);
-      // A town streak records completed checks. Ownership may change mid-round.
       if (!town(s)) {
         test(!g.hold || s.own[MARK] === o, `Wrong landmark holder ${o}.`);
+      } else {
+        for (const k of ['buyAt', 'travelAt']) {
+          test(g[k] === null || integer(g[k], 1, s.turn), `Bad ${k}.`);
+        }
+        for (const [key, turn] of Object.entries(s.taken[o])) {
+          test(validRival(s, o, Number(key)) &&
+            integer(turn, 1, s.turn), 'Bad capture record.');
+        }
+        for (const [key, turn] of Object.entries(s.locks[o])) {
+          test(validRival(s, o, Number(key)) && Number(key) !== 1 &&
+            integer(turn, 1, s.turn + T.challengeLock), 'Bad challenge lock.');
+        }
       }
       test(s.armies.filter(a => a.o === o).length ===
         crewCount(s, g.barracks), `Wrong crew count for ${o}.`);
@@ -2170,30 +2962,71 @@ export function check(S) {
       test(typeof a.done === 'boolean' && typeof a.held === 'boolean' &&
         typeof a.resting === 'boolean', 'Bad order flags.');
       test(!a.held || a.done, `Bad hold for crew ${a.id}.`);
-      test(integer(a.squads.length, T.initialSquads, capacity(s, a.o)), 'Bad squad count.');
+      test(integer(normalCount(a), T.initialSquads, capacity(s, a.o)),
+        'Bad squad count.');
+      if (town(s)) {
+        const l = a.leader;
+        test(typeof l.name === 'string' && !!l.name &&
+          integer(l.xp * 2, 0) && l.level === levelFor(l.xp),
+          'Bad crew leader.');
+        test(Array.isArray(l.perks) && l.perks.length <= 2 &&
+          new Set(l.perks).size === l.perks.length &&
+          l.perks.every(k => Object.hasOwn(PERKS, k)), 'Bad abilities.');
+        if (l.perks.length) {
+          test(l.level >= 3 && ['roadboss', 'bulldog'].includes(l.perks[0]),
+            'Bad level 3 ability.');
+        }
+        if (l.perks.length > 1) {
+          test(l.level >= 6 &&
+            (a.id % 2 ? ['ghost', 'collector'] : ['medic', 'veteran'])
+              .includes(l.perks[1]), 'Bad level 6 ability.');
+        }
+        test(['guard', 'ambush'].includes(a.stance), 'Bad stance.');
+        test(a.stance !== 'ambush' || a.done && a.held, 'Bad ambush order.');
+        test(a.stunAt === null || integer(a.stunAt, 1, s.turn + 1),
+          'Bad stun timer.');
+        test(a.squads.filter(q => !q.boss && specialKind(q.kind)).length <= 1,
+          'Too many special squads.');
+      }
       for (const q of a.squads) {
-        test(T.kinds.includes(q.kind), 'Bad squad kind.');
+        const special = town(s) && specialKind(q.kind);
+        test(T.kinds.includes(q.kind) || special, 'Bad squad kind.');
+        if (special) {
+          const owner = q.boss ?? a.o;
+          test(s.gangs.includes(owner) &&
+            SPECIAL[styleOf(s, owner)].kind === q.kind, 'Wrong special squad.');
+          test(q.battleKind === BATTLE_KIND[q.kind] &&
+            typeof q.name === 'string', 'Bad battle squad.');
+        }
+        if (q.boss != null) {
+          test(special && master(s, q.boss) === a.o &&
+            q.leader === who(q.boss), 'Bad recruited squad.');
+        }
         test(integer(q.hp, 0, T.maxHp), 'Bad squad health.');
-        test(integer(q.rank, 0, T.maxRank) && (q.hp > 0 || !q.rank), 'Bad squad rank.');
+        test(integer(q.rank * (rich(s, a.o) ? 2 : 1), 0,
+          T.maxRank * (rich(s, a.o) ? 2 : 1)) &&
+          (q.hp > 0 || !q.rank), 'Bad squad rank.');
       }
     }
     const pairs = new Set();
     for (const v of s.truce) {
       const key = [v.a, v.b].sort().join('/');
       test(s.gangs.includes(v.a) && validRival(s, v.a, v.b) &&
-        integer(v.until, s.turn + 1) && !pairs.has(key), 'Bad truce.');
+        integer(v.until, v.frozen ? 1 : s.turn + 1) &&
+        (!v.frozen || frozenPair(s, v.a, v.b)) &&
+        !pairs.has(key), 'Bad truce.');
       pairs.add(key);
     }
     if (s.offer) {
       test(validRival(s, 1, s.offer.from) && s.offer.kind === 'truce' &&
-        integer(s.offer.until, s.turn), 'Bad offer.');
+        !master(s, s.offer.from) && integer(s.offer.until, s.turn), 'Bad offer.');
     }
     for (const [i, v] of Object.entries(s.sab)) {
       test(validTile(Number(i)) && integer(v.until, 1), 'Bad sabotage timer.');
     }
     if (s.rampage) {
       const a = army(s, s.rampage.army);
-      test(a && a.done && !schemer(s, a.o) && s.rampage.turn === s.turn &&
+      test(a && a.done && muscle(s, a.o) && s.rampage.turn === s.turn &&
         s.phase === 'you', 'Bad Rampage.');
     }
     test((s.phase === 'claim') === (s.claim != null), 'Claim and phase disagree.');
@@ -2209,8 +3042,8 @@ export function check(S) {
       test(r && Array.isArray(d.path) && d.path.length === r.path.length &&
         r.path.every((i, n) => d.path[n] === i) &&
         d.from === r.path[r.path.length - 2], 'Bad attack path.');
-      test(r && integer(d.pct, 1, 100) &&
-        forecast(s, a, d.i, r.path).pct === d.pct, 'Bad attack odds.');
+      test(r && integer(d.pct, town(s) ? 0 : 1, 100) &&
+        forecast(s, a, d.i, r.path, true).pct === d.pct, 'Bad attack odds.');
       test(d.plan === null || (army(s, d.plan.army)?.o === d.by &&
         validTile(d.plan.i)), 'Bad saved plan.');
       const left = s.armies.filter(b =>
@@ -2250,7 +3083,8 @@ export function check(S) {
       const o = s.stats.winner;
       test(s.gangs.includes(o) && (s.phase === 'won') === (o === 1) &&
         s.G[o].hold === T.hold, 'Bad winner.');
-      if (town(s)) test(count(s, o) >= T.townWin, 'Winner has too few blocks.');
+      if (town(s)) test(totalBlocks(s, o) >= T.townWin,
+        'Winner has too few blocks.');
       test(s.turn >= T.hold, 'Campaign ended too early.');
     }
   } catch (error) {
