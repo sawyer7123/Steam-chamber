@@ -4,15 +4,15 @@ import {
   redraw, uni, world
 } from './map.js';
 import { IDS, NAME, MARK, HOME } from './corner.js';
-import { preview, threat } from './turn.js';
+import { preview, threats, GANG } from './turn.js';
 import { refresh } from './board.js';
 import { face } from './faces.js';
 
-const COLOUR = ['#b2b9ae', '#ffb21a', '#e8336d'];
+const COLOUR = ['#b2b9ae', '#ffb21a', '#e8336d', '#22a6d6'];
 const GOLD = '#ffd36a';
 const MINT = '#78efcb';
 const RED = '#ff593b';
-const PINK = '#ff4387';
+const THREAT_EDGE = '#102126';
 const WHITE = '#f1ebdd';
 const DARK = '#17272c';
 const STEEL = '#52646a';
@@ -185,8 +185,7 @@ let shown = {};
 let layer = null;
 let crown = null;
 let crownLabel = null;
-let warningLabel = null;
-let warningAnchor = null;
+const warningLabels = [];
 let pulseFrame = 0;
 let hasPulse = false;
 let skipping = false;
@@ -604,39 +603,51 @@ function makeCrown() {
 
 function drawThreat(S) {
   clear(warnings);
-  removeLabel(warningLabel);
-  warningLabel = null;
-  warningAnchor = null;
-  const plan = threat(S);
-  if (!plan) return;
-  const crew = crews.get(plan.armyId);
-  const from = crew?.group.position.clone() ||
-    middle(S.armies.find(a => a.id === plan.armyId)?.at);
-  const to = middle(plan.i);
-  if (!from || !to || from.distanceToSquared(to) < 1) return;
+  for (const item of warningLabels) removeLabel(item);
+  warningLabels.length = 0;
 
-  const delta = to.clone().sub(from);
-  const length = delta.length();
-  const normal = new V(-delta.z, 0, delta.x).normalize();
-  const control = from.clone().lerp(to, .5)
-    .addScaledVector(normal, clamp(length * .28, 50, 210));
-  const curve = new THREE.QuadraticBezierCurve3(from, control, to);
-  const line = curve.getSpacedPoints(44);
-  const dir = curve.getTangentAt(1);
-  const cut = Math.min(length * .24, size() * 5.6);
-  const shaft = line.filter(p => p.distanceTo(to) > cut);
-  shaft.push(to.clone().addScaledVector(dir, -cut));
-  ribbon(warnings, shaft, '#371f35', 3.45, { order: 8, opacity: .94 });
-  ribbon(warnings, shaft, PINK, 2.16, { order: 9 });
-  flatTriangle(warnings, to.clone().addScaledVector(dir, 2), dir,
-    '#371f35', 10.1, 6.4, 8);
-  flatTriangle(warnings, to, dir, PINK, 9, 5.2, 9);
+  const plans = threats(S);
+  for (const plan of plans) {
+    const o = plan.by;
+    const colour = COLOUR[o];
+    const crew = crews.get(plan.army);
+    const from = crew?.group.position.clone() ||
+      middle(S.armies.find(a => a.id === plan.army)?.at) ||
+      middle(plan.path?.[0]);
+    const to = middle(plan.i);
+    if (!colour || !GANG[o] || !from || !to ||
+        from.distanceToSquared(to) < 1) continue;
 
-  warningAnchor = curve.getPointAt(.52);
-  warningLabel = label('warning', 2, () => warningAnchor,
-    () => api?.onBlock(plan.i));
-  warningLabel.el.textContent = 'Dozer: next turn';
-  warningLabel.dy = -13;
+    const delta = to.clone().sub(from);
+    const length = delta.length();
+    const normal = new V(-delta.z, 0, delta.x).normalize();
+    const shared = plans.filter(p => p.i === plan.i);
+    const index = shared.indexOf(plan);
+    const bend = shared.length > 1 && index % 2 ? -1 : 1;
+    const control = from.clone().lerp(to, .5)
+      .addScaledVector(normal, bend * clamp(length * .28, 50, 210));
+    const curve = new THREE.QuadraticBezierCurve3(from, control, to);
+    const line = curve.getSpacedPoints(44);
+    const dir = curve.getTangentAt(1);
+    const cut = Math.min(length * .24, size() * 5.6);
+    const shaft = line.filter(p => p.distanceTo(to) > cut);
+    shaft.push(to.clone().addScaledVector(dir, -cut));
+    ribbon(warnings, shaft, THREAT_EDGE, 3.45, { order: 8, opacity: .94 });
+    ribbon(warnings, shaft, colour, 2.16, { order: 9 });
+    flatTriangle(warnings, to.clone().addScaledVector(dir, 2), dir,
+      THREAT_EDGE, 10.1, 6.4, 8);
+    flatTriangle(warnings, to, dir, colour, 9, 5.2, 9);
+
+    const anchor = curve.getPointAt(.52);
+    const item = label('warning', 2, () => anchor,
+      () => api?.onBlock(plan.i));
+    item.el.style.setProperty('--team', colour);
+    item.el.textContent = `${GANG[o].name}: next turn`;
+    item.el.setAttribute('aria-label',
+      `${GANG[o].name} plans to attack ${NAME[plan.i]} next turn. ${plan.pct}% chance.`);
+    item.dy = -13;
+    warningLabels.push(item);
+  }
 }
 
 // HTML is kept separate from the WebGL canvas for sharp text and touch input.
@@ -718,11 +729,15 @@ function installStyle() {
       width:15px;height:15px;color:#ff7955;flex:none;
     }
     #crew-tags .pcw-warning {
-      border:1.5px solid #ff4387;color:#ffd9e7;
+      border:1.5px solid var(--team);color:var(--ivory);
       font-size:11px;min-height:24px;z-index:3;
     }
     #crew-tags .pcw-warning:before {
-      content:"";width:6px;height:6px;border-radius:50%;background:#ff4387;
+      content:"";width:7px;height:7px;border-radius:50%;background:var(--team);
+    }
+    #crew-tags[inert] .pcw-label {pointer-events:none}
+    #crew-tags[style*="visibility: hidden"] .pcw-label {
+      visibility:hidden!important;
     }
     #crew-tags .pcw-landmark {
       border-color:#dab254;color:#ffd36a;z-index:4;
@@ -890,9 +905,10 @@ function makeCrew(a) {
   }, () => api?.onArmy(c.id));
   c.tag.dy = -26;
   c.tag.el.style.setProperty('--team', COLOUR[a.o]);
+  const faceSeed = a.o === 3 ? 3 : a.o;
   c.tag.el.innerHTML =
     '<span class="pcw-badge">' +
-      `<span class="pcw-face">${face(a.o)}</span>` +
+      `<span class="pcw-face">${face(faceSeed)}</span>` +
       '<span class="pcw-health"><i></i></span>' +
     '</span><span class="pcw-status"></span>';
   crews.set(a.id, c);
@@ -910,8 +926,8 @@ function updateTag(c, a) {
   const status = a.out > 0 ? `back in ${a.out}` : '';
   el.querySelector('.pcw-status').textContent = status;
   el.setAttribute('aria-label',
-    `${a.name}, ${average}% health${status ? ', ' + status : a.done ? ', done' : ''}`);
-  el.title = a.name;
+    `${GANG[a.o].name}, ${a.name}, ${average}% health${status ? ', ' + status : a.done ? ', done' : ''}`);
+  el.title = `${GANG[a.o].name} · ${a.name}`;
   el.classList.toggle('pcw-done', Boolean(a.done || a.out));
   c.body.material.uniforms.brightness.value = a.out ? .53 : a.done ? .76 : 1;
   updateSelection(c);

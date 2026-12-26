@@ -15,12 +15,14 @@ const BATTLE_RES = 'pcw-battle-res';
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const kinds = ['shields', 'bikers', 'shooters', 'bruisers'];
 const emblems = { shields: 'sec', bikers: 'bik', shooters: 'sht', bruisers: 'enf' };
-const owners = ['Locals', 'You', 'Dozer'];
-const animated = new Set(['march', 'fight', 'take', 'home', 'lost']);
+const { GANG, STYLE } = rules;
+const owners = ['Locals', GANG[1].name, GANG[2].name, GANG[3].name];
+const animated = new Set(['march', 'fight', 'take', 'home', 'lost', 'loot']);
 const money = n => '$' + Number(n || 0).toLocaleString('en-CA');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
+const signed = n => n > 0 ? `+${n}` : String(n);
 const svg = name => {
   try { return icon(name) || ''; } catch { return ''; }
 };
@@ -51,81 +53,97 @@ function fx(name) {
   try { Promise.resolve(sound(name)).catch(() => {}); } catch {}
 }
 
+// Let the rules migrate old campaigns before checking their new fields.
 function loadSave(key, candidate) {
   try {
     const raw = candidate === undefined ? read(key) : candidate;
     if (!raw) return null;
-    const { _campaignUI = {}, ...state } = raw;
-    if (state.v !== 1 || !Array.isArray(state.armies) ||
-        !Array.isArray(state.log) || !state.G?.[1] || !state.G?.[2] ||
+    const { _campaignUI = {}, ...old } = raw;
+    const state = rules.migrate ? rules.migrate(old) : old;
+    if (![1, 2].includes(state.v) ||
+        !Array.isArray(state.armies) || !Array.isArray(state.log) ||
+        !state.G?.[1] || !state.G?.[2] ||
         !['you', 'claim', 'defend', 'won', 'lost'].includes(state.phase) ||
-        !IDS.every(i => [0, 1, 2].includes(state.own?.[i])) ||
+        !IDS.every(i => [0, 1, 2, 3].includes(state.own?.[i])) ||
         (state.phase === 'claim' && !state.claim) ||
-        rules.check(state).length) return null;
-    const ui = _campaignUI &&
-  typeof _campaignUI === 'object' &&
-  !Array.isArray(_campaignUI)
-    ? { ..._campaignUI }
-    : {};
+        (state.phase === 'defend' && !state.defend)) return null;
 
-const f = ui.fight;
-const claiming = state.phase === 'claim'
-  ? state.armies.find(a => a.id === state.claim.army)
-  : null;
+    if (rules.check(state).length) return null;
+    if (state.v !== 2 || !Array.isArray(state.gangs) ||
+        !state.gangs.includes(1) || !state.gangs.includes(2) ||
+        !state.gangs.every(o => GANG[o] && state.G[o]) ||
+        !IDS.every(i => !state.own[i] || state.gangs.includes(state.own[i])) ||
+        !['muscle', 'schemer'].includes(state.style)) return null;
 
-const validHp = values =>
-  Array.isArray(values) &&
-  values.length === claiming?.squads.length &&
-  values.every(n => Number.isInteger(n) && n >= 0 && n <= 100);
+    const ui = _campaignUI && typeof _campaignUI === 'object' &&
+      !Array.isArray(_campaignUI) ? { ..._campaignUI } : {};
 
-if (!claiming || !f ||
-    f.army !== claiming.id ||
-    f.i !== state.claim.i ||
-    f.won !== true ||
-    !Number.isInteger(f.pct) ||
-    f.pct < 0 || f.pct > 100 ||
-    !validHp(f.before) ||
-    !validHp(f.after)) {
-  delete ui.fight;
-  delete ui.battle;
-}
+    const f = ui.fight;
+    const claiming = state.phase === 'claim'
+      ? state.armies.find(a => a.id === state.claim.army)
+      : null;
+    const validHp = values =>
+      Array.isArray(values) &&
+      values.length === claiming?.squads.length &&
+      values.every(n => Number.isInteger(n) && n >= 0 && n <= 100);
 
-return { state, ui };
+    if (!claiming || !f || f.army !== claiming.id ||
+        f.i !== state.claim.i || f.won !== true ||
+        !Number.isInteger(f.pct) || f.pct < 0 || f.pct > 100 ||
+        !validHp(f.before) || !validHp(f.after)) {
+      delete ui.fight;
+      delete ui.battle;
+    }
+
+    if (state.phase !== 'you' ||
+        !state.armies.some(a => a.o === 1 && a.id === ui.rampage)) {
+      delete ui.rampage;
+    }
+    if (!Array.isArray(ui.recap)) delete ui.recap;
+    return { state, ui };
   } catch { return null; }
 }
 
-// Save codes carry a campaign between copies of the game, such as the claude.ai page and the installed app.
+// Save codes still work between the browser and the installed copy.
 function toCode(raw) {
   const bytes = new TextEncoder().encode(JSON.stringify(raw));
   let binary = '';
-  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  for (let i = 0; i < bytes.length; i += 8192)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return 'PCW1.' + btoa(binary);
 }
 function fromCode(text) {
-  const m = String(text).replace(/\s+/g, '').match(/PCW1\.([A-Za-z0-9+/=]+)/);
+  const m = String(text).replace(/\s+/g, '').match(/PCW[12]\.([A-Za-z0-9+/=]+)/);
   if (!m) return null;
-  try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1]), c => c.charCodeAt(0)))); }
-  catch { return null; }
+  try {
+    return JSON.parse(new TextDecoder().decode(
+      Uint8Array.from(atob(m[1]), c => c.charCodeAt(0))));
+  } catch { return null; }
 }
 function offlineNote() {
   const sw = navigator.serviceWorker;
-  if (!sw || !window.pcwOffline) return 'This copy needs internet. The installed app works on flights.';
-  return window.pcwOffline.ready ? 'Ready to play offline on this device.' : 'Saving the town for offline play…';
+  if (!sw || !window.pcwOffline)
+    return 'This copy needs internet. The installed app works on flights.';
+  return window.pcwOffline.ready ?
+    'Ready to play offline on this device.' : 'Saving the town for offline play…';
 }
 
 let saved = loadSave(KEY) || loadSave(BACK);
 let level = saved?.state.level || 'easy';
-let S = saved?.state || rules.newGame({ seed: 1, level, free: prefs.free });
+let style = 'muscle';
+let S = saved?.state || rules.newGame({ seed: 1, level, free: prefs.free, style });
 let ui = saved?.ui || {};
 let started = false, ready = false, busy = false, skipping = false;
 let selected = null, target = null, page = '', message = '', armed = false;
-let result = null, recap = [], watchText = '', enemyTurn = false;
+let result = null, recap = [], watchEvent = null, enemyTurn = false;
 let ringTarget = null, wake = null, mapStarted = false;
 let whyOpen = false, reopen = false;
-let lastFocus = null;
+let pending = null, reply = null;
+let picks = {};
 
 const army = id => S.armies.find(a => String(a.id) === String(id));
 const ours = () => S.armies.filter(a => a.o === 1);
+const rivals = () => S.gangs.filter(o => o !== 1);
 const available = a => a && !a.done && !a.out;
 const current = () => army(selected);
 const blocks = o => IDS.filter(i => S.own[i] === o).length;
@@ -150,6 +168,12 @@ const payFor = i => {
   return Number.isFinite(p?.pay) ? p.pay :
     ({ small: 1000, medium: 1500, large: 2000 }[SIZE[i]] * (i === MARK ? 2 : 1));
 };
+const special = kind => rules.specials(S, 1).find(m => m.kind === kind);
+const eventKind = e => e?.k ?? e?.t;
+const eventOwner = e => e?.by ?? e?.o;
+const offering = () => started && S.phase === 'you' && S.offer?.kind === 'truce';
+const word = o => cap(S.word?.[o] || 'solid');
+const turns = n => `${n} ${n === 1 ? 'turn' : 'turns'}`;
 
 function save() {
   const data = { ...S, _campaignUI: ui };
@@ -162,7 +186,6 @@ function announce(text) {
   message = text || '';
   $('live').textContent = message;
 }
-// Speaks and shows a line without redrawing the panel, so a typed save code stays in its box.
 function say(text) {
   announce(text);
   const n = $('notice');
@@ -177,13 +200,23 @@ function closePage() {
   page = '';
   target = null;
   whyOpen = false;
+  pending = null;
+  reply = null;
   announce('');
 }
-// The camera moves after the panels are drawn, so it can frame what they leave uncovered.
+function openRivals() {
+  clearSelection();
+  pending = null;
+  reply = null;
+  page = 'rivals';
+}
+
+// Move the camera after drawing the panels.
 let view = null;
 function camera(...ids) {
   const list = ids.flat().filter(i => i != null).map(Number);
-  if (ready && list.length) view = () => list.length > 1 ? map.frame(list) : map.focus(list[0]);
+  if (ready && list.length)
+    view = () => list.length > 1 ? map.frame(list) : map.focus(list[0]);
 }
 function wholeMap() { view = () => map.overview(); }
 function crewView(a) {
@@ -216,7 +249,8 @@ function button(action, label, options = {}) {
 const close = () => button('close', svg('x'), { cls: 'square', aria: 'Close' });
 const heading = (title, dismiss = true) =>
   `<div class="heading"><h2>${esc(title)}</h2>${dismiss ? close() : ''}</div>`;
-const portrait = o => `<span class="portrait" aria-hidden="true">${face(o)}</span>`;
+const portrait = o => `<span class="portrait face${o}" aria-hidden="true">${face(o)}</span>`;
+const boss = o => `<strong class="owner${o}">${esc(owners[o])}</strong>`;
 const meter = n => `<span class="meter" role="meter" aria-label="Health"
   aria-valuemin="0" aria-valuemax="100" aria-valuenow="${n}">
   <span style="width:${n}%"></span></span>`;
@@ -250,7 +284,10 @@ function patch(parent, html) {
             node.setAttribute(attr.name, attr.value);
         if (node.localName === 'svg') {
           if (!node.isEqualNode(original)) node.replaceWith(original.cloneNode(true));
-        } else reconcile(node, original);
+        } else {
+          reconcile(node, original);
+          if (node.localName === 'select') node.value = original.value;
+        }
       }
       at = node.parentNode === dst ? node.nextSibling : at?.nextSibling;
     }
@@ -274,7 +311,7 @@ function lesson() {
   if (S.turn === 1) {
     if (S.phase === 'claim') return ['Take the block to keep its pay.', 'take'];
     const a = ours()[0];
-    if (!available(a)) return ['End your turn to see Dozer move.', 'end'];
+    if (!available(a)) return ['End your turn to see your rivals move.', 'end'];
     if (selected == null) return ['Pick your crew to see where it can go.', 'select', a.id];
     if (page === 'attack') return ['Attack when you’re ready.', 'attack'];
     const choices = legal(current()).attack.map(x => rules.preview(S, selected, x.i))
@@ -287,8 +324,8 @@ function lesson() {
       ['Open your base to pick an upgrade.', 'base'];
   if (S.turn === 3) {
     const t = rules.threat(S);
-    return t ? ['The arrow shows where Dozer plans to strike.', 'threat', t.i] :
-      ['Watch for Dozer’s next move on the map.', 'overview'];
+    return t ? [`The arrow shows where ${owners[t.by]} plans to strike.`, 'threat', t.i] :
+      ['Watch for your rivals’ next moves on the map.', 'overview'];
   }
   return null;
 }
@@ -310,12 +347,18 @@ function adviser() {
 function hud() {
   const o = S.own[MARK], count = o ? S.G[o].hold : 0;
   const income = rules.income(S, 1);
+  const strip = S.gangs.map(g => `<span>
+    <i class="dot dot${g}"></i>${esc(owners[g])} <b>${blocks(g)}</b></span>`).join('');
   return `<div class="topline">
     <div class="funds">${svg('coin')}<strong>${S.free ? 'Unlimited' : money(S.G[1].cash)}</strong>
       <span>+${money(income.total)} / turn</span></div>
     <strong>Turn ${S.turn}</strong>
     ${button('menu', svg('list'), { cls: 'square', aria: 'Menu' })}
   </div>
+  ${button('rivals', strip, {
+    cls: 'gang-strip',
+    aria: `Open Rivals. ${S.gangs.map(g => `${owners[g]}, ${blocks(g)} blocks`).join('. ')}`
+  })}
   ${button('landmark', `<span>${svg('flag')} Downtown West</span>
     <span class="race owner${o}">${esc(owners[o])}
       <span class="pips" aria-hidden="true">${[1, 2, 3].map(n =>
@@ -334,6 +377,7 @@ function dock() {
     <div class="crews">${ours().map(crewChip).join('')}</div>
     <div class="row actions">
       ${button('base', `${svg('build')} Base`, { cls: 'secondary' })}
+      ${button('rivals', 'Rivals', { cls: 'secondary' })}
       ${button('end', `${armed ? 'End turn anyway' : 'End turn'} ${svg('go')}`,
         { cls: 'primary grow' })}
     </div>`;
@@ -391,6 +435,283 @@ function odds(pct) {
   return `<div class="odds ${pct >= 65 ? 'good' : pct < 40 ? 'bad' : ''}">
     <strong>${pct}%</strong><span>${word}</span></div>`;
 }
+
+// Rivals and deals.
+function opinionText(score) {
+  return score <= -3 ? 'Hates you' : score < 0 ? "Doesn't trust you" :
+    score > 0 ? 'Likes you' : 'Neutral';
+}
+function speaker(e) {
+  const text = String(e?.text || '');
+  const named = rivals().find(o =>
+    text.startsWith(`${owners[o]}:`) || text.startsWith(`${owners[o]} says`));
+  return named ?? eventOwner(e);
+}
+function eventLine(e, quote = false, fallback) {
+  const o = fallback ?? speaker(e);
+  let text = String(e?.text || '');
+  if (!rivals().includes(o)) return esc(text);
+  const name = owners[o];
+  if (text.startsWith(`${name}:`)) text = text.slice(name.length + 1).trim();
+  if (!quote && text.startsWith(`${name} `))
+    return `${boss(o)}${esc(text.slice(name.length))}`;
+  if (quote) text = text.replace(/^[“"]|[”"]$/g, '');
+  return `${boss(o)}: ${quote ? `“${esc(text)}”` : esc(text)}`;
+}
+function scoutReport(o) {
+  const scout = S.scout?.[1];
+  if (scout?.target !== o || scout.until <= S.turn) return '';
+  const g = S.G[o];
+  const plans = rules.threats(S).filter(t => t.by === o);
+  const plan = plans.length ? plans.map(t =>
+    `Attack ${here(t.i)} at ${t.pct}%`).join('. ') :
+    typeof g.plan === 'string' ? g.plan :
+    g.plan?.text || (IDS.includes(g.plan?.i) ?
+      `Head for ${here(g.plan.i)}.` : 'No attack planned.');
+  return `<div class="scout-report">
+    <strong class="good">Scouted · ${turns(scout.until - S.turn)} left</strong>
+    <p>Cash · ${money(g.cash)}</p>
+    <p>Plan · ${esc(plan)}</p>
+    ${S.armies.filter(a => a.o === o).map(a => `
+      <p><b>${esc(a.name)}</b> · ${esc(here(a.at))}</p>
+      <div class="squads">${a.squads.map((q, n) => squad(q, n)).join('')}</div>
+    `).join('')}
+  </div>`;
+}
+function rivalCard(o, deal) {
+  const { score, reasons } = rules.opinion(S, o, 1);
+  const active = deal?.active;
+  const count = blocks(o);
+  return `<section class="upgrade rival-card team${o}">
+    <div class="spread">
+      <div class="row">${portrait(o)}
+        <div>${boss(o)}
+          <p class="muted">${o === 3 ? 'Schemer' : 'Muscle'}</p>
+        </div>
+      </div>
+      <div class="rival-stats">
+        <b>${count} ${count === 1 ? 'block' : 'blocks'}</b>
+        <p>Word · ${esc(word(o))}</p>
+      </div>
+    </div>
+    <div class="spread">
+      <strong class="${score < 0 ? 'bad' : score > 0 ? 'good' : ''}">
+        ${opinionText(score)}</strong>
+      <b>${signed(score)}</b>
+    </div>
+    ${reasons.length ? `<div class="reasons">${reasons.map(r => `
+      <div><b class="${r.n < 0 ? 'bad' : 'good'}">${signed(r.n)}</b>
+        <span>${esc(r.why)}</span></div>`).join('')}</div>` :
+      '<p class="muted">No history with you yet.</p>'}
+    ${scoutReport(o)}
+    <p>${active ? `Truce until turn ${deal.until}. No attacks between you.` :
+      'No truce. You can attack each other.'}</p>
+    ${active ? button('askBreak', 'Break the truce', {
+      value: o, cls: 'wide', aria: `Break the truce with ${owners[o]}`
+    }) : button('offer', 'Offer a truce', {
+      value: o, cls: 'wide', disabled: !deal?.canOffer,
+      aria: `Offer ${owners[o]} a truce for 10 turns`
+    })}
+    ${!active && !deal?.canOffer && deal?.why ?
+      `<p class="muted">${esc(deal.why)}</p>` : ''}
+  </section>`;
+}
+function feudSection() {
+  if (S.style !== 'schemer' || rivals().length < 2) return '';
+  const [a, b] = rivals();
+  const truce = S.truce.find(t => t.until > S.turn &&
+    ((t.a === a && t.b === b) || (t.a === b && t.b === a)));
+  if (!truce) return '';
+  const move = special('feud');
+  if (!move) return '';
+  return `<section class="upgrade">
+    <strong>${boss(a)} and ${boss(b)} have a truce.</strong>
+    <p>It lasts until turn ${truce.until}.</p>
+    <p>${esc(move.text)}</p>
+    ${button('askFeud', 'Force a feud', {
+      cls: 'wide', disabled: !move.ready
+    })}
+    ${!move.ready ? `<p class="muted">${esc(move.why)}</p>` : ''}
+  </section>`;
+}
+
+// A target may be a gang number or a row with its own odds and choices.
+function targetRows(scheme) {
+  return (scheme.targets || []).map(x => {
+    if (typeof x === 'number') {
+      return scheme.kind === 'sabotage' && IDS.includes(x) && !rivals().includes(x)
+        ? { target: S.own[x], i: x } : { target: x };
+    }
+    return { ...x, target: x.target ?? x.o ?? x.with ?? S.own[x.i] };
+  }).filter(x => rivals().includes(x.target));
+}
+function schemeChoice(scheme) {
+  const kind = scheme.kind;
+  const pick = picks[kind] || {};
+  const rows = targetRows(scheme);
+  const gangs = [...new Set(rows.map(r => r.target))];
+  const choices = gangs.length ? gangs : rivals();
+  const o = choices.includes(pick.target) ? pick.target : choices[0];
+  const matching = rows.filter(r => r.target === o);
+  const row = matching[0] || {};
+  const action = { t: 'scheme', kind, target: o };
+  let places = [], others = [];
+
+  if (kind === 'sabotage') {
+    places = [...new Set(matching.flatMap(r =>
+      r.i != null ? [r.i] : (r.blocks || []).map(i => i.i ?? i)))];
+    if (!places.length) places = IDS.filter(i => S.own[i] === o);
+    places = places.filter(i => IDS.includes(i) && S.own[i] === o);
+    action.i = places.includes(pick.i) ? pick.i : places[0];
+  }
+  if (kind === 'frame') {
+    others = [...new Set(matching.flatMap(r =>
+      Array.isArray(r.as) ? r.as : r.as != null ? [r.as] : []))];
+    if (!others.length) others = rivals().filter(g => g !== o);
+    others = others.filter(g => rivals().includes(g) && g !== o);
+    action.as = others.includes(pick.as) ? pick.as : others[0];
+  }
+
+  const exact = matching.find(r =>
+    (r.i == null || r.i === action.i) &&
+    (r.as == null || Array.isArray(r.as) || r.as === action.as)) || row;
+  const supplied = exact.pct ??
+    (typeof scheme.pct === 'object' ? scheme.pct?.[o] : scheme.pct);
+  const raw = 65 + 5 * (S.G[1].guards - S.G[o].guards) +
+    (S.style === 'schemer' ? 10 : -10);
+  const pct = Number.isFinite(supplied) ? supplied :
+    Math.max(20, Math.min(95, Math.round(raw)));
+  let why = scheme.why || '';
+  let ready = scheme.ready && exact.ready !== false && !!o;
+  if (exact.ready === false) why = exact.why || why;
+  if (kind === 'sabotage' && action.i == null) {
+    ready = false;
+    why = 'No block to sabotage.';
+  }
+  if (kind === 'frame' && action.as == null) {
+    ready = false;
+    why = 'You need a third gang to frame.';
+  }
+  if (ready) {
+    const test = rules.act(S, action);
+    if (!test.ok) {
+      ready = false;
+      why = test.why || why;
+    }
+  }
+  return { action, choices, places, others, pct, ready, why };
+}
+function picker(kind, field, title, list, selectedValue, name) {
+  return `<label class="picker"><span>${esc(title)}</span>
+    <select data-scheme="${kind}" data-field="${field}"
+      data-value="${kind}/${field}" ${list.length ? '' : 'disabled'}>
+      ${list.length ? list.map(v =>
+        `<option value="${esc(v)}" ${v === selectedValue ? 'selected' : ''}>
+          ${esc(name(v))}</option>`).join('') :
+        '<option value="">None available</option>'}
+    </select></label>`;
+}
+function schemeCard(scheme) {
+  const { kind } = scheme;
+  const c = schemeChoice(scheme);
+  const a = c.action;
+  return `<section class="upgrade scheme">
+    <div class="spread"><strong>${esc(scheme.name)}</strong>
+      <b class="cash">${c.pct}% chance</b></div>
+    <p>${esc(scheme.text)}</p>
+    ${picker(kind, 'target', kind === 'frame' ? 'Who to fool' : 'Target gang',
+      c.choices, a.target, o => owners[o])}
+    ${kind === 'sabotage' ?
+      picker(kind, 'i', 'Block', c.places, a.i, i => here(i)) : ''}
+    ${kind === 'frame' ?
+      picker(kind, 'as', 'Who to blame', c.others, a.as, o => owners[o]) : ''}
+    ${button('askScheme', `Review ${esc(scheme.name)} · ${c.pct}%`, {
+      value: kind, cls: 'wide', disabled: !c.ready
+    })}
+    ${!c.ready ? `<p class="muted">${esc(c.why || 'Your Fixer is busy.')}</p>` : ''}
+  </section>`;
+}
+function fixerStatus(list) {
+  if (list.some(s => s.ready)) return 'Ready';
+  const why = list.find(s => /ready|turn|busy|rest/i.test(s.why || ''))?.why;
+  const n = why?.match(/(?:in|for)\s+(\d+)\s+turn/i);
+  if (n) return `Ready in ${turns(Number(n[1]))}`;
+  const at = why?.match(/turn\s+(\d+)/i);
+  if (at && Number(at[1]) > S.turn)
+    return `Ready in ${turns(Number(at[1]) - S.turn)}`;
+  return why || 'No target available.';
+}
+function rivalsSheet() {
+  const deals = rules.deals(S);
+  const list = rules.schemes(S, 1);
+  return `${heading('Rivals')}
+    <div class="spread"><b>${esc(STYLE[S.style].name)}</b>
+      <span>Your word · <b>${esc(word(1))}</b></span></div>
+    ${S.word[1] === 'rat' ?
+      '<p class="bad">Your guards are 25% weaker. No new deals. Both rivals trust you less.</p>' : ''}
+    ${reply ? `<div class="reply" role="status">${reply}</div>` : ''}
+    ${rivals().map(o => rivalCard(o, deals.find(d => d.with === o))).join('')}
+    ${feudSection()}
+    <div class="spread fixer-heading"><h3>Your Fixer</h3>
+      <strong class="${list.some(s => s.ready) ? 'good' : 'muted'}">
+        ${esc(fixerStatus(list))}</strong></div>
+    <p class="muted">One job every ${S.style === 'schemer' ? '2' : '3'} turns.
+      Get caught twice in a row and your Fixer is out for 3 turns.</p>
+    ${list.map(schemeCard).join('')}
+    ${button('close', 'Back to the map', { cls: 'primary wide' })}`;
+}
+function confirmDeal() {
+  const a = pending.action;
+  let title, text, label;
+  if (a.t === 'breakTruce') {
+    title = `Break your truce with ${owners[a.with]}?`;
+    label = 'Break the truce';
+    text = `<p>You can attack each other again. ${esc(owners[a.with])} loses 4 points of trust in you.</p>
+      <p class="bad">${S.word[1] === 'shaky' ?
+        'You have already broken your word. Another break within 20 turns makes you a Rat.' :
+        S.word[1] === 'rat' ? 'Your word is already Rat.' :
+        'Your word becomes Shaky. Break another truce within 20 turns and you become a Rat.'}</p>
+      <p>Rat lasts 8 turns. All your guards are 25% weaker.
+        You cannot make new deals. Every rival loses 2 points of trust in you.</p>`;
+  } else if (a.t === 'feud') {
+    title = 'Force a feud?';
+    label = 'Force a feud';
+    text = `<p>${boss(a.a)} and ${boss(a.b)} lose their truce.
+      Each trusts the other 2 points less.</p>
+      <p>You can use this move once every 6 turns.</p>`;
+  } else {
+    title = `${pending.name} · ${pending.pct}% chance`;
+    label = `Send your Fixer · ${pending.pct}%`;
+    text = `<p>${esc(pending.text)}</p>
+      <p>Target · ${boss(a.target)}</p>
+      ${a.i != null ? `<p>Block · ${esc(here(a.i))}</p>` : ''}
+      ${a.as != null ? `<p>Blame · ${boss(a.as)}</p>` : ''}
+      <p class="muted">If caught, ${owners[a.target]} loses 2 points of trust in you.
+        Two failures in a row put your Fixer out for 3 turns.</p>`;
+  }
+  return `${heading(title, false)}${text}
+    ${button('confirmDeal', esc(label), { cls: 'primary wide' })}
+    ${button('backRivals', 'Cancel and return to Rivals', { cls: 'wide' })}`;
+}
+function offerSheet() {
+  const o = S.offer.from;
+  const line = [...recap, ...S.log].reverse().find(e =>
+    speaker(e) === o && (eventKind(e) === 'offer' ||
+      /truce\?|offer.*truce/i.test(e.text || '')));
+  return `${heading(`A truce with ${owners[o]}?`, false)}
+    <div class="row">${portrait(o)}
+      <p>${eventLine(line || {
+        text: o === 3 ? 'Truce? We both have bigger problems.' :
+          'Truce? Give me ten turns.'
+      }, true, o)}</p></div>
+    <p>For 10 turns, neither of you can attack the other’s blocks.</p>
+    <p>Breaking the truce costs your word. Break two within 20 turns
+      and you become a Rat for 8 turns.</p>
+    ${button('accept', 'Accept', { cls: 'primary wide' })}
+    ${button('decline', 'Turn it down', { cls: 'wide' })}`;
+}
+
+// Live battles.
 function battleSquads(a, i) {
   const list = S.phase === 'defend' ?
     rules.defenders(S) : rules.foeSquads(S, a.id, i);
@@ -410,19 +731,23 @@ function battleSquads(a, i) {
   }
   return [...guards, ...extra, ...crew];
 }
-
 function battleSquad({ kind, hp, rank }) {
   return { kind, hp, rank };
 }
-
+function foeInfo(o) {
+  return o === 2 || o === 3 ?
+    { who: GANG[o].name.toLowerCase(), name: `${owners[o]}'s crew` } :
+    { who: 'locals', name: 'The locals' };
+}
 function defendSheet() {
   const d = S.defend;
   const a = army(d.army);
   const list = battleSquads(a, d.i);
-  return `${heading(`Dozer is attacking ${here(d.i)}`, false)}
-    <p><strong>Dozer's odds: ${d.pct}%</strong></p>
+  const o = d.by ?? a.o;
+  return `${heading(`${owners[o]} is attacking ${here(d.i)}`, false)}
+    <p>${boss(o)} has a <strong>${d.pct}%</strong> chance to win.</p>
     <div class="lineup">
-      <div><b>${esc(a.name)}</b>${guardList(a.squads.map(q => q.kind))}</div>
+      <div><b>${esc(foeInfo(o).name)}</b>${guardList(a.squads.map(q => q.kind))}</div>
       <div><b>Your defenders</b>${guardList(list.map(q => q.kind))}</div>
     </div>
     <div class="sticky">
@@ -430,24 +755,7 @@ function defendSheet() {
       ${button('roll', 'Let it play out', { cls: 'secondary wide' })}
     </div>`;
 }
-
-function startDefence() {
-  if (!started || busy || S.phase !== 'defend') return;
-  const d = S.defend;
-  const a = army(d.army);
-  const req = {
-    id: `${S.seed}-${S.turn}-${a.id}-${d.i}-defend-${Date.now()}`,
-    mode: 'defend',
-    i: d.i, name: here(d.i), army: a.id,
-    seed: S.seed, level: S.level,
-    mine: battleSquads(a, d.i).map(battleSquad),
-    foe: {
-      who: 'dozer', name: a.name,
-      squads: a.squads.map(battleSquad)
-    },
-    odds: 100 - d.pct, from: d.from, turn: S.turn
-  };
-
+function sendBattle(req) {
   if (!save()) {
     say('Could not save your game. Try again.');
     return;
@@ -459,7 +767,23 @@ function startDefence() {
   }
   location.href = 'battle.html';
 }
-
+function startDefence() {
+  if (!started || busy || S.phase !== 'defend') return;
+  const d = S.defend;
+  const a = army(d.army);
+  sendBattle({
+    id: `${S.seed}-${S.turn}-${a.id}-${d.i}-defend-${Date.now()}`,
+    mode: 'defend',
+    i: d.i, name: here(d.i), army: a.id,
+    seed: S.seed, level: S.level,
+    mine: battleSquads(a, d.i).map(battleSquad),
+    foe: {
+      ...foeInfo(d.by ?? a.o),
+      squads: a.squads.map(battleSquad)
+    },
+    odds: 100 - d.pct, from: d.from, turn: S.turn
+  });
+}
 function startBattle() {
   const a = current(), i = target;
   if (!started || busy || page !== 'attack' || !a || a.o !== 1) return;
@@ -471,33 +795,34 @@ function startBattle() {
   }
 
   const list = battleSquads(a, i);
-  const dozer = p.owner === 2 || list.some(q => q.from === 'crew');
+  const o = p.owner || army(p.helper)?.o || 0;
   const from = p.path[p.path.length - 2] ?? a.at;
-  const req = {
+  sendBattle({
     id: `${S.seed}-${S.turn}-${a.id}-${i}-${Date.now()}`,
     i, name: here(i), army: a.id,
     seed: S.seed, level: S.level,
     mine: a.squads.map(battleSquad),
-    foe: {
-      who: dozer ? 'dozer' : 'locals',
-      name: dozer ? "Dozer's crew" : 'The locals',
-      squads: list.map(battleSquad)
-    },
+    foe: { ...foeInfo(o), squads: list.map(battleSquad) },
     odds: p.pct, from, turn: S.turn
-  };
-
-  if (!save()) {
-    say('Could not save your game. Your crew is still ready.');
-    return;
-  }
-  remove(BATTLE_RES);
-  if (!write(BATTLE_REQ, req)) {
-    say('Could not start the battle. Your crew is still ready.');
-    return;
-  }
-  location.href = 'battle.html';
+  });
 }
 
+// Keep fight details even when the rules only return a short event.
+function playerFight(old, next, action, preview, events) {
+  const event = events.find(e =>
+    eventKind(e) === 'fight' && (eventOwner(e) ?? 1) === 1);
+  const a = old.armies.find(a => a.id === action.army);
+  const b = next.armies.find(a => a.id === action.army);
+  return {
+    ...event,
+    army: action.army,
+    i: action.i,
+    won: next.phase === 'claim',
+    pct: event?.pct ?? preview.pct,
+    before: event?.before ?? a.squads.map(q => q.hp),
+    after: event?.after ?? b?.squads.map(q => q.hp) ?? a.squads.map(() => 0)
+  };
+}
 function returnFromBattle() {
   const req = read(BATTLE_REQ);
   const res = read(BATTLE_RES);
@@ -529,7 +854,7 @@ function returnFromBattle() {
       const a = army(d.army);
       const list = battleSquads(a, d.i);
       if (req.army !== d.army || req.i !== d.i || req.from !== d.from ||
-          req.odds !== 100 - d.pct || req.foe?.who !== 'dozer' ||
+          req.odds !== 100 - d.pct || req.foe?.who !== foeInfo(d.by ?? a.o).who ||
           !same(req.mine, list) || !same(req.foe.squads, a.squads) ||
           typeof res.win !== 'boolean' || typeof res.quit !== 'boolean' ||
           !validHp(res.hp, list.length) ||
@@ -559,10 +884,10 @@ function returnFromBattle() {
       failed();
       return;
     }
-
     const list = battleSquads(a, req.i);
-
-    if (!same(req.mine, a.squads) || !same(req.foe?.squads, list) ||
+    const o = p.owner || army(p.helper)?.o || 0;
+    if (req.foe?.who !== foeInfo(o).who ||
+        !same(req.mine, a.squads) || !same(req.foe?.squads, list) ||
         typeof res.win !== 'boolean' || typeof res.quit !== 'boolean' ||
         !validHp(res.hp, a.squads.length) ||
         !validHp(res.foeHp, list.length)) {
@@ -570,32 +895,27 @@ function returnFromBattle() {
       return;
     }
 
-    // Only live helper squads went into the battle.
-    const h = p.helper === null ? null : army(p.helper);
+    const h = p.helper == null ? null : army(p.helper);
     const survivors = res.foeHp.filter((v, n) => list[n].from === 'crew');
     let n = 0;
     const foeHp = h ? h.squads.map(q => q.hp > 0 ? survivors[n++] : 0) : [];
-
-    const out = rules.act(S, {
+    const action = {
       t: 'fought', army: a.id, i: req.i,
       win: res.win && !res.quit, hp: res.hp, foeHp
-    });
+    };
+    const out = rules.act(S, action);
     if (!out.ok) {
       failed();
       return;
     }
 
-    const fight = out.events.find(e => e.t === 'fight' && e.o === 1);
-    if (!fight) {
-      failed();
-      return;
-    }
+    const fight = playerFight(S, out.S, action, p, out.events || []);
     S = out.S;
     ui = {
-      ...ui,
-      fight,
+      ...ui, fight,
       battle: { pay: p.pay, loot: p.loot, max: p.room.max, manual: true }
     };
+    delete ui.rampage;
     result = fight;
     started = true;
     armed = false;
@@ -615,18 +935,16 @@ function attackSheet() {
   if (!p.ok) return `${heading(here(target))}<p>${esc(p.why)}</p>`;
   return `${heading(here(target))}
     <div class="versus">${odds(p.pct)}
-      <div><strong>${esc(owners[p.owner])}</strong>
-      <p>${money(p.pay)} / turn${
-  S.looted[target]?.noPay > S.turn + 1
-    ? ` starting turn ${S.looted[target].noPay}`
-    : ''
-}</p>
+      <div>${boss(p.owner)}
+      <p>${money(p.pay)} / turn${S.looted[target]?.noPay > S.turn + 1
+        ? ` starting turn ${S.looted[target].noPay}` : ''}</p>
       <p>${p.room.have} of ${p.room.max} blocks</p></div>
     </div>
     <div class="lineup">
       <div><b>Your crew</b>${guardList(a.squads.map(q => q.kind))}</div>
       <div><b>Guards</b>${guardList(p.guards)}</div>
     </div>
+    ${sabotageNote(target)}
     <p class="${p.match === 'good' ? 'good' : p.match === 'bad' ? 'bad' : ''}">
       ${esc(p.matchText)}</p>
     <p class="muted">${helper ? `${esc(helper.name)} helps defend.` : 'No crew comes to help.'}</p>
@@ -643,23 +961,29 @@ function attackSheet() {
       <p class="muted">Play the battle on the real streets. The odds above are for a quick attack.</p>
     </div>`;
 }
+function sabotageNote(i) {
+  const until = S.sab?.[i]?.until;
+  return until > S.turn ?
+    `<p class="bad">Sabotaged. Guards are 30% weaker until turn ${until}.</p>` : '';
+}
 function blockSheet() {
   const i = target, p = rules.preview(S, ours()[0].id, i);
   const reach = ours().filter(a => route(a, i));
   const noPay = S.looted[i]?.noPay;
+  const deal = rules.deals(S).find(d => d.with === S.own[i] && d.active);
   return `${heading(here(i))}
-    <div class="spread"><strong class="owner${S.own[i]}">${owners[S.own[i]]}</strong>
+    <div class="spread">${boss(S.own[i])}
       <span>${money(payFor(i))} / turn</span></div>
-    ${noPay > S.turn
-  ? `<p class="bad">Pay resumes on turn ${noPay}.</p>`
-  : ''}
-${S.looted[i]?.until > S.turn
-  ? `<p class="muted">Can be looted again on turn ${S.looted[i].until}.</p>`
-  : ''}
+    ${noPay > S.turn ? `<p class="bad">Pay resumes on turn ${noPay}.</p>` : ''}
+    ${S.looted[i]?.until > S.turn ?
+      `<p class="muted">Can be looted again on turn ${S.looted[i].until}.</p>` : ''}
+    ${sabotageNote(i)}
     <div class="guards"><b>Guards</b> ${guardList(p.guards)}</div>
+    ${deal ? `<p>Truce until turn ${deal.until}. You cannot attack this block.</p>
+      ${button('rivals', 'View your truce', { cls: 'wide' })}` : ''}
     ${reach.length ? `<p>Can reach this block</p>${reach.map(a =>
       button('reach', `${esc(a.name)} ${svg('go')}`, { value: a.id, cls: 'wide' })).join('')}` :
-      '<p class="muted">No ready crew can reach this block.</p>'}`;
+      deal ? '' : '<p class="muted">No ready crew can reach this block.</p>'}`;
 }
 function baseSheet() {
   const g = S.G[1];
@@ -677,7 +1001,23 @@ function baseSheet() {
         '<p class="good">Fully upgraded</p>'}
     </section>`).join('')}`;
 }
+function canRampage(id) {
+  return id != null && S.phase === 'you' && S.style === 'muscle' &&
+    special('rampage')?.ready &&
+    rules.act(S, { t: 'rampage', army: id }).ok;
+}
+function rampageSheet() {
+  const a = army(ui.rampage);
+  return `<div class="result-title good">${svg('flag')} You won</div>
+    <p><strong>${esc(a?.name)}</strong> · ${esc(here(a?.at))}</p>
+    <h3>Rampage</h3>
+    <p>Your crew can go again this turn.</p>
+    <p class="muted">You can use Rampage once every 5 turns.</p>
+    ${button('rampage', 'Rampage', { cls: 'primary wide' })}
+    ${button('dismiss', 'Save Rampage for later', { cls: 'wide' })}`;
+}
 function fightSheet() {
+  if (ui.rampage != null && S.phase === 'you') return rampageSheet();
   const f = result || ui.fight;
   const won = S.phase === 'claim';
   const a = army(S.claim?.army ?? f?.army);
@@ -686,9 +1026,9 @@ function fightSheet() {
   const pay = details.pay ?? payFor(i);
   const full = blocks(1) >= (details.max ?? 12);
   const locked = (S.looted[i]?.until ?? 0) > S.turn;
-  // Ask the pure rules for the final verdict on both choices.
   const take = won ? rules.act(S, { t: 'claim', how: 'take' }) : null;
   const loot = won ? rules.act(S, { t: 'claim', how: 'loot' }) : null;
+  const lootUntil = loot?.ok ? loot.S.looted?.[i]?.until : null;
   return `<div class="result-title ${won ? 'good' : 'bad'}">
       ${svg(won ? 'flag' : 'home')} ${won ? 'You won' : 'You lost'}
     </div>
@@ -699,22 +1039,20 @@ function fightSheet() {
       squad({ ...q, hp: f.after[n] ?? q.hp }, n, f.before[n])).join('')}</div>` : ''}
     ${won ? `<div class="choices">
       ${button('take', `<strong>Take it</strong>
-        <span>${take.ok
-  ? (S.looted[i]?.noPay > S.turn + 1
-      ? `Stay here. Earn ${money(pay)} a turn from turn ${S.looted[i].noPay}.`
-      : `Stay here and earn ${money(pay)} a turn.`)
-  :
+        <span>${take.ok ?
+          (S.looted[i]?.noPay > S.turn + 1 ?
+            `Stay here. Earn ${money(pay)} a turn from turn ${S.looted[i].noPay}.` :
+            `Stay here and earn ${money(pay)} a turn.`) :
           esc(take.why || (full ? 'No room for another block.' : 'Unavailable.'))}</span>`,
         { cls: 'primary choice', disabled: !take.ok })}
       ${button('loot', `<strong>Loot and leave</strong>
         <span>${loot.ok ? `Get ${money(details.loot ?? pay * 3)} and head back.` :
           esc(loot.why || (locked ? 'Already looted.' : 'Unavailable.'))}</span>`,
         { cls: 'choice', disabled: !loot.ok })}
-      ${loot.ok ? `<p class="muted">${
-  S.own[i] === 2
-    ? 'Dozer loses two paydays.'
-    : 'The block pays nothing for two paydays.'
-} Loot again on turn ${S.turn + rules.TUNE.cooldown}.</p>` : ''}
+      ${loot.ok ? `<p class="muted">${rivals().includes(S.own[i]) ?
+        `${owners[S.own[i]]} loses two paydays.` :
+        'The block pays nothing for two paydays.'}
+        ${lootUntil != null ? `Loot again on turn ${lootUntil}.` : ''}</p>` : ''}
     </div>` : `<p>Your crew heads home and misses two turns.</p>
       ${button('dismiss', 'Back to the map', { cls: 'primary wide' })}`}`;
 }
@@ -728,7 +1066,7 @@ function menu() {
     ${switchButton('sound', 'Sound', prefs.sound)}
     ${switchButton('liveDefence', 'Defend live', prefs.defend)}
     ${switchButton('free', 'Unlimited money (testing)', started ? S.free : prefs.free)}
-    <p class="muted">Free upgrades for you and Dozer, one each turn.</p>
+    <p class="muted">Free upgrades for every gang, one each turn.</p>
     <h3>Move your game</h3>
     <p class="muted">Copy your save code here, then paste it in the other copy of the game.</p>
     <div class="row">${button('copyCode', 'Copy save code', { cls: 'grow' })}
@@ -742,15 +1080,23 @@ function menu() {
       <li>Move, attack or stay with each crew.</li>
       <li>Take a block or loot it and leave.</li>
       <li>Build one upgrade each turn.</li>
-      <li>End your turn and watch Dozer move.</li>
-      <li>Hold Downtown West for three turns in a row.</li>
+      <li>Dozer hits hard. Nikki makes deals, weakens guards and frames her rivals.</li>
+      <li>Open Rivals to see who trusts you and why.</li>
+      <li>A truce stops attacks between two gangs for 10 turns.</li>
+      <li>Break one and your word becomes Shaky. Break another within 20 turns and you become a Rat for 8 turns.</li>
+      <li>A Rat has 25% weaker guards, cannot make new deals and loses 2 points of trust with every rival.</li>
+      <li>Send your Fixer to Scout a gang, Sabotage a block or Frame another gang for your recent attack or scheme.</li>
+      <li>Your guards level sets your Den level. A stronger Den improves your odds.</li>
+      <li>Muscle can use Rampage after a win. Schemer can break a truce between two rivals.</li>
+      <li>End your turn. Dozer moves first, then Nikki.</li>
+      <li>Hold Downtown West for three checks in a row to win.</li>
     </ol>
     <p class="credit">Map data © OpenStreetMap contributors, Overture Maps Foundation. Contains modified Copernicus Sentinel data 2026.</p>`;
 }
 function historySheet() {
   const entries = reopen ? S.log.slice(-3).reverse() : recap;
-  return `${heading(reopen ? 'Welcome back' : 'While Dozer moved')}
-    ${entries.map(e => button('log', `<span>${esc(e.text)}</span>
+  return `${heading(reopen ? 'Welcome back' : 'While your rivals moved')}
+    ${entries.map(e => button('log', `<span>${eventLine(e)}</span>
       ${IDS.includes(e.i) ? svg('pin') : ''}`, {
         cls: 'log-row', value: e.i ?? '', disabled: !IDS.includes(e.i)
       })).join('')}
@@ -758,7 +1104,9 @@ function historySheet() {
 }
 function sheet() {
   if (started && S.phase === 'defend') return defendSheet();
-  if (started && (S.phase === 'claim' || result)) return fightSheet();
+  if (started && (S.phase === 'claim' || result || ui.rampage != null))
+    return fightSheet();
+  if (offering()) return offerSheet();
   switch (page) {
     case 'menu': return menu();
     case 'confirm': return `${heading('Start over?')}
@@ -766,6 +1114,8 @@ function sheet() {
       <div class="row">${button('cancel', 'Keep this game', { cls: 'grow' })}
       ${button('reset', 'Start over', { cls: 'primary grow' })}</div>`;
     case 'base': return baseSheet();
+    case 'rivals': return rivalsSheet();
+    case 'deal': return confirmDeal();
     case 'squads': return squadSheet();
     case 'attack': return attackSheet();
     case 'move': return `${heading(here(target))}
@@ -773,16 +1123,28 @@ function sheet() {
       ${button('move', `${svg('move')} Move here`, { cls: 'primary wide' })}`;
     case 'block': return blockSheet();
     case 'history': return historySheet();
+    case 'endWarning': return dock();
     default: return current() ? crewSheet() : '';
   }
+}
+function styleCard(k) {
+  const s = STYLE[k];
+  return button('style', `<strong>${esc(s.name)}</strong>
+    <span class="good">${esc(s.strength)}</span>
+    <span class="bad">${esc(s.weakness)}</span>
+    <span>${esc(s.move)}</span>`, {
+      value: k, cls: `style-card ${style === k ? 'chosen' : ''}`,
+      attrs: `aria-pressed="${style === k}"`
+    });
 }
 function startScreen() {
   return `<div class="start-inner">
     <div class="eyebrow">${svg('pin')} Lloydminster</div>
     <h1>Postal<br>Code Wars</h1>
-    <p>Take downtown Lloydminster before Dozer does.</p>
+    <p>You, Dozer and Nikki fight for downtown.</p>
     <div class="start-controls">
-      ${saved ? button('continue', `Continue · Turn ${saved.state.turn}`,
+      ${saved ? button('continue',
+        `Continue · Turn ${saved.state.turn} · ${esc(STYLE[saved.state.style].name)}`,
         { cls: 'primary wide', disabled: !ready }) : ''}
       <div class="levels" role="group" aria-label="Difficulty">
         ${['easy', 'normal', 'hard'].map(l => button('level', cap(l), {
@@ -791,20 +1153,27 @@ function startScreen() {
         })).join('')}
       </div>
       <p class="muted">${({
-        easy: 'Dozer’s crews are much weaker than yours.',
-        normal: 'Dozer’s crews are a bit weaker than yours.',
-        hard: 'Dozer’s crews are as strong as yours.'
+        easy: 'Rival crews are much weaker than yours.',
+        normal: 'Rival crews are a bit weaker than yours.',
+        hard: 'Rival crews are as strong as yours.'
       })[level]}</p>
+      <strong>Pick your style for a new game</strong>
+      <div class="style-cards" role="group" aria-label="Gang style">
+        ${styleCard('muscle')}${styleCard('schemer')}
+      </div>
       ${button('start', 'Start', { cls: `${saved ? '' : 'primary'} wide`, disabled: !ready })}
       ${button('menu', `${svg('list')} Menu`, { cls: 'quiet wide' })}
     </div></div>`;
 }
 function finishScreen() {
   const won = S.phase === 'won';
+  const o = won ? 1 :
+    rivals().find(g => S.G[g].hold >= 3) ?? S.own[MARK];
+  const name = owners[o];
   return `<div class="start-inner">
-    ${portrait(won ? 1 : 2)}
-    <h1>${won ? 'You won' : 'Dozer won'}</h1>
-    <p>${won ? 'You held' : 'Dozer held'} Downtown West for three turns.</p>
+    ${portrait(o)}
+    <h1>${esc(name)} won</h1>
+    <p>${esc(name)} held Downtown West for three checks in a row.</p>
     <div class="stats">
       <div><b>${S.turn}</b>Turns</div>
       <div><b>${blocks(1)}</b>Your blocks</div>
@@ -817,10 +1186,13 @@ function render() {
   const end = started && ['won', 'lost'].includes(S.phase);
   const cover = !busy && (!started || end) && !page;
   const defending = started && S.phase === 'defend';
-  const choice = defending || started && (S.phase === 'claim' || !!result);
+  const offeringNow = offering();
+  const fighting = started && (S.phase === 'claim' || !!result || ui.rampage != null);
+  const choice = defending || fighting || offeringNow;
   const panel = !busy && !cover && (page || (started && (current() || choice)));
   const normal = started && !busy && !end;
-  const modal = choice || ['menu', 'confirm', 'history', 'squads', 'base'].includes(page);
+  const modal = choice ||
+    ['menu', 'confirm', 'history', 'squads', 'base', 'rivals', 'deal'].includes(page);
   $('campaign').classList.toggle('covered', !!cover || !!modal && !busy);
   $('campaign').classList.toggle('playing', started);
   $('world').inert = !!(busy || cover || modal || end);
@@ -830,28 +1202,28 @@ function render() {
     cls: 'square', aria: 'Show the whole map'
   }) : '');
   region('dock', normal && !panel ? dock() : '');
-  const tip = started && !defending ? lesson() : null;
+  const tip = started && !defending && !offeringNow && ui.rampage == null ?
+    lesson() : null;
   const showTip = panel && tip && !result &&
-    !['menu', 'confirm', 'history', 'squads'].includes(page);
+    !['menu', 'confirm', 'history', 'squads', 'rivals', 'deal'].includes(page);
   const panelKey = defending ? `defend-${S.defend.army}-${S.defend.i}` :
-    choice ? 'fight' : page || 'crew';
+    offeringNow ? 'offer' : ui.rampage != null ? 'rampage' :
+    fighting ? 'fight' : page || 'crew';
   if ($('sheet').dataset.page !== panelKey) {
     $('sheet').scrollTop = 0;
     $('sheet').dataset.page = panelKey;
   }
   region('sheet', panel ? `${showTip ? adviser() : ''}${sheet()}` : '');
   region('watch', busy ? `<div class="watch-copy">
-      <strong>${enemyTurn ? 'Dozer’s turn' : 'Your turn'}</strong>
-      <span>${esc(watchText)}</span></div>
+      <strong>${enemyTurn ? 'Your rivals’ turn' : 'Your turn'}</strong>
+      <span>${eventLine(watchEvent)}</span></div>
       ${button('skip', 'Skip', { cls: 'secondary' })}` : '');
-  region('notice', !busy ?
-  esc(!storageOK
-    ? 'Progress is not being saved. Keep this tab open.'
-    : message) : '');
+  region('notice', !busy ? esc(!storageOK ?
+    'Progress is not being saved. Keep this tab open.' : message) : '');
 
   document.querySelectorAll('#campaign .hint').forEach(el => el.classList.remove('hint'));
   ringTarget = null;
-  if (started && !busy && tip && !end) {
+  if (started && !busy && tip && !end && (!modal || showTip || page === 'base')) {
     const [, action, value] = tip;
     if (action === 'target' || action === 'threat') ringTarget = value;
     else {
@@ -876,14 +1248,22 @@ function render() {
     } else {
       map.show({
         select: started && !modal ? selected : null,
-        targets: a && target != null && path ? { move: m.move.filter(x => x.i === target), attack: m.attack.filter(x => x.i === target) } : m, path: path || null,
+        targets: a && target != null && path ? {
+          move: m.move.filter(x => x.i === target),
+          attack: m.attack.filter(x => x.i === target)
+        } : m,
+        path: path || null,
         mark: target ?? (started ? MARK : null)
       });
     }
   }
   if (view && ready) { const go = view; view = null; go(); }
   const tags = $('crew-tags');
-  if (tags) tags.style.visibility = !started || cover || modal && !busy ? 'hidden' : '';
+  if (tags) {
+    const hide = !started || cover || modal && !busy;
+    tags.style.visibility = hide ? 'hidden' : '';
+    tags.inert = !!(hide || busy);
+  }
   const active = document.activeElement;
   if (active && active.closest?.('[hidden]')) {
     const first = $('campaign').querySelector(
@@ -939,20 +1319,24 @@ function begin(continuing) {
     S = saved.state;
     ui = { ...saved.ui };
   } else {
-    S = rules.newGame({ seed: Date.now() % 1e9, level, free: prefs.free });
+    S = rules.newGame({ seed: Date.now() % 1e9, level, free: prefs.free, style });
     ui = { teach: !prefs.seen };
   }
   started = true;
   armed = false;
   result = null;
+  picks = {};
+  recap = Array.isArray(ui.recap) ? [...ui.recap] : [];
   clearSelection();
   closePage();
   reopen = !!continuing;
-  if (continuing && S.phase === 'you' && S.log.length) page = 'history';
+  if (ui.rampage != null && !canRampage(ui.rampage)) delete ui.rampage;
+  if (continuing && S.phase === 'you' && S.log.length && ui.rampage == null)
+    page = 'history';
   if (S.phase === 'claim') result = ui.fight || null;
-const persisted = save();
-if (persisted && !continuing) remove(BACK);
-map.sync(S);
+  const persisted = save();
+  if (persisted && !continuing) remove(BACK);
+  map.sync(S);
   wholeMap();
   render();
 }
@@ -974,10 +1358,35 @@ function skip() {
   try { map.skip(); } catch {}
   wake?.();
 }
-function affectsUs(e, before) {
-  return (e.t === 'fight' && e.o === 2 && e.defender === 1) ||
-    (['lost', 'home'].includes(e.t) && e.o === 1) ||
-    (['take', 'loot'].includes(e.t) && e.o === 2 && before.own[e.i] === 1);
+function replayEvent(e, old) {
+  const t = eventKind(e);
+  const o = eventOwner(e);
+  const a = old.armies.find(a => a.id === e.army);
+  const single = old.armies.filter(a => a.o === o);
+  return {
+    ...e, t, o,
+    army: e.army ?? (single.length === 1 ? single[0].id : undefined),
+    defender: e.defender ?? old.own[e.i],
+    path: e.path ?? (a && e.i != null ? [a.at, e.i] : undefined)
+  };
+}
+function worthShowing(e) {
+  return !!e.text && (rivals().includes(speaker(e)) ||
+    ['fight', 'take', 'loot', 'lost', 'home', 'scheme', 'offer',
+      'truce', 'breakTruce', 'feud', 'frame', 'sabotage', 'scout'].includes(eventKind(e)));
+}
+function dealReply(action, events) {
+  if (action.t === 'offer') {
+    const line = events.find(e => speaker(e) === action.to && e.text) ||
+      events.find(e => e.text);
+    if (line) return eventLine(line, true, action.to);
+    const accepted = rules.deals(S).some(d => d.with === action.to && d.active);
+    return `${boss(action.to)} ${accepted ? 'accepted your truce.' : 'turned down your truce.'}`;
+  }
+  const lines = events.filter(e => e.text);
+  return lines.length ? lines.map(e => `<p>${eventLine(e)}</p>`).join('') :
+    action.t === 'feud' ? 'Their truce is over.' :
+    action.t === 'breakTruce' ? 'Your truce is over.' : 'Your Fixer finished the job.';
 }
 async function act(action) {
   if (!started || busy) return { S, ok: false, why: 'Please wait.', events: [] };
@@ -991,28 +1400,35 @@ async function act(action) {
     return out;
   }
 
-  const dozerTurn = ['end', 'roll', 'defended'].includes(action.t);
+  const rivalTurn = ['end', 'roll', 'defended'].includes(action.t);
+  const diplomacy = ['offer', 'breakTruce', 'scheme', 'feud'].includes(action.t);
+  const claimedArmy = old.claim?.army;
   if (action.t === 'end') {
     write(BACK, { ...old, _campaignUI: ui });
     ui.recap = [];
   }
   S = out.S;
   const events = out.events || [];
-  if (dozerTurn) {
+  if (rivalTurn) {
     recap = [
       ...(Array.isArray(ui.recap) ? ui.recap : []),
-      ...events.filter(e => affectsUs(e, old))
+      ...events.filter(worthShowing)
     ];
-    if (S.phase === 'defend') ui.recap = recap;
+    if (S.phase === 'defend' || S.offer) ui.recap = recap;
     else delete ui.recap;
   }
-  const fight = events.find(e => e.t === 'fight' && e.o === 1);
+  if (action.t === 'answer') delete ui.recap;
+
+  const fight = action.t === 'attack' ?
+    playerFight(old, S, action, before, events) : null;
+  delete ui.rampage;
   if (fight) {
     ui.fight = fight;
-    ui.battle = { pay: before?.pay, loot: before?.loot, max: before?.room?.max };
+    ui.battle = { pay: before.pay, loot: before.loot, max: before.room.max };
   } else if (action.t === 'claim') {
     delete ui.fight;
     delete ui.battle;
+    if (canRampage(claimedArmy)) ui.rampage = claimedArmy;
   }
   if (ui.teach && S.turn > 3) {
     prefs.seen = true;
@@ -1031,25 +1447,33 @@ async function act(action) {
   }
   if (action.t === 'build') fx('build');
   if (action.t === 'claim') fx('coin');
-  enemyTurn = dozerTurn;
-  const playEvents = enemyTurn || events.some(e => animated.has(e.t));
+  enemyTurn = rivalTurn;
+  const playEvents = enemyTurn || events.some(e => animated.has(eventKind(e)));
   skipping = motion.matches;
   busy = playEvents;
   if (playEvents) try { map.resume(); } catch {}
   if (enemyTurn) wholeMap();
-  watchText = events[0]?.text || 'Moving crews.';
+  watchEvent = events[0] || { text: 'Moving crews.' };
   if (busy) render();
 
   try {
     if (playEvents && !skipping) {
-      for (const e of events) {
+      for (const event of events) {
         if (skipping) break;
-        watchText = e.text || '';
+        const e = replayEvent(event, old);
+        watchEvent = e;
+        if (['march', 'fight', 'take', 'loot'].includes(e.t) && IDS.includes(e.i)) {
+          const from = old.armies.find(a => a.id === e.army)?.at;
+          camera(e.path?.length ? e.path : [from, e.i]);
+        }
         render();
         if (animated.has(e.t)) {
-          try { await map.play(e); } catch {}
+          try {
+            // A fight without a result can still be followed on the map.
+            if (e.t !== 'fight' || typeof e.won === 'boolean') await map.play(e);
+          } catch {}
         }
-        if (enemyTurn) await wait(animated.has(e.t) ? 320 : 850);
+        if (enemyTurn) await wait(animated.has(e.t) ? 320 : 1000);
       }
     }
   } finally {
@@ -1057,17 +1481,32 @@ async function act(action) {
     skipping = false;
     enemyTurn = false;
     map.sync(S);
-    if (dozerTurn || ['claim', 'move', 'hold'].includes(action.t)) wholeMap();
+    if (rivalTurn || ['claim', 'move', 'hold'].includes(action.t)) wholeMap();
     if (fight) {
       result = fight;
       fx(fight.won ? 'win' : 'lose');
     } else if (S.phase === 'won' || S.phase === 'lost') {
       fx(S.phase === 'won' ? 'win' : 'lose');
-    } else if (dozerTurn) {
+    } else if (rivalTurn) {
       reopen = false;
+      picks = {};
       if (S.phase !== 'defend' && recap.length) page = 'history';
+    } else if (diplomacy) {
+      pending = null;
+      page = 'rivals';
+      reply = dealReply(action, events);
+      $('sheet').scrollTop = 0;
+      $('live').textContent = events.map(e => e.text).filter(Boolean).join(' ');
+    } else if (action.t === 'answer') {
+      reopen = false;
+      if (recap.length) page = 'history';
+      announce(events.find(e => e.text)?.text ||
+        (action.yes ? 'Truce accepted.' : 'You turned it down.'));
+    } else if (action.t === 'rampage') {
+      select(action.army);
+      announce('Your crew can go again this turn.');
     } else if (action.t === 'build') {
-      announce(events.find(e => e.t === 'build')?.text || 'Upgrade complete.');
+      announce(events.find(e => eventKind(e) === 'build')?.text || 'Upgrade complete.');
     }
     render();
   }
@@ -1097,6 +1536,7 @@ function doAdvice() {
   if (d.t === 'select') select(d.army);
   if (d.t === 'look') { clearSelection(); look(d.i); }
   if (d.t === 'base') page = 'base';
+  if (['rivals', 'scheme', 'offer'].includes(d.t)) openRivals();
   if (d.t === 'end') return endTurn();
 }
 function endTurn() {
@@ -1105,12 +1545,24 @@ function endTurn() {
     armed = true;
     select(idle[0].id);
     announce(idle.length === 1 ? '1 crew hasn’t moved.' : `${idle.length} crews haven’t moved.`);
-    // Keep the second tap in the same place while highlighting the crew.
     page = 'endWarning';
     return;
   }
   return act({ t: 'end', live: prefs.defend });
 }
+
+$('campaign').addEventListener('change', event => {
+  const el = event.target.closest('select[data-scheme]');
+  if (!el || busy || page !== 'rivals' || !started || S.phase !== 'you') return;
+  const { scheme, field } = el.dataset;
+  if (!['scout', 'sabotage', 'frame'].includes(scheme) ||
+      !['target', 'i', 'as'].includes(field)) return;
+  if (field === 'target') picks[scheme] = {};
+  picks[scheme] = { ...picks[scheme], [field]: Number(el.value) };
+  reply = null;
+  announce('');
+  render();
+});
 
 $('campaign').addEventListener('click', event => {
   const b = event.target.closest('button[data-do]');
@@ -1124,12 +1576,15 @@ $('campaign').addEventListener('click', event => {
       !['defend', 'roll'].includes(action)) return;
   if (S.phase === 'claim' && started &&
       !['take', 'loot', 'skipTips', 'advice'].includes(action)) return;
+  if (offering() && !['accept', 'decline'].includes(action)) return;
+  if (started && ui.rampage != null &&
+      !['rampage', 'dismiss'].includes(action)) return;
   if (action !== 'end' && action !== 'advice') armed = false;
   if (action !== 'sound') fx('tap');
   announce('');
-  lastFocus = b;
   switch (action) {
     case 'level': level = value; break;
+    case 'style': style = value; break;
     case 'continue': return begin(true);
     case 'start':
       if (saved) page = 'confirm';
@@ -1138,18 +1593,25 @@ $('campaign').addEventListener('click', event => {
     case 'again':
       started = false;
       saved = null;
+      style = 'muscle';
       clearSelection();
-      page = '';
+      closePage();
       break;
     case 'keep': return act({ t: 'keepPlaying' });
     case 'menu': page = 'menu'; break;
-    case 'restart': page = 'confirm'; break;
+    case 'restart':
+      started = false;
+      style = 'muscle';
+      level = S.level;
+      clearSelection();
+      closePage();
+      break;
     case 'cancel': page = started ? 'menu' : ''; break;
     case 'reset': return begin(false);
     case 'sound':
       prefs.sound = !prefs.sound;
       preferences();
-      $('m-snd').setAttribute('aria-checked', String(prefs.sound));
+      $('m-snd')?.setAttribute('aria-checked', String(prefs.sound));
       if (prefs.sound) fx('tap');
       break;
     case 'liveDefence':
@@ -1173,14 +1635,17 @@ $('campaign').addEventListener('click', event => {
     }
     case 'pasteCode': {
       const raw = fromCode($('code-box')?.value || '');
-      if (!raw || !loadSave(KEY, raw)) {
+      const loaded = raw && loadSave(KEY, raw);
+      if (!loaded) {
         say('That save code did not work. Copy the whole code and try again. Your game is unchanged.');
         return;
       }
       try {
         const old = localStorage.getItem(KEY);
         if (old && loadSave(KEY)) localStorage.setItem(BACK, old);
-        localStorage.setItem(KEY, JSON.stringify(raw));
+        localStorage.setItem(KEY, JSON.stringify({
+          ...loaded.state, _campaignUI: loaded.ui
+        }));
       } catch {
         storageOK = false;
         say('This browser could not store the save. Your game is unchanged.');
@@ -1197,6 +1662,7 @@ $('campaign').addEventListener('click', event => {
       result = null;
       delete ui.fight;
       delete ui.battle;
+      delete ui.rampage;
       save();
       break;
     case 'skipTips': finishTips(); break;
@@ -1214,6 +1680,38 @@ $('campaign').addEventListener('click', event => {
       closePage();
       if (value) look(Number(value));
       break;
+    case 'rivals': openRivals(); break;
+    case 'offer': return act({ t: 'offer', to: Number(value), kind: 'truce' });
+    case 'askBreak':
+      pending = { action: { t: 'breakTruce', with: Number(value) } };
+      page = 'deal';
+      break;
+    case 'askFeud': {
+      const [a, b] = rivals();
+      if (!a || !b || !special('feud')?.ready) return;
+      pending = { action: { t: 'feud', a, b } };
+      page = 'deal';
+      break;
+    }
+    case 'askScheme': {
+      const scheme = rules.schemes(S, 1).find(s => s.kind === value);
+      if (!scheme) return;
+      const c = schemeChoice(scheme);
+      if (!c.ready) { say(c.why); return; }
+      pending = {
+        action: c.action, pct: c.pct,
+        name: scheme.name, text: scheme.text
+      };
+      page = 'deal';
+      break;
+    }
+    case 'confirmDeal':
+      if (pending) return act(pending.action);
+      break;
+    case 'backRivals': openRivals(); break;
+    case 'accept': return act({ t: 'answer', yes: true });
+    case 'decline': return act({ t: 'answer', yes: false });
+    case 'rampage': return act({ t: 'rampage', army: ui.rampage });
     case 'base': page = 'base'; break;
     case 'build': return act({ t: 'build', k: value });
     case 'squads': page = 'squads'; break;
@@ -1241,17 +1739,11 @@ $('campaign').addEventListener('click', event => {
   render();
 });
 
-window.pcwCampaign = { onBlock: i => { onBlock(i); render(); },
+window.pcwCampaign = {
+  onBlock: i => { onBlock(i); render(); },
   get S() { return S; },
   act,
   get busy() { return busy; }
-};
-
-// The warning uses the main controls, with the selected crew lit on the map.
-const originalSheet = sheet;
-sheet = function () {
-  if (page === 'endWarning') return dock();
-  return originalSheet();
 };
 
 function mapReady() {

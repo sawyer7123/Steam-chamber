@@ -15,7 +15,7 @@ const OWNERS = [
   null,
   { name: 'You', color: 0xffb21a },
   { name: "Dozer's Outfit", color: 0xe8336d },
-  { name: 'Northside Crew', color: 0x19b7e6 },
+  { name: 'Nikki', color: 0x22a6d6 },
   { name: 'Border Kings', color: 0x8a5cf0 },
 ];
 const START = { 'Downtown': 1, 'Archie Miller': 1, 'Railway Avenue': 1, 'Lloyd Mall': 2, 'Glendale': 2, 'Bishop Lloyd': 2, 'Husky Park': 3, 'Refinery Row': 3, 'Golf & Civic Centre': 3, 'Lakeside': 4, 'College Park': 4, 'Bud Miller Park': 4 };
