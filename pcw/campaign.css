@@ -10,6 +10,7 @@
   --you: #ffb21a;
   --dozer: #e8336d;
   --nikki: #22a6d6;
+  --duke: #8a5cf0;
   --line: rgba(188,216,210,.21);
   --edge: rgba(199,226,217,.32);
   --top: env(safe-area-inset-top, 0px);
@@ -126,6 +127,8 @@ p + p { margin-top: 5px; }
 .cash, .funds, .owner1 { color: var(--amber); }
 .owner2 { color: #ff83aa; }
 .owner3 { color: var(--nikki); }
+.owner4 { color: #bda4ff; }
+.portrait.face4 { border: 2px solid var(--duke); }
 .face2 { border: 2px solid var(--dozer); }
 .face3 { border: 2px solid var(--nikki); }
 .dot {
@@ -138,6 +141,7 @@ p + p { margin-top: 5px; }
 .dot1 { background: var(--you); }
 .dot2 { background: var(--dozer); }
 .dot3 { background: var(--nikki); }
+.dot4 { background: var(--duke); }
 button.gang-strip {
   width: 100%;
   min-height: 34px;
@@ -159,6 +163,36 @@ button.gang-strip {
   white-space: nowrap;
 }
 .gang-strip b { font-size: 15px; }
+.gang-strip > .gang-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  gap: 2px;
+}
+.gang-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.gang-entry small {
+  color: var(--amber);
+  font-size: 10px;
+  line-height: 1.15;
+  white-space: normal;
+  text-align: left;
+}
+button.four-gangs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding-inline: 0;
+  font-size: 12px;
+}
+.four-gangs .gang-name { gap: 3px; }
+.four-gangs .dot { width: 7px; height: 7px; flex-basis: 7px; }
+.four-gangs b { font-size: 14px; }
 .sr {
   position: absolute;
   width: 1px;
@@ -258,6 +292,7 @@ button.landmark {
 .owner1 .filled { background: var(--you); border-color: var(--you); }
 .owner2 .filled { background: var(--dozer); border-color: #f55d8c; }
 .owner3 .filled { background: var(--nikki); border-color: #56c5ec; }
+.owner4 .filled { background: var(--duke); border-color: #bda4ff; }
 #tools {
   width: auto;
   top: calc(var(--top) + 149px);
@@ -344,6 +379,43 @@ button.landmark {
   margin: 5px 0;
 }
 .meter > span { display: block; height: 100%; background: var(--mint); }
+.leader-panel {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: #192f32;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.leader-panel > .spread:first-child strong { font-size: 17px; }
+.leader-panel .spread.muted {
+  font-size: 13px;
+  min-height: 20px;
+}
+.leader-panel p {
+  margin-top: 5px;
+  font-size: 14px;
+}
+.leader-panel .xp {
+  height: 7px;
+  margin-block: 5px;
+}
+.xp > span { background: var(--amber); }
+.stance-panel {
+  margin-top: 10px;
+}
+.stance-panel p {
+  margin-top: 5px;
+  font-size: 13px;
+}
+.stance-panel button { min-height: 44px; }
+.landmark-perk {
+  margin: 4px 0;
+  padding: 8px 10px;
+  background: #ffb52e0b;
+  border-left: 3px solid var(--amber);
+  border-radius: 0 6px 6px 0;
+}
+.landmark-perk p { margin-top: 3px; }
 .actions { gap: 6px; }
 .actions button {
   min-height: 54px;
@@ -393,6 +465,33 @@ button.landmark {
 }
 .rival-card.team2 { --team: var(--dozer); }
 .rival-card.team3 { --team: var(--nikki); }
+.rival-card.team4 { --team: var(--duke); }
+.work-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  margin-top: 8px;
+  border: 1px solid #ffb52e55;
+  border-radius: 6px;
+  background: #ffb52e0c;
+  font-size: 14px;
+  font-weight: 800;
+}
+.challenge, .buyout {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.challenge p, .buyout p {
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+.challenge button:not(:disabled),
+.buyout button:not(:disabled) {
+  border-color: #ffb52e88;
+  color: var(--amber);
+}
 .rival-card > .spread:first-child {
   padding-bottom: 8px;
   margin-bottom: 6px;
@@ -470,6 +569,16 @@ button.landmark {
 }
 .kind-options { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 9px; }
 .kind-options button { padding: 6px; font-size: 14px; }
+.kind-options button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.kind-options button.chosen:disabled {
+  color: var(--ivory);
+  border-color: var(--mint);
+  background: #25443d;
+}
+.squad .kind, .lineup .kind {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .versus, .lineup {
   display: flex;
   justify-content: space-between;
@@ -618,6 +727,43 @@ button.style-card {
   margin-top: auto;
   padding-top: 7px;
   border-top: 1px solid var(--line);
+}
+.three-styles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.three-styles .style-card {
+  padding: 10px 7px;
+  font-size: 12px;
+}
+.three-styles .style-card strong {
+  font-size: 15px;
+}
+.three-styles .style-card > span:last-child {
+  width: 100%;
+}
+@media (max-width: 380px) {
+  .three-styles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .three-styles .style-card:last-child {
+    grid-column: 1 / -1;
+    gap: 4px;
+  }
+  .four-gangs .gang-name { gap: 2px; }
+  .four-gangs .gang-entry small { font-size: 10px; }
+  button.four-gangs { font-size: 11px; }
+  .four-gangs b { font-size: 12px; }
+  .four-gangs .dot { width: 6px; height: 6px; flex-basis: 6px; }
+}
+@media (max-width: 340px) {
+  button.four-gangs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .four-gangs > .gang-entry {
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 5px;
+  }
 }
 /* Map choices and campaign progress. */
 .continue-game small {

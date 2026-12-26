@@ -6,11 +6,19 @@ import {
 import {
   IDS, NAME, MARK, HOME, MAP, DISTRICTS, useMap
 } from './corner.js';
-import { preview, threats, GANG } from './turn.js';
+import { preview, threats, GANG, vassals, specialSquad } from './turn.js';
 import { refresh } from './board.js';
 import { face } from './faces.js';
 
-const COLOUR = ['#b2b9ae', '#ffb21a', '#e8336d', '#22a6d6'];
+const COLOUR = ['#b2b9ae', '#ffb21a', '#e8336d', '#22a6d6', '#8a5cf0'];
+const vehicleKinds = {
+  [specialSquad('muscle').kind]: 'bruisers',
+  [specialSquad('schemer').kind]: 'bikers',
+  [specialSquad('money').kind]: 'shields'
+};
+const homeId = o => o === 4 && MAP.name === 'town' ? 154 : HOME[o];
+const visibleCrew = a =>
+  MAP.name !== 'town' || a.o === 1 || a.stance !== 'ambush';
 const GOLD = '#ffd36a';
 const MINT = '#78efcb';
 const RED = '#ff593b';
@@ -194,6 +202,8 @@ let crownLabel = null;
 let landmarkKey = '';
 const districtLabels = [];
 const warningLabels = [];
+const bossLabels = [];
+let bossKey = '';
 let pulseFrame = 0;
 let hasPulse = false;
 let skipping = false;
@@ -402,13 +412,13 @@ function convoy(owner, kinds) {
   vehicle(b, 6, 0, 'lead', COLOUR[owner]);
   const formation = [
     [-2.9, -3.55], [-2.9, 3.55], [-11.9, -3.55], [-11.9, 3.55],
-    [-20.9, 0]
+    [-20.9, -3.55], [-20.9, 3.55], [-29.9, -3.55], [-29.9, 3.55]
   ];
   kinds.slice(0, formation.length).forEach((kind, k) => {
     let [x, z] = formation[k];
     if (k === kinds.length - 1 && k % 2 === 0) z = 0;
     slots.push([x, z]);
-    vehicle(b, x, z, kind, COLOUR[owner]);
+    vehicle(b, x, z, vehicleKinds[kind] || kind, COLOUR[owner]);
   });
   shadow(group, slots);
   const body = b.build(group);
@@ -650,12 +660,43 @@ function makeCrown() {
   crownLabel.dy = -11;
 }
 
+function syncBossLabels(S) {
+  const bosses = MAP.name === 'town' ? vassals(S) : {};
+  const list = S.gangs.filter(o => bosses[o] && playable(homeId(o)));
+  const key = `${MAP.name}/${list.map(o => `${o}:${bosses[o]}:${homeId(o)}`).join()}`;
+  if (key === bossKey) return;
+  bossKey = key;
+  for (const item of bossLabels) removeLabel(item);
+  bossLabels.length = 0;
+
+  for (const o of list) {
+    const i = homeId(o);
+    const master = bosses[o];
+    const name = master === 1 ? 'You' : GANG[master].name;
+    const item = label('boss', 1, () => middle(i), () => api?.onBlock(i));
+    item.el.style.setProperty('--team', COLOUR[o]);
+    item.el.innerHTML =
+      '<svg viewBox="0 0 24 20" aria-hidden="true">' +
+      '<path fill="currentColor" d="M2 4l5 5 5-8 5 8 5-5-2 12H4zM4 17h16v2H4z"/>' +
+      '</svg>';
+    item.el.title = `${GANG[o].name} · Works for ${name}`;
+    item.el.setAttribute('aria-label',
+      `${GANG[o].name} works for ${name}. Show ${NAME[i]}.`);
+    item.dx = 24;
+    item.dy = -17;
+    bossLabels.push(item);
+  }
+}
+
 function drawThreat(S) {
   clear(warnings);
   for (const item of warningLabels) removeLabel(item);
   warningLabels.length = 0;
 
-  const plans = threats(S);
+  const plans = threats(S).filter(plan => {
+    const a = S.armies.find(a => a.id === plan.army);
+    return !a || visibleCrew(a);
+  });
   for (const plan of plans) {
     const o = plan.by;
     const colour = COLOUR[o];
@@ -793,6 +834,12 @@ function installStyle() {
       font-size:11px;padding:4px 7px;
     }
     #crew-tags .pcw-landmark svg {width:15px;height:14px}
+    #crew-tags .pcw-boss {
+      min-width:27px;min-height:25px;padding:4px;
+      color:#ffd36a;border:2px solid var(--team);z-index:4;
+      background:var(--ink);
+    }
+    #crew-tags .pcw-boss svg {width:16px;height:14px}
     #crew-tags .pcw-district {
       min-width:0;min-height:0;
       padding:3px 6px;gap:4px;
@@ -970,7 +1017,7 @@ function makeCrew(a) {
   }, () => api?.onArmy(c.id));
   c.tag.dy = -26;
   c.tag.el.style.setProperty('--team', COLOUR[a.o]);
-  const faceSeed = a.o === 3 ? 3 : a.o;
+  const faceSeed = a.o;
   c.tag.el.innerHTML =
     '<span class="pcw-badge">' +
       `<span class="pcw-face">${face(faceSeed)}</span>` +
@@ -988,7 +1035,8 @@ function updateTag(c, a) {
   bar.style.width = `${clamp(average, 0, 100)}%`;
   bar.style.background = average <= 25 ? '#ff7955' :
     average <= 50 ? '#ffd36a' : '#82e7b6';
-  const status = a.out > 0 ? `back in ${a.out}` : '';
+  const status = a.out > 0 ? `back in ${a.out}` :
+    MAP.name === 'town' && a.o === 1 && a.stance === 'ambush' ? 'Ambush' : '';
   el.querySelector('.pcw-status').textContent = status;
   el.setAttribute('aria-label',
     `${GANG[a.o].name}, ${a.name}, ${average}% health${status ? ', ' + status : a.done ? ', done' : ''}`);
@@ -1015,7 +1063,8 @@ function park(c) {
 }
 
 function syncCrews(S) {
-  const alive = new Set(S.armies.map(a => a.id));
+  const visible = S.armies.filter(visibleCrew);
+  const alive = new Set(visible.map(a => a.id));
   for (const [id, c] of crews) {
     if (!alive.has(id)) {
       removeLabel(c.tag);
@@ -1024,7 +1073,7 @@ function syncCrews(S) {
     }
   }
 
-  for (const a of S.armies) {
+  for (const a of visible) {
     let c = crews.get(a.id);
     const key = `${a.o}:${a.squads.filter(s => s.hp > 0).map(s => s.kind).join(',')}`;
     if (c && c.key !== key) {
@@ -1036,7 +1085,7 @@ function syncCrews(S) {
     if (!c) c = makeCrew(a);
     c.at = a.at;
     c.parked = true;
-    const together = S.armies.filter(b => b.at === a.at && b.o === a.o);
+    const together = visible.filter(b => b.at === a.at && b.o === a.o);
     c.offset = together.length > 1
       ? (together.findIndex(b => b.id === a.id) - (together.length - 1) / 2) * 24
       : 0;
@@ -1156,6 +1205,7 @@ export function sync(S) {
   drawPlain(S);
   refresh(S);
   syncLandmarks();
+  syncBossLabels(S);
   syncCrews(S);
   drawThreat(S);
   drawOrders();
@@ -1337,7 +1387,7 @@ function finishAt(c, i, p = middle(i)) {
   const together = [...crews.values()].filter(a =>
     a.o === c.o && a.at === i && a.parked
   );
-  if (together.length > 1 && i === HOME[c.o]) {
+  if (together.length > 1 && i === homeId(c.o)) {
     together.forEach((a, n) => {
       a.offset = (n - (together.length - 1) / 2) * 24;
       park(a);
@@ -1474,7 +1524,7 @@ function fight(e, attacker) {
   const winner = e.won ? attacker : defender;
   const loserSide = e.won ? 1 : -1;
   const pushed = centre.clone().addScaledVector(direction, loserSide * distance * 1.55);
-  const home = middle(HOME[loser.o]);
+  const home = middle(homeId(loser.o));
   const escape = home ? arc(pushed, home, loserSide * .16) : null;
   const fallback = centre.clone().addScaledVector(direction, loserSide * distance * 3);
   const winnerEnd = e.won ? centre : helper ? startD : centre;
@@ -1523,9 +1573,9 @@ function fight(e, attacker) {
     flashA.value = flashD.value = 0;
     if (e.won) {
       finishAt(attacker, e.i);
-      if (helper) finishAt(helper, HOME[helper.o]);
+      if (helper) finishAt(helper, homeId(helper.o));
     } else {
-      finishAt(attacker, HOME[attacker.o]);
+      finishAt(attacker, homeId(attacker.o));
       if (helper) {
         helper.group.position.copy(startD);
         helper.group.rotation.y = angleD;
@@ -1585,7 +1635,7 @@ function tileLight(e, colour, duration) {
 
 function goHome(e, c) {
   if (!c) return Promise.resolve();
-  const i = HOME[c.o];
+  const i = homeId(c.o);
   const end = middle(i);
   if (!end) return Promise.resolve();
   const start = c.group.position.clone();
@@ -1609,6 +1659,14 @@ export async function play(event) {
     case 'fight':
       await fight(event, c);
       break;
+    case 'buyout': {
+      const S = api?.getState() || state;
+      if (S && playable(event.i)) {
+        refresh(S);
+        await tileLight(event, COLOUR[S.own[event.i]] || GOLD, 1100);
+      }
+      break;
+    }
     case 'take': {
       const S = api?.getState() || state;
       if (S && event.o != null) {

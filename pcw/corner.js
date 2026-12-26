@@ -50,6 +50,10 @@ export function useMap(name = 'corner') {
   replace(SIZE, data.size);
   replace(HOME, data.home);
   replace(START, data.start);
+  if (name === 'town') {
+    HOME[4] = 154;
+    START[4] = [154, 153, 155];
+  }
   replace(DISTRICT, data.district ||
     Object.fromEntries(IDS.map(i => [i, 0])));
 
