@@ -128,6 +128,12 @@ function clone(s) {
       ...a, squads: a.squads.map(q => ({ ...q }))
     })),
     claim: s.claim && { ...s.claim },
+    defend: s.defend ? {
+      ...s.defend,
+      path: s.defend.path.slice(),
+      remaining: s.defend.remaining.slice(),
+      plan: s.defend.plan && { ...s.defend.plan }
+    } : null,
     plan: s.plan && { ...s.plan },
     looted: Object.fromEntries(
       Object.entries(s.looted).map(([i, v]) => [i, { ...v }])
@@ -167,7 +173,7 @@ export function newGame({ seed = 1, level = 'normal', free = false } = {}) {
     G: { 1: group(), 2: group() },
     own: Object.fromEntries(IDS.map(i => [i, 0])),
     armies: [makeArmy(1, 0), makeArmy(2, 0)],
-    claim: null, looted: {}, plan: null, log: [],
+    claim: null, defend: null, looted: {}, plan: null, log: [],
     stats: {
       fights: 0, wins: 0, losses: 0, takes: 0, loots: 0,
       changes: 0, completed: 0, endless: false, winner: 0
@@ -344,6 +350,22 @@ export function foeSquads(s, armyId, i) {
   return list;
 }
 
+export function defenders(s) {
+  if (s.phase !== 'defend' || !s.defend) return [];
+  const { i } = s.defend;
+  const rank = s.G[1].guards - 1;
+  const list = guards(s, i).map(kind => ({
+    kind, hp: T.maxHp, rank, from: 'guard'
+  }));
+  const h = defender(s, 1, i);
+  if (h) {
+    for (const q of h.squads) {
+      if (q.hp > 0) list.push({ ...q, from: 'crew', army: h.id });
+    }
+  }
+  return list;
+}
+
 function damageFor(a, enemies, pct, won) {
   const close = 1 - Math.abs(pct - 50) / 50;
   return a.squads.map(q => {
@@ -502,7 +524,7 @@ function claim(s, how, events) {
     if (old) {
       emit(s, events, 'lost', `${who(old)} lost ${NAME[i]}.`, { o: old, i });
       for (const b of s.armies) {
-        if (b.o === old && b.at === i) sendHome(s, b, events);
+        if (b.o === old && b.at === i && !b.resting) sendHome(s, b, events);
       }
     }
     s.own[i] = o;
@@ -736,10 +758,10 @@ function refit(s, a, target) {
   }
 }
 
-function aiAttack(s, a, p, events) {
+function aiAttack(s, a, p, events, fought = null) {
   const packed = full(s, 2, p.i);
   const exposed = danger(s, p.i) > 0 && hp(a) < 65 && p.i !== MARK;
-  if (!fight(s, a, p, events)) return;
+  if (!fight(s, a, p, events, fought)) return;
   const loot = packed || (p.loot && exposed && p.owner !== 2);
   const why = claim(s, loot ? 'loot' : 'take', events);
   if (why) throw new Error(why);
@@ -758,8 +780,7 @@ function aiOrder(s, a, events, plan) {
   s.G[1].hold >= T.hold - 1;
 
 if (p.pct >= T.planFloor || (mustStopWin && p.pct > 0)) {
-        aiAttack(s, a, p, events);
-        return;
+        return p;
       }
     }
   }
@@ -779,8 +800,7 @@ if (p.pct >= T.planFloor || (mustStopWin && p.pct > 0)) {
   const mark = options.find(x => x.p.i === MARK);
   if (mark && mark.p.pct > 0 &&
       (urgent || mark.p.pct >= cfg.risk - 10)) {
-    aiAttack(s, a, mark.p, events);
-    return;
+    return mark.p;
   }
   if (s.own[MARK] === 2 && danger(s, MARK)) {
     const reinforce = r.move.find(x => x.i === MARK);
@@ -793,15 +813,14 @@ if (p.pct >= T.planFloor || (mustStopWin && p.pct > 0)) {
     if (hops(a.at, MARK) <= 1 && !covered) {
       const nearby = options.find(x =>
         hops(x.p.i, MARK) <= 1 && x.p.pct >= cfg.risk);
-      if (nearby) aiAttack(s, a, nearby.p, events);
-      else hold(s, a, events, 'Dozer stayed close to guard Downtown West.');
+      if (nearby) return nearby.p;
+      hold(s, a, events, 'Dozer stayed close to guard Downtown West.');
       return;
     }
   }
   const pick = options.find(x => x.p.pct >= cfg.risk);
   if (pick) {
-    aiAttack(s, a, pick.p, events);
-    return;
+    return pick.p;
   }
   const position = r.move.slice().sort((x, y) =>
     hops(x.i, MARK) - hops(y.i, MARK) ||
@@ -813,8 +832,7 @@ if (p.pct >= T.planFloor || (mustStopWin && p.pct > 0)) {
   }
   const fallback = options.find(x => x.p.pct >= T.planFloor);
   if (fallback && hp(a) >= cfg.retreat) {
-    aiAttack(s, a, fallback.p, events);
-    return;
+    return fallback.p;
   }
   if (home && hp(a) < 75) {
     march(s, a, home, events, 'Dozer pulled back to heal.');
@@ -823,18 +841,68 @@ if (p.pct >= T.planFloor || (mustStopWin && p.pct > 0)) {
   hold(s, a, events, `${a.name} stayed to guard ${NAME[a.at]}.`);
 }
 
-function dozer(s, events) {
+function dozer(s, events, liveDefence) {
   const plan = s.plan;
   s.plan = null;
   begin(s, 2, events);
   aiBuild(s, events);
   const crews = s.armies.filter(a => a.o === 2 && ready(a));
   crews.sort((a, b) => Number(b.id === plan?.army) - Number(a.id === plan?.army));
-  for (const a of crews) {
+  continueDozer(s, events, liveDefence, plan, crews.map(a => a.id));
+}
+
+function continueDozer(s, events, liveDefence, plan, crews) {
+  for (let n = 0; n < crews.length; n++) {
+    const a = army(s, crews[n]);
     if (!ready(a)) continue;
     refit(s, a, a.id === plan?.army ? plan.i : MARK);
-    aiOrder(s, a, events, plan);
+    const p = aiOrder(s, a, events, plan);
+    if (!p) continue;
+
+    if (liveDefence && p.owner === 1) {
+      s.phase = 'defend';
+      s.defend = {
+        army: a.id, i: p.i, from: p.path[p.path.length - 2],
+        pct: p.pct, path: p.path.slice(),
+        plan, remaining: crews.slice(n + 1)
+      };
+      return;
+    }
+    aiAttack(s, a, p, events);
   }
+  finish(s, events);
+}
+
+function resolveDefence(s, action, events) {
+  const d = s.defend;
+  const a = army(s, d.army);
+  const p = forecast(s, a, d.i, d.path);
+  let fought = null;
+
+  if (action.t === 'defended') {
+    const list = defenders(s);
+    const valid = (values, length) =>
+      Array.isArray(values) && values.length === length &&
+      Array.from(values).every(Number.isFinite);
+    if (typeof action.win !== 'boolean' ||
+        !valid(action.hp, a.squads.length) ||
+        !valid(action.foeHp, list.length)) {
+      return 'That battle could not be counted.';
+    }
+
+    // Only the helper's live squads went into the battle.
+    const h = p.helper === null ? null : army(s, p.helper);
+    const survivors = action.foeHp.filter((v, n) => list[n].from === 'crew');
+    let n = 0;
+    const foeHp = h ? h.squads.map(q => q.hp > 0 ? survivors[n++] : 0) : [];
+    fought = { win: !action.win, hp: action.hp, foeHp };
+  }
+
+  s.defend = null;
+  s.phase = 'you';
+  aiAttack(s, a, p, events, fought);
+  continueDozer(s, events, true, d.plan, d.remaining);
+  return '';
 }
 
 function finish(s, events) {
@@ -886,19 +954,24 @@ export function act(S, action) {
     nextTurn(s, events);
     return { S: s, ok: true, events };
   }
+  const defending = t === 'defended' || t === 'roll';
+  if (S.phase === 'defend' && !defending) return fail('Defend your block first.');
+  if (S.phase !== 'defend' && defending) return fail('There’s no attack to defend.');
   if (S.phase === 'claim' && t !== 'claim') return fail('Choose Take or Loot first.');
   if (S.phase !== 'claim' && t === 'claim') return fail('There’s no block to claim.');
   const s = clone(S);
   const events = [];
-  if (t === 'claim') {
+  if (defending) {
+    const why = resolveDefence(s, action, events);
+    if (why) return fail(why);
+  } else if (t === 'claim') {
     const why = claim(s, action.how, events);
     if (why) return fail(why);
   } else if (t === 'end') {
     for (const a of s.armies) {
       if (a.o === 1 && ready(a)) hold(s, a, events);
     }
-    dozer(s, events);
-    finish(s, events);
+    dozer(s, events, action.live === true);
   } else if (t === 'build') {
     const why = build(s, 1, action.k, events);
     if (why) return fail(why);
@@ -956,6 +1029,7 @@ export function act(S, action) {
 
 export function advice(s) {
   const tip = (text, action = null) => ({ text, do: action });
+  if (s.phase === 'defend') return tip(`Defend ${NAME[s.defend.i]}.`);
   if (s.phase === 'won') return tip('Downtown West is yours.');
   if (s.phase === 'lost') return tip('Dozer held Downtown West for three turns.');
   if (s.phase === 'claim') {
@@ -1013,14 +1087,15 @@ export function check(s) {
     test(integer(s.turn, 1), 'Bad turn.');
     test(Object.hasOwn(T.ai, s.level), 'Bad level.');
     test(typeof s.free === 'boolean', 'Bad free setting.');
-    test(['you', 'claim', 'won', 'lost'].includes(s.phase), 'Bad phase.');
+    test(['you', 'claim', 'defend', 'won', 'lost'].includes(s.phase), 'Bad phase.');
     test(Object.keys(s.own).length === IDS.length, 'Wrong block count.');
     for (const i of IDS) test([0, 1, 2].includes(s.own[i]), `Bad owner at ${i}.`);
     const ids = new Set();
     const places = new Set();
     for (const o of SIDES) {
       const g = s.G[o];
-      test(s.own[HOME[o]] === o, `Home ${o} changed hands.`);
+      test(o === 1 ? SIDES.includes(s.own[HOME[o]]) : s.own[HOME[o]] === o,
+        `Bad home owner for ${o}.`);
       test(held(s, o) <= T.maxBlocks, `Too many blocks for ${o}.`);
       test(integer(g.cash, 0), `Bad cash for ${o}.`);
       test(typeof g.built === 'boolean', `Bad upgrade flag for ${o}.`);
@@ -1034,7 +1109,9 @@ export function check(s) {
       test(SIDES.includes(a.o), 'Bad crew owner.');
       test(!ids.has(a.id) && [a.o, a.o + 2].includes(a.id), 'Bad crew number.');
       ids.add(a.id);
-      test(validTile(a.at) && s.own[a.at] === a.o, `Crew ${a.id} is off its land.`);
+      // Your home remains the place your crews return to if Dozer takes it.
+      test(validTile(a.at) && (s.own[a.at] === a.o ||
+        (a.o === 1 && a.at === HOME[1])), `Crew ${a.id} is off its land.`);
       const place = `${a.o}/${a.at}`;
       test(a.at === HOME[a.o] || !places.has(place), `Crews overlap at ${a.at}.`);
       places.add(place);
@@ -1048,6 +1125,28 @@ export function check(s) {
         test(integer(q.hp, 0, T.maxHp), 'Bad squad health.');
         test(integer(q.rank, 0, T.maxRank) && (q.hp > 0 || !q.rank), 'Bad squad rank.');
       }
+    }
+    test((s.phase === 'defend') === (s.defend != null),
+      'Defence and phase disagree.');
+    if (s.phase === 'defend') {
+      const d = s.defend;
+      const a = army(s, d.army);
+      test(!s.plan && a?.o === 2 && ready(a), 'Bad attacking crew.');
+      test(validTile(d.i) && s.own[d.i] === 1, 'Bad defence target.');
+      const r = routes(s, a).attack.find(x => x.i === d.i);
+      test(r && Array.isArray(d.path) && d.path.length === r.path.length &&
+        r.path.every((i, n) => d.path[n] === i) &&
+        d.from === r.path[r.path.length - 2], 'Bad attack path.');
+      test(r && integer(d.pct, 1, 100) &&
+        forecast(s, a, d.i, r.path).pct === d.pct, 'Bad attack odds.');
+      test(d.plan === null || (army(s, d.plan.army)?.o === 2 &&
+        validTile(d.plan.i)), 'Bad saved Dozer plan.');
+      const left = s.armies.filter(b =>
+        b.o === 2 && b.id !== d.army && ready(b));
+      left.sort((x, y) =>
+        Number(y.id === d.plan?.army) - Number(x.id === d.plan?.army));
+      test(Array.isArray(d.remaining) && d.remaining.length === left.length &&
+        left.every((b, n) => d.remaining[n] === b.id), 'Bad remaining crews.');
     }
     test((s.phase === 'claim') === !!s.claim, 'Claim and phase disagree.');
     if (s.claim) {

@@ -44,7 +44,7 @@ function remove(key) {
   catch { storageOK = false; }
 }
 
-const prefs = { sound: true, free: true, seen: false, ...read(PREF) };
+const prefs = { sound: true, free: true, defend: true, seen: false, ...read(PREF) };
 function preferences() { write(PREF, prefs); }
 function fx(name) {
   if (!prefs.sound) return;
@@ -58,7 +58,7 @@ function loadSave(key, candidate) {
     const { _campaignUI = {}, ...state } = raw;
     if (state.v !== 1 || !Array.isArray(state.armies) ||
         !Array.isArray(state.log) || !state.G?.[1] || !state.G?.[2] ||
-        !['you', 'claim', 'won', 'lost'].includes(state.phase) ||
+        !['you', 'claim', 'defend', 'won', 'lost'].includes(state.phase) ||
         !IDS.every(i => [0, 1, 2].includes(state.own?.[i])) ||
         (state.phase === 'claim' && !state.claim) ||
         rules.check(state).length) return null;
@@ -392,7 +392,8 @@ function odds(pct) {
     <strong>${pct}%</strong><span>${word}</span></div>`;
 }
 function battleSquads(a, i) {
-  const list = rules.foeSquads(S, a.id, i);
+  const list = S.phase === 'defend' ?
+    rules.defenders(S) : rules.foeSquads(S, a.id, i);
   const guards = list.filter(q => q.from === 'guard');
   const crew = list.filter(q => q.from === 'crew');
   const extra = [];
@@ -412,6 +413,51 @@ function battleSquads(a, i) {
 
 function battleSquad({ kind, hp, rank }) {
   return { kind, hp, rank };
+}
+
+function defendSheet() {
+  const d = S.defend;
+  const a = army(d.army);
+  const list = battleSquads(a, d.i);
+  return `${heading(`Dozer is attacking ${here(d.i)}`, false)}
+    <p><strong>Dozer's odds: ${d.pct}%</strong></p>
+    <div class="lineup">
+      <div><b>${esc(a.name)}</b>${guardList(a.squads.map(q => q.kind))}</div>
+      <div><b>Your defenders</b>${guardList(list.map(q => q.kind))}</div>
+    </div>
+    <div class="sticky">
+      ${button('defend', 'Defend it yourself', { cls: 'primary wide' })}
+      ${button('roll', 'Let it play out', { cls: 'secondary wide' })}
+    </div>`;
+}
+
+function startDefence() {
+  if (!started || busy || S.phase !== 'defend') return;
+  const d = S.defend;
+  const a = army(d.army);
+  const req = {
+    id: `${S.seed}-${S.turn}-${a.id}-${d.i}-defend-${Date.now()}`,
+    mode: 'defend',
+    i: d.i, name: here(d.i), army: a.id,
+    seed: S.seed, level: S.level,
+    mine: battleSquads(a, d.i).map(battleSquad),
+    foe: {
+      who: 'dozer', name: a.name,
+      squads: a.squads.map(battleSquad)
+    },
+    odds: 100 - d.pct, from: d.from, turn: S.turn
+  };
+
+  if (!save()) {
+    say('Could not save your game. Try again.');
+    return;
+  }
+  remove(BATTLE_RES);
+  if (!write(BATTLE_REQ, req)) {
+    say('Could not start the battle. Try again.');
+    return;
+  }
+  location.href = 'battle.html';
 }
 
 function startBattle() {
@@ -455,12 +501,51 @@ function startBattle() {
 function returnFromBattle() {
   const req = read(BATTLE_REQ);
   const res = read(BATTLE_RES);
+  if (saved && S.phase === 'defend') {
+    started = true;
+    armed = false;
+    reopen = false;
+    result = null;
+    clearSelection();
+    closePage();
+  }
   try {
     if (!saved || !req || !res ||
         typeof req.id !== 'string' || !req.id || req.id !== res.id ||
-        S.phase !== 'you' || S.turn !== req.turn ||
+        S.turn !== req.turn ||
         S.seed !== req.seed || S.level !== req.level) return;
 
+    const same = (sent, expected) =>
+      Array.isArray(sent) && sent.length === expected.length &&
+      expected.every((q, n) => sent[n]?.kind === q.kind &&
+        sent[n]?.hp === q.hp && sent[n]?.rank === q.rank);
+    const validHp = (values, length) =>
+      Array.isArray(values) && values.length === length &&
+      values.every(n => Number.isInteger(n) && n >= 0 && n <= 100);
+
+    if (req.mode === 'defend') {
+      if (S.phase !== 'defend') return;
+      const d = S.defend;
+      const a = army(d.army);
+      const list = battleSquads(a, d.i);
+      if (req.army !== d.army || req.i !== d.i || req.from !== d.from ||
+          req.odds !== 100 - d.pct || req.foe?.who !== 'dozer' ||
+          !same(req.mine, list) || !same(req.foe.squads, a.squads) ||
+          typeof res.win !== 'boolean' || typeof res.quit !== 'boolean' ||
+          !validHp(res.hp, list.length) ||
+          !validHp(res.foeHp, a.squads.length)) return;
+
+      // Extra guards fight live but have no campaign health to carry over.
+      const guards = rules.defenders(S).filter(q => q.from === 'guard').length;
+      const foeHp = res.hp.filter((v, n) =>
+        n < guards || list[n].from === 'crew');
+      return act({
+        t: 'defended', win: res.win && !res.quit,
+        hp: res.foeHp, foeHp
+      });
+    }
+
+    if (S.phase !== 'you') return;
     const failed = () => {
       announce('That battle could not be counted. Your crew is still ready.');
     };
@@ -476,13 +561,6 @@ function returnFromBattle() {
     }
 
     const list = battleSquads(a, req.i);
-    const same = (sent, expected) =>
-      Array.isArray(sent) && sent.length === expected.length &&
-      expected.every((q, n) => sent[n]?.kind === q.kind &&
-        sent[n]?.hp === q.hp && sent[n]?.rank === q.rank);
-    const validHp = (values, length) =>
-      Array.isArray(values) && values.length === length &&
-      values.every(n => Number.isInteger(n) && n >= 0 && n <= 100);
 
     if (!same(req.mine, a.squads) || !same(req.foe?.squads, list) ||
         typeof res.win !== 'boolean' || typeof res.quit !== 'boolean' ||
@@ -648,6 +726,7 @@ function switchButton(action, text, checked) {
 function menu() {
   return `${heading('Menu')}
     ${switchButton('sound', 'Sound', prefs.sound)}
+    ${switchButton('liveDefence', 'Defend live', prefs.defend)}
     ${switchButton('free', 'Unlimited money (testing)', started ? S.free : prefs.free)}
     <p class="muted">Free upgrades for you and Dozer, one each turn.</p>
     <h3>Move your game</h3>
@@ -678,6 +757,7 @@ function historySheet() {
     ${button('close', 'Back to the map', { cls: 'primary wide' })}`;
 }
 function sheet() {
+  if (started && S.phase === 'defend') return defendSheet();
   if (started && (S.phase === 'claim' || result)) return fightSheet();
   switch (page) {
     case 'menu': return menu();
@@ -736,7 +816,8 @@ function finishScreen() {
 function render() {
   const end = started && ['won', 'lost'].includes(S.phase);
   const cover = !busy && (!started || end) && !page;
-  const choice = started && (S.phase === 'claim' || !!result);
+  const defending = started && S.phase === 'defend';
+  const choice = defending || started && (S.phase === 'claim' || !!result);
   const panel = !busy && !cover && (page || (started && (current() || choice)));
   const normal = started && !busy && !end;
   const modal = choice || ['menu', 'confirm', 'history', 'squads', 'base'].includes(page);
@@ -749,10 +830,11 @@ function render() {
     cls: 'square', aria: 'Show the whole map'
   }) : '');
   region('dock', normal && !panel ? dock() : '');
-  const tip = started ? lesson() : null;
-const showTip = panel && tip && !result &&
+  const tip = started && !defending ? lesson() : null;
+  const showTip = panel && tip && !result &&
     !['menu', 'confirm', 'history', 'squads'].includes(page);
-  const panelKey = choice ? 'fight' : page || 'crew';
+  const panelKey = defending ? `defend-${S.defend.army}-${S.defend.i}` :
+    choice ? 'fight' : page || 'crew';
   if ($('sheet').dataset.page !== panelKey) {
     $('sheet').scrollTop = 0;
     $('sheet').dataset.page = panelKey;
@@ -782,11 +864,22 @@ const showTip = panel && tip && !result &&
     const a = current();
     const m = a && started && !modal ? legal(a) : { move: [], attack: [] };
     const path = a && target != null ? route(a, target)?.path : null;
-    map.show({
-      select: started && !modal ? selected : null,
-      targets: a && target != null && path ? { move: m.move.filter(x => x.i === target), attack: m.attack.filter(x => x.i === target) } : m, path: path || null,
-      mark: target ?? (started ? MARK : null)
-    });
+    if (defending) {
+      const d = S.defend;
+      const arrow = [d.from, d.i];
+      map.show({
+        select: null,
+        targets: { move: [], attack: [{ i: d.i, path: arrow }] },
+        path: arrow, mark: d.i
+      });
+      camera(arrow);
+    } else {
+      map.show({
+        select: started && !modal ? selected : null,
+        targets: a && target != null && path ? { move: m.move.filter(x => x.i === target), attack: m.attack.filter(x => x.i === target) } : m, path: path || null,
+        mark: target ?? (started ? MARK : null)
+      });
+    }
   }
   if (view && ready) { const go = view; view = null; go(); }
   const tags = $('crew-tags');
@@ -898,9 +991,21 @@ async function act(action) {
     return out;
   }
 
-  if (action.t === 'end') write(BACK, { ...old, _campaignUI: ui });
+  const dozerTurn = ['end', 'roll', 'defended'].includes(action.t);
+  if (action.t === 'end') {
+    write(BACK, { ...old, _campaignUI: ui });
+    ui.recap = [];
+  }
   S = out.S;
   const events = out.events || [];
+  if (dozerTurn) {
+    recap = [
+      ...(Array.isArray(ui.recap) ? ui.recap : []),
+      ...events.filter(e => affectsUs(e, old))
+    ];
+    if (S.phase === 'defend') ui.recap = recap;
+    else delete ui.recap;
+  }
   const fight = events.find(e => e.t === 'fight' && e.o === 1);
   if (fight) {
     ui.fight = fight;
@@ -926,7 +1031,7 @@ async function act(action) {
   }
   if (action.t === 'build') fx('build');
   if (action.t === 'claim') fx('coin');
-  enemyTurn = action.t === 'end';
+  enemyTurn = dozerTurn;
   const playEvents = enemyTurn || events.some(e => animated.has(e.t));
   skipping = motion.matches;
   busy = playEvents;
@@ -952,16 +1057,15 @@ async function act(action) {
     skipping = false;
     enemyTurn = false;
     map.sync(S);
-    if (['claim', 'move', 'hold', 'end'].includes(action.t)) wholeMap();
+    if (dozerTurn || ['claim', 'move', 'hold'].includes(action.t)) wholeMap();
     if (fight) {
       result = fight;
       fx(fight.won ? 'win' : 'lose');
     } else if (S.phase === 'won' || S.phase === 'lost') {
       fx(S.phase === 'won' ? 'win' : 'lose');
-    } else if (action.t === 'end') {
-      recap = events.filter(e => affectsUs(e, old));
+    } else if (dozerTurn) {
       reopen = false;
-      if (recap.length) page = 'history';
+      if (S.phase !== 'defend' && recap.length) page = 'history';
     } else if (action.t === 'build') {
       announce(events.find(e => e.t === 'build')?.text || 'Upgrade complete.');
     }
@@ -1005,7 +1109,7 @@ function endTurn() {
     page = 'endWarning';
     return;
   }
-  return act({ t: 'end' });
+  return act({ t: 'end', live: prefs.defend });
 }
 
 $('campaign').addEventListener('click', event => {
@@ -1016,6 +1120,8 @@ $('campaign').addEventListener('click', event => {
     if (action === 'skip') skip();
     return;
   }
+  if (S.phase === 'defend' && started &&
+      !['defend', 'roll'].includes(action)) return;
   if (S.phase === 'claim' && started &&
       !['take', 'loot', 'skipTips', 'advice'].includes(action)) return;
   if (action !== 'end' && action !== 'advice') armed = false;
@@ -1045,6 +1151,10 @@ $('campaign').addEventListener('click', event => {
       preferences();
       $('m-snd').setAttribute('aria-checked', String(prefs.sound));
       if (prefs.sound) fx('tap');
+      break;
+    case 'liveDefence':
+      prefs.defend = !prefs.defend;
+      preferences();
       break;
     case 'free':
       prefs.free = !(started ? S.free : prefs.free);
@@ -1118,6 +1228,8 @@ $('campaign').addEventListener('click', event => {
     case 'move': return act({ t: 'move', army: selected, i: target });
     case 'attack': return act({ t: 'attack', army: selected, i: target });
     case 'battle': return startBattle();
+    case 'defend': return startDefence();
+    case 'roll': return act({ t: 'roll' });
     case 'take':
     case 'loot': return act({ t: 'claim', how: action });
     case 'end':
@@ -1150,9 +1262,12 @@ function mapReady() {
   $('load').hidden = true;
   map.sync(S);
   map.overview();
-  render();
+  returnFromBattle();
+  if (!busy) {
+    map.sync(S);
+    render();
+  }
 }
-returnFromBattle();
 render();
 positionRing();
 
