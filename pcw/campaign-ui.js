@@ -2,7 +2,9 @@
 import * as rules from './turn.js';
 import * as map from './maplayer.js';
 import * as terrain from './map.js';
-import { IDS, NAME, SIZE, HOME, MARK } from './corner.js';
+import {
+  IDS, NAME, SIZE, HOME, MARK, MAP, DISTRICT, LANDMARKS, useMap
+} from './corner.js';
 import { face } from './faces.js';
 import { icon, sound } from './ui.js';
 
@@ -18,6 +20,7 @@ const emblems = { shields: 'sec', bikers: 'bik', shooters: 'sht', bruisers: 'enf
 const { GANG, STYLE } = rules;
 const owners = ['Locals', GANG[1].name, GANG[2].name, GANG[3].name];
 const animated = new Set(['march', 'fight', 'take', 'home', 'lost', 'loot']);
+const mapNames = { town: 'Whole town', corner: 'Quick game' };
 const money = n => '$' + Number(n || 0).toLocaleString('en-CA');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -53,13 +56,27 @@ function fx(name) {
   try { Promise.resolve(sound(name)).catch(() => {}); } catch {}
 }
 
-// Let the rules migrate old campaigns before checking their new fields.
+function activate(state) {
+  useMap(state.map || 'corner');
+  return state;
+}
+function freshGame(seed, level, style, name) {
+  useMap(name);
+  return activate(rules.newGame({
+    seed, level, free: prefs.free, style, map: name
+  }));
+}
+
+// Checking another save must not change the board under the current game.
 function loadSave(key, candidate) {
+  const previous = MAP.name || 'corner';
   try {
     const raw = candidate === undefined ? read(key) : candidate;
-    if (!raw) return null;
+    if (!raw || typeof raw !== 'object') return null;
     const { _campaignUI = {}, ...old } = raw;
-    const state = rules.migrate ? rules.migrate(old) : old;
+    if (old.map != null && !['town', 'corner'].includes(old.map)) return null;
+    activate(old);
+    const state = activate(rules.migrate ? rules.migrate(old) : old);
     if (![1, 2].includes(state.v) ||
         !Array.isArray(state.armies) || !Array.isArray(state.log) ||
         !state.G?.[1] || !state.G?.[2] ||
@@ -100,8 +117,11 @@ function loadSave(key, candidate) {
       delete ui.rampage;
     }
     if (!Array.isArray(ui.recap)) delete ui.recap;
+    if (!Array.isArray(ui.finish)) delete ui.finish;
+    if (typeof ui.milestone !== 'string') delete ui.milestone;
     return { state, ui };
   } catch { return null; }
+  finally { useMap(previous); }
 }
 
 // Save codes still work between the browser and the installed copy.
@@ -131,7 +151,8 @@ function offlineNote() {
 let saved = loadSave(KEY) || loadSave(BACK);
 let level = saved?.state.level || 'easy';
 let style = 'muscle';
-let S = saved?.state || rules.newGame({ seed: 1, level, free: prefs.free, style });
+let mapChoice = 'town';
+let S = saved ? activate(saved.state) : freshGame(1, level, style, mapChoice);
 let ui = saved?.ui || {};
 let started = false, ready = false, busy = false, skipping = false;
 let selected = null, target = null, page = '', message = '', armed = false;
@@ -141,6 +162,7 @@ let whyOpen = false, reopen = false;
 let pending = null, reply = null;
 let picks = {};
 
+const town = () => S.map === 'town';
 const army = id => S.armies.find(a => String(a.id) === String(id));
 const ours = () => S.armies.filter(a => a.o === 1);
 const rivals = () => S.gangs.filter(o => o !== 1);
@@ -163,10 +185,15 @@ const status = a => {
   }
   return a.done ? 'Done' : 'Ready';
 };
+const districtFor = i => town() ?
+  rules.districts(S).find(d => d.k === DISTRICT[i]) : null;
 const payFor = i => {
   const p = rules.preview(S, ours()[0].id, i);
-  return Number.isFinite(p?.pay) ? p.pay :
-    ({ small: 1000, medium: 1500, large: 2000 }[SIZE[i]] * (i === MARK ? 2 : 1));
+  if (Number.isFinite(p?.pay)) return p.pay;
+  const basic = { small: 1000, medium: 1500, large: 2000 }[SIZE[i]];
+  const d = districtFor(i);
+  return basic * (LANDMARKS.includes(i) ? 2 : 1) *
+    (d?.owner && d.owner === S.own[i] ? 1.5 : 1);
 };
 const special = kind => rules.specials(S, 1).find(m => m.kind === kind);
 const eventKind = e => e?.k ?? e?.t;
@@ -174,6 +201,21 @@ const eventOwner = e => e?.by ?? e?.o;
 const offering = () => started && S.phase === 'you' && S.offer?.kind === 'truce';
 const word = o => cap(S.word?.[o] || 'solid');
 const turns = n => `${n} ${n === 1 ? 'turn' : 'turns'}`;
+const milestone = e => ['boss', 'border', 'watch', 'bossOfTheBorder'].includes(eventKind(e)) ||
+  /boss of the border|watching you now/i.test(e?.text || '');
+const ending = e => ['win', 'won', 'lose', 'loss', 'victory', 'defeat'].includes(eventKind(e)) ||
+  /\b(wins? the game|won the game|you won|you lost|held 44 blocks)\b/i.test(e?.text || '');
+
+function rememberEvents(events) {
+  const notes = events.filter(e => milestone(e) && e.text).map(e => e.text);
+  if (notes.length) ui.milestone = [...new Set(notes)].join(' ');
+  if (['won', 'lost'].includes(S.phase)) {
+    const lines = events.filter(e => e.text &&
+      (ending(e) || eventKind(e) === S.phase));
+    const last = events.filter(e => e.text).at(-1);
+    ui.finish = lines.length ? lines : last ? [last] : [];
+  } else delete ui.finish;
+}
 
 function save() {
   const data = { ...S, _campaignUI: ui };
@@ -344,8 +386,36 @@ function adviser() {
     ${tip ? button('skipTips', 'Skip tips', { cls: 'quiet' }) : ''}
   </div>`;
 }
+function pips(count) {
+  return `<span class="pips" aria-hidden="true">${[1, 2, 3].map(n =>
+    `<b class="${count >= n ? 'filled' : ''}"></b>`).join('')}</span>`;
+}
+function goalLine() {
+  const goal = rules.goal(S);
+  if (goal.kind === 'blocks') {
+    const held = blocks(1);
+    const leader = S.gangs.find(o => goal.hold[o] > 0) || 1;
+    const count = goal.hold[leader] || 0;
+    return button('districts',
+      `<span>${svg('flag')} Blocks ${held} / ${goal.need}</span>
+       <span class="race owner${leader}">
+         ${leader !== 1 ? esc(owners[leader]) : ''}
+         ${pips(count)} ${count}/3</span>
+       <span>Districts ${svg('go')}</span>`, {
+        cls: 'landmark town-goal',
+        aria: `Open Districts. You hold ${held} of ${goal.need} blocks. ` +
+          `${owners[leader]} held the goal for ${turns(count)} out of 3.`
+      });
+  }
+  const o = S.own[MARK], count = o ? goal.hold[o] || 0 : 0;
+  return button('landmark', `<span>${svg('flag')} ${esc(here(MARK))}</span>
+    <span class="race owner${o}">${esc(owners[o])}
+      ${pips(count)}<span>${count}/3</span></span>`, {
+      cls: 'landmark',
+      aria: `Show ${here(MARK)}. ${owners[o]} held it for ${turns(count)} out of 3.`
+    });
+}
 function hud() {
-  const o = S.own[MARK], count = o ? S.G[o].hold : 0;
   const income = rules.income(S, 1);
   const strip = S.gangs.map(g => `<span>
     <i class="dot dot${g}"></i>${esc(owners[g])} <b>${blocks(g)}</b></span>`).join('');
@@ -359,11 +429,7 @@ function hud() {
     cls: 'gang-strip',
     aria: `Open Rivals. ${S.gangs.map(g => `${owners[g]}, ${blocks(g)} blocks`).join('. ')}`
   })}
-  ${button('landmark', `<span>${svg('flag')} Downtown West</span>
-    <span class="race owner${o}">${esc(owners[o])}
-      <span class="pips" aria-hidden="true">${[1, 2, 3].map(n =>
-        `<b class="${count >= n ? 'filled' : ''}"></b>`).join('')}</span>
-      <span>${count}/3</span></span>`, { cls: 'landmark' })}`;
+  ${goalLine()}`;
 }
 function crewChip(a) {
   return button('select', `${portrait(a.o)}
@@ -373,8 +439,10 @@ function crewChip(a) {
       attrs: `aria-pressed="${selected === a.id}"` });
 }
 function dock() {
+  const list = ours();
   return `${adviser()}
-    <div class="crews">${ours().map(crewChip).join('')}</div>
+    <div class="crews ${list.length >= 3 ? 'three-crews' : ''}">
+      ${list.map(crewChip).join('')}</div>
     <div class="row actions">
       ${button('base', `${svg('build')} Base`, { cls: 'secondary' })}
       ${button('rivals', 'Rivals', { cls: 'secondary' })}
@@ -408,6 +476,8 @@ function crewSheet() {
 }
 function squadSheet() {
   const a = current();
+  const barracks = S.G[1].barracks;
+  const max = town() && barracks >= 6 ? 5 : barracks >= 4 ? 4 : 3;
   return `${heading('Change squads')}
     <p>New squads keep their health and start at rank 0.</p>
     ${a.squads.map((q, n) => `<div class="upgrade">
@@ -417,7 +487,7 @@ function squadSheet() {
           value: `${n}/${k}`, cls: q.kind === k ? 'chosen' : '',
           disabled: q.kind === k
         })).join('')}</div></div>`).join('')}
-    ${S.G[1].barracks >= 4 && a.squads.length < 4 ?
+    ${barracks >= 4 && a.squads.length < max ?
       button('fill', `${svg('plus')} Add a squad`, { cls: 'wide' }) : ''}
     ${button('backCrew', 'Done', { cls: 'primary wide' })}`;
 }
@@ -436,6 +506,48 @@ function odds(pct) {
     <strong>${pct}%</strong><span>${word}</span></div>`;
 }
 
+// District ownership comes from the rules. Homes never complete a district.
+function districtNote(i) {
+  const d = districtFor(i);
+  const landmark = LANDMARKS.includes(i);
+  if (!d) return landmark ? '<p class="cash">★ Landmark: pays double</p>' : '';
+  const homes = new Set(Object.values(HOME));
+  const finishes = !homes.has(i) && S.own[i] !== 1 &&
+    d.ids.every(j => j === i || homes.has(j) || S.own[j] === 1);
+  return `<div class="district-note">
+    <span class="muted">${esc(d.name)}</span>
+    ${landmark ? '<strong class="cash">★ Landmark: pays double</strong>' : ''}
+    ${finishes ? '<strong class="good">Finishes the district</strong>' : ''}
+    ${d.owner ? `<span>${boss(d.owner)} · x1.5 district pay</span>` : ''}
+  </div>`;
+}
+function districtsSheet() {
+  const goal = rules.goal(S);
+  const list = rules.districts(S);
+  return `${heading('Districts')}
+    <p>${esc(goal.text)}</p>
+    <p class="muted">Homes do not count for district control.
+      Tap a district to see its landmark.</p>
+    ${list.map(d => button('district', `
+      <span class="spread">
+        <strong>${esc(d.name)}</strong>
+        <span>${d.owner ? boss(d.owner) : 'No owner'}</span>
+      </span>
+      <span class="district-place">
+        <span><b class="cash">★</b> ${esc(here(d.landmark))}</span>
+        ${svg('go')}
+      </span>
+      <span class="district-counts">
+        ${[1, 2, 3].map(o => `<span class="owner${o}">
+          ${o === 1 ? 'You' : esc(owners[o])} <b>${d.counts[o] || 0}</b>
+        </span>`).join('')}
+      </span>
+      <span class="${d.owner === 1 ? 'good' : 'muted'}">Own it all: x1.5 pay</span>`, {
+        value: d.landmark, cls: 'district-row wide'
+      })).join('')}
+    ${button('close', 'Back to the map', { cls: 'primary wide' })}`;
+}
+
 // Rivals and deals.
 function opinionText(score) {
   return score <= -3 ? 'Hates you' : score < 0 ? "Doesn't trust you" :
@@ -450,6 +562,7 @@ function speaker(e) {
 function eventLine(e, quote = false, fallback) {
   const o = fallback ?? speaker(e);
   let text = String(e?.text || '');
+  if (milestone(e) || ending(e)) return esc(text);
   if (!rivals().includes(o)) return esc(text);
   const name = owners[o];
   if (text.startsWith(`${name}:`)) text = text.slice(name.length + 1).trim();
@@ -705,7 +818,7 @@ function offerSheet() {
           'Truce? Give me ten turns.'
       }, true, o)}</p></div>
     <p>For 10 turns, neither of you can attack the other’s blocks.</p>
-    <p>Breaking the truce costs your word. Break two within 20 turns
+    <p>Breaking a truce costs your word. Break two within 20 turns
       and you become a Rat for 8 turns.</p>
     ${button('accept', 'Accept', { cls: 'primary wide' })}
     ${button('decline', 'Turn it down', { cls: 'wide' })}`;
@@ -745,6 +858,7 @@ function defendSheet() {
   const list = battleSquads(a, d.i);
   const o = d.by ?? a.o;
   return `${heading(`${owners[o]} is attacking ${here(d.i)}`, false)}
+    ${districtNote(d.i)}
     <p>${boss(o)} has a <strong>${d.pct}%</strong> chance to win.</p>
     <div class="lineup">
       <div><b>${esc(foeInfo(o).name)}</b>${guardList(a.squads.map(q => q.kind))}</div>
@@ -761,7 +875,7 @@ function sendBattle(req) {
     return;
   }
   remove(BATTLE_RES);
-  if (!write(BATTLE_REQ, req)) {
+  if (!write(BATTLE_REQ, { ...req, map: S.map || 'corner' })) {
     say('Could not start the battle. Try again.');
     return;
   }
@@ -824,6 +938,7 @@ function playerFight(old, next, action, preview, events) {
   };
 }
 function returnFromBattle() {
+  activate(S);
   const req = read(BATTLE_REQ);
   const res = read(BATTLE_RES);
   if (saved && S.phase === 'defend') {
@@ -837,6 +952,7 @@ function returnFromBattle() {
   try {
     if (!saved || !req || !res ||
         typeof req.id !== 'string' || !req.id || req.id !== res.id ||
+        (req.map || 'corner') !== (S.map || 'corner') ||
         S.turn !== req.turn ||
         S.seed !== req.seed || S.level !== req.level) return;
 
@@ -910,11 +1026,12 @@ function returnFromBattle() {
     }
 
     const fight = playerFight(S, out.S, action, p, out.events || []);
-    S = out.S;
+    S = activate(out.S);
     ui = {
       ...ui, fight,
-      battle: { pay: p.pay, loot: p.loot, max: p.room.max, manual: true }
+      battle: { pay: p.pay, loot: p.loot, manual: true }
     };
+    rememberEvents(out.events || []);
     delete ui.rampage;
     result = fight;
     started = true;
@@ -922,6 +1039,7 @@ function returnFromBattle() {
     reopen = false;
     clearSelection();
     closePage();
+    camera(req.i);
     save();
   } finally {
     remove(BATTLE_REQ);
@@ -933,13 +1051,17 @@ function attackSheet() {
   const p = rules.preview(S, selected, target);
   const a = current(), helper = army(p.helper);
   if (!p.ok) return `${heading(here(target))}<p>${esc(p.why)}</p>`;
+  const room = rules.room(S, 1);
   return `${heading(here(target))}
+    ${districtNote(target)}
     <div class="versus">${odds(p.pct)}
       <div>${boss(p.owner)}
       <p>${money(p.pay)} / turn${S.looted[target]?.noPay > S.turn + 1
         ? ` starting turn ${S.looted[target].noPay}` : ''}</p>
-      <p>${p.room.have} of ${p.room.max} blocks</p></div>
+      <p>${room.held} of ${room.max} blocks</p></div>
     </div>
+    ${town() && room.held >= room.max ?
+      '<p class="bad">No room to take another block. Upgrade HQ or loot and leave.</p>' : ''}
     <div class="lineup">
       <div><b>Your crew</b>${guardList(a.squads.map(q => q.kind))}</div>
       <div><b>Guards</b>${guardList(p.guards)}</div>
@@ -972,6 +1094,7 @@ function blockSheet() {
   const noPay = S.looted[i]?.noPay;
   const deal = rules.deals(S).find(d => d.with === S.own[i] && d.active);
   return `${heading(here(i))}
+    ${districtNote(i)}
     <div class="spread">${boss(S.own[i])}
       <span>${money(payFor(i))} / turn</span></div>
     ${noPay > S.turn ? `<p class="bad">Pay resumes on turn ${noPay}.</p>` : ''}
@@ -979,23 +1102,37 @@ function blockSheet() {
       `<p class="muted">Can be looted again on turn ${S.looted[i].until}.</p>` : ''}
     ${sabotageNote(i)}
     <div class="guards"><b>Guards</b> ${guardList(p.guards)}</div>
+    ${town() && S.own[i] && blocks(S.own[i]) < 6 ?
+      '<p class="muted">Under 6 blocks. Guards are 25% stronger.</p>' : ''}
     ${deal ? `<p>Truce until turn ${deal.until}. You cannot attack this block.</p>
       ${button('rivals', 'View your truce', { cls: 'wide' })}` : ''}
     ${reach.length ? `<p>Can reach this block</p>${reach.map(a =>
       button('reach', `${esc(a.name)} ${svg('go')}`, { value: a.id, cls: 'wide' })).join('')}` :
-      deal ? '' : '<p class="muted">No ready crew can reach this block.</p>'}`;
+      deal ? '' : '<p class="muted">No ready crew can reach this block.</p>'}
+    ${town() ? button('districts', 'View all districts', { cls: 'wide' }) : ''}`;
+}
+function roomLine() {
+  if (!town()) return '';
+  const r = rules.room(S, 1);
+  return `<div class="room-line">
+    <strong class="${r.held >= r.max ? 'cash' : ''}">Room ${r.held} of ${r.max}</strong>
+    <span class="muted">${r.nextAt != null && r.nextMax > r.max ?
+      `HQ ${r.nextAt} gives ${r.nextMax}` : 'HQ fully upgraded'}</span>
+  </div>`;
 }
 function baseSheet() {
   const g = S.G[1];
+  const icons = { shop: 'shop', barracks: 'yard', guards: 'tower', hq: 'home' };
   return `${heading('Your base')}
     <div class="spread"><strong class="cash">${S.free ? 'Unlimited money' : money(g.cash)}</strong>
       <span>${g.built ? 'Built this turn' : 'One upgrade this turn'}</span></div>
+    ${roomLine()}
     ${rules.base(S, 1).map(b => `<section class="upgrade">
-      <div class="spread"><strong>${svg(({ shop: 'shop', barracks: 'yard', guards: 'tower' })[b.k])}
+      <div class="spread"><strong>${svg(icons[b.k] || 'build')}
         ${esc(b.name)}</strong><span>Level ${b.level} of ${b.max}</span></div>
       <p>${esc(b.now)}</p>
       ${b.next != null ? `<p class="muted">Next · ${esc(b.next)}</p>
-        ${button('build', `${svg('up')} Upgrade · ${S.free ? 'Free' : money(b.cost)}`,
+        ${button('build', `${svg('up')} Upgrade ${esc(b.name)} · ${S.free ? 'Free' : money(b.cost)}`,
           { value: b.k, cls: 'wide', disabled: !b.can })}
         ${!b.can && b.why ? `<p class="muted">${esc(b.why)}</p>` : ''}` :
         '<p class="good">Fully upgraded</p>'}
@@ -1024,7 +1161,8 @@ function fightSheet() {
   const i = S.claim?.i ?? f?.i;
   const details = ui.battle || {};
   const pay = details.pay ?? payFor(i);
-  const full = blocks(1) >= (details.max ?? 12);
+  const room = rules.room(S, 1);
+  const full = room.held >= room.max;
   const locked = (S.looted[i]?.until ?? 0) > S.turn;
   const take = won ? rules.act(S, { t: 'claim', how: 'take' }) : null;
   const loot = won ? rules.act(S, { t: 'claim', how: 'loot' }) : null;
@@ -1034,10 +1172,12 @@ function fightSheet() {
     </div>
     <div class="spread"><strong>${esc(here(i))}</strong>
       ${f ? `<span>${f.pct}% odds</span>` : ''}</div>
+    ${won ? districtNote(i) : ''}
     ${details.manual ? '<p class="muted">You fought it yourself.</p>' : ''}
     ${a && f ? `<div class="squads">${a.squads.map((q, n) =>
       squad({ ...q, hp: f.after[n] ?? q.hp }, n, f.before[n])).join('')}</div>` : ''}
     ${won ? `<div class="choices">
+      ${town() && full ? '<p class="cash">Your HQ is full. Upgrade it for more room.</p>' : ''}
       ${button('take', `<strong>Take it</strong>
         <span>${take.ok ?
           (S.looted[i]?.noPay > S.turn + 1 ?
@@ -1062,6 +1202,7 @@ function switchButton(action, text, checked) {
   });
 }
 function menu() {
+  const whole = started ? town() : mapChoice === 'town';
   return `${heading('Menu')}
     ${switchButton('sound', 'Sound', prefs.sound)}
     ${switchButton('liveDefence', 'Defend live', prefs.defend)}
@@ -1080,6 +1221,15 @@ function menu() {
       <li>Move, attack or stay with each crew.</li>
       <li>Take a block or loot it and leave.</li>
       <li>Build one upgrade each turn.</li>
+      ${whole ? `
+        <li>Upgrade HQ for more room. Your home counts as a block.</li>
+        <li>Barracks 3 gives you a second crew. Barracks 6 gives you a third.</li>
+        <li>Landmarks pay double. Own a whole district for x1.5 pay there.
+          Homes do not count for district control.</li>
+        <li>Tap the blocks goal to see all eight districts.</li>
+        <li>Gangs with fewer than 6 blocks have 25% stronger guards.</li>
+        <li>At 22 blocks you become Boss of the Border.
+          Your rivals target you first when you lead.</li>` : ''}
       <li>Dozer hits hard. Nikki makes deals, weakens guards and frames her rivals.</li>
       <li>Open Rivals to see who trusts you and why.</li>
       <li>A truce stops attacks between two gangs for 10 turns.</li>
@@ -1089,7 +1239,8 @@ function menu() {
       <li>Your guards level sets your Den level. A stronger Den improves your odds.</li>
       <li>Muscle can use Rampage after a win. Schemer can break a truce between two rivals.</li>
       <li>End your turn. Dozer moves first, then Nikki.</li>
-      <li>Hold Downtown West for three checks in a row to win.</li>
+      <li>${whole ? 'Hold 44 blocks for 3 turns in a row to win.' :
+        'Hold Downtown West for 3 turns in a row to win.'}</li>
     </ol>
     <p class="credit">Map data © OpenStreetMap contributors, Overture Maps Foundation. Contains modified Copernicus Sentinel data 2026.</p>`;
 }
@@ -1098,7 +1249,8 @@ function historySheet() {
   return `${heading(reopen ? 'Welcome back' : 'While your rivals moved')}
     ${entries.map(e => button('log', `<span>${eventLine(e)}</span>
       ${IDS.includes(e.i) ? svg('pin') : ''}`, {
-        cls: 'log-row', value: e.i ?? '', disabled: !IDS.includes(e.i)
+        cls: `log-row ${milestone(e) ? 'milestone' : ''}`,
+        value: e.i ?? '', disabled: !IDS.includes(e.i)
       })).join('')}
     ${button('close', 'Back to the map', { cls: 'primary wide' })}`;
 }
@@ -1110,15 +1262,17 @@ function sheet() {
   switch (page) {
     case 'menu': return menu();
     case 'confirm': return `${heading('Start over?')}
-      <p>This will replace your saved campaign.</p>
+      <p>This will replace your saved campaign with a new ${mapNames[mapChoice]} game.</p>
       <div class="row">${button('cancel', 'Keep this game', { cls: 'grow' })}
       ${button('reset', 'Start over', { cls: 'primary grow' })}</div>`;
     case 'base': return baseSheet();
+    case 'districts': return districtsSheet();
     case 'rivals': return rivalsSheet();
     case 'deal': return confirmDeal();
     case 'squads': return squadSheet();
     case 'attack': return attackSheet();
     case 'move': return `${heading(here(target))}
+      ${districtNote(target)}
       <p>${esc(current().name)} can move here this turn.</p>
       ${button('move', `${svg('move')} Move here`, { cls: 'primary wide' })}`;
     case 'block': return blockSheet();
@@ -1137,15 +1291,26 @@ function styleCard(k) {
       attrs: `aria-pressed="${style === k}"`
     });
 }
+function mapCard(k) {
+  const text = k === 'town' ?
+    '86 blocks, 8 districts. Hold 44 for 3 turns to win. Long game.' :
+    '18 blocks downtown. Hold Downtown West for 3 turns.';
+  return button('mapChoice', `<strong>${mapNames[k]}</strong>
+    <span>${text}</span>`, {
+      value: k, cls: `style-card map-card ${mapChoice === k ? 'chosen' : ''}`,
+      attrs: `aria-pressed="${mapChoice === k}"`
+    });
+}
 function startScreen() {
   return `<div class="start-inner">
     <div class="eyebrow">${svg('pin')} Lloydminster</div>
     <h1>Postal<br>Code Wars</h1>
-    <p>You, Dozer and Nikki fight for downtown.</p>
+    <p>You, Dozer and Nikki fight for Lloydminster.</p>
     <div class="start-controls">
       ${saved ? button('continue',
-        `Continue · Turn ${saved.state.turn} · ${esc(STYLE[saved.state.style].name)}`,
-        { cls: 'primary wide', disabled: !ready }) : ''}
+        `<span>Continue · ${mapNames[saved.state.map || 'corner']}
+          <small>Turn ${saved.state.turn} · ${esc(STYLE[saved.state.style].name)}</small></span>`,
+        { cls: 'primary wide continue-game', disabled: !ready }) : ''}
       <div class="levels" role="group" aria-label="Difficulty">
         ${['easy', 'normal', 'hard'].map(l => button('level', cap(l), {
           value: l, cls: l === level ? 'chosen' : '',
@@ -1161,19 +1326,40 @@ function startScreen() {
       <div class="style-cards" role="group" aria-label="Gang style">
         ${styleCard('muscle')}${styleCard('schemer')}
       </div>
-      ${button('start', 'Start', { cls: `${saved ? '' : 'primary'} wide`, disabled: !ready })}
+      <strong>Pick your map</strong>
+      <div class="style-cards map-cards" role="group" aria-label="Map for a new game">
+        ${mapCard('town')}${mapCard('corner')}
+      </div>
+      ${button('start', 'Start', {
+        cls: `${saved ? '' : 'primary'} wide`, disabled: !ready,
+        aria: `Start a new game. ${mapNames[mapChoice]}. ${cap(level)}. ${STYLE[style].name}.`
+      })}
       ${button('menu', `${svg('list')} Menu`, { cls: 'quiet wide' })}
     </div></div>`;
 }
 function finishScreen() {
   const won = S.phase === 'won';
+  const goal = rules.goal(S);
+  const lines = ui.finish?.length ? ui.finish :
+    S.log.slice(-6).filter(e => ending(e) || eventKind(e) === S.phase);
+  const winner = lines.map(eventOwner).find(o => rivals().includes(o));
   const o = won ? 1 :
-    rivals().find(g => S.G[g].hold >= 3) ?? S.own[MARK];
+    rivals().find(g => goal.hold[g] >= 3) ??
+    winner ??
+    (goal.kind === 'landmark' ? S.own[MARK] :
+      rivals().sort((a, b) => blocks(b) - blocks(a))[0]);
   const name = owners[o];
+  const reason = goal.kind === 'blocks' ?
+    `${name} held ${goal.need} blocks for 3 turns.` :
+    `${name} held ${here(MARK)} for 3 turns.`;
+  const extra = [...new Set(lines.map(e => e.text).filter(t => t &&
+    t !== reason && t !== `${name} won` && t !== `${name} won.`))];
   return `<div class="start-inner">
     ${portrait(o)}
     <h1>${esc(name)} won</h1>
-    <p>${esc(name)} held Downtown West for three checks in a row.</p>
+    <p>${esc(reason)}</p>
+    ${extra.map(t => `<p class="finish-event">${esc(t)}</p>`).join('')}
+    ${ui.milestone ? `<p class="cash">${esc(ui.milestone)}</p>` : ''}
     <div class="stats">
       <div><b>${S.turn}</b>Turns</div>
       <div><b>${blocks(1)}</b>Your blocks</div>
@@ -1183,6 +1369,7 @@ function finishScreen() {
     ${button('keep', 'Keep playing', { cls: 'wide' })}</div>`;
 }
 function render() {
+  activate(S);
   const end = started && ['won', 'lost'].includes(S.phase);
   const cover = !busy && (!started || end) && !page;
   const defending = started && S.phase === 'defend';
@@ -1192,7 +1379,7 @@ function render() {
   const panel = !busy && !cover && (page || (started && (current() || choice)));
   const normal = started && !busy && !end;
   const modal = choice ||
-    ['menu', 'confirm', 'history', 'squads', 'base', 'rivals', 'deal'].includes(page);
+    ['menu', 'confirm', 'history', 'squads', 'base', 'rivals', 'deal', 'districts'].includes(page);
   $('campaign').classList.toggle('covered', !!cover || !!modal && !busy);
   $('campaign').classList.toggle('playing', started);
   $('world').inert = !!(busy || cover || modal || end);
@@ -1202,10 +1389,10 @@ function render() {
     cls: 'square', aria: 'Show the whole map'
   }) : '');
   region('dock', normal && !panel ? dock() : '');
-  const tip = started && !defending && !offeringNow && ui.rampage == null ?
+  const tip = started && !end && !defending && !offeringNow && ui.rampage == null ?
     lesson() : null;
   const showTip = panel && tip && !result &&
-    !['menu', 'confirm', 'history', 'squads', 'rivals', 'deal'].includes(page);
+    !['menu', 'confirm', 'history', 'squads', 'rivals', 'deal', 'districts'].includes(page);
   const panelKey = defending ? `defend-${S.defend.army}-${S.defend.i}` :
     offeringNow ? 'offer' : ui.rampage != null ? 'rampage' :
     fighting ? 'fight' : page || 'crew';
@@ -1218,8 +1405,10 @@ function render() {
       <strong>${enemyTurn ? 'Your rivals’ turn' : 'Your turn'}</strong>
       <span>${eventLine(watchEvent)}</span></div>
       ${button('skip', 'Skip', { cls: 'secondary' })}` : '');
+  const note = started && !end && ui.milestone &&
+    !(page === 'history' && recap.some(milestone)) ? ui.milestone : '';
   region('notice', !busy ? esc(!storageOK ?
-    'Progress is not being saved. Keep this tab open.' : message) : '');
+    'Progress is not being saved. Keep this tab open.' : message || note) : '');
 
   document.querySelectorAll('#campaign .hint').forEach(el => el.classList.remove('hint'));
   ringTarget = null;
@@ -1234,8 +1423,8 @@ function render() {
   }
   if (ready && !busy) {
     const a = current();
-    const m = a && started && !modal ? legal(a) : { move: [], attack: [] };
-    const path = a && target != null ? route(a, target)?.path : null;
+    const m = a && started && !modal && !end ? legal(a) : { move: [], attack: [] };
+    const path = a && target != null && !modal ? route(a, target)?.path : null;
     if (defending) {
       const d = S.defend;
       const arrow = [d.from, d.i];
@@ -1253,7 +1442,7 @@ function render() {
           attack: m.attack.filter(x => x.i === target)
         } : m,
         path: path || null,
-        mark: target ?? (started ? MARK : null)
+        mark: target ?? (started && !town() ? MARK : null)
       });
     }
   }
@@ -1280,11 +1469,20 @@ function positionRing() {
   requestAnimationFrame(positionRing);
 }
 
+function clearMilestone() {
+  if (!ui.milestone) return;
+  delete ui.milestone;
+  save();
+}
+
 function onBlock(i) {
   if (!started || busy || S.phase !== 'you' || result || $('world').inert) return;
+  activate(S);
+  i = Number(i);
+  if (!IDS.includes(i)) return;
+  clearMilestone();
   armed = false;
   announce('');
-  i = Number(i);
   const a = current();
   if (a && available(a)) {
     const m = legal(a);
@@ -1307,6 +1505,7 @@ function onArmy(id) {
   if (!started || busy || S.phase !== 'you' || result || $('world').inert) return;
   const a = army(id);
   if (!a) return;
+  clearMilestone();
   armed = false;
   if (a.o === 1) select(a.id);
   else return onBlock(a.at);
@@ -1316,10 +1515,10 @@ function onArmy(id) {
 function begin(continuing) {
   if (!ready) return;
   if (continuing && saved) {
-    S = saved.state;
+    S = activate(saved.state);
     ui = { ...saved.ui };
   } else {
-    S = rules.newGame({ seed: Date.now() % 1e9, level, free: prefs.free, style });
+    S = freshGame(Date.now() % 1e9, level, style, mapChoice);
     ui = { teach: !prefs.seen };
   }
   started = true;
@@ -1337,7 +1536,9 @@ function begin(continuing) {
   const persisted = save();
   if (persisted && !continuing) remove(BACK);
   map.sync(S);
-  wholeMap();
+  if (!continuing && town()) camera(HOME[1]);
+  else if (S.phase === 'claim') camera(S.claim.i);
+  else wholeMap();
   render();
 }
 
@@ -1371,7 +1572,7 @@ function replayEvent(e, old) {
   };
 }
 function worthShowing(e) {
-  return !!e.text && (rivals().includes(speaker(e)) ||
+  return !!e.text && (milestone(e) || ending(e) || rivals().includes(speaker(e)) ||
     ['fight', 'take', 'loot', 'lost', 'home', 'scheme', 'offer',
       'truce', 'breakTruce', 'feud', 'frame', 'sabotage', 'scout'].includes(eventKind(e)));
 }
@@ -1390,6 +1591,7 @@ function dealReply(action, events) {
 }
 async function act(action) {
   if (!started || busy) return { S, ok: false, why: 'Please wait.', events: [] };
+  activate(S);
   const old = S;
   const before = action.t === 'attack' ?
     rules.preview(S, action.army, action.i) : null;
@@ -1407,8 +1609,9 @@ async function act(action) {
     write(BACK, { ...old, _campaignUI: ui });
     ui.recap = [];
   }
-  S = out.S;
+  S = activate(out.S);
   const events = out.events || [];
+  rememberEvents(events);
   if (rivalTurn) {
     recap = [
       ...(Array.isArray(ui.recap) ? ui.recap : []),
@@ -1424,7 +1627,7 @@ async function act(action) {
   delete ui.rampage;
   if (fight) {
     ui.fight = fight;
-    ui.battle = { pay: before.pay, loot: before.loot, max: before.room.max };
+    ui.battle = { pay: before.pay, loot: before.loot };
   } else if (action.t === 'claim') {
     delete ui.fight;
     delete ui.battle;
@@ -1448,7 +1651,8 @@ async function act(action) {
   if (action.t === 'build') fx('build');
   if (action.t === 'claim') fx('coin');
   enemyTurn = rivalTurn;
-  const playEvents = enemyTurn || events.some(e => animated.has(eventKind(e)));
+  const playEvents = enemyTurn || events.some(e =>
+    animated.has(eventKind(e)) || milestone(e) || ending(e));
   skipping = motion.matches;
   busy = playEvents;
   if (playEvents) try { map.resume(); } catch {}
@@ -1473,7 +1677,8 @@ async function act(action) {
             if (e.t !== 'fight' || typeof e.won === 'boolean') await map.play(e);
           } catch {}
         }
-        if (enemyTurn) await wait(animated.has(e.t) ? 320 : 1000);
+        if (milestone(e) || ending(e)) await wait(1800);
+        else if (enemyTurn) await wait(animated.has(e.t) ? 320 : 1000);
       }
     }
   } finally {
@@ -1482,11 +1687,13 @@ async function act(action) {
     enemyTurn = false;
     map.sync(S);
     if (rivalTurn || ['claim', 'move', 'hold'].includes(action.t)) wholeMap();
-    if (fight) {
+    if (S.phase === 'won' || S.phase === 'lost') {
+      result = null;
+      page = '';
+      fx(S.phase === 'won' ? 'win' : 'lose');
+    } else if (fight) {
       result = fight;
       fx(fight.won ? 'win' : 'lose');
-    } else if (S.phase === 'won' || S.phase === 'lost') {
-      fx(S.phase === 'won' ? 'win' : 'lose');
     } else if (rivalTurn) {
       reopen = false;
       picks = {};
@@ -1508,6 +1715,8 @@ async function act(action) {
     } else if (action.t === 'build') {
       announce(events.find(e => eventKind(e) === 'build')?.text || 'Upgrade complete.');
     }
+    if (events.some(milestone) && ui.milestone)
+      $('live').textContent = ui.milestone;
     render();
   }
   return out;
@@ -1536,6 +1745,10 @@ function doAdvice() {
   if (d.t === 'select') select(d.army);
   if (d.t === 'look') { clearSelection(); look(d.i); }
   if (d.t === 'base') page = 'base';
+  if (d.t === 'districts' && town()) {
+    clearSelection();
+    page = 'districts';
+  }
   if (['rivals', 'scheme', 'offer'].includes(d.t)) openRivals();
   if (d.t === 'end') return endTurn();
 }
@@ -1579,12 +1792,17 @@ $('campaign').addEventListener('click', event => {
   if (offering() && !['accept', 'decline'].includes(action)) return;
   if (started && ui.rampage != null &&
       !['rampage', 'dismiss'].includes(action)) return;
+  activate(S);
+  if (started && ui.milestone) clearMilestone();
   if (action !== 'end' && action !== 'advice') armed = false;
   if (action !== 'sound') fx('tap');
   announce('');
   switch (action) {
     case 'level': level = value; break;
     case 'style': style = value; break;
+    case 'mapChoice':
+      if (['town', 'corner'].includes(value)) mapChoice = value;
+      break;
     case 'continue': return begin(true);
     case 'start':
       if (saved) page = 'confirm';
@@ -1594,6 +1812,7 @@ $('campaign').addEventListener('click', event => {
       started = false;
       saved = null;
       style = 'muscle';
+      mapChoice = 'town';
       clearSelection();
       closePage();
       break;
@@ -1602,6 +1821,7 @@ $('campaign').addEventListener('click', event => {
     case 'restart':
       started = false;
       style = 'muscle';
+      mapChoice = 'town';
       level = S.level;
       clearSelection();
       closePage();
@@ -1648,9 +1868,13 @@ $('campaign').addEventListener('click', event => {
         }));
       } catch {
         storageOK = false;
+        activate(S);
         say('This browser could not store the save. Your game is unchanged.');
         return;
       }
+      activate(loaded.state);
+      remove(BATTLE_REQ);
+      remove(BATTLE_RES);
       location.reload();
       return;
     }
@@ -1669,6 +1893,18 @@ $('campaign').addEventListener('click', event => {
     case 'advice': doAdvice(); break;
     case 'overview': wholeMap(); break;
     case 'landmark': clearSelection(); look(MARK); break;
+    case 'districts':
+      if (!town()) return;
+      clearSelection();
+      closePage();
+      page = 'districts';
+      break;
+    case 'district':
+      if (!town() || !LANDMARKS.includes(Number(value))) return;
+      clearSelection();
+      closePage();
+      look(Number(value));
+      break;
     case 'select': select(value); break;
     case 'reach': {
       const i = target;
@@ -1749,6 +1985,7 @@ window.pcwCampaign = {
 function mapReady() {
   if (mapStarted) return;
   mapStarted = true;
+  activate(S);
   map.setup({ getState: () => S, onBlock, onArmy });
   ready = true;
   $('load').hidden = true;

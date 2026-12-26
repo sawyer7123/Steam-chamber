@@ -3,7 +3,9 @@ import {
   THREE, scene, camera, cam, flyTo, groundAt, inside, hooks,
   redraw, uni, world
 } from './map.js';
-import { IDS, NAME, MARK, HOME } from './corner.js';
+import {
+  IDS, NAME, MARK, HOME, MAP, DISTRICTS, useMap
+} from './corner.js';
 import { preview, threats, GANG } from './turn.js';
 import { refresh } from './board.js';
 import { face } from './faces.js';
@@ -17,7 +19,7 @@ const WHITE = '#f1ebdd';
 const DARK = '#17272c';
 const STEEL = '#52646a';
 const GLASS = '#233e4a';
-const CORNER = new Set(IDS);
+const playable = i => IDS.includes(i);
 const V = THREE.Vector3;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -85,7 +87,9 @@ export function frame(ids, { min = 620, whole = false } = {}) {
   for (const i of ids) {
     const ring = world.turf?.tiles?.[i]?.ring;
     if (!ring) continue;
-    const m = middle(i), k = whole ? .92 : .6; // a block's middle matters more than its far corners
+    const m = middle(i);
+    if (!m) continue;
+    const k = whole ? (MAP.name === 'town' ? 1 : .92) : .6;
     for (const [x, z] of ring) points.push(new V(m.x + (x - m.x) * k, 0, m.z + (z - m.z) * k));
   }
   if (!points.length) return;
@@ -112,14 +116,16 @@ export function frame(ids, { min = 620, whole = false } = {}) {
     const t = -eye.position.y / Math.min(q.y, -1e-4);
     return new V(eye.position.x + q.x * t, 0, eye.position.z + q.z * t);
   };
-  let d = min;
-  for (let n = 0; n < 14; n++) {
+  const town = MAP.name === 'town';
+  const limit = town ? 32000 : 5600;
+  let d = town && whole ? 10000 : min;
+  for (let n = 0; n < (town ? 24 : 14); n++) {
     look(d);
     const o = box();
     const from = ground((o.l + o.r) / 2, (o.t + o.b) / 2), to = ground((area.left + area.right) / 2, (area.top + area.bottom) / 2);
     x += clamp(from.x - to.x, -900, 900); z += clamp(from.z - to.z, -900, 900);
     const need = Math.max((o.r - o.l) / wide, (o.b - o.t) / high);
-    d = clamp(d * mix(1, need, .7), min, 5600);
+    d = clamp(d * mix(1, need, .7), min, limit);
   }
   look(d);
   window.pcw.goal.a = a;
@@ -185,6 +191,8 @@ let shown = {};
 let layer = null;
 let crown = null;
 let crownLabel = null;
+let landmarkKey = '';
+const districtLabels = [];
 const warningLabels = [];
 let pulseFrame = 0;
 let hasPulse = false;
@@ -393,9 +401,10 @@ function convoy(owner, kinds) {
   const slots = [[6, 0]];
   vehicle(b, 6, 0, 'lead', COLOUR[owner]);
   const formation = [
-    [-2.9, -3.55], [-2.9, 3.55], [-11.9, -3.55], [-11.9, 3.55]
+    [-2.9, -3.55], [-2.9, 3.55], [-11.9, -3.55], [-11.9, 3.55],
+    [-20.9, 0]
   ];
-  kinds.slice(0, 4).forEach((kind, k) => {
+  kinds.slice(0, formation.length).forEach((kind, k) => {
     let [x, z] = formation[k];
     if (k === kinds.length - 1 && k % 2 === 0) z = 0;
     slots.push([x, z]);
@@ -574,6 +583,46 @@ function drawRoute(path) {
   flatTriangle(orders, line.at(-1), curve.getTangentAt(1), WHITE, 6, 3.2, 9);
 }
 
+// A new campaign can change the map without reloading the page.
+function syncLandmarks() {
+  const key = `${MAP.name}/${MARK}/${DISTRICTS.map(d => d.landmark).join()}`;
+  if (key === landmarkKey) return;
+  landmarkKey = key;
+
+  for (const item of districtLabels) removeLabel(item);
+  districtLabels.length = 0;
+  removeLabel(crownLabel);
+  crownLabel = null;
+  if (crown) dispose(crown);
+  crown = null;
+  clear(permanent);
+
+  if (MAP.name !== 'town') {
+    makeCrown();
+    return;
+  }
+
+  for (const d of DISTRICTS) {
+    const i = d.landmark;
+    if (!playable(i) || !middle(i)) continue;
+
+    const item = label('district', 4, () => middle(i),
+      () => api?.onBlock(i));
+    const star = document.createElement('span');
+    star.className = 'pcw-star';
+    star.setAttribute('aria-hidden', 'true');
+    star.textContent = '★';
+    const name = document.createElement('span');
+    name.textContent = d.name;
+    item.el.append(star, name);
+    item.el.title = `${d.name} · ${NAME[i]}`;
+    item.el.setAttribute('aria-label',
+      `Show ${NAME[i]}, landmark of ${d.name}. Pays double.`);
+    item.dy = -14;
+    districtLabels.push(item);
+  }
+}
+
 function makeCrown() {
   const p = middle(MARK);
   if (!p || crown) return;
@@ -744,6 +793,22 @@ function installStyle() {
       font-size:11px;padding:4px 7px;
     }
     #crew-tags .pcw-landmark svg {width:15px;height:14px}
+    #crew-tags .pcw-district {
+      min-width:0;min-height:0;
+      padding:3px 6px;gap:4px;
+      border:1px solid #d5e6db30;
+      background:rgba(15,31,34,.79);
+      color:#c0d0cc;font-size:11px;font-weight:600;
+      letter-spacing:.15px;z-index:1;
+      box-shadow:0 1px 3px #07121866;
+    }
+    #crew-tags .pcw-star {
+      color:#ffd36a;font-size:14px;line-height:1;
+    }
+    #crew-tags .pcw-district:focus-visible,
+    #crew-tags .pcw-district:active {
+      color:#f1ebdd;background:var(--ink);
+    }
     #crew-tags .pcw-leaders {
       position:absolute;inset:0;width:100%;height:100%;
       pointer-events:none;overflow:hidden;
@@ -1030,12 +1095,12 @@ function drawOrders() {
 
   for (const entry of moves) {
     const i = typeof entry === 'number' ? entry : entry.i;
-    if (CORNER.has(i)) outline(orders, i, MINT);
+    if (playable(i)) outline(orders, i, MINT);
   }
 
   for (const entry of attacks) {
     const i = typeof entry === 'number' ? entry : entry.i;
-    if (!CORNER.has(i) || !middle(i) || selected == null || !S) continue;
+    if (!playable(i) || !middle(i) || selected == null || !S) continue;
     const result = preview(S, selected, i);
     if (!result.ok) continue;
     hasPulse = true;
@@ -1051,7 +1116,7 @@ function drawOrders() {
     orderLabels.push(item);
   }
 
-  if (shown.mark != null && CORNER.has(shown.mark)) {
+  if (shown.mark != null && playable(shown.mark)) {
     outline(orders, shown.mark, WHITE);
   }
   drawRoute(shown.path);
@@ -1069,7 +1134,8 @@ export function show({ select = null, targets = {}, path = [], mark = null } = {
 
 let plain = null, plainKey = '';
 function drawPlain(S) { // a quiet edge round every block still in play, so you can see the board
-  const free = IDS.filter(i => !S.own[i]), key = free.join();
+  const free = IDS.filter(i => !S.own[i]);
+  const key = `${MAP.name}/${free.join()}`;
   if (key === plainKey) return;
   plainKey = key;
   if (plain) dispose(plain);
@@ -1078,12 +1144,18 @@ function drawPlain(S) { // a quiet edge round every block still in play, so you 
   for (const i of free) outline(plain, i, '#dfe9e2', false, true);
 }
 export function sync(S) {
-  drawPlain(S);
   if (!S) return;
+  useMap(S.map || 'corner');
+  if (state && (state.map || 'corner') !== (S.map || 'corner')) {
+    selected = null;
+    shown = {};
+    clear(effects);
+  }
   state = S;
   ensureLayer();
+  drawPlain(S);
   refresh(S);
-  makeCrown();
+  syncLandmarks();
   syncCrews(S);
   drawThreat(S);
   drawOrders();
@@ -1262,15 +1334,15 @@ function finishAt(c, i, p = middle(i)) {
   c.offset = 0;
   c.group.position.copy(p);
   c.parked = true;
-  const other = [...crews.values()].find(a =>
-    a !== c && a.o === c.o && a.at === i && a.parked
+  const together = [...crews.values()].filter(a =>
+    a.o === c.o && a.at === i && a.parked
   );
-  if (other && i === HOME[c.o]) {
-    other.offset = -12;
-    c.offset = 12;
-    park(other);
-  }
-  park(c);
+  if (together.length > 1 && i === HOME[c.o]) {
+    together.forEach((a, n) => {
+      a.offset = (n - (together.length - 1) / 2) * 24;
+      park(a);
+    });
+  } else park(c);
 }
 
 function march(e, c) {
