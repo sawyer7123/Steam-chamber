@@ -34959,7 +34959,17 @@ window.PCW_CENTRES = {"12":[1294,-1294],"16":[1235,-1122],"17":[899,-1126],"18":
     shields: 'zai_riot',
     bikers: 'run_riders',
     shooters: 'zai_merc',
-    bruisers: 'run_bruiser'
+    bruisers: 'run_bruiser',
+    tank: 'zai_juggernaut',
+    drone: 'run_drone',
+    wrecking: 'run_bruiser',
+    masked: 'run_riders',
+    security: 'zai_riot'
+  };
+  const specials = {
+    wrecking: ['Wrecking crew', 'Heavy hitters. Strong against Shields.'],
+    masked: ['Masked crew', 'Fast riders. Ignore the first guard bonus.'],
+    security: ['Hired security', 'Strong defenders. Hold the line.']
   };
   const labels = {
     zai_riot: [
@@ -34977,6 +34987,14 @@ window.PCW_CENTRES = {"12":[1294,-1294],"16":[1235,-1122],"17":[899,-1126],"18":
     run_bruiser: [
       'Bruisers',
       'Heavy hitters. Break shields and stun what they touch.'
+    ],
+    zai_juggernaut: [
+      'Tank',
+      'Slow and powerful. Strong against basic squads. Vulnerable to Drones.'
+    ],
+    run_drone: [
+      'Drones',
+      'Hunt Tanks. Keep away from Shooters.'
     ]
   };
 
@@ -34995,7 +35013,8 @@ window.PCW_CENTRES = {"12":[1294,-1294],"16":[1235,-1122],"17":[899,-1126],"18":
     return Array.isArray(list) && list.length > 0 &&
       list.every(q => q && Object.hasOwn(types, q.kind) &&
         Number.isInteger(q.hp) && q.hp >= 0 && q.hp <= 100 &&
-        Number.isInteger(q.rank));
+        Number.isFinite(q.rank) && Number.isInteger(q.rank * 2) &&
+        q.rank >= 0 && q.rank <= 5);
   }
 
   function validRequest(r) {
@@ -35008,7 +35027,7 @@ window.PCW_CENTRES = {"12":[1294,-1294],"16":[1235,-1122],"17":[899,-1126],"18":
       Number.isInteger(r.turn) && r.turn > 0 &&
       Number.isInteger(r.odds) && r.odds >= 0 && r.odds <= 100 &&
       validSquads(r.mine) &&
-      r.foe && ['locals', 'dozer'].includes(r.foe.who) &&
+      r.foe && ['locals', 'dozer', 'nikki', 'duke'].includes(r.foe.who) &&
       typeof r.foe.name === 'string' && r.foe.name.trim() &&
       validSquads(r.foe.squads);
   }
@@ -35026,8 +35045,13 @@ window.PCW_CENTRES = {"12":[1294,-1294],"16":[1235,-1122],"17":[899,-1126],"18":
     return dy > 0 ? 'n' : 's';
   }
 
-  function renameUnits() {
+  function renameUnits(req) {
+    const required = new Set(
+      [...req.mine, ...req.foe.squads].map(q => types[q.kind])
+    );
     for (const [type, [name, desc]] of Object.entries(labels)) {
+      if ((type === 'zai_juggernaut' || type === 'run_drone') &&
+          !required.has(type)) continue;
       const unit = UNITS[type];
       if (!unit || !Number.isFinite(unit.men) || unit.men <= 0) {
         throw new Error('Missing battle unit.');
@@ -35046,8 +35070,10 @@ window.PCW_CENTRES = {"12":[1294,-1294],"16":[1235,-1122],"17":[899,-1126],"18":
 
     for (const q of list) {
       const type = types[q.kind];
+      const special = specials[q.kind];
       const men = Math.max(1, Math.round(UNITS[type].men * q.hp / 100));
-      const rank = Math.max(0, Math.min(5, q.rank));
+      const rank = Math.max(0, Math.min(5,
+        Math.floor(q.rank) + Number(q.kind === 'wrecking')));
       for (let n = 0; n < 2; n++) {
         const index = squads.length;
         const row = Math.floor(index / columns);
@@ -35058,7 +35084,11 @@ window.PCW_CENTRES = {"12":[1294,-1294],"16":[1235,-1122],"17":[899,-1126],"18":
         squads.push({
           type, side, rank, x: Math.round(x), y,
           a: side === 0 ? -Math.PI / 2 : Math.PI / 2,
-          men
+          men,
+          ...(special ? {
+            name: special[0], one: special[0], desc: special[1],
+            campaignKind: q.kind
+          } : {})
         });
       }
     }
@@ -35124,6 +35154,27 @@ window.PCW_CENTRES = {"12":[1294,-1294],"16":[1235,-1122],"17":[899,-1126],"18":
     return line;
   }
 
+  function specialLine(list) {
+    const names = [...new Set(list.map(q => specials[q.kind]?.[0]).filter(Boolean))];
+    return names.join(', ');
+  }
+
+  function battleIntro(req) {
+    const name = req.foe.who === 'duke' ? "Duke's crew" : req.foe.name;
+    const mine = specialLine(req.mine);
+    const theirs = specialLine(req.foe.squads);
+    const line = req.mode === 'defend' ?
+      `${name} is coming for ${req.name}. Hold the towers.` :
+      req.mode === 'challenge' ?
+        `Challenge ${name} at home. Take the towers or break them.` :
+        `${name} hold ${req.name}. Take the towers or break them.`;
+    return [
+      line,
+      mine ? `Your special squads: ${mine}.` : '',
+      theirs ? `Enemy special squads: ${theirs}.` : ''
+    ].filter(Boolean).join(' ');
+  }
+
   function start(req, map, loading) {
     const squads = [
       ...makeSquads(req.mine, 0),
@@ -35172,15 +35223,28 @@ window.PCW_CENTRES = {"12":[1294,-1294],"16":[1235,-1122],"17":[899,-1126],"18":
       skill: skill[req.level],
       seed: req.seed,
       title: req.name,
-      intro: req.mode === 'defend' ?
-        `Dozer's crew is coming for ${req.name}. Hold the towers.` :
-        `${req.foe.name} hold ${req.name}. Take the towers or break them.`,
+      intro: battleIntro(req),
       lesson: false,
       factions: ['runners', 'zaibatsu'],
       powers: ['smoke', 'strike'].filter(hasPower),
       onEnd
     });
     const live = BattleUI.battle;
+
+    // Keep ordinary and special squads distinct when they share a unit type.
+    for (const side of [0, 1]) {
+      const source = squads.filter(q => q.side === side);
+      const active = (live?.squads || []).filter(q => q.side === side && !q.extra);
+      if (source.length !== active.length) continue;
+      active.forEach((q, n) => {
+        const src = source[n];
+        if (!src.campaignKind) return;
+        q.name = src.name;
+        q.one = src.one;
+        q.desc = src.desc;
+        q.campaignKind = src.campaignKind;
+      });
+    }
     loading.remove();
   }
 
@@ -35195,7 +35259,7 @@ window.PCW_CENTRES = {"12":[1294,-1294],"16":[1235,-1122],"17":[899,-1126],"18":
     const loading = loadingLine();
     try {
       localStorage.removeItem(RES);
-      renameUnits();
+      renameUnits(req);
 
       const response = await fetch('battle-maps.json');
       if (!response.ok) throw new Error('Could not load the maps.');
