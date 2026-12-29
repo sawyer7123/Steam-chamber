@@ -11,6 +11,25 @@ import { refresh } from './board.js';
 import { face } from './faces.js';
 
 const COLOUR = ['#b2b9ae', '#ffb21a', '#e8336d', '#22a6d6', '#8a5cf0'];
+
+const CREW_COLOURS = [
+  '#ffb21a', '#83e5b7', '#ffe6a3', '#c4afff', '#91dbff', '#ffad91'
+];
+
+export function crewIdentity(S, a) {
+  const team = S.armies.filter(b => b.o === a.o);
+  const index = Math.max(0, team.findIndex(b => b.id === a.id));
+  return {
+    number: index + 1,
+    colour: a.o === 1 ? CREW_COLOURS[index % CREW_COLOURS.length] : COLOUR[a.o]
+  };
+}
+
+export function returnStatus(a) {
+  if (a?.out > 0)
+    return `Back in ${a.out} ${a.out === 1 ? 'turn' : 'turns'}`;
+  return a?.resting ? 'Resting' : '';
+}
 const vehicleKinds = {
   [specialSquad('muscle').kind]: 'bruisers',
   [specialSquad('schemer').kind]: 'bikers',
@@ -82,7 +101,14 @@ function safeArea() {
     return e && !e.hidden && e.offsetHeight ? e.getBoundingClientRect() : null;
   };
   let top = 12, bottom = h - 12, left = 12;
-  for (const id of ['hud', 'watch']) { const r = box(id); if (r) top = Math.max(top, Math.min(r.bottom, h * .3) + 14); }
+  for (const id of ['hud', 'watch', 'notice']) {
+    const el = document.getElementById(id);
+    const r = box(id);
+    if (!r || el.style.visibility === 'hidden') continue;
+    if (r.width > w * .7 || w < 760)
+      top = Math.max(top, r.bottom + 12);
+    else left = Math.max(left, r.right + 16);
+  }
   for (const id of ['dock', 'sheet']) {
     const r = box(id);
     if (r && r.width > w * .7) bottom = Math.min(bottom, r.top - 12);
@@ -786,6 +812,43 @@ function installStyle() {
       display:block;width:100%;height:100%;
       border-radius:50%;overflow:hidden;
     }
+    #crew-tags .pcw-number {
+      position:absolute;right:-5px;top:-5px;
+      display:grid;place-items:center;
+      min-width:19px;height:19px;padding:0 3px;
+      border-radius:12px;border:2px solid #102326;
+      background:var(--pin);color:#102326;
+      font:900 12px/1 Overpass,system-ui,sans-serif;
+      font-variant-numeric:tabular-nums;
+      box-shadow:0 1px 3px #0008;
+      pointer-events:none;z-index:2;
+    }
+    #crew-tags .pcw-crew .pcw-badge {
+      border-color:var(--pin,var(--team));
+    }
+    #crew-tags .pcw-crew.pcw-own .pcw-badge {
+      box-shadow:0 0 0 2px #17272c,0 3px 7px #0009;
+    }
+    #crew-tags .pcw-crew.pcw-own.pcw-selected .pcw-badge {
+      box-shadow:0 0 0 3px white,0 3px 9px #000c;
+    }
+    #crew-tags .pcw-advice {
+      z-index:7;color:#e3fff1;
+      border:2px solid #83e5b7;
+      background:rgba(13,44,39,.98);
+      padding:5px 9px;min-height:28px;min-width:0;
+      max-width:min(270px,calc(100vw - 24px));
+      font-size:12px;font-weight:800;
+      box-shadow:0 2px 8px #0009,0 0 0 2px #83e5b733;
+    }
+    #crew-tags .pcw-advice > span {
+      min-width:0;overflow:hidden;text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+    #crew-tags .pcw-advice:before {
+      content:"";width:7px;height:7px;border-radius:50%;
+      background:#83e5b7;flex:none;
+    }
     #crew-tags .pcw-face svg {display:block;width:100%;height:100%}
     #crew-tags .pcw-health {
       position:absolute;bottom:-4px;left:3px;right:3px;
@@ -850,7 +913,21 @@ function installStyle() {
       box-shadow:0 1px 3px #07121866;
     }
     #crew-tags .pcw-star {
-      color:#ffd36a;font-size:14px;line-height:1;
+      color:#ffd36a;font-size:14px;line-height:1;flex:none;
+    }
+    #crew-tags .pcw-district {
+      width:max-content;
+      max-width:min(185px,calc(100vw - 24px));
+      overflow:hidden;
+    }
+    #crew-tags .pcw-district > span:last-child {
+      display:block;min-width:0;flex:1 1 auto;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+      font-size:clamp(10px,2.8vw,11px);
+    }
+    body.campaign-toast #crew-tags .pcw-district {
+      visibility:hidden!important;
+      pointer-events:none;
     }
     #crew-tags .pcw-district:focus-visible,
     #crew-tags .pcw-district:active {
@@ -933,12 +1010,34 @@ function layoutLabels() {
   const items = [...labels].sort((a, b) => a.priority - b.priority);
   const occupied = [];
   const gap = 3;
+  const toast = document.body.classList.contains('campaign-toast');
+
+  // Reserve the actual screen space used by the controls.
+  for (const id of ['hud', 'dock', 'sheet', 'watch', 'notice', 'tools']) {
+    const panel = document.getElementById(id);
+    if (!panel || panel.hidden || !panel.offsetHeight ||
+        panel.style.visibility === 'hidden') continue;
+    const r = panel.getBoundingClientRect();
+    if (r.right <= left || r.left >= right ||
+        r.bottom <= top || r.top >= bottom) continue;
+    occupied.push({
+      x: r.left, y: r.top, w: r.width, h: r.height
+    });
+  }
 
   for (const item of items) {
     const { el, line } = item;
+    if (toast && item.type === 'district') {
+      hideLabel(item);
+      continue;
+    }
+
     const p = project(item.anchor(), view);
-    if (!p || p[0] < left - 12 || p[0] > right + 12 ||
-        p[1] < top - 40 || p[1] > bottom + 12) {
+    const keepVisible = item.own || item.type === 'advice';
+
+    if (!p || (!keepVisible && (
+        p[0] < left - 12 || p[0] > right + 12 ||
+        p[1] < top - 40 || p[1] > bottom + 12))) {
       hideLabel(item);
       continue;
     }
@@ -999,6 +1098,10 @@ function layoutLabels() {
   }
 }
 
+export function relayout() {
+  layoutLabels();
+}
+
 function makeCrew(a) {
   const kinds = a.squads.filter(s => s.hp > 0).map(s => s.kind);
   const model = convoy(a.o, kinds);
@@ -1016,11 +1119,13 @@ function makeCrew(a) {
     return p;
   }, () => api?.onArmy(c.id));
   c.tag.dy = -26;
+  c.tag.own = a.o === 1;
+  c.tag.el.classList.toggle('pcw-own', c.tag.own);
   c.tag.el.style.setProperty('--team', COLOUR[a.o]);
-  const faceSeed = a.o;
   c.tag.el.innerHTML =
     '<span class="pcw-badge">' +
-      `<span class="pcw-face">${face(faceSeed)}</span>` +
+      `<span class="pcw-face">${face(a.o)}</span>` +
+      '<b class="pcw-number" aria-hidden="true"></b>' +
       '<span class="pcw-health"><i></i></span>' +
     '</span><span class="pcw-status"></span>';
   crews.set(a.id, c);
@@ -1035,13 +1140,19 @@ function updateTag(c, a) {
   bar.style.width = `${clamp(average, 0, 100)}%`;
   bar.style.background = average <= 25 ? '#ff7955' :
     average <= 50 ? '#ffd36a' : '#82e7b6';
-  const status = a.out > 0 ? `back in ${a.out}` :
-    MAP.name === 'town' && a.o === 1 && a.stance === 'ambush' ? 'Ambush' : '';
+  const pin = crewIdentity(state || api.getState(), a);
+  el.style.setProperty('--pin', pin.colour);
+  el.querySelector('.pcw-number').textContent = pin.number;
+
+  const status = returnStatus(a) ||
+    (MAP.name === 'town' && a.o === 1 && a.stance === 'ambush' ? 'Ambush' : '');
   el.querySelector('.pcw-status').textContent = status;
   el.setAttribute('aria-label',
-    `${GANG[a.o].name}, ${a.name}, ${average}% health${status ? ', ' + status : a.done ? ', done' : ''}`);
-  el.title = `${GANG[a.o].name} · ${a.name}`;
-  el.classList.toggle('pcw-done', Boolean(a.done || a.out));
+    `${GANG[a.o].name}, crew ${pin.number}, ${a.name}, ${average}% health` +
+    (status ? `, ${status}` : a.done ? ', done' : ''));
+  el.title = `${GANG[a.o].name} · ${pin.number} · ${a.name}` +
+    (status ? ` · ${status}` : '');
+  el.classList.toggle('pcw-done', Boolean(a.done || a.out || a.resting));
   c.body.material.uniforms.brightness.value = a.out ? .53 : a.done ? .76 : 1;
   updateSelection(c);
 }
@@ -1050,7 +1161,7 @@ function updateSelection(c) {
   const on = c.id === selected;
   c.tag.el.classList.toggle('pcw-selected', on);
   c.tag.el.setAttribute('aria-pressed', String(on));
-  c.tag.priority = on ? -1 : 0;
+  c.tag.priority = on ? -4 : c.o === 1 ? -3 : 0;
   c.tag.dy = on ? -32 : -26;
 }
 
@@ -1165,16 +1276,36 @@ function drawOrders() {
     orderLabels.push(item);
   }
 
-  if (shown.mark != null && playable(shown.mark)) {
+  if (shown.mark != null && playable(shown.mark) &&
+      shown.mark !== shown.advice) {
     outline(orders, shown.mark, WHITE);
   }
+
+  if (shown.advice != null && playable(shown.advice) && middle(shown.advice)) {
+    const i = shown.advice;
+    hasPulse = true;
+    outline(orders, i, MINT, true);
+
+    const item = label('advice', -2, () => middle(i),
+      () => api?.onBlock(i));
+    const name = document.createElement('span');
+    name.textContent = NAME[i];
+    item.el.appendChild(name);
+    item.el.title = NAME[i];
+    item.el.setAttribute('aria-label', `Advisor target. Show ${NAME[i]}.`);
+    item.dy = -36;
+    orderLabels.push(item);
+  }
+
   drawRoute(shown.path);
   schedulePulse();
 }
 
-export function show({ select = null, targets = {}, path = [], mark = null } = {}) {
+export function show({
+  select = null, targets = {}, path = [], mark = null, advice = null
+} = {}) {
   selected = typeof select === 'object' && select !== null ? select.id : select;
-  shown = { select: selected, targets, path, mark };
+  shown = { select: selected, targets, path, mark, advice };
   for (const c of crews.values()) updateSelection(c);
   drawOrders();
   layoutLabels();
@@ -1588,8 +1719,10 @@ function fight(e, attacker) {
       if (Number.isFinite(hp)) bar.style.width = `${clamp(hp / e.after.length, 0, 100)}%`;
     }
     if (loser.tag) {
+      const actual = api?.getState()?.armies.find(a => a.id === loser.id);
       loser.tag.el.classList.add('pcw-done');
-      loser.tag.el.querySelector('.pcw-status').textContent = 'back in 2';
+      loser.tag.el.querySelector('.pcw-status').textContent =
+        returnStatus(actual);
     }
     dispose(fx);
   });

@@ -76,6 +76,32 @@ const BATTLE_KIND = {
   security: 'zai_riot'
 };
 
+const BASIC_SQUADS = {
+  shields: { name: 'Riot shields', text: 'Beat Bikers. Lose to Bruisers.' },
+  bikers: { name: 'Bikers', text: 'Beat Shooters. Lose to Riot shields.' },
+  shooters: { name: 'Shooters', text: 'Beat Bruisers and Drones. Lose to Bikers.' },
+  bruisers: { name: 'Bruisers', text: 'Beat Riot shields. Lose to Shooters.' }
+};
+
+const ADVANCED = {
+  drone: {
+    name: 'Drones',
+    text: '1.1× strength. Beat Tanks. Lose to Shooters.',
+    level: 5,
+    strength: 1.1,
+    battleKind: 'run_drone'
+  },
+  tank: {
+    name: 'Tank',
+    text: '1.6× strength. Beats all four basic squads. Loses to Drones. Slows the crew by one link.',
+    level: 6,
+    strength: 1.6,
+    battleKind: 'zai_juggernaut'
+  }
+};
+
+const advancedKind = k => Object.hasOwn(ADVANCED, k);
+
 export function specialSquad(style) {
   return Object.hasOwn(SPECIAL, style) ? { ...SPECIAL[style] } : null;
 }
@@ -301,8 +327,64 @@ function squad(kind) {
     const info = Object.values(SPECIAL).find(v => v.kind === kind);
     q.name = info.name;
     q.battleKind = BATTLE_KIND[kind];
+  } else if (advancedKind(kind)) {
+    q.name = ADVANCED[kind].name;
+    q.battleKind = ADVANCED[kind].battleKind;
   }
   return q;
+}
+
+function unlockedKind(s, o, kind) {
+  return T.kinds.includes(kind) || (town(s) && (
+    kind === SPECIAL[styleOf(s, o)].kind ||
+    (advancedKind(kind) && s.G[o].barracks >= ADVANCED[kind].level)
+  ));
+}
+
+function squadWhy(s, a, kind, n) {
+  if (!a || a.o !== 1) return 'Choose one of your crews.';
+  if (s.phase !== 'you' || s.pick) return 'Finish the current choice first.';
+  if (!ready(a)) return unavailable(s, a, a.at);
+  if (a.at !== home(s, 1)) return 'Squad changes are available at home.';
+  if (!unlockedKind(s, a.o, kind)) {
+    return town(s) && advancedKind(kind) ?
+      `Upgrade Barracks to level ${ADVANCED[kind].level}.` :
+      'Choose a squad and a kind.';
+  }
+  if (n !== undefined) {
+    if (!Number.isInteger(n) || !a.squads[n]) return 'Choose a squad and a kind.';
+    if (a.squads[n].boss != null) return 'This squad belongs to a recruited boss.';
+    if (a.squads[n].kind === kind) return 'That squad is already set.';
+  }
+  if (advancedKind(kind) && a.squads.some(q => q.kind === kind)) {
+    return kind === 'tank' ? 'One Tank per crew.' : 'One Drone squad per crew.';
+  }
+  if (specialKind(kind) &&
+      a.squads.some(q => q.boss == null && specialKind(q.kind))) {
+    return 'One special squad per crew.';
+  }
+  if (n === undefined &&
+      !a.squads.some(q => q.boss == null && q.kind !== kind)) {
+    return 'That squad is already set.';
+  }
+  return '';
+}
+
+export function squadKinds(S, armyId, n) {
+  const s = migrate(S);
+  const a = army(s, typeof armyId === 'object' ? armyId?.id : armyId);
+  if (!a || a.o !== 1) return [];
+  const list = T.kinds.map(kind => ({ kind, ...BASIC_SQUADS[kind] }));
+  if (town(s)) {
+    list.push(specialSquad(s.style));
+    for (const [kind, { name, text }] of Object.entries(ADVANCED)) {
+      list.push({ kind, name, text });
+    }
+  }
+  return list.map(info => {
+    const why = squadWhy(s, a, info.kind, n);
+    return { ...info, can: !why, why };
+  });
 }
 
 function changeKind(q, kind) {
@@ -1220,8 +1302,11 @@ function effect(s, k, level, f) {
   if (k === 'hq') return `Room for ${T.hqRoom[level - 1]} blocks`;
   if (k === 'guards') return `${T.defence[level - 1]} guard strength`;
   const crews = crewCount(s, level);
+  const unlock = !town(s) ? '' :
+    level === ADVANCED.drone.level ? ', unlocks Drones' :
+    level === ADVANCED.tank.level ? ', unlocks Tanks' : '';
   return `${T.strength[level - 1]} strength, ${crews} ` +
-    `${crews === 1 ? 'crew' : 'crews'}, ${slots(s, level)} squads each`;
+    `${crews === 1 ? 'crew' : 'crews'}, ${slots(s, level)} squads each${unlock}`;
 }
 
 function upgradeCost(s, k, level) {
@@ -1279,6 +1364,12 @@ function build(s, o, k, events) {
     if (g[k] === T.fourthSquad || town(s) && g[k] === T.fifthSquad) {
       text += ' Each crew has room for one more squad.';
     }
+    if (town(s) && g[k] === ADVANCED.drone.level) {
+      text += ' Drones are now available.';
+    }
+    if (town(s) && g[k] === ADVANCED.tank.level) {
+      text += ' Tanks are now available.';
+    }
   }
   emit(s, events, 'build', text, { o, upgrade: k, level: g[k], cost: b.cost });
   return '';
@@ -1299,8 +1390,16 @@ function canTarget(s, o, i, turn = s.turn) {
     (!full(s, o, i) || !(s.looted[i]?.until > turn));
 }
 
+function tankSlow(s, a) {
+  return Number(town(s) && hasKind(a, 'tank'));
+}
+
+function moveRange(s, a) {
+  return T.move - tankSlow(s, a);
+}
+
 function attackRange(s, a) {
-  return T.attack + Number(perk(a, 'roadboss')) +
+  return T.attack - tankSlow(s, a) + Number(perk(a, 'roadboss')) +
     Number(a.at === 152 && owns(s, a.o, 152));
 }
 
@@ -1308,6 +1407,7 @@ function routes(s, a, turn = s.turn, ignoreDone = false) {
   const result = { move: [], attack: [] };
   if (!a || !live(a) || (!ignoreDone && a.done)) return result;
   const range = attackRange(s, a);
+  const movement = moveRange(s, a);
   const seen = new Set([a.at]);
   const queue = [[a.at]];
   for (let n = 0; n < queue.length; n++) {
@@ -1316,11 +1416,11 @@ function routes(s, a, turn = s.turn, ignoreDone = false) {
     for (const i of NB[at]) {
       if (seen.has(i)) continue;
       if (s.own[i] === a.o) {
-        if (path.length > Math.max(T.move, range - 1)) continue;
+        if (path.length > Math.max(movement, range - 1)) continue;
         seen.add(i);
         const next = [...path, i];
         queue.push(next);
-        if (path.length <= T.move && !occupied(s, a, i)) {
+        if (path.length <= movement && !occupied(s, a, i)) {
           result.move.push({ i, path: next });
         }
       } else if (path.length <= range && canTarget(s, a.o, i, turn)) {
@@ -1348,7 +1448,8 @@ export function moves(S, armyId) {
 
 function raw(s, a, defending = false) {
   const value = a.squads.reduce((sum, q) => {
-    const bonus = q.kind === 'wrecking' ? T.wreckingStrength :
+    const bonus = town(s) && advancedKind(q.kind) ? ADVANCED[q.kind].strength :
+      q.kind === 'wrecking' ? T.wreckingStrength :
       q.kind === 'security' && defending ? T.securityDefence : 1;
     return sum + q.hp / T.maxHp * (1 + q.rank * T.rank) * bonus;
   }, 0);
@@ -1372,10 +1473,24 @@ function ordinaryKind(k) {
 }
 
 function counter(a, b) {
-  if (a === 'wrecking' && ordinaryKind(b) === 'shields') return 2;
-  if (b === 'wrecking' && ordinaryKind(a) === 'shields') return -2;
-  const x = T.kinds.indexOf(ordinaryKind(a));
-  const y = T.kinds.indexOf(ordinaryKind(b));
+  const left = ordinaryKind(a);
+  const right = ordinaryKind(b);
+  if (left === right) return 0;
+
+  if (left === 'drone') {
+    return right === 'tank' ? 1 : right === 'shooters' ? -1 : 0;
+  }
+  if (right === 'drone') {
+    return left === 'tank' ? -1 : left === 'shooters' ? 1 : 0;
+  }
+  if (left === 'tank') return T.kinds.includes(right) ? 1 : 0;
+  if (right === 'tank') return T.kinds.includes(left) ? -1 : 0;
+
+  if (a === 'wrecking' && right === 'shields') return 2;
+  if (b === 'wrecking' && left === 'shields') return -2;
+  const x = T.kinds.indexOf(left);
+  const y = T.kinds.indexOf(right);
+  if (x < 0 || y < 0) return 0;
   return (x + 1) % T.kinds.length === y ? 1 :
     (y + 1) % T.kinds.length === x ? -1 : 0;
 }
@@ -1473,7 +1588,12 @@ function townGuard(s, owner, i, helper) {
 
 function battleSquad(q, defending) {
   const v = { ...q };
-  if (specialKind(q.kind)) {
+  if (advancedKind(q.kind)) {
+    const info = ADVANCED[q.kind];
+    v.name = info.name;
+    v.battleKind = info.battleKind;
+    v.strength = info.strength;
+  } else if (specialKind(q.kind)) {
     v.battleKind = BATTLE_KIND[q.kind];
     v.name = Object.values(SPECIAL).find(x => x.kind === q.kind).name;
     v.strength = q.kind === 'wrecking' ? T.wreckingStrength :
@@ -2241,19 +2361,46 @@ function aiPrepare(s, o, events) {
   aiBuy(s, o, events);
 }
 
+function refitAdvanced(s, a, enemies) {
+  for (const kind of ['tank', 'drone']) {
+    if (!unlockedKind(s, a.o, kind) ||
+        a.squads.some(q => q.kind === kind)) continue;
+
+    if (normalCount(a) < capacity(s, a.o)) {
+      a.squads.push(squad(kind));
+      continue;
+    }
+
+    // Keep style squads, recruited bosses and the other advanced kind.
+    // Prefer replacing low-ranked basics with poor matchups.
+    const options = a.squads.filter(q =>
+      q.boss == null && T.kinds.includes(q.kind));
+    const keep = q => q.rank * 2 + matchup([q.kind], enemies) +
+      (q.kind === 'shooters' ? 0.25 : 0);
+    options.sort((x, y) => keep(x) - keep(y));
+    if (options.length) changeKind(options[0], kind);
+  }
+}
+
 function refit(s, a, target) {
   if (a.at !== home(s, a.o) || a.out) return;
   const enemies = target ? guards(s, target) : [];
+  if (town(s) && s.G[a.o].barracks >= ADVANCED.drone.level) {
+    const h = target ? defender(s, s.own[target], target) : null;
+    if (h) enemies.push(...h.squads.filter(q => q.hp > 0).map(q => q.kind));
+    refitAdvanced(s, a, enemies);
+  }
   const picks = T.kinds.slice().sort((x, y) =>
     matchup([y], enemies) - matchup([x], enemies));
   while (normalCount(a) < capacity(s, a.o)) a.squads.push(squad(picks[0]));
   if (town(s) && !a.squads.some(q => !q.boss && specialKind(q.kind))) {
-    const q = a.squads.find(q => !q.boss && !q.rank);
+    const q = a.squads.find(q =>
+      !q.boss && !q.rank && T.kinds.includes(q.kind));
     if (q) changeKind(q, SPECIAL[styleOf(s, a.o)].kind);
   }
   if (s.level === 'easy' || !target) return;
   for (const q of a.squads) {
-    if (q.boss || specialKind(q.kind) ||
+    if (q.boss || specialKind(q.kind) || advancedKind(q.kind) ||
         q.rank > 1 || matchup([q.kind], enemies) >= 0) continue;
     q.kind = picks[0];
     q.rank = 0;
@@ -2455,7 +2602,8 @@ function frontier(s, a, moves, focus) {
       if (focus && side(s, owner) === focus) score += 55;
       if (owner && s.G[side(s, owner)].hold >= T.hold - 1) score += 120;
       if (path.length <= attackRange(s, a)) continue;
-      const step = path.slice(1, T.move + 1).reverse().find(j => legal.has(j));
+      const step = path.slice(1, moveRange(s, a) + 1).reverse()
+        .find(j => legal.has(j));
       if (step == null) continue;
       if (!best || score > best.score) best = { step, score };
     }
@@ -2824,7 +2972,9 @@ export function act(S, action) {
     if (!ready(a)) return fail(unavailable(s, a, action.i));
     if (t === 'move') {
       const r = routes(s, a).move.find(x => x.i === action.i);
-      if (!r) return fail('Choose a free block within three links on your land.');
+      if (!r) return fail(tankSlow(s, a) ?
+        'Choose a free block within two links on your land.' :
+        'Choose a free block within three links on your land.');
       march(s, a, r, events);
     } else if (t === 'attack' || t === 'fought') {
       const b = town(s) && t === 'fought' ?
@@ -2861,17 +3011,11 @@ export function act(S, action) {
         });
       } else {
         const { n, kind } = action;
-        const allowed = T.kinds.includes(kind) ||
-          town(s) && kind === SPECIAL[s.style].kind;
-        if (!Number.isInteger(n) || !a.squads[n] || !allowed) {
+        if (!Number.isInteger(n) || typeof kind !== 'string') {
           return fail('Choose a squad and a kind.');
         }
-        if (a.squads[n].boss) return fail('This squad belongs to a recruited boss.');
-        if (a.squads[n].kind === kind) return fail('That squad is already set.');
-        if (specialKind(kind) &&
-            a.squads.some(q => !q.boss && specialKind(q.kind))) {
-          return fail('One special squad per crew.');
-        }
+        const reason = squadWhy(s, a, kind, n);
+        if (reason) return fail(reason);
         changeKind(a.squads[n], kind);
         const label = a.squads[n].name || kind;
         emit(s, events, 'heal', `${a.name} switched squad ${n + 1} to ${label}.`, {
@@ -3344,10 +3488,23 @@ export function check(S) {
           'Bad stun timer.');
         test(a.squads.filter(q => !q.boss && specialKind(q.kind)).length <= 1,
           'Too many special squads.');
+        for (const kind of Object.keys(ADVANCED)) {
+          test(a.squads.filter(q => q.kind === kind).length <= 1,
+            `Too many ${kind} squads.`);
+        }
       }
       for (const q of a.squads) {
         const special = town(s) && specialKind(q.kind);
-        test(T.kinds.includes(q.kind) || special, 'Bad squad kind.');
+        const advanced = town(s) && advancedKind(q.kind);
+        test(typeof q.kind === 'string' &&
+          (T.kinds.includes(q.kind) || special || advanced), 'Bad squad kind.');
+        if (advanced) {
+          const info = ADVANCED[q.kind];
+          test(s.G[a.o].barracks >= info.level, 'Locked squad kind.');
+          test(q.boss == null, 'Advanced squad cannot be a recruited boss.');
+          test(q.name === info.name && q.battleKind === info.battleKind,
+            'Bad advanced battle squad.');
+        }
         if (special) {
           const owner = q.boss ?? a.o;
           test(s.gangs.includes(owner) &&

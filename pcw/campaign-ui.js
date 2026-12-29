@@ -151,6 +151,7 @@ function loadSave(key, candidate) {
     if (typeof ui.milestone !== 'string') delete ui.milestone;
     if (!Number.isFinite(ui.replayUsed)) delete ui.replayUsed;
     else ui.replayUsed = Math.max(0, Math.min(RIVAL_REPLAY_MS, ui.replayUsed));
+    if (!Number.isInteger(ui.truceAlert)) delete ui.truceAlert;
     return { state, ui };
   } catch { return null; }
   finally { useMap(previous); }
@@ -229,13 +230,22 @@ const route = (a, i) => {
   const m = legal(a);
   return m.move.find(x => x.i === i) || m.attack.find(x => x.i === i);
 };
-const status = a => {
-  if (a.out || a.resting) {
-    const n = (a.out || 0) + Number(!!a.resting);
-    return n === 1 ? 'Back next turn' : `Back in ${n} turns`;
-  }
-  return a.done ? 'Done' : 'Ready';
-};
+
+// Both the map and the cards use the same return timer.
+const status = a => map.returnStatus(a) || (a.done ? 'Done' : 'Ready');
+
+function squadCapacity() {
+  const level = S.G[1].barracks;
+  return town() && level >= 6 ? 5 : level >= 4 ? 4 : 3;
+}
+function emptySlots(a) {
+  return Math.max(0, squadCapacity() - a.squads.length);
+}
+function slotText(a) {
+  const n = emptySlots(a);
+  return n ? `${n} empty ${n === 1 ? 'slot' : 'slots'}` : '';
+}
+
 const districtFor = i => town() ?
   rules.districts(S).find(d => d.k === DISTRICT[i]) : null;
 const payFor = i => {
@@ -285,9 +295,11 @@ function say(text) {
   announce(text);
   const n = $('notice');
   if (n) {
+    n.classList.remove('recap-toast');
     n.textContent = text;
     n._html = null;
     n.hidden = false;
+    positionNotice();
   }
 }
 function clearSelection() {
@@ -348,6 +360,43 @@ function clearSavedRecap() {
   delete ui.elsewhere;
   delete ui.replayUsed;
   delete ui.replaySkipped;
+}
+
+// Measure the real HUD, including safe area and wrapped goal text.
+function positionNotice() {
+  const hud = $('hud');
+  const notice = $('notice');
+  const campaign = $('campaign');
+  if (!hud || !notice || !campaign) return;
+
+  const hudVisible = !hud.hidden && hud.offsetHeight > 0;
+  const top = hudVisible ?
+    Math.ceil(hud.getBoundingClientRect().bottom + 7) : 0;
+
+  if (hudVisible) {
+    campaign.style.setProperty('--hud-bottom', `${top}px`);
+  } else {
+    campaign.style.removeProperty('--hud-bottom');
+  }
+
+  notice.style.visibility = '';
+  if (!notice.hidden && hudVisible) {
+    const box = notice.getBoundingClientRect();
+    for (const id of ['dock', 'sheet']) {
+      const panel = $(id);
+      if (!panel || panel.hidden || !panel.offsetHeight) continue;
+      const r = panel.getBoundingClientRect();
+      if (box.left < r.right && box.right > r.left &&
+          box.bottom + 5 > r.top) {
+        // Keep the live announcement when there is no space for a toast.
+        notice.style.visibility = 'hidden';
+        break;
+      }
+    }
+  }
+
+  const visible = !notice.hidden && notice.style.visibility !== 'hidden';
+  document.body.classList.toggle('campaign-toast', visible);
 }
 
 // Move the camera after drawing the panels.
@@ -476,35 +525,145 @@ function finishTips() {
   save();
 }
 
+const baseActions = new Set([
+  'base', 'build', 'upgrade', 'hq', 'upgradeHQ', 'upgradeHq'
+]);
+
+function words(value) {
+  return ' ' + String(value || '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+}
+
+function namedBlock(text) {
+  const line = words(text);
+  return IDS.filter(i => NAME[i] && line.includes(words(NAME[i])))
+    .sort((a, b) => NAME[b].length - NAME[a].length)[0];
+}
+
+function adviceBuilding(action, text) {
+  const list = rules.base(S, 1);
+  const key = action.k ?? action.building;
+  const explicit = list.find(b => b.k === key);
+  if (explicit && baseActions.has(action.t)) return explicit;
+  if (['hq', 'upgradeHQ', 'upgradeHq'].includes(action.t))
+    return list.find(b => b.k === 'hq');
+
+  const line = words(text);
+  if (!baseActions.has(action.t) &&
+      !/\b(upgrade|build|save|room|expand|improve)\b/i.test(text))
+    return null;
+
+  return list.find(b => line.includes(words(b.name)) ||
+    line.includes(words(b.k))) ||
+    (/\bmore room\b/i.test(text) ? list.find(b => b.k === 'hq') : null);
+}
+
+function defaultAdvice() {
+  const a = ours().find(available);
+  if (a) return {
+    text: `Select ${a.name} to see where it can go.`,
+    action: { t: 'select', army: a.id }
+  };
+  return {
+    text: S.free ? 'End your turn to see your rivals move.' :
+      'End your turn to collect pay and see your rivals move.',
+    action: { t: 'end' }
+  };
+}
+
 function normalizedAdvice() {
   const raw = rules.advice(S) || {};
   const d = raw.action ?? raw.do;
   const action = typeof d === 'string' ? { t: d } :
     d && typeof d === 'object' ? { ...d } : {};
-  action.t = action.t ?? action.type ?? action.kind;
+  action.t = action.t ?? action.type ?? action.kind ?? raw.t;
   action.i = action.i ?? raw.i;
   action.army = action.army ?? raw.army;
   action.gang = action.gang ?? raw.gang;
   action.k = action.k ?? raw.k;
+  action.building = action.building ?? raw.building;
 
   if (action.i != null && IDS.includes(Number(action.i)))
     action.i = Number(action.i);
   else delete action.i;
 
-  const text = typeof raw === 'string' ? raw : raw.text;
-  if (text && (action.t || action.i != null))
-    return { text, action };
+  let text = String(typeof raw === 'string' ? raw : raw.text || '').trim();
+  const named = namedBlock(text);
+  const building = adviceBuilding(action, text);
+  const fill = action.t === 'fill' ||
+    /\bfill\b.*\b(slots?|squads?)\b|\bempty (?:squad )?slots?\b/i.test(text);
 
-  // Older saves and text-only advice still get a useful destination.
-  const a = ours().find(available);
-  if (a) return {
-    text: text || `Select ${a.name} to see where it can go.`,
-    action: { t: 'select', army: a.id }
-  };
-  return {
-    text: text || 'End your turn to collect pay and see your rivals move.',
-    action: { t: 'end' }
-  };
+  if (fill) {
+    const requested = army(action.army);
+    const a = requested?.o === 1 && emptySlots(requested) ? requested :
+      ours().find(a => emptySlots(a) && words(text).includes(words(a.name))) ||
+      ours().find(a => emptySlots(a) && home(a)) ||
+      ours().find(a => emptySlots(a));
+    if (a) {
+      return {
+        text: home(a) ?
+          `Fill ${a.name}’s ${slotText(a)} at home.` :
+          `${a.name} has ${slotText(a)}. Return home to fill them.`,
+        action: { t: 'fill', army: a.id }
+      };
+    }
+    return defaultAdvice();
+  }
+
+  if (building && named == null) {
+    action.t = 'build';
+    action.k = building.k;
+    delete action.i;
+    if (S.free || !text) {
+      if (building.next == null) return defaultAdvice();
+      const reason = {
+        hq: 'for more room',
+        barracks: 'to strengthen your crews',
+        guards: 'to strengthen your defences',
+        shop: 'to improve your base'
+      }[building.k] || 'at your base';
+      text = building.can ?
+        `Upgrade ${building.name} ${reason}.` :
+        S.G[1].built ?
+          `Plan your next ${building.name} upgrade ${reason}.` :
+          `Check ${building.name} at your base.`;
+    }
+    return { text, action };
+  }
+
+  if (named != null) action.i = named;
+  if (action.i == null && ['threat', 'defend'].includes(action.t)) {
+    const t = rules.threat(S);
+    if (t && IDS.includes(t.i)) action.i = t.i;
+  }
+  if (action.t === 'landmark' && action.i == null && !town())
+    action.i = MARK;
+
+  if (S.free &&
+      /[$£€]|\b(save|saving|saved|saves|cash|money|afford|funds|income|earn|pay|payday|dollars?|costs?|expensive|price|budget|profit|loot)\b/i.test(text)) {
+    if (action.i != null) {
+      const a = army(action.army) || ours().find(a => route(a, action.i));
+      const p = a && available(a) ? rules.preview(S, a.id, action.i) : null;
+      text = action.t === 'attack' && p?.ok ?
+        `Attack ${here(action.i)} at ${p.pct}%.` :
+        `Check ${here(action.i)} on the map.`;
+    } else if (baseActions.has(action.t)) {
+      text = 'Check your next base upgrade.';
+    } else {
+      return defaultAdvice();
+    }
+  }
+
+  if (action.i != null) {
+    if (!action.t) action.t = 'target';
+    return {
+      text: text || `Check ${here(action.i)} on the map.`,
+      action
+    };
+  }
+  if (text && action.t) return { text, action };
+  const fallback = defaultAdvice();
+  return { text: text || fallback.text, action: fallback.action };
 }
 
 function adviser() {
@@ -518,6 +677,22 @@ function adviser() {
   </div>`;
 }
 
+function noticeDot(label) {
+  return `<span class="action-dot" aria-hidden="true"></span>
+    <span class="sr">${esc(label)}</span>`;
+}
+
+function rivalAlerts() {
+  const alerts = [];
+  if (S.offer) alerts.push('Rival offer');
+  const endingSoon = rules.deals(S).some(d =>
+    d.active && d.until != null && d.until <= S.turn + 1);
+  if (endingSoon) alerts.push('Truce ending');
+  if (ui.truceAlert === S.turn) alerts.push('Truce ended');
+  if (rules.schemes(S, 1).some(s => s.ready)) alerts.push('Fixer ready');
+  return alerts;
+}
+
 function pips(count) {
   return `<span class="pips" aria-hidden="true">${[1, 2, 3].map(n =>
     `<b class="${count >= n ? 'filled' : ''}"></b>`).join('')}</span>`;
@@ -528,23 +703,24 @@ function goalLine() {
     const held = counted(1);
     const leader = S.gangs.find(o => goal.hold[o] > 0) || 1;
     const count = goal.hold[leader] || 0;
+    const checks = `${goal.need}+ blocks held: ${count} of 3 checks`;
     return button('districts',
       `<span>${svg('flag')} Blocks ${held} / ${goal.need}</span>
        <span class="race owner${leader}">
          ${leader !== 1 ? esc(owners[leader]) : ''}
-         ${pips(count)} ${count}/3</span>
+         ${pips(count)}<span>${checks}</span></span>
        <span>Districts ${svg('go')}</span>`, {
         cls: 'landmark town-goal',
         aria: `Open Districts. You hold ${held} of ${goal.need} blocks. ` +
-          `${owners[leader]} held the goal for ${turns(count)} out of 3.`
+          `${owners[leader]}. ${checks}. Show room and upgrades.`
       });
   }
   const o = S.own[MARK], count = o ? goal.hold[o] || 0 : 0;
   return button('landmark', `<span>${svg('flag')} ${esc(here(MARK))}</span>
     <span class="race owner${o}">${esc(owners[o])}
-      ${pips(count)}<span>${count}/3</span></span>`, {
-      cls: 'landmark',
-      aria: `Show ${here(MARK)}. ${owners[o]} held it for ${turns(count)} out of 3.`
+      ${pips(count)}<span>Held ${count} of 3 checks</span></span>`, {
+      cls: 'landmark quick-goal',
+      aria: `Show ${here(MARK)}. ${owners[o]}. Held ${count} of 3 checks.`
     });
 }
 function hud() {
@@ -571,27 +747,48 @@ function hud() {
   ${goalLine()}`;
 }
 function crewChip(a) {
-  return button('select', `${portrait(a.o)}
+  const pin = map.crewIdentity(S, a);
+  const slots = slotText(a);
+  return button('select', `
+    <span class="crew-portrait" style="--crew-colour:${pin.colour}">
+      ${portrait(a.o)}
+      <b class="crew-number" aria-hidden="true">${pin.number}</b>
+    </span>
     <span class="chip-text"><strong>${esc(a.name)}</strong>
-    ${meter(health(a))}<span class="${available(a) ? 'good' : ''}">${status(a)}</span>
+    ${meter(health(a))}
+    <span class="${available(a) ? 'good' : ''}">${status(a)}</span>
+    ${slots ? `<span class="empty-slots">${slots}</span>` : ''}
     ${town() && a.stance === 'ambush' ? '<span class="cash">Ambush</span>' : ''}</span>`,
     { value: a.id, cls: `chip ${selected === a.id ? 'chosen' : ''}`,
+      aria: `Crew ${pin.number}, ${a.name}, ${status(a)}, ${health(a)}% health` +
+        (slots ? `, ${slots}` : '') +
+        (town() && a.stance === 'ambush' ? ', Ambush' : ''),
       attrs: `aria-pressed="${selected === a.id}"` });
 }
 function dock() {
   const list = ours();
-  return `${adviser()}
+  const line = adviser();
+  const action = displayedAdvice.action;
+  const upgrade = baseActions.has(action.t);
+  const alerts = rivalAlerts();
+  return `${line}
     <div class="crews ${list.length >= 3 ? 'three-crews' : ''}">
       ${list.map(crewChip).join('')}</div>
     <div class="row actions">
-      ${button('base', `${svg('build')} Base`, { cls: 'secondary' })}
-      ${button('rivals', 'Rivals', { cls: 'secondary' })}
+      ${button('base', `${svg('build')} Base${upgrade ?
+        noticeDot('Upgrade suggested') : ''}`, {
+        cls: 'secondary', value: upgrade ? action.k || '' : ''
+      })}
+      ${button('rivals', `Rivals${alerts.length ?
+        noticeDot(alerts.join('. ')) : ''}`, { cls: 'secondary' })}
       ${button('end', `${armed ? 'End turn anyway' : 'End turn'} ${svg('go')}`,
         { cls: 'primary grow' })}
     </div>`;
 }
 
 function kindLabel(k) {
+  if (k === 'tank') return 'Tank';
+  if (k === 'drone') return 'Drones';
   return squadTypes[k]?.name || cap(k);
 }
 function kindIcon(k) {
@@ -663,14 +860,17 @@ function stancePanel(a) {
         disabled: !!a.out || !!a.resting
       })).join('')}
     </div>
-    <p class="muted">Ambush (hidden; attackers next to it start flanked)</p>
+    <p class="muted">Ambush hides your crew. Attackers next to it start flanked.</p>
   </div>`;
 }
 function crewSheet() {
   const a = current();
   const m = legal(a);
+  const slots = slotText(a);
   return `${heading(a.name)}
     <p class="muted">${esc(here(a.at))} · ${status(a)}</p>
+    ${slots ? `<p class="cash">${slots}${home(a) ?
+      '. Change squads to fill them.' : '. Return home to fill them.'}</p>` : ''}
     ${leaderPanel(a)}
     <div class="squads">${a.squads.map((q, n) => squad(q, n)).join('')}</div>
     ${stancePanel(a)}
@@ -684,12 +884,17 @@ function crewSheet() {
 function squadSheet() {
   const a = current();
   const barracks = S.G[1].barracks;
-  const max = town() && barracks >= 6 ? 5 : barracks >= 4 ? 4 : 3;
+  const max = squadCapacity();
   const extra = town() ? rules.specialSquad(S.style) : null;
-  const options = extra ? [...kinds, extra.kind] : kinds;
+  const heavy = town() && rules.squadKinds ?
+    rules.squadKinds(S, a.id).filter(x => ['tank', 'drone'].includes(x.kind))
+      .map(x => x.kind) : [];
+  const options = [...(extra ? [...kinds, extra.kind] : kinds), ...heavy];
   const canFill = barracks >= 4 &&
     (town() ? rules.act(S, { t: 'fill', army: a.id }).ok : a.squads.length < max);
   return `${heading('Change squads')}
+    <p>${a.squads.length} of ${max} slots filled.</p>
+    ${emptySlots(a) ? `<p class="cash">${slotText(a)}</p>` : ''}
     <p>New squads keep their health and start at rank 0.</p>
     ${extra ? `<div class="leader-panel">
       <strong class="cash">${esc(extra.name)}</strong>
@@ -757,10 +962,21 @@ function districtsSheet() {
   const list = rules.districts(S);
   const held = LANDMARKS.filter(i => S.own[i] === 1 && LANDMARK_PERK[i]);
   const extra = counted(1) - blocks(1);
+  const room = rules.room(S, 1);
+  const next = room.nextAt != null && room.nextMax > room.max ?
+    `, HQ ${room.nextAt} gives ${room.nextMax}` : '. HQ fully upgraded';
   return `${heading('Districts')}
+    <div class="goal-explanation">
+      <strong>You hold ${counted(1)}. Win at ${goal.need}.</strong>
+      <p>Room now: ${room.max}${next}.</p>
+      <p class="muted">Your HQ limits how many blocks you can keep yourself.
+        Hold ${goal.need} or more for 3 checks in a row to win.</p>
+      ${extra ? `<p class="good">${blocks(1)} of your own blocks and ${extra} from gangs
+        working for you. ${counted(1)} count toward ${goal.need}.</p>` : ''}
+      ${room.nextAt != null && room.nextMax > room.max ?
+        button('upgradeHQ', `${svg('up')} View HQ`, { cls: 'wide' }) : ''}
+    </div>
     <p>${esc(goal.text)}</p>
-    ${extra ? `<p class="good">${blocks(1)} of your own blocks and ${extra} from gangs
-      working for you. ${counted(1)} count toward ${goal.need}.</p>` : ''}
     <h3>Your landmark perks</h3>
     ${held.length ? held.map(i => button('district',
       `<strong class="cash">★ ${esc(LANDMARK_PERK[i].name)}</strong>
@@ -854,7 +1070,6 @@ function challengeArmy(c) {
     (candidates.length === 1 ? candidates[0] : null);
 }
 
-// Use actual map neighbours, including on the Quick game map.
 function nearHome(i) {
   const h = homeId(1);
   if (i === h) return true;
@@ -882,8 +1097,6 @@ function nearHome(i) {
     } catch {}
   }
 
-  // Older map modules expose only movement paths.
-  // Ask the rules about a temporary crew at home without changing the save.
   const a = ours()[0];
   if (!a) return false;
   try {
@@ -1047,6 +1260,8 @@ function rivalCard(o, deal) {
     ${scoutReport(o)}
     <p>${active ? `Truce until turn ${deal.until}. No attacks between you.` :
       'No truce. You can attack each other.'}</p>
+    ${active && deal.until <= S.turn + 1 ?
+      '<p class="cash">Your truce is about to end.</p>' : ''}
     ${active ? button('askBreak', 'Break the truce', {
       value: o, cls: 'wide', aria: `Break the truce with ${owners[o]}`
     }) : button('offer', 'Offer a truce', {
@@ -1199,6 +1414,11 @@ function rivalsSheet() {
   return `${heading('Rivals')}
     <div class="spread"><b>${esc(STYLE[S.style].name)}</b>
       <span>Your word · <b>${esc(word(1))}</b></span></div>
+    ${ui.truceAlert === S.turn ?
+      '<p class="cash">A truce ended this turn. Check your borders.</p>' : ''}
+    ${list.some(s => s.ready) ?
+      button('showFixer', `Your Fixer is ready ${svg('go')}`,
+        { cls: 'wide' }) : ''}
     ${S.word[1] === 'rat' ?
       '<p class="bad">Your guards are 25% weaker. No new deals. Your rivals trust you less.</p>' : ''}
     ${reply ? `<div class="reply" role="status">${reply}</div>` : ''}
@@ -1225,7 +1445,7 @@ function confirmDeal() {
         S.word[1] === 'rat' ? 'Your word is already Rat.' :
         'Your word becomes Shaky. Break another truce within 20 turns and you become a Rat.'}</p>
       <p>Rat lasts 8 turns. All your guards are 25% weaker.
-        You cannot make new deals. Every rival loses 2 points of trust in you.</p>`;
+        You cannot make new deals. Every rival loses 2 points of trust with you.</p>`;
   } else if (a.t === 'feud') {
     title = 'Force a feud?';
     label = 'Force a feud';
@@ -1280,13 +1500,15 @@ function battleSquads(a, i) {
     }
   } else if (owner && guards.length) {
     for (let n = 0; n < S.G[owner].guards - 1; n++) {
-      extra.push({ ...guards[n % guards.length] });
+      extra.push({ kind: 'shooters', hp: 100, rank: 2, from: 'guard' });
+      extra[extra.length - 1] = { ...guards[n % guards.length] };
     }
   }
+
   return [...guards, ...extra, ...crew];
 }
-function battleSquad({ kind, hp, rank }) {
-  return { kind: squadTypes[kind]?.battleKind || kind, hp, rank };
+function battleSquad(q) {
+  return { kind: squadTypes[q.kind]?.battleKind || q.kind, hp: q.hp, rank: q.rank };
 }
 function foeInfo(o) {
   return rivals().includes(o) ?
@@ -1426,7 +1648,7 @@ function returnFromBattle() {
     reopen = false;
     result = null;
     recap = [...(ui.recap || [])];
-    elsewhere = [...(ui.elsewhere || [])];
+    elsewhere = [...(ui.elsewhere || [])].filter(e => keepInterest(e));
     replayUsed = ui.replayUsed || 0;
     clearSelection();
     closePage();
@@ -1458,7 +1680,6 @@ function returnFromBattle() {
           !validHp(res.hp, list.length) ||
           !validHp(res.foeHp, a.squads.length)) return;
 
-      // Extra guards fight live but have no campaign health to carry over.
       const guards = rules.defenders(S).filter(q => q.from === 'guard').length;
       const foeHp = res.hp.filter((v, n) =>
         n < guards || list[n].from === 'crew');
@@ -1729,7 +1950,7 @@ function fightSheet() {
         `${owners[S.own[i]]} loses two paydays.` :
         'The block pays nothing for two paydays.'}
         ${lootUntil != null ? `Loot again on turn ${lootUntil}.` : ''}</p>` : ''}
-    </div>` : `<p>Your crew heads home and misses two turns.</p>
+    </div>` : `<p>Your crew heads home. ${esc(a ? map.returnStatus(a) : '')}</p>
       ${button('dismiss', 'Back to the map', { cls: 'primary wide' })}`}`;
 }
 function switchButton(action, text, checked) {
@@ -1762,6 +1983,7 @@ function menu() {
       <li>Take a block or loot it and leave.</li>
       <li>Build one upgrade each turn.</li>
       <li>Tap your advisor above the crews to follow the suggested move.</li>
+      <li>Match each crew’s number to its map pin.</li>
       <li>Simulate a fight or fight it yourself on the streets.</li>
       ${whole ? `
         <li>Upgrade HQ for more room. Your home counts as a block.</li>
@@ -1769,7 +1991,7 @@ function menu() {
         <li>Landmarks pay double and give you a perk while you hold them.
           Own a whole district for x1.5 pay there.
           Homes do not count for district control.</li>
-        <li>Tap the blocks goal to see all eight districts and your perks.</li>
+        <li>Tap the blocks goal to see your room, all eight districts and your perks.</li>
         <li>Gangs with fewer than 6 blocks have 25% stronger guards.</li>
         <li>At 22 blocks you become Boss of the Border.
           Your rivals target you first when you lead.</li>
@@ -1796,8 +2018,8 @@ function menu() {
       <li>Your guards level sets your Den level. A stronger Den improves your odds.</li>
       <li>Muscle can use Rampage after a win. Schemer can break a truce between two rivals.</li>
       <li>End your turn. Dozer moves first, then Nikki${duke ? ', then Duke' : ''}.</li>
-      <li>${whole ? 'Hold 44 blocks for 3 turns in a row to win.' :
-        'Hold Downtown West for 3 turns in a row to win.'}</li>
+      <li>${whole ? 'Hold 44 blocks for 3 checks in a row to win.' :
+        'Hold Downtown West for 3 checks in a row to win.'}</li>
     </ol>
     <p class="credit">Map data © OpenStreetMap contributors, Overture Maps Foundation. Contains modified Copernicus Sentinel data 2026.</p>`;
 }
@@ -1810,18 +2032,79 @@ function logRow(e) {
       value: hasBlock ? e.i : '', disabled: !hasBlock
     });
 }
-function elsewhereList() {
-  if (!elsewhere.length) return '';
-  return `<details class="elsewhere" data-value="elsewhere-${S.turn}">
-    <summary>Elsewhere in town (${elsewhere.length})</summary>
-    ${elsewhere.map(logRow).join('')}
+
+// Keep scouting chatter only when it concerns the player's land.
+function interestEvent(e) {
+  return /\b(?:has (?:his|her|their) eye on|is watching|is interested in)\b/i
+    .test(String(e.text || '')) && !milestone(e);
+}
+
+function keepInterest(e, own = S.own) {
+  if (!interestEvent(e)) return true;
+  if (typeof e.playerTarget === 'boolean') return e.playerTarget;
+  const i = IDS.includes(e.i) ? e.i : namedBlock(e.text);
+  if (i != null) return own[i] === 1;
+  return e.target === 1 || e.victim === 1 || playerMention(e);
+}
+
+function recapPriority(e) {
+  const t = eventKind(e);
+  const text = String(e.text || '');
+  if (interestEvent(e)) return 6;
+  if (['attack', 'fight', 'defend', 'defended', 'ambush'].includes(t) ||
+      /\battack(?:s|ed|ing)?\b.*\b(?:you|your)\b/i.test(text)) return 0;
+  if (['take', 'lost', 'capture', 'buyout', 'loot'].includes(t) ||
+      /\b(?:lost|took|captured|won|claimed)\b/i.test(text)) return 1;
+  if (t === 'offer' || /\b(?:offer(?:s|ed)?|truce\?)/i.test(text)) return 2;
+  if (truceKinds.has(t) || /\btruce\b/i.test(text)) return 3;
+  if (milestone(e) || worksEvent(e) || schemeKinds.has(t)) return 4;
+  return 5;
+}
+
+function recapRows(entries) {
+  const ranked = entries.filter(e => keepInterest(e))
+    .map((e, n) => ({ e, n, rank: recapPriority(e) }))
+    .sort((a, b) => a.rank - b.rank || a.n - b.n);
+  const top = [];
+  const more = [];
+  const seen = new Set();
+  for (const { e, rank } of ranked) {
+    const key = rank === 0 && e.i != null ?
+      `attack/${e.i}` : `${rank}/${e.i ?? ''}/${e.text}`;
+    if (top.length < 3 && !seen.has(key)) {
+      top.push(e);
+      seen.add(key);
+    } else {
+      more.push(e);
+    }
+  }
+  return { top, more };
+}
+
+function elsewhereList(entries = elsewhere, title = 'Elsewhere in town') {
+  const list = entries.filter(e => keepInterest(e));
+  if (!list.length) return '';
+  return `<details class="elsewhere" data-value="${esc(title)}-${S.turn}">
+    <summary>${esc(title)} (${list.length})</summary>
+    ${list.map(logRow).join('')}
   </details>`;
 }
 function historySheet() {
-  const entries = reopen ? S.log.slice(-3).reverse() : recap;
+  let entries = recap;
+  if (reopen) {
+    const recent = S.log.slice().reverse();
+    const lastTurn = recent.find(e => e.turn != null)?.turn;
+    const list = lastTurn == null ? recent.slice(0, 12) :
+      recent.filter(e => e.turn === lastTurn);
+    const direct = list.filter(e => keepInterest(e) &&
+      (touchesPlayer(e, S.own, S) || eventOwner(e) === 1));
+    entries = direct.length ? direct : list.filter(e => keepInterest(e)).slice(0, 3);
+  }
+  const { top, more } = recapRows(entries);
   return `${heading(reopen ? 'Welcome back' : 'While your rivals moved')}
-    ${entries.map(logRow).join('')}
-    ${!reopen && !entries.length ? '<p class="good">No attacks on you.</p>' : ''}
+    ${top.map(logRow).join('')}
+    ${!reopen && !top.length ? '<p class="good">No attacks on you.</p>' : ''}
+    ${elsewhereList(more, 'More updates')}
     ${reopen ? '' : elsewhereList()}
     ${button('close', 'Back to the map', { cls: 'primary wide' })}`;
 }
@@ -1829,7 +2112,7 @@ function quietRecapHtml() {
   return `<div class="quiet-recap">
     <strong>Your turn</strong>
     ${elsewhere.length ? button('recap',
-      `Elsewhere in town (${elsewhere.length}) ${svg('go')}`,
+      `<span>Elsewhere in town (${elsewhere.length})</span> ${svg('go')}`,
       { cls: 'quiet', aria: `Open recap of ${elsewhere.length} events elsewhere in town` }) :
       '<span>No attacks on you.</span>'}
   </div>`;
@@ -1878,8 +2161,8 @@ function styleCard(k) {
 }
 function mapCard(k) {
   const text = k === 'town' ?
-    '86 blocks, 8 districts. Hold 44 for 3 turns to win. Long game.' :
-    '18 blocks downtown. Hold Downtown West for 3 turns.';
+    '86 blocks, 8 districts. Hold 44 for 3 checks to win. Long game.' :
+    '18 blocks downtown. Hold Downtown West for 3 checks.';
   return button('mapChoice', `<strong>${mapNames[k]}</strong>
     <span>${text}</span>`, {
       value: k, cls: `style-card map-card ${mapChoice === k ? 'chosen' : ''}`,
@@ -1938,8 +2221,8 @@ function finishScreen() {
       independent().sort((a, b) => counted(b) - counted(a))[0]);
   const name = owners[o];
   const reason = goal.kind === 'blocks' ?
-    `${name} held ${goal.need} blocks for 3 turns.` :
-    `${name} held ${here(MARK)} for 3 turns.`;
+    `${name} held ${goal.need} blocks for 3 checks.` :
+    `${name} held ${here(MARK)} for 3 checks.`;
   const extra = [...new Set(lines.map(e => e.text).filter(t => t &&
     t !== reason && t !== `${name} won` && t !== `${name} won.`))];
   return `<div class="start-inner">
@@ -2011,9 +2294,13 @@ function render() {
   $('notice').classList.toggle('recap-toast', !!toast);
   region('notice', !busy ? (toast ? quietRecapHtml() : esc(!storageOK ?
     'Progress is not being saved. Keep this tab open.' : message || note)) : '');
+  positionNotice();
 
   document.querySelectorAll('#campaign .hint').forEach(el => el.classList.remove('hint'));
   ringTarget = null;
+  const suggested = normal && !modal ? displayedAdvice?.action.i : null;
+  const adviceTarget = IDS.includes(suggested) ? suggested : null;
+
   if (started && !busy && tip && !end && (!modal || page === 'base')) {
     const [, action, value] = tip;
     if (action === 'target' || action === 'threat') ringTarget = value;
@@ -2023,6 +2310,9 @@ function render() {
       el?.classList.add('hint');
     }
   }
+
+  if (adviceTarget != null) ringTarget = adviceTarget;
+
   if (ready && !busy) {
     const a = current();
     const m = a && started && !modal && !end ? legal(a) : { move: [], attack: [] };
@@ -2044,7 +2334,8 @@ function render() {
           attack: m.attack.filter(x => x.i === target)
         } : m,
         path: path || null,
-        mark: target ?? (started && !town() ? MARK : null)
+        mark: target ?? (started && !town() ? MARK : null),
+        advice: adviceTarget
       });
     }
   }
@@ -2136,8 +2427,8 @@ function begin(continuing) {
   armed = false;
   result = null;
   picks = {};
-  recap = Array.isArray(ui.recap) ? [...ui.recap] : [];
-  elsewhere = Array.isArray(ui.elsewhere) ? [...ui.elsewhere] : [];
+  recap = Array.isArray(ui.recap) ? ui.recap.filter(e => keepInterest(e)) : [];
+  elsewhere = Array.isArray(ui.elsewhere) ? ui.elsewhere.filter(e => keepInterest(e)) : [];
   replayUsed = ui.replayUsed || 0;
   clearSelection();
   closePage();
@@ -2188,7 +2479,7 @@ function replayEvent(e, old) {
 
 const combatKinds = new Set([
   'march', 'attack', 'fight', 'defend', 'defended', 'take',
-  'lost', 'home', 'loot', 'ambush', 'challenge', 'capture'
+  'lost', 'home', 'loot', 'ambush', 'challenge', 'capture', 'buyout'
 ]);
 const schemeKinds = new Set([
   'scheme', 'frame', 'sabotage', 'scout', 'fixer'
@@ -2217,6 +2508,7 @@ function touchesPlayer(e, own, old) {
   const involved = [o, e.target, e.with, e.a, e.b, e.to, e.as,
     e.victim, e.against].includes(1);
 
+  if (interestEvent(e)) return keepInterest(e, own);
   if (milestone(e) || ending(e) || worksEvent(e)) return true;
   if (t === 'lost' && old.phase !== 'lost' && S.phase === 'lost' &&
       e.i == null) return true;
@@ -2239,7 +2531,6 @@ function touchesPlayer(e, own, old) {
       (old.phase === 'defend' && old.defend?.i === e.i);
   }
 
-  // Older logs sometimes carry only a message and a speaker.
   const text = String(e.text || '');
   return named &&
     /\b(attack(?:s|ed|ing)?|took|lost|defend(?:s|ed|ing)?|truce|offer(?:s|ed)?|scheme|sabotag\w*|fram\w*|scout\w*|ambush\w*)\b/i.test(text);
@@ -2261,6 +2552,8 @@ function recapEvent(e) {
     offer: `${name} offered a truce.`,
     truce: `${name} made a truce.`,
     breakTruce: `${name} broke a truce.`,
+    truceEnded: 'A truce ended.',
+    truceExpired: 'A truce expired.',
     sabotage: `${name} sabotaged${place}.`,
     scheme: `${name} used a scheme${place ? ` at${place}` : ''}.`,
     vassal: `${name} now works for ${owners[e.master ?? e.for] || 'another gang'}.`,
@@ -2292,18 +2585,41 @@ function splitRivalEvents(events, old) {
       (hidden(actor) || hidden(army(raw.army)));
     if (concealed) continue;
 
+    const interest = interestEvent(raw);
+    const keep = keepInterest(raw, own);
     const relevant = touchesPlayer(raw, own, old);
-    const event = recapEvent(raw);
-    if (relevant) {
+    const event = {
+      ...recapEvent(raw),
+      ...(interest ? { playerTarget: keep } : {})
+    };
+
+    if (keep && relevant) {
       direct.push(event);
-      playback.push({ ...event, defender: raw.defender ?? own[raw.i] });
-    } else {
+      if (!interest)
+        playback.push({ ...event, defender: raw.defender ?? own[raw.i] });
+    } else if (keep) {
       other.push(event);
     }
 
     if (['take', 'buyout', 'capture'].includes(t) &&
         IDS.includes(raw.i) && eventOwner(raw) != null)
       own[raw.i] = eventOwner(raw);
+  }
+
+  // Account for ownership changes even if the rules supplied only a fight.
+  for (const i of IDS) {
+    const lost = old.own[i] === 1 && S.own[i] !== 1;
+    const won = old.own[i] !== 1 && S.own[i] === 1;
+    if (!lost && !won) continue;
+    const recorded = direct.some(e => e.i === i &&
+      ['take', 'lost', 'capture', 'buyout'].includes(eventKind(e)));
+    if (recorded) continue;
+    direct.push({
+      k: lost ? 'lost' : 'take',
+      i, o: 1,
+      text: lost ? `You lost ${here(i)} to ${owners[S.own[i]]}.` :
+        `You won ${here(i)}.`
+    });
   }
 
   // One camera visit per fight, with every detail preserved in the recap.
@@ -2331,6 +2647,18 @@ function splitRivalEvents(events, old) {
   }
 
   return { direct, other, queue };
+}
+
+function updateTruceAlert(old, events) {
+  const before = rules.deals(old).filter(d => d.active);
+  const after = rules.deals(S);
+  const ended = before.some(d =>
+    !after.some(next => next.with === d.with && next.active));
+  const reported = events.some(e =>
+    ['truceEnded', 'truceExpired', 'truceBroken', 'breakTruce'].includes(eventKind(e)) ||
+    /\btruce\b.*\b(?:ended|expired|broken|over)\b/i.test(e.text || ''));
+  if (ended || reported) ui.truceAlert = S.turn;
+  else if (ui.truceAlert !== S.turn) delete ui.truceAlert;
 }
 
 function eventCamera(e, old) {
@@ -2469,9 +2797,10 @@ async function act(action) {
   let queue = [];
   if (rivalTurn) {
     const split = splitRivalEvents(events, old);
-    recap = [...(ui.recap || []), ...split.direct];
-    elsewhere = [...(ui.elsewhere || []), ...split.other];
+    recap = [...(ui.recap || []), ...split.direct].filter(e => keepInterest(e));
+    elsewhere = [...(ui.elsewhere || []), ...split.other].filter(e => keepInterest(e));
     queue = split.queue;
+    updateTruceAlert(old, split.direct);
 
     // The defence sheet itself shows this attack and frames its location.
     if (S.phase === 'defend') {
@@ -2531,7 +2860,10 @@ async function act(action) {
   if (rivalTurn) view = null;
 
   if (busy) {
-    try { map.resume(); } catch {}
+    try {
+      map.resume();
+      map.show();
+    } catch {}
     watchEvent = (rivalTurn ? queue[0] : events[0]) || { text: 'Moving crews.' };
     render();
   }
@@ -2540,7 +2872,6 @@ async function act(action) {
     if (busy && rivalTurn) {
       await replayRivals(queue, old);
     } else if (busy) {
-      // Player actions retain the original map animations.
       for (const event of events) {
         if (skipping) break;
         const e = replayEvent(event, old);
@@ -2657,7 +2988,7 @@ function adviceRoute(d) {
     target = i;
     page = attack ? 'attack' : 'move';
     whyOpen = false;
-    camera(a.at, i);
+    camera(i);
     return true;
   }
   return adviceBlock(i);
@@ -2671,7 +3002,21 @@ function doAdvice() {
   const t = d.t;
   if (t !== 'end' && t !== 'endTurn') armed = false;
 
+  if (IDS.includes(d.i) && !['challenge', 'askChallenge'].includes(t)) {
+    if (['attack', 'move', 'target'].includes(t)) return adviceRoute(d);
+    return adviceBlock(d.i);
+  }
+
   switch (t) {
+    case 'fill': {
+      const a = army(d.army);
+      if (a?.o === 1) {
+        select(a.id);
+        if (home(a)) page = 'squads';
+        else camera(a.at, homeId(1));
+      }
+      return;
+    }
     case 'select':
     case 'crew':
     case 'stance': {
@@ -2901,7 +3246,7 @@ $('campaign').addEventListener('click', event => {
       }
       try {
         const old = localStorage.getItem(KEY);
-        if (old && loadSave(KEY)) localStorage.setItem(BACK, old);
+        if (old && loadSave(KEY, old)) localStorage.setItem(BACK, old);
         localStorage.setItem(KEY, JSON.stringify({
           ...loaded.state, _campaignUI: loaded.ui
         }));
@@ -2918,6 +3263,10 @@ $('campaign').addEventListener('click', event => {
       return;
     }
     case 'close':
+      if (page === 'rivals' && ui.truceAlert === S.turn) {
+        delete ui.truceAlert;
+        save();
+      }
       if (page) closePage();
       else clearSelection();
       break;
@@ -3009,6 +3358,18 @@ $('campaign').addEventListener('click', event => {
       if (value) look(Number(value));
       break;
     case 'rivals': openRivals(); break;
+    case 'showFixer': {
+      if (page !== 'rivals') return;
+      const panel = $('sheet');
+      const fixer = panel.querySelector('.fixer-heading');
+      if (fixer) {
+        panel.scrollTo({
+          top: Math.max(0, fixer.offsetTop - 60),
+          behavior: motion.matches ? 'auto' : 'smooth'
+        });
+      }
+      return;
+    }
     case 'offer': return act({ t: 'offer', to: Number(value), kind: 'truce' });
     case 'askBreak':
       pending = { action: { t: 'breakTruce', with: Number(value) } };
@@ -3039,8 +3400,8 @@ $('campaign').addEventListener('click', event => {
     case 'backRivals': openRivals(); break;
     case 'accept': return act({ t: 'answer', yes: true });
     case 'decline': return act({ t: 'answer', yes: false });
-    case 'rampage': return act({ t: 'rampage', army: ui.rampage });
-    case 'base': openBase(); break;
+    case 'rampage': return act({ t: 'rampage', army: selected ?? ui.rampage });
+    case 'base': openBase(value || ''); break;
     case 'upgradeHQ': openBase('hq'); break;
     case 'build': return act({ t: 'build', k: value });
     case 'squads': page = 'squads'; break;
@@ -3090,6 +3451,29 @@ function mapReady() {
     render();
   }
 }
+
+let layoutFrame = 0;
+function refreshLayout() {
+  if (layoutFrame) return;
+  layoutFrame = requestAnimationFrame(() => {
+    layoutFrame = 0;
+    positionNotice();
+    if (ready) map.relayout();
+  });
+}
+
+window.addEventListener('resize', refreshLayout, { passive: true });
+window.visualViewport?.addEventListener('resize', refreshLayout, { passive: true });
+document.fonts?.ready.then(refreshLayout);
+
+if (typeof ResizeObserver !== 'undefined') {
+  const observer = new ResizeObserver(refreshLayout);
+  for (const id of ['hud', 'dock', 'sheet', 'notice']) {
+    const el = $(id);
+    if (el) observer.observe(el);
+  }
+}
+
 render();
 positionRing();
 
