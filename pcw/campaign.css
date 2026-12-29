@@ -345,6 +345,26 @@ button.landmark {
   line-height: 1.28;
 }
 .adviser .quiet { padding-inline: 5px; white-space: nowrap; }
+.adviser .advice > span:not(.portrait) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.adviser .advice > .i {
+  width: 16px;
+  height: 16px;
+  flex-basis: 16px;
+  color: var(--mint);
+}
+.adviser .advice:active {
+  background: #83e5b710;
+}
+#sheet > .adviser {
+  position: sticky;
+  top: -6px;
+  z-index: 2;
+  background: var(--glass);
+}
 .portrait {
   display: inline-flex;
   width: 42px;
@@ -438,6 +458,68 @@ button.landmark {
   font-size: 14px;
 }
 .covered #notice { top: calc(var(--top) + 10px); }
+#notice.recap-toast {
+  pointer-events: auto;
+  width: min(320px, calc(100% - 78px));
+  padding: 7px 10px;
+  border-color: #83e5b755;
+}
+.quiet-recap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-size: 13px;
+}
+.quiet-recap strong {
+  color: var(--mint);
+  white-space: nowrap;
+}
+.quiet-recap button.quiet {
+  min-height: 44px;
+  padding: 5px 2px;
+  font-size: 13px;
+  gap: 4px;
+  color: var(--ivory);
+}
+.quiet-recap .i {
+  width: 15px;
+  height: 15px;
+  flex-basis: 15px;
+}
+.elsewhere {
+  margin: 12px 0;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #102426;
+}
+.elsewhere summary {
+  padding: 14px 0;
+  min-height: 48px;
+  color: var(--mute);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.elsewhere summary:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+.elsewhere[open] summary {
+  color: var(--ivory);
+  border-bottom: 1px solid var(--line);
+}
+.elsewhere .log-row {
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.elsewhere .log-row:last-child {
+  border-bottom: 0;
+}
 .squads {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -612,6 +694,68 @@ button.landmark {
   padding: 12px 0 4px;
 }
 .sticky button { min-height: 54px; font-size: 18px; }
+.fight-buttons {
+  display: grid;
+  gap: 6px;
+}
+.sticky .fight-buttons .fight-link {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mute);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.sticky .fight-buttons .fight-link:active:not(:disabled) {
+  color: var(--ivory);
+  background: #ffffff0b;
+}
+.sticky .fight-buttons .fight-link:disabled {
+  opacity: .6;
+  text-decoration: none;
+}
+.sticky > p {
+  margin-top: 5px;
+  font-size: 13px;
+  text-align: center;
+}
+.room-warning {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 12px;
+  padding: 11px 12px;
+  color: var(--amber);
+  background: #ffb52e12;
+  border: 1px solid #ffb52e66;
+  border-left: 4px solid var(--amber);
+  border-radius: 8px;
+  line-height: 1.35;
+}
+.room-warning strong {
+  font-size: 16px;
+}
+.room-warning button:not(:disabled) {
+  color: var(--amber);
+  border-color: #ffb52e88;
+}
+.room-warning p {
+  font-size: 13px;
+}
+.focus-upgrade {
+  padding: 12px;
+  border: 1px solid #ffb52e88;
+  border-radius: 8px;
+  background: #ffb52e0b;
+}
+.focus-upgrade button:not(:disabled) {
+  background: var(--amber);
+  color: #242214;
+  border-color: #ffce70;
+}
 .result-title {
   display: flex;
   align-items: center;
@@ -673,7 +817,29 @@ li { margin-block: 6px; line-height: 1.3; }
   padding: 11px 12px;
   border-radius: 10px;
 }
-.watch-copy { flex: 1; display: grid; gap: 3px; }
+#watch {
+  z-index: 8;
+  align-items: flex-start;
+}
+#watch > button {
+  flex: 0 0 auto;
+  min-width: 68px;
+  min-height: 48px;
+  align-self: flex-start;
+}
+.watch-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.watch-copy > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .watch-copy strong { font-size: 17px; }
 .watch-copy span { color: var(--mute); font-size: 14px; line-height: 1.3; }
 #cover {
