@@ -3,6 +3,7 @@
 import * as R from './rules.js';
 import { drawBase, drawCorner, drawFence, drawGate } from './base-art.js';
 import { rand } from './arch.js';
+import { gunRange, isGun } from './raid-sim.js';
 import { clear, survey, under, war } from './lots.js';
 import { THREE, Builder, cam, camera, flyTo, groundAt, hooks, inside, ray, redraw, scene, setOwner, uni, world } from './map.js';
 
@@ -108,10 +109,11 @@ function join(g, L) { // a list of baked buildings becomes one set of meshes
 // ---------- the other outfits: a full base at each HQ, a few buildings on everything else they hold ----------
 const plans = new Map(), pickOf = (L, k) => L[Math.floor(rand(k, 9) * L.length)];
 function layout(i, o, boss) {
-  const key = `${i}|${o}|${boss}`; if (plans.has(key)) return plans.get(key); const T = world.turf.tiles[i], out = [], full = new Set();
+  const team = boss && game().S.rb?.[o], key = `${i}|${o}|${boss}|${team ? JSON.stringify(team) : ''}`; if (plans.has(key)) return plans.get(key); const T = world.turf.tiles[i], out = [], full = new Set();
   const free = (t, near) => { const [w, d] = R.B[t].size; let b = null, m = 1e9; T.g.forEach((g, k) => { for (let x = 0; x + w <= g[5]; x++) for (let y = 0; y + d <= g[6]; y++) { let ok = true; for (let e = 0; e < w; e++) for (let f = 0; f < d; f++) if (g[7][(y + f) * g[5] + x + e] !== '1' || full.has(`${k}|${x + e}|${y + f}`)) ok = false; if (!ok) continue; const p = { z: i, g: k, x, y }, r = R.rect(t, p), e = dist(r, near); if (e < m) { m = e; b = { p, r }; } } }); if (b) for (let e = 0; e < w; e++) for (let f = 0; f < d; f++) full.add(`${b.p.g}|${b.p.x + e}|${b.p.y + f}`); return b; };
   const add = (t, l, near) => { const b = free(t, near); if (b) out.push({ t, l, r: b.r }); return b && b.r; }, c = mid(i), K = ['shop', 'house', 'yard', 'grain', 'pump', 'garage', 'power', 'barracks', 'tank'];
-  if (boss) { const h = add('hq', 5 + (o % 3), c) || c; for (const [t, l] of [['tower', 6], ['refinery', 5], ['cannon', 6], ['barracks', 5], ['tank', 7], ['shop', 7], ['garage', 5], ['house', 7], ['tower', 5], ['cannon', 5], ['power', 5]]) add(t, l, h); }
+  if (team) { let h = c; for (const q of team) { const r = add(q.t, Math.max(1, Math.min(10, q.l)), h); if (q.t === 'hq' && r) h = r; } }
+  else if (boss) { const h = add('hq', 5 + (o % 3), c) || c; for (const [t, l] of [['tower', 6], ['refinery', 5], ['cannon', 6], ['barracks', 5], ['tank', 7], ['shop', 7], ['garage', 5], ['house', 7], ['tower', 5], ['cannon', 5], ['power', 5]]) add(t, l, h); }
   else for (let k = 0; k < 4; k++) { const a = rand(i, k) * 6.28; add(k ? pickOf(K, i * 3.1 + k * 7.7) : 'cannon', 3 + Math.floor(rand(i, k + 5) * 4), { x: c.x + Math.cos(a) * 110 * (k ? 1 : 0.2), y: c.y + Math.sin(a) * 110 * (k ? 1 : 0.2) }); }
   plans.set(key, out); return out;
 }
@@ -311,7 +313,7 @@ function bases() {
     });
     if (fenced) fortCandidates(edges, i, o, level, corners, straights);
     if (s) { s.gates = gates.length ? gates : s.gates || []; s.posts = gates.slice(0, 6).map((g) => [g.x, -g.y]); }
-    if (o > 1 && i !== fight) for (const q of layout(i, o, !!s)) { const b = bake(q.t, q.l, q.r, i, o, Math.abs(Math.round(q.r.x * 7 + q.r.y * 3)) % 997, null, !!s); L.push(b); theirs.push({ r: q.r, h: b.h, i }); if (q.t === 'hq' && s) Object.assign(s, { x: q.r.x, y: q.r.y, h: b.h }); } }
+    if (o > 1 && i !== fight) for (const q of layout(i, o, !!s)) { const b = bake(q.t, q.l, q.r, i, o, Math.abs(Math.round(q.r.x * 7 + q.r.y * 3)) % 997, null, !!s); if (staged?.i !== i) L.push(b); theirs.push({ r: q.r, h: b.h, i, t: q.t, l: q.l, b }); if (q.t === 'hq' && s) Object.assign(s, { x: q.r.x, y: q.r.y, h: b.h }); } }
   for (const fence of fences) drawClearFence(out, ...fence, openings);
   drawLandForts(out, corners, straights, openings);
   for (const s of sites) { s.gates ||= []; s.posts ||= []; } L.push(seal(out, 0)); join(group, L); sync(true);
@@ -322,14 +324,26 @@ let ghost = null, picked = null; const held = { key: '' };
 export function sync(force) {
   const S = game() && game().S; if (!S || !world.bMat || !R.rect || show) return; const key = JSON.stringify(S.b.map((q) => [q.t, q.l, q.z, q.g, q.x, q.y, q.end ? Math.floor(4 * (1 - (q.end - S.clock) / Math.max(1, q.end - q.from))) : 0])) + (ghost && ghost.id) + uni.sun.value.x.toFixed(2); if (!force && key === held.key) return; held.key = key;
   const L = []; tops = new Map(); war.hide.clear(); war.rects.length = 0; const stand = (r) => { for (const b of under(r)) war.hide.add(b); war.rects.push({ ...r, f: 0 }); };
-  for (const q of S.b) { if (!R.B[q.t].size || q.z < 0) continue; const r = R.rect(q.t, q); stand(r); if (ghost && ghost.id === q.id) continue; const b = bake(q.t, q.l, r, q.z, 1, q.id * 37 % 997, q.end ? Math.min(0.99, 1 - (q.end - S.clock) / Math.max(1, q.end - q.from)) : null); L.push(b); tops.set(q.id, { q, r, h: b.h }); if (q.t === 'hq' && sites[0]) Object.assign(sites[0], { x: r.x, y: r.y, h: b.h }); }
+  for (const q of S.b) { if (!R.B[q.t].size || q.z < 0) continue; const r = R.rect(q.t, q); stand(r); if (ghost && ghost.id === q.id) continue; const b = bake(q.t, q.l, r, q.z, 1, q.id * 37 % 997, q.end ? Math.min(0.99, 1 - (q.end - S.clock) / Math.max(1, q.end - q.from)) : null); if (staged?.o !== 1 || !near2hq(r)) L.push(b); tops.set(q.id, { q, r, h: b.h, b }); if (q.t === 'hq' && sites[0]) Object.assign(sites[0], { x: r.x, y: r.y, h: b.h }); }
   for (const q of theirs) stand(q.r); wipe(mine); if (L.length) join(mine, L); clear(); if (picked) select2(S.b.find((q) => q.id === picked.id)); for (const p of plates) if (p.home && sites[0].h) { p.x = sites[0].x; p.y = sites[0].y; p.h = sites[0].h + 30; } redraw();
 }
+
+// ---------- a base under raid: every building becomes its own piece, so it can be knocked down ----------
+let staged = null; const near2hq = (r) => dist(r, sites[0]) < 330;
+// What stands on a gang's home base right now: [{ t, l, r, h }]
+export const site = (o) => (o === 1 ? [...tops.values()].filter((e) => near2hq(e.r)).map((e) => ({ t: e.q.t, l: e.q.l, r: e.r, h: e.h, b: e.b })) : theirs.filter((e) => e.i === game().S.hqs[o]));
+export function stage(o) {
+  if (held.key === '' && o === 1) sync(true); staged = { o, i: o === 1 ? -1 : game().S.hqs[o], g: new THREE.Group() }; const list = site(o); build(); scene.add(staged.g);
+  return list.map((e) => { const g = new THREE.Group(); staged.g.add(g); join(g, [e.b]); const parts = g.children.map((m) => ({ m, y: m.geometry.attributes.position.array.slice() }));
+    return { t: e.t, l: e.l, r: e.r, h: e.h, fall(k) { parts.forEach(({ m, y }, n) => { if (m.geometry.attributes.base || n < 2) { m.visible = k <= 0; return; } const p = m.geometry.attributes.position, a = p.array; for (let i = 1; i < a.length; i += 3) a[i] = y[i] * (1 - 0.86 * k) + (k > 0 ? Math.sin(y[i - 1] * 1.7 + y[i + 1] * 2.3) * k * 1.4 : 0); p.needsUpdate = true; }); redraw(); } }; });
+}
+export function unstage() { if (!staged) return; const g = staged.g; staged = null; scene.remove(g); g.traverse((m) => m.geometry && m.geometry.dispose()); build(); }
 
 // ---------- picking, carrying, placing ----------
 const quadAt = (r, g = 0) => { const a = (r.a * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), w = r.w / 2 + g, d = r.d / 2 + g; return [[-w, -d], [w, -d], [w, d], [-w, d]].map(([u, v]) => [r.x + u * c - v * s, 0.14, -(r.y + u * s + v * c)]); };
 const sheet = (g, rects, color, opacity, order, gap = -1.2) => { const p = []; for (const r of rects) { const Q = quadAt(r, gap); for (const k of [0, 1, 2, 0, 2, 3]) p.push(...Q[k]); } const m = new THREE.Mesh(geom({ position: [p, 3] }), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); m.renderOrder = order; m.frustumCulled = false; g.add(m); return m; };
 const rim = (g, r, color, order, t = 1.6) => { const A = quadAt(r, 1.5), B2 = quadAt(r, 1.5 - t), p = []; for (let k = 0; k < 4; k++) { const j = (k + 1) % 4; for (const q of [A[k], A[j], B2[j], A[k], B2[j], B2[k]]) p.push(...q); } const m = new THREE.Mesh(geom({ position: [p, 3] }), new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); m.renderOrder = order; m.frustumCulled = false; g.add(m); };
+export const reach = (g, r, m, color, opacity, order, edge) => { const p = [], n = 56; for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, b = ((i + 1) / n) * 6.2832; p.push(r.x, 0.1, -r.y, r.x + Math.cos(a) * m, 0.1, -(r.y + Math.sin(a) * m), r.x + Math.cos(b) * m, 0.1, -(r.y + Math.sin(b) * m)); } const e = new THREE.Mesh(geom({ position: [p, 3] }), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); e.renderOrder = order; e.frustumCulled = false; g.add(e); if (edge) { const q = []; for (let i = 0; i < 72; i += 2) { const [a, b] = [i, i + 1.1].map((v) => (v / 72) * 6.2832), at = (t, d) => [r.x + Math.cos(t) * d, 0.11, -(r.y + Math.sin(t) * d)]; q.push(...at(a, m), ...at(b, m), ...at(b, m - 2.4), ...at(a, m), ...at(b, m - 2.4), ...at(a, m - 2.4)); } const l = new THREE.Mesh(geom({ position: [q, 3] }), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); l.renderOrder = order + 0.1; l.frustumCulled = false; g.add(l); } return e; };
 function townRims(g, buildings) {
   const p = [];
   for (const raw of buildings) { const a = raw[4]; for (let i = 0; i < a.length; i += 2) { const j = (i + 2) % a.length, x = a[i] / 10, z = -a[i + 1] / 10, u = a[j] / 10, v = -a[j + 1] / 10, d = Math.hypot(u - x, v - z); if (!d) continue; const dx = (v - z) * 0.85 / d, dz = (x - u) * 0.85 / d; p.push(x + dx, 0.18, z + dz, u + dx, 0.18, v + dz, u - dx, 0.18, v - dz, x + dx, 0.18, z + dz, u - dx, 0.18, v - dz, x - dx, 0.18, z - dz); } }
@@ -344,7 +358,7 @@ export function pick(px, py) { // which of your buildings is under the finger
 export function screen(q) { const e = tops.get(q.id); if (!e) return [world.size.w / 2, world.size.h / 2]; v3.set(e.r.x, e.h * 0.6, -e.r.y).project(camera); return [((v3.x + 1) / 2) * world.size.w, ((1 - v3.y) / 2) * world.size.h]; }
 export const where = (x, y) => { v3.set(x, 0, -y).project(camera); return [((v3.x + 1) / 2) * world.size.w, ((1 - v3.y) / 2) * world.size.h]; };
 export const look = (q, d = 430, up = 0.13) => { if (q.z < 0) return; const r = R.rect(q.t, q), c = window.pcw.goal.a; flyTo({ x: r.x - Math.sin(c) * d * up, y: r.y - Math.cos(c) * d * up, d }); };
-export const carry = { on: null, held: () => ghost, start(t, q) { const S = game().S; carry.drop(); const near = { x: cam.x, y: cam.y }, p = q && q.z >= 0 ? { z: q.z, g: q.g, x: q.x, y: q.y } : R.spot(S, t, near) || R.cellAt(S, t, near.x, near.y); if (!p) return false; ghost = { t, id: q ? q.id : null, l: q ? Math.max(1, q.l) : 1, p }; picked = null; sync(); carry.draw(); const d = R.B[t].range ? Math.min(2400, R.B[t].range * 2.4) : 520; if (Math.abs(cam.d - d) > 220) look({ t, ...p }, d); return true; },
+export const carry = { on: null, held: () => ghost, start(t, q) { const S = game().S; carry.drop(); const near = { x: cam.x, y: cam.y }, p = q && q.z >= 0 ? { z: q.z, g: q.g, x: q.x, y: q.y } : R.spot(S, t, near) || R.cellAt(S, t, near.x, near.y); if (!p) return false; ghost = { t, id: q ? q.id : null, l: q ? Math.max(1, q.l) : 1, p }; picked = null; sync(); carry.draw(); const d = 520; if (Math.abs(cam.d - d) > 220) look({ t, ...p }, d); return true; },
   draw() {
     const S = game().S, { t, p, id } = ghost, r = R.rect(t, p), block = R.blockers(S, t, p, id), plan = block.length ? R.shove(S, t, p, id) : null, ok = block.length ? !!plan : R.fits(S, t, p, id);
     const tags = S.b.filter((q) => q.id !== id && q.z >= 0 && R.B[q.t].size), hidden = new Set(war.hide), town = new Set();
@@ -352,7 +366,7 @@ export const carry = { on: null, held: () => ghost, start(t, q) { const S = game
     const clearing = (a) => { for (const raw of under(a)) if (!hidden.has(raw)) town.add(raw); };
     clearing(r); if (plan) for (const e of plan.list) clearing(R.rect(e.q.t, e.p));
     const info = { ok, block, plan, town: town.size, t }; Object.assign(ghost, info, { r, tags });
-    wipe(hand); const cells = [];
+    wipe(hand); if (isGun(t)) reach(hand, r, gunRange(t), 0xffd15c, 0.13, 6.5, true); const cells = [];
     for (const z of R.held(S)) world.turf.tiles[z].g.forEach((g, k) => { for (let x = 0; x < g[5]; x++) for (let y = 0; y < g[6]; y++) if (g[7][y * g[5] + x] === '1') { const at = { z, g: k, x, y }; if (R.fits(S, 'shop', at, id)) cells.push(R.rect('shop', at)); } });
     if (cells.length) sheet(hand, cells, 0x4fe0bd, 0.2, 7, -2.5);
     const color = !ok ? 0xff4b3a : block.length ? 0xffb52e : 0x39d98a, occupied = block.map((q) => R.rect(q.t, q));
@@ -486,7 +500,7 @@ function place(now) {
 const along = (P, len, s, o) => { let i = 0; while (i < len.length - 2 && len[i + 1] < s) i++; const a = P[i], b = P[(i + 1) % P.length], t = (s - len[i]) / (len[i + 1] - len[i] || 1); o.x = a[0] + (b[0] - a[0]) * t; o.y = a[1] + (b[1] - a[1]) * t; return Math.atan2(b[1] - a[1], b[0] - a[0]); }, tmp = {}; let sec = 0;
 function step(now) { if (!game() || !game().S) return;
   group.visible = uni.tint.value > 0; place(now); if (show) show.frame(now); pins(); if (!people) return; const dt = Math.min(0.1, now / 1000 - sec); sec = now / 1000; U.yaw.value = cam.a; U.big.value = Math.min(6, Math.max(0.8, cam.d / 430));
-  const close = cam.d < 1500, size = Math.min(5, Math.max(1.9, cam.d / 135)); const quietly = show && show.solo; people.visible = blobs.visible = close && !quietly; rigs.visible = rigBlobs.visible = cam.d < 2600 && !quietly; if (!group.visible) return;
+  const close = cam.d < 1500, size = Math.min(5, Math.max(1.9, cam.d / 135)); const quietly = show && show.solo || staged; people.visible = blobs.visible = close && !quietly; rigs.visible = rigBlobs.visible = cam.d < 2600 && !quietly; if (!group.visible) return;
   if (close) { people.material.uniforms.size.value = size; const A = people.geometry.attributes.inst; men.forEach((m, i) => { let x = m.x, y = m.y, a = m.a, w = 0; if (m.walk) { const L = m.walk.len.at(-1); m.walk.s = (m.walk.s + dt * 3.4) % L; const z = along(m.walk.P, m.walk.len, (m.walk.s + L) % L, tmp); a = -z; x = tmp.x - Math.sin(z) * m.walk.side; y = -(tmp.y + Math.cos(z) * m.walk.side); w = 100 + ((sec * 7 + m.ph) % 6.283); } else if (m.clash) { const k = Math.sin(sec * 2.6 + m.ph); x += Math.cos(a) * k * 1.6; y += Math.sin(a) * k * 1.6; w = 100 + ((sec * 10 + m.ph) % 6.283); } A.array.set([x, -y, a, w], i * 4); }); A.needsUpdate = true; }
   const robbed = game().S.p ? game().S.p.conv : {}, on2 = game().S.p ? game().S.p.on : 0; const A = rigs.geometry.attributes.inst, k = Math.min(5, Math.max(1.35, cam.d / 260)); trucks.forEach((t, i) => { const s = (sec * (t.R.hot ? 13 : 10)) % (t.R.L + 50) - t.i * 9.2 * k, in1 = Math.min(1, Math.max(0, s / 12)) * Math.min(1, Math.max(0, (t.R.L - s) / 12)), a = along(t.R.P, t.R.len, Math.min(t.R.L, Math.max(0, s)), tmp); t.a += Math.atan2(Math.sin(a - t.a), Math.cos(a - t.a)) * Math.min(1, dt * 6 + (in1 < 0.1 ? 1 : 0)); const gone = t.o > 1 && !t.R.hot && robbed[t.o] > on2; t.x = tmp.x; t.y = tmp.y; t.seen = in1 > 0.5 && !gone; A.array.set([tmp.x, -tmp.y, t.a, gone ? 0 : in1 * k], i * 4); }); A.needsUpdate = true; for (const m of boards) { m.rotation.y = -cam.a; m.scale.setScalar(Math.min(3.2, Math.max(1, cam.d / 480))); }
 }
@@ -507,4 +521,4 @@ function build() {
 const before = hooks.drawn; hooks.drawn = (now) => { before && before(now); step(now); };
 setInterval(() => { if (!hooks.paused && window.pcwReady && game() && game().S && window.pcw.fx() && window.pcw.fx().net && at !== game().turf && !show) build(); }, 150);
 window.pcwWar = { boardAt, sync, carry, play, pick, get show() { return show; }, get sites() { return sites; }, get fight() { return fight; }, get routes() { return routes; }, get at() { return at; }, OUTFITS };
-export { along, boxes, geom, mid, people, rgb, rigs, spriteMat }; // for raid.js, which draws with the same trucks and people
+export { sheet, along, boxes, geom, mid, people, rgb, rigs, spriteMat }; // for raid.js, which draws with the same trucks and people

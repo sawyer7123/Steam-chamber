@@ -166,6 +166,7 @@ export function frame(ids, { min = 620, whole = false } = {}) {
   redraw();
 }
 export function focus(i, close = true) { frame([i], { min: close ? 760 : 1300 }); }
+export function hide(on) { root.visible = !on; redraw(); }
 export function overview() { frame(IDS, { whole: true }); }
 
 // All map objects belong to this layer. Nothing here changes the rules state.
