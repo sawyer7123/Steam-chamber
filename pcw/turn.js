@@ -270,6 +270,7 @@ const WORKS = {
 // Raids on home bases. Stars: half the base, the HQ, everything.
 const RAID = {
   loot: [0, 1, 1.5, 2.5], hurt: [0, 0.4, 0.7, 1], shield: 4, mine: 6, from: 8, shaken: 3, soft: 0.8, bounty: 0.5,
+  vow: 3, even: 5, double: 2,
   chance: { easy: 0.05, normal: 0.09, hard: 0.14 },
   guns: { easy: 1, normal: 1.25, hard: 1.4 }, foe: { easy: 0.7, normal: 0.8, hard: 0.95 }
 };
@@ -3013,6 +3014,33 @@ const raidPower = (s, o) => T.strength[s.G[o].barracks - 1] / 100 *
 const raidLoot = (s, o, stars) => Math.round(
   grossIncome(s, o).gross * (o === 1 ? RAID.hurt : RAID.loot)[stars] / 100) * 100;
 
+// Revenge: raid a boss and they come for you, warned a few turns ahead. After that you can get even once, for double.
+const owed = (s, o) => (s.raids?.debt?.[o] || 0) > s.turn;
+const feuding = (s, o) => validRival(s, 1, o) && !master(s, o) && !allied(s, 1, o) && !treaty(s, 1, o);
+const raider = (s, o) => s.armies.filter(a => a.o === o && live(a) && hp(a) >= 45)
+  .sort((x, y) => hp(y) - hp(x) || x.id - y.id)[0];
+export function revenge(S) {
+  const s = migrate(S);
+  if (!town(s)) return { vow: null, debts: [], even: 0 };
+  const v = s.raids.vow;
+  return {
+    vow: v && feuding(s, v.by) ? { by: v.by, turns: Math.max(1, v.turn - s.turn) } : null,
+    debts: rivals(s, 1).filter(o => owed(s, o) && feuding(s, o)).map(o => ({ o, turns: s.raids.debt[o] - s.turn })),
+    even: s.raids.even || 0
+  };
+}
+// A new real day: crews wake up healed, and one boss who came by in the night owes you.
+function morning(s, events) {
+  const list = rivals(s, 1).filter(o => feuding(s, o) && raider(s, o));
+  for (const a of s.armies) if (a.o === 1 && live(a)) a.squads.forEach(q => { if (q.hp > 0) q.hp = 100; });
+  s.raids.days = (s.raids.days || 0) + 1;
+  const o = list.length ? list[Math.floor(random(s) * list.length)] : 0;
+  const r = o ? quickRaid(raidSetup(s, { by: o, on: 1, army: raider(s, o).id })) : null;
+  if (o) (s.raids.debt ??= {})[o] = s.turn + RAID.even;
+  emit(s, events, 'morning', o ? `${who(o)} hit your base overnight. You lost nothing, and you can get even.` :
+    'A quiet night. Your crews are healed.', { o: 1, target: o, stars: r?.stars || 0, pct: r?.pct || 0, day: s.raids.days });
+}
+
 // Everything the raid itself needs. The map adds where each building stands.
 export function raidSetup(S, { by = 1, on, army: id }) {
   const s = migrate(S);
@@ -3049,11 +3077,12 @@ export function raidInfo(S, o) {
     master(s, o) === 1 ? 'They work for you.' :
     allied(s, 1, o) ? 'They are on your side.' :
     pact ? 'You have a truce. Break it first.' :
-    until > s.turn ? `On guard until turn ${until}. Try again then.` :
+    until > s.turn && !owed(s, o) ? `On guard until turn ${until}. Try again then.` :
     !crews.length ? 'No crew is ready. Crews can raid again next turn.' : '';
   return {
     gang: o, can: !why, why, until, crews: crews.map(a => a.id), best: s.raids?.best[o] || 0,
-    loot: town(s) ? [1, 2, 3].map(n => raidLoot(s, o, n)) : [], turns: RAID.shaken,
+    loot: town(s) ? [1, 2, 3].map(n => raidLoot(s, o, n) * (owed(s, o) ? RAID.double : 1)) : [],
+    even: town(s) && owed(s, o), turns: RAID.shaken,
     guns: town(s) ? homeBase(s, o).filter(q => raidSim.isGun(q.t) && q.t !== 'hq').length : 0
   };
 }
@@ -3077,26 +3106,46 @@ function raid(s, action, events) {
   s.raids.done++;
   s.raids.shield[o] = s.turn + (r.stars ? RAID.shield : 2);
   s.raids.best[o] = Math.max(s.raids.best[o] || 0, r.stars);
-  const cash = raidLoot(s, o, r.stars);
+  const even = owed(s, o) && r.stars > 0;
+  const cash = raidLoot(s, o, r.stars) * (even ? RAID.double : 1);
+  if (even) {
+    delete s.raids.debt[o];
+    s.raids.even = (s.raids.even || 0) + 1;
+    if (s.raids.vow?.by === o) s.raids.vow = null;
+  } else if (r.stars && !s.raids.vow && !owed(s, o)) {
+    s.raids.vow = { by: o, turn: Math.max(s.turn + RAID.vow, RAID.from, s.raids.shield[1] || 0) };
+  }
   s.G[1].cash += cash;
   s.G[o].cash = Math.max(0, s.G[o].cash - cash);
   if (r.stars >= 2) s.raids.soft[o] = s.turn + RAID.shaken;
   reason(s, o, 1, 'You raided my base', -1, T.grudge);
   if (r.stars) earn(s, a, events);
+  if (even && !s.pick) earn(s, a, events);
   emit(s, events, 'raid',
     r.stars ? `${a.name} raided ${who(o)} for ${r.stars} ${r.stars === 1 ? 'star' : 'stars'} and ${money(cash)}.` :
       `${who(o)} held off ${a.name}.`,
     { o: 1, target: o, army: a.id, stars: r.stars, pct: r.pct, amount: cash,
-      soft: r.stars >= 2, before, after: a.squads.map(q => q.hp) });
+      soft: r.stars >= 2, even, vow: !even && r.stars && s.raids.vow?.by === o ? s.raids.vow.turn : 0, before, after: a.squads.map(q => q.hp) });
   return '';
 }
 
 // Now and then a rival comes for your base. One raid at a time, with a long break after it.
 function planRaid(s) {
+  const v = town(s) && s.raids.vow;
+  if (v && !s.raids.now) {
+    if (!feuding(s, v.by)) s.raids.vow = null;
+    else {
+      if (s.turn < v.turn || (s.raids.shield[1] || 0) > s.turn) return;
+      const a = raider(s, v.by);
+      if (a) s.raids.now = { by: v.by, army: a.id, vow: true };
+      if (a || s.turn >= v.turn + 3) s.raids.vow = null;
+      return;
+    }
+  }
   if (!town(s) || s.turn < RAID.from || s.raids.now || (s.raids.shield[1] || 0) > s.turn) return;
   for (const o of rivals(s, 1)) {
     if (master(s, o) || treaty(s, 1, o)) continue;
-    const a = s.armies.filter(a => a.o === o && live(a) && hp(a) >= 45).sort((x, y) => hp(y) - hp(x) || x.id - y.id)[0];
+    const a = raider(s, o);
     if (!a || random(s) >= RAID.chance[s.level]) continue;
     s.raids.now = { by: o, army: a.id };
     return;
@@ -3115,6 +3164,7 @@ function raided(s, result, events) {
   const won = r.stars ? 0 : Math.round(grossIncome(s, by).gross * RAID.bounty / 100) * 100;
   s.G[1].cash += won - lost;
   s.G[by].cash += lost;
+  (s.raids.debt ??= {})[by] = s.turn + RAID.even;
   emit(s, events, 'raided',
     r.stars ? `${who(by)} raided your base for ${r.stars} ${r.stars === 1 ? 'star' : 'stars'} and took ${money(lost)}.` :
       `Your base beat ${who(by)}. You kept ${money(won)} they left behind.`,
@@ -3195,6 +3245,9 @@ export function act(S, action) {
     }
     s.style = action.k;
     emit(s, events, 'style', `Your gang’s style is ${STYLE[action.k].name}.`, { o: 1 });
+  } else if (t === 'morning') {
+    if (!town(s) || s.phase !== 'you') return fail('Finish this turn’s choice first.');
+    morning(s, events);
   } else if (t === 'raid') {
     why = raid(s, action, events);
   } else if (t === 'challenge') {
@@ -3601,6 +3654,10 @@ export function check(S) {
       test(s.raids && integer(s.raids.done, 0) && ['shield', 'best', 'soft'].every(k => s.raids[k] &&
         Object.entries(s.raids[k]).every(([o, n]) => s.gangs.includes(Number(o)) && integer(n, 0, k === 'best' ? 3 : s.turn + 9))),
         'Bad raid record.');
+      if (s.raids?.vow) test(s.gangs.includes(s.raids.vow.by) && s.raids.vow.by !== 1 &&
+        integer(s.raids.vow.turn, 1, s.turn + 9), 'Bad revenge.');
+      test(Object.entries(s.raids?.debt || {}).every(([o, n]) => s.gangs.includes(Number(o)) && integer(n, 0, s.turn + 9)) &&
+        integer(s.raids?.even || 0, 0) && integer(s.raids?.days || 0, 0), 'Bad score to settle.');
       if (s.raids?.now) test(validRival(s, 1, s.raids.now.by) &&
         army(s, s.raids.now.army)?.o === s.raids.now.by, 'Bad raid on you.');
       test(!s.boss[1], 'The player cannot work for a rival.');

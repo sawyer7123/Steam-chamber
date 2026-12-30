@@ -1584,3 +1584,6 @@ button.raid-card { flex: 1 1 0; min-width: 0; min-height: 88px; padding: 7px 3px
 .new-thing { text-align: center; } .new-thing h2 { margin: 4px 0 6px; } .new-thing p { margin: 0 0 14px; line-height: 1.4; }
 .style-list { display: grid; gap: 8px; }
 .gang-strip:disabled, .town-goal:disabled { opacity: 1; }
+.feud { width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 10px; margin-bottom: 8px; min-height: 48px; text-align: left; font-size: 14px; line-height: 1.25; background: #43231d; border: 1px solid #b85a45; border-radius: 12px; }
+.feud.even { background: #3a3413; border-color: #ffd15c; } .feud span { flex: 1; } .feud img, .feud .portrait { width: 32px; height: 32px; flex: none; }
+.row.actions > button > svg { display: none; }

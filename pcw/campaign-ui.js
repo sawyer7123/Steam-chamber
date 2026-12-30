@@ -1132,6 +1132,7 @@ function dock() {
   const upgrade = baseActions.has(action.t);
   const alerts = rivalAlerts();
   return `${line}
+    ${feudLine()}
     <div class="crews ${list.length >= 3 ? 'three-crews' : ''}">
       ${list.map(crewChip).join('')}</div>
     <div class="row actions">
@@ -1551,24 +1552,77 @@ function raidCard(r) {
     <div class="spread"><div class="row">${portrait(o)}<div>${boss(o)}
       <p class="muted">${r.guns} ${r.guns === 1 ? 'gun' : 'guns'} · HQ level ${S.G[o].hq}</p></div></div>
       <div class="rival-stats">${starRow(r.best)}<p>${r.best ? 'Your best' : 'Never raided'}</p></div></div>
-    ${lootLine(r)}
-    ${button('raidGo', r.can ? `Raid ${esc(owners[o])}` : esc(r.why), { value: o, cls: `wide${r.can ? ' primary' : ''}`, disabled: !r.can })}
+    ${r.even ? evenLine : ''}${lootLine(r)}
+    ${button('raidGo', r.can ? `${r.even ? 'Get even with' : 'Raid'} ${esc(owners[o])}` : esc(r.why), { value: o, cls: `wide${r.can ? ' primary' : ''}`, disabled: !r.can })}
   </section>`;
 }
 const lootLine = r => `<div class="raid-loot">${r.loot.map((n, k) =>
   `<div><small>${'★'.repeat(k + 1)}</small><b>${money(n)}</b></div>`).join('')}</div>`;
+const evenLine = '<p class="cash">Time to get even. Get a star for double money and double crew experience.</p>';
+const inTurns = n => n === 1 ? 'next turn' : `in ${n} turns`;
+// One line above the crews, only while there is bad blood.
+function feudLine() {
+  if (!town() || !open('raid') || S.phase !== 'you') return '';
+  const { vow, debts } = rules.revenge(S);
+  const d = debts.find(x => rules.raidInfo(S, x.o).can);
+  if (d) return button('raidGo', `${portrait(d.o)}<span>Get even with ${esc(owners[d.o])} for double money. ${turns(d.turns)} left.</span>${svg('go')}`,
+    { value: d.o, cls: 'feud even' });
+  if (vow) return button('feud', `${portrait(vow.by)}<span>${esc(owners[vow.by])} wants revenge. Raid on your base ${inTurns(vow.turns)}.</span>${svg('go')}`,
+    { value: vow.by, cls: 'feud' });
+  return '';
+}
+function feudSheet() {
+  const { vow } = rules.revenge(S);
+  if (!vow) return `${heading('Revenge')}<p>Nobody is coming for you right now.</p>`;
+  const n = esc(owners[vow.by]);
+  return `${heading(`${owners[vow.by]} wants revenge`)}
+    <div class="versus"><div>${portrait(vow.by)}</div><div><strong>Raid on your base ${inTurns(vow.turns)}</strong>
+      <p>You raided them, so they will raid you.</p></div></div>
+    <p>Upgrade your Guards or build a Watchtower before then. You can lose some cash, never buildings. After they come, you can raid ${n} back once for double money.</p>
+    <p class="muted">A truce with ${n} calls it off.</p>
+    <div class="row">${button('rivals', 'Ask for a truce', { cls: 'grow', disabled: !open('rivals') })}
+      ${button('raidBase', 'Get my base ready', { cls: 'primary grow' })}</div>`;
+}
+// The first time you open the game on a new day.
+const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+let dawn = null, waking = false;
+async function newDay() {
+  if (waking || dawn || !started || busy || !town() || S.phase !== 'you' || S.turn < 3 || !open('raid') || page || result ||
+    raidDone || raiding || underRaid() || picking() || offering() || newThing() || !(today() > (ui.day || 0))) return;
+  waking = true;
+  ui.day = today();
+  const out = await act({ t: 'morning' });
+  dawn = out.ok && out.events.find(e => eventKind(e) === 'morning') || null;
+  waking = false;
+  render();
+}
+function dawnSheet() {
+  const o = dawn.target;
+  if (!o) return `<div class="new-thing"><small class="cash">Day ${dawn.day}</small><h2>A quiet night</h2>
+    <p>Nobody came by. Your crews slept well and are fully healed.</p></div>
+    ${button('dawnOk', 'Get to work', { cls: 'primary wide' })}`;
+  const n = esc(owners[o]);
+  return `<div class="new-thing"><small class="cash">Day ${dawn.day}</small><h2>${n} came by in the night</h2></div>
+    <div class="versus"><div>${portrait(o)}</div><div>${starRow(dawn.stars)}
+      <p>${dawn.stars ? `They wrecked ${dawn.pct}% of your base.` : 'Your guns chased them off.'}</p></div></div>
+    <p>${dawn.stars ? 'You lost nothing. Your builders fixed it all, and your' : 'You lost nothing. Your'} crews are fully healed.</p>
+    <p class="cash">Raid ${n} back in the next ${turns(5)} for double money.</p>
+    <div class="row">${button('dawnOk', 'Later', { cls: 'grow' })}
+      ${button('dawnGo', 'Get even', { value: o, cls: 'primary grow', disabled: !rules.raidInfo(S, o).can })}</div>`;
+}
 function raidSheet() {
   return `${heading('Raid a base')}
-    <p>Send one crew at a boss’s home. Wreck it for up to 3 stars. More stars, more money.</p>
-    ${independent().map(o => raidCard(rules.raidInfo(S, o))).join('')}
+    <p>Send one crew at a boss’s home. Wreck it for up to 3 stars. More stars, more money. They will want revenge.</p>
+    ${S.raids?.even ? `<p class="good">Scores settled: ${S.raids.even}</p>` : ''}
+    ${independent().map(o => rules.raidInfo(S, o)).sort((a, b) => b.even - a.even).map(raidCard).join('')}
     <p class="muted">You can’t take a home block. With 2 stars or more, their guards everywhere are 20% weaker for ${turns(3)}, so their blocks are easier to take.</p>`;
 }
 function raidGoSheet() {
   const r = rules.raidInfo(S, pending.gang);
   const o = r.gang;
   if (!r.crews.includes(raidCrew)) raidCrew = r.crews[0];
-  return `${heading(`Raid ${owners[o]}`)}
-    ${lootLine(r)}
+  return `${heading(`${r.even ? 'Get even with' : 'Raid'} ${owners[o]}`)}
+    ${r.even ? evenLine : ''}${lootLine(r)}
     <h3>Who goes?</h3>
     <div class="raid-crews">${r.crews.map(army).map(a => button('raidCrew', `<strong>${esc(a.name)}</strong>
       ${meter(health(a))}<small>${a.squads.filter(q => q.hp > 0).length} squads · ${health(a)}% health</small>`,
@@ -1583,7 +1637,7 @@ function raidGoSheet() {
 function raidedSheet() {
   const o = S.raids.now.by;
   const a = army(S.raids.now.army);
-  return `<div class="heading"><h2>${esc(owners[o])} is raiding your base!</h2></div>
+  return `<div class="heading"><h2>${S.raids.now.vow ? `${esc(owners[o])} is here for revenge!` : `${esc(owners[o])} is raiding your base!`}</h2></div>
     <div class="versus"><div>${portrait(o)}</div><div><strong>${esc(a?.name || owners[o])}</strong>
       <p>${a ? `${a.squads.filter(q => q.hp > 0).length} squads · ${health(a)}% health` : ''}</p></div></div>
     <p>Your turrets, Watchtower and Missile battery shoot back. If they get no stars you keep what they leave behind. If they win they grab some cash. You never lose buildings.</p>
@@ -1603,6 +1657,9 @@ function raidResult() {
         `${esc(owners[o])} took ${money(e.amount)}. Your builders have already patched everything up.` :
       e.stars ? `You took ${money(e.amount)} from ${esc(owners[o])}.` : 'No stars, no money. Try from the side with fewer guns, or upgrade your Barracks first.'}</p>
     ${e.soft ? `<p class="good">${esc(owners[o])}’s guards are 20% weaker for ${turns(3)}. Now is the time to take their blocks.</p>` : ''}
+    ${e.even ? '<p class="good">Score settled. Double money, and the crew learned twice as much.</p>' : ''}
+    ${e.vow ? `<p class="cash">${esc(owners[o])} wants revenge. Expect a raid on your base ${inTurns(Math.max(1, e.vow - S.turn))}.</p>` : ''}
+    ${defend ? `<p class="cash">Raid ${esc(owners[o])} back in the next ${turns(5)} for double money.</p>` : ''}
     ${defend && !good ? '<p class="muted">Upgrade your Guards or build a Watchtower in your base. Guns cover each other best when they stand close to the HQ.</p>' : ''}
     ${a ? `<div class="spread"><span>${esc(a.name)}</span><span>${health(a)}% health</span></div>${meter(health(a))}
       <p class="muted">Crews heal every turn, twice as fast at home.</p>` : ''}
@@ -2513,6 +2570,8 @@ function menu() {
           Own a whole district for x1.5 pay there.
           Homes do not count for district control.</li>
         <li>Open Raid to send a crew at a boss’s home. You get a star each for wrecking half the base, the HQ, and everything. Two stars weaken their guards for 3 turns.</li>
+        <li>Raid a boss and they want revenge: they raid you a few turns later. A truce calls it off. After they come, raid them back within 5 turns for double money.</li>
+        <li>The first time you play each day, your crews are healed and one boss gives you a score to settle. Miss a day and you lose nothing.</li>
         <li>From turn 8 rivals may raid you. Guards, the Watchtower and the Missile battery shoot back. You can lose cash, never buildings.</li>
         <li>Tap the blocks goal to see your room, all eight districts and your perks.</li>
         <li>Gangs with fewer than 6 blocks have 25% stronger guards.</li>
@@ -2646,6 +2705,7 @@ function quietRecapHtml() {
 
 function sheet() {
   if (raidDone) return raidResult();
+  if (dawn) return dawnSheet();
   if (underRaid()) return raidedSheet();
   if (newThing()) return newSheet(newThing());
   if (started && S.phase === 'defend') return defendSheet();
@@ -2665,6 +2725,7 @@ function sheet() {
     case 'rivals': return rivalsSheet();
     case 'raid': return raidSheet();
     case 'raidGo': return raidGoSheet();
+    case 'feud': return feudSheet();
     case 'deal': return confirmDeal();
     case 'challenge': return challengeSheet();
     case 'squads': return squadSheet();
@@ -2782,14 +2843,14 @@ function render() {
   const choosing = picking() && !result;
   const offeringNow = offering() && !choosing && !result && ui.rampage == null;
   const fighting = started && (S.phase === 'claim' || !!result || ui.rampage != null);
-  const raided = !!raidDone || underRaid();
+  const raided = !!raidDone || !!dawn || underRaid();
   const fresh = newThing();
   const choice = raided || !!fresh || defending || fighting || offeringNow || choosing;
   const panel = !busy && !cover && (page || (started && (current() || choice)));
   const normal = started && !busy && !end;
   const modal = choice ||
     ['menu', 'confirm', 'history', 'squads', 'rivals', 'deal',
-      'districts', 'challenge', 'raid', 'raidGo'].includes(page) || page === 'base' && !town();
+      'districts', 'challenge', 'raid', 'raidGo', 'feud'].includes(page) || page === 'base' && !town();
   const yard = started && town() && ['base', 'place'].includes(page);
   levelTags.list = null;
   $('campaign').classList.toggle('in-base', yard && !busy);
@@ -2816,7 +2877,7 @@ function render() {
     ui.rampage == null && !result ? lesson() : null;
   const showAdvice = normal && panel && !modal && !choice &&
     S.phase === 'you' && page !== 'endWarning' && !yard;
-  const panelKey = raided ? 'raided' : fresh ? `new-${fresh.k}` : defending ? `defend-${S.defend.army}-${S.defend.i}` :
+  const panelKey = raided ? raidDone || !dawn ? 'raided' : 'dawn' : fresh ? `new-${fresh.k}` : defending ? `defend-${S.defend.army}-${S.defend.i}` :
     choosing ? `perk-${S.pick.army}-${S.pick.options.join('-')}` :
     offeringNow ? 'offer' : ui.rampage != null ? 'rampage' :
     fighting ? 'fight' : page === 'base' ? `base-${baseFocus}` :
@@ -2887,6 +2948,7 @@ function render() {
     }
   }
   if (view && ready) { const go = view; view = null; go(); }
+  if (started && today() > (ui.day || 0)) setTimeout(newDay, 0);
   const tags = $('crew-tags');
   if (tags) {
     const hide = !started || cover || (modal || yard) && !busy;
@@ -2974,7 +3036,7 @@ function begin(continuing) {
   } else {
     S = freshGame(Date.now() % 1e9, level, style, mapChoice);
     const guided = prefs.guide && town();
-    ui = { teach: guided || !prefs.seen, ...(guided ? { ease: true, met: style === 'muscle' ? [] : ['style'] } : {}) };
+    ui = { day: today(), teach: guided || !prefs.seen, ...(guided ? { ease: true, met: style === 'muscle' ? [] : ['style'] } : {}) };
     if (guided) prefs.seen = false;
   }
   started = true;
@@ -3745,6 +3807,7 @@ $('campaign').addEventListener('click', event => {
     return;
   }
   if (raiding) return;
+  if (dawn && !raidDone && !['dawnOk', 'dawnGo'].includes(action)) return;
   if (raidDone ? !['raidOk', 'raidBase'].includes(action) :
     underRaid() && !['raidedPlay', 'raidedAuto'].includes(action)) return;
   if (newThing() && !['meet', 'meetLater', 'meetStyle'].includes(action)) return;
@@ -3979,6 +4042,9 @@ $('campaign').addEventListener('click', event => {
     case 'raidPlay': case 'raidedPlay': runRaid(false); return;
     case 'raidAuto': case 'raidedAuto': runRaid(true); return;
     case 'raidOk': raidDone = null; break;
+    case 'feud': clearSelection(); closePage(); page = 'feud'; break;
+    case 'dawnOk': dawn = null; break;
+    case 'dawnGo': dawn = null; pending = { gang: Number(value) }; page = 'raidGo'; lookHome(pending.gang); break;
     case 'raidBase': raidDone = null; openBase('guards'); break;
     case 'rivals': openRivals(); break;
     case 'showFixer': {
