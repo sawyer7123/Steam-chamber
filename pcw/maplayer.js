@@ -6,7 +6,7 @@ import {
 import {
   IDS, NAME, MARK, HOME, MAP, DISTRICTS, useMap
 } from './corner.js';
-import { preview, threats, GANG, vassals, specialSquad } from './turn.js';
+import { preview, threats, deals, GANG, vassals, specialSquad } from './turn.js';
 import { refresh } from './board.js';
 import { face } from './faces.js';
 
@@ -26,8 +26,7 @@ export function crewIdentity(S, a) {
 }
 
 export function returnStatus(a) {
-  if (a?.out > 0)
-    return `Back in ${a.out} ${a.out === 1 ? 'turn' : 'turns'}`;
+  if (a?.out > 0) return `Out, back in ${a.out}`;
   return a?.resting ? 'Resting' : '';
 }
 const vehicleKinds = {
@@ -229,6 +228,15 @@ let landmarkKey = '';
 const districtLabels = [];
 const warningLabels = [];
 const bossLabels = [];
+const changeLabels = [];
+const changeGroup = new THREE.Group();
+root.add(changeGroup);
+
+let changeTimer = 0;
+let changeFrame = 0;
+let changeStart = 0;
+
+const DISTRICT_DISTANCE = 4200;
 let bossKey = '';
 let pulseFrame = 0;
 let hasPulse = false;
@@ -719,9 +727,17 @@ function drawThreat(S) {
   for (const item of warningLabels) removeLabel(item);
   warningLabels.length = 0;
 
+  const truces = new Set(
+    deals(S).filter(d => d.active).map(d => d.with)
+  );
+
   const plans = threats(S).filter(plan => {
+    if (truces.has(plan.by)) return false;
     const a = S.armies.find(a => a.id === plan.army);
-    return !a || visibleCrew(a);
+    if (a && !visibleCrew(a)) return false;
+    if (!a && S.armies.some(a => a.o === plan.by && !visibleCrew(a)))
+      return false;
+    return true;
   });
   for (const plan of plans) {
     const o = plan.by;
@@ -744,15 +760,13 @@ function drawThreat(S) {
       .addScaledVector(normal, bend * clamp(length * .28, 50, 210));
     const curve = new THREE.QuadraticBezierCurve3(from, control, to);
     const line = curve.getSpacedPoints(44);
-    const dir = curve.getTangentAt(1);
-    const cut = Math.min(length * .24, size() * 5.6);
-    const shaft = line.filter(p => p.distanceTo(to) > cut);
-    shaft.push(to.clone().addScaledVector(dir, -cut));
-    ribbon(warnings, shaft, THREAT_EDGE, 3.45, { order: 8, opacity: .94 });
-    ribbon(warnings, shaft, colour, 2.16, { order: 9 });
-    flatTriangle(warnings, to.clone().addScaledVector(dir, 2), dir,
-      THREAT_EDGE, 10.1, 6.4, 8);
-    flatTriangle(warnings, to, dir, colour, 9, 5.2, 9);
+    // Keep the ground route. The screen arrow stays readable at any zoom.
+    ribbon(warnings, line, THREAT_EDGE, 2.2, {
+      order: 8, opacity: .85
+    });
+    ribbon(warnings, line, colour, 1.15, {
+      order: 9, opacity: .96
+    });
 
     const anchor = curve.getPointAt(.52);
     const item = label('warning', 2, () => anchor,
@@ -761,7 +775,37 @@ function drawThreat(S) {
     item.el.textContent = `${GANG[o].name}: next turn`;
     item.el.setAttribute('aria-label',
       `${GANG[o].name} plans to attack ${NAME[plan.i]} next turn. ${plan.pct}% chance.`);
-    item.dy = -13;
+    item.dy = -17;
+
+    const arrow = document.createElementNS(SVG, 'g');
+    const edge = document.createElementNS(SVG, 'path');
+    const shaft = document.createElementNS(SVG, 'path');
+    const head = document.createElementNS(SVG, 'path');
+
+    for (const path of [edge, shaft]) {
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+    }
+
+    edge.setAttribute('stroke', THREAT_EDGE);
+    edge.setAttribute('stroke-width', '5');
+    shaft.setAttribute('stroke', colour);
+    shaft.setAttribute('stroke-width', '2.5');
+    head.setAttribute('fill', colour);
+    head.setAttribute('stroke', THREAT_EDGE);
+    head.setAttribute('stroke-width', '1.4');
+    head.setAttribute('stroke-linejoin', 'round');
+
+    arrow.append(edge, shaft, head);
+    arrow.style.display = 'none';
+    leaders.appendChild(arrow);
+
+    item.intent = {
+      arrow, edge, shaft, head, crew,
+      from, to, control
+    };
+
     warningLabels.push(item);
   }
 }
@@ -864,6 +908,30 @@ function installStyle() {
       color:#f1ebdd;box-shadow:0 1px 3px #0007;
     }
     #crew-tags .pcw-status:empty {display:none}
+    #crew-tags .pcw-crew .pcw-face svg {
+      filter:hue-rotate(var(--crew-hue,0deg));
+    }
+    #crew-tags .pcw-out .pcw-health {
+      background:#384346;
+    }
+    #crew-tags .pcw-out .pcw-health i {
+      background:#929da1!important;
+    }
+    #crew-tags .pcw-out .pcw-status {
+      color:#d5dcde;
+    }
+    #crew-tags .pcw-change {
+      min-width:23px;min-height:23px;
+      padding:2px 6px;border:2px solid var(--team);
+      background:#102126;color:#fff;
+      font-size:17px;font-weight:900;line-height:1;
+      z-index:12;pointer-events:none;
+      box-shadow:0 2px 5px #000b;
+    }
+    #crew-tags .pcw-change.pcw-loot {
+      color:#ffd36a;font-size:12px;
+      padding:5px 7px;
+    }
     #crew-tags .pcw-done .pcw-badge {
       filter:saturate(.55) brightness(.77);
     }
@@ -986,6 +1054,7 @@ function label(type, priority, anchor, click) {
 
 function removeLabel(item) {
   if (!item) return;
+  item.intent?.arrow.remove();
   item.el.remove();
   item.line.remove();
   labels.delete(item);
@@ -994,6 +1063,55 @@ function removeLabel(item) {
 function hideLabel(item) {
   item.el.style.visibility = 'hidden';
   item.line.style.display = 'none';
+  if (item.intent) item.intent.arrow.style.display = 'none';
+}
+
+function layoutIntent(item, view) {
+  const intent = item.intent;
+  if (!intent) return;
+
+  const start = project(
+    intent.crew?.group.position || intent.from, view
+  );
+  const end = project(intent.to, view);
+  const bend = project(intent.control, view);
+
+  if (!start || !end || !bend) {
+    hideLabel(item);
+    return;
+  }
+
+  let dx = end[0] - bend[0];
+  let dy = end[1] - bend[1];
+  let length = Math.hypot(dx, dy);
+
+  if (length < 1) {
+    dx = end[0] - start[0];
+    dy = end[1] - start[1];
+    length = Math.hypot(dx, dy);
+  }
+
+  if (length < .1) {
+    hideLabel(item);
+    return;
+  }
+
+  dx /= length;
+  dy /= length;
+
+  const x = end[0], y = end[1];
+  const bx = x - dx * 11;
+  const by = y - dy * 11;
+  const route = `M${start[0]},${start[1]} ` +
+    `Q${bend[0]},${bend[1]} ${bx},${by}`;
+
+  intent.edge.setAttribute('d', route);
+  intent.shaft.setAttribute('d', route);
+  intent.head.setAttribute('d',
+    `M${x},${y} L${bx - dy * 5},${by + dx * 5} ` +
+    `L${bx + dy * 5},${by - dx * 5} Z`);
+
+  intent.arrow.style.display = '';
 }
 
 function layoutLabels() {
@@ -1027,7 +1145,8 @@ function layoutLabels() {
 
   for (const item of items) {
     const { el, line } = item;
-    if (toast && item.type === 'district') {
+    if (item.type === 'district' &&
+        (toast || cam.d < DISTRICT_DISTANCE)) {
       hideLabel(item);
       continue;
     }
@@ -1083,6 +1202,7 @@ function layoutLabels() {
     occupied.push(best);
     el.style.transform = `translate3d(${best.x}px,${best.y}px,0)`;
     el.style.visibility = 'visible';
+    if (item.intent) layoutIntent(item, view);
 
     if (score > 16 ** 2) {
       const x = clamp(p[0], best.x, best.x + w);
@@ -1138,10 +1258,15 @@ function updateTag(c, a) {
   const average = Math.round(hp / Math.max(1, a.squads.length));
   const bar = el.querySelector('.pcw-health i');
   bar.style.width = `${clamp(average, 0, 100)}%`;
-  bar.style.background = average <= 25 ? '#ff7955' :
+  bar.style.background = a.out > 0 ? '#929da1' :
+    average <= 25 ? '#ff7955' :
     average <= 50 ? '#ffd36a' : '#82e7b6';
+
+  el.classList.toggle('pcw-out', a.out > 0);
+
   const pin = crewIdentity(state || api.getState(), a);
   el.style.setProperty('--pin', pin.colour);
+  el.style.setProperty('--crew-hue', `${(pin.number - 1) * 55}deg`);
   el.querySelector('.pcw-number').textContent = pin.number;
 
   const status = returnStatus(a) ||
@@ -1329,6 +1454,7 @@ export function sync(S) {
   if (state && (state.map || 'corner') !== (S.map || 'corner')) {
     selected = null;
     shown = {};
+    clearChanges();
     clear(effects);
   }
   state = S;
@@ -1721,11 +1847,143 @@ function fight(e, attacker) {
     if (loser.tag) {
       const actual = api?.getState()?.armies.find(a => a.id === loser.id);
       loser.tag.el.classList.add('pcw-done');
+      loser.tag.el.classList.toggle('pcw-out', actual?.out > 0);
+      if (actual?.out > 0) {
+        loser.tag.el.querySelector('.pcw-health i').style.background =
+          '#929da1';
+      }
       loser.tag.el.querySelector('.pcw-status').textContent =
         returnStatus(actual);
     }
     dispose(fx);
   });
+}
+
+export function clearChanges() {
+  clearTimeout(changeTimer);
+  cancelAnimationFrame(changeFrame);
+  changeTimer = 0;
+  changeFrame = 0;
+
+  for (const item of changeLabels) removeLabel(item);
+  changeLabels.length = 0;
+  clear(changeGroup);
+  if (layer) layoutLabels();
+  redraw();
+}
+
+// All changed blocks share one clock. This does not interrupt battle playback.
+export function flashChanges(changes = [], loot = []) {
+  clearChanges();
+  if (!changes.length && !loot.length) return;
+  ensureLayer();
+
+  const lights = [];
+
+  function addTag(i, text, colour, isLoot = false) {
+    if (!playable(i) || !middle(i)) return;
+    const tag = label('change', -6, () => middle(i), () => {});
+    tag.el.textContent = text;
+    tag.el.style.setProperty('--team', colour);
+    tag.el.tabIndex = -1;
+    tag.el.setAttribute('aria-hidden', 'true');
+    tag.el.classList.toggle('pcw-loot', isLoot);
+    tag.dy = isLoot ? 17 : -8;
+    changeLabels.push(tag);
+  }
+
+  for (const { i, from, to } of changes) {
+    if (!playable(i) || from === to) continue;
+    const tile = world.turf?.tiles?.[i];
+    const colour = COLOUR[to];
+    if (!tile?.ring?.length || !colour) continue;
+
+    const contour = tile.ring.map(([x, z]) => new THREE.Vector2(x, z));
+    if (contour.length > 1 && contour[0].equals(contour.at(-1)))
+      contour.pop();
+    if (contour.length < 3) continue;
+
+    const triangles = THREE.ShapeUtils.triangulateShape(contour, []);
+    const vertices = [];
+    for (const tri of triangles) {
+      for (const k of tri)
+        vertices.push(contour[k].x, .48, contour[k].y);
+    }
+
+    const edges = outline(changeGroup, i, colour, true);
+    for (const edge of edges) {
+      edge.material.uniforms.pulse.value = 0;
+      edge.renderOrder = 13;
+    }
+
+    const alpha = { value: .58 };
+    if (vertices.length) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute(
+        'position', new THREE.Float32BufferAttribute(vertices, 3)
+      );
+
+      mesh(changeGroup, geometry, new THREE.ShaderMaterial({
+        ...FLAT,
+        uniforms: {
+          alpha,
+          tint: { value: new V(...rgb(colour)) }
+        },
+        vertexShader: `
+          void main(){
+            gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 tint;
+          uniform float alpha;
+          void main(){gl_FragColor=vec4(tint,alpha);}
+        `
+      }), 12);
+    }
+
+    lights.push({ alpha, edges });
+
+    if (to === 1) addTag(i, '+', colour);
+    else if (from === 1) addTag(i, '-', colour);
+  }
+
+  for (const entry of loot) {
+    addTag(
+      entry.i,
+      entry.full ? 'Looted (no room)' : 'Looted',
+      GOLD,
+      true
+    );
+  }
+
+  changeStart = performance.now();
+
+  function tick(now) {
+    const t = clamp((now - changeStart) / 2000, 0, 1);
+    if (t >= 1) {
+      clearChanges();
+      return;
+    }
+
+    const wave = reduced() ? .85 :
+      .55 + .45 * Math.cos(t * Math.PI * 6);
+
+    for (const { alpha, edges } of lights) {
+      alpha.value = .22 + wave * .45;
+      for (const [k, edge] of edges.entries()) {
+        edge.material.uniforms.opacity.value =
+          (.45 + wave * .55) * (k ? 1 : .65);
+      }
+    }
+
+    redraw();
+    changeFrame = requestAnimationFrame(tick);
+  }
+
+  layoutLabels();
+  tick(changeStart);
+  changeTimer = setTimeout(clearChanges, 2000);
 }
 
 function tileLight(e, colour, duration) {

@@ -377,6 +377,58 @@ button.landmark {
 }
 .portrait svg { width: 100%; height: 100%; display: block; }
 .crews { align-items: stretch; margin-bottom: 9px; }
+.crew-card {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  padding: 3px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: #203436;
+}
+.crew-card .chip {
+  flex: 1 1 auto;
+  width: 100%;
+  border-color: transparent;
+  box-shadow: none;
+}
+.crew-card .chip.chosen {
+  border-color: var(--mint);
+}
+.crew-card .fill-chip {
+  align-self: stretch;
+  min-width: 0;
+  min-height: 36px;
+  margin: 2px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border-color: #83e5b788;
+  background: #25443d;
+  color: var(--mint);
+  font-size: 14px;
+  line-height: 1.15;
+}
+.crew-card .fill-chip:disabled {
+  color: var(--mute);
+  background: #1b2c2e;
+  border-color: var(--line);
+}
+.crew-card .fill-chip:active:not(:disabled) {
+  background: #356253;
+}
+.turn-summary {
+  margin: 2px 0 8px;
+  padding: 10px 12px;
+  border: 1px solid #83e5b755;
+  border-radius: 8px;
+  background: #193734;
+  color: var(--mint);
+  font-size: clamp(14px, 4vw, 18px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .chip {
   flex: 1;
   justify-content: flex-start;
@@ -399,6 +451,15 @@ button.landmark {
   margin: 5px 0;
 }
 .meter > span { display: block; height: 100%; background: var(--mint); }
+.crew-out .meter:not(.xp) {
+  background: #384346;
+}
+.crew-out .meter:not(.xp) > span {
+  background: #929da1;
+}
+.crew-out .chip-text > span:not(.meter):not(.empty-slots) {
+  color: #c3ccce;
+}
 .leader-panel {
   margin-top: 10px;
   padding: 10px 12px;
@@ -476,7 +537,26 @@ button.landmark {
   align-self: center;
 }
 .crew-portrait .portrait {
-  border: 2px solid var(--crew-colour);
+  border: 3px solid var(--crew-colour);
+  box-shadow: 0 0 0 2px #102326;
+}
+.crew-portrait .portrait svg {
+  filter: hue-rotate(var(--crew-hue, 0deg));
+}
+.crew-portrait .crew-number {
+  z-index: 1;
+  min-width: 20px;
+  height: 20px;
+  font-size: 12px;
+  box-shadow: 0 1px 3px #0008;
+}
+.leader-panel .crew-portrait {
+  margin-right: 3px;
+}
+.leader-panel .crew-portrait .portrait {
+  width: 36px;
+  height: 36px;
+  flex-basis: 36px;
 }
 .crew-number {
   position: absolute;
@@ -518,12 +598,13 @@ button.landmark {
   z-index: 5;
   font-size: 14px;
   line-height: 18px;
-  max-height: 54px;
+  height: auto;
+  max-height: none;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
-  text-overflow: ellipsis;
   overflow: hidden;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 .covered #notice { top: calc(var(--top) + 10px); }
@@ -538,25 +619,22 @@ button.landmark {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   min-width: 0;
-  gap: 6px;
+  gap: 3px 6px;
   font-size: 13px;
   line-height: 16px;
 }
 .quiet-recap > span,
 .quiet-recap button > span {
   min-width: 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 .quiet-recap button.quiet {
   min-width: 0;
-  max-height: 44px;
+  height: auto;
+  max-height: none;
   line-height: 16px;
 }
 .quiet-recap strong {
@@ -1215,15 +1293,27 @@ button.district-row {
   button.map-card { min-height: 0; }
 }
 @media (max-height: 700px) {
-  .three-crews .portrait { display: none; }
   .three-crews .crew-portrait {
-    width: 20px;
-    height: 20px;
+    width: 28px;
+    height: 28px;
   }
-  .three-crews .crew-number {
-    position: static;
-    min-width: 20px;
-    height: 20px;
+  .three-crews .crew-portrait .portrait {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    flex-basis: 28px;
+  }
+  .three-crews .crew-portrait .crew-number {
+    position: absolute;
+    top: -4px;
+    right: -6px;
+    min-width: 17px;
+    height: 17px;
+    font-size: 10px;
+  }
+  .crew-card .fill-chip {
+    min-height: 32px;
+    padding-block: 4px;
   }
   .three-crews .chip {
     padding-block: 5px;
