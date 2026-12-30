@@ -85,9 +85,10 @@ function seal(out, h) { // moving parts carry their own pivot
   const M = new Builder(), piv = [], ax = []; for (const m of out.moves) { for (const k of ['p', 'n', 'c', 'a']) for (const v of m.B[k]) M[k].push(v); for (let i = 0; i < m.B.p.length / 3; i++) { piv.push(...m.at); ax.push(...m.ax, (m.at[0] * 0.37) % 6.28); } }
   return { solid: flatten(out.solid), pad: flatten(out.pad), sh: new Float32Array(out.sh), move: { ...flatten(M), piv: new Float32Array(piv), ax: new Float32Array(ax) }, puffs: out.puffs, h };
 }
-function bake(t, l, r, tile, o, seed, prog) {
+function bake(t, l, r, tile, o, seed, prog, rich = true) {
+  if (Math.cos(r.a * Math.PI / 180) > 0) r = { ...r, a: r.a + 180 }; // fronts face the player
   const key = [t, l, r.x.toFixed(1), r.y.toFixed(1), r.a, o, prog == null ? '' : Math.floor(prog * 4), uni.sun.value.x.toFixed(2)].join('|'); let b = baked.get(key); if (b) return b;
-  const out = pen(), h = drawBase(out, r, tile, t, l, seed, COL[o], prog); b = seal(out, h); if (baked.size > 260) baked.delete(baked.keys().next().value); baked.set(key, b); return b;
+  const out = pen(); out.rich = rich; const h = drawBase(out, r, tile, t, l, seed, COL[o], prog); b = seal(out, h); if (baked.size > 260) baked.delete(baked.keys().next().value); baked.set(key, b); return b;
 }
 const glue = (L, T) => { const o = new T(L.reduce((a, q) => a + q.length, 0)); let i = 0; for (const q of L) { o.set(q, i); i += q.length; } return o; };
 let padMat, moveMat, shadeMat, puffMat;
@@ -310,7 +311,7 @@ function bases() {
     });
     if (fenced) fortCandidates(edges, i, o, level, corners, straights);
     if (s) { s.gates = gates.length ? gates : s.gates || []; s.posts = gates.slice(0, 6).map((g) => [g.x, -g.y]); }
-    if (o > 1 && i !== fight) for (const q of layout(i, o, !!s)) { const b = bake(q.t, q.l, q.r, i, o, Math.abs(Math.round(q.r.x * 7 + q.r.y * 3)) % 997); L.push(b); theirs.push({ r: q.r, h: b.h, i }); if (q.t === 'hq' && s) Object.assign(s, { x: q.r.x, y: q.r.y, h: b.h }); } }
+    if (o > 1 && i !== fight) for (const q of layout(i, o, !!s)) { const b = bake(q.t, q.l, q.r, i, o, Math.abs(Math.round(q.r.x * 7 + q.r.y * 3)) % 997, null, !!s); L.push(b); theirs.push({ r: q.r, h: b.h, i }); if (q.t === 'hq' && s) Object.assign(s, { x: q.r.x, y: q.r.y, h: b.h }); } }
   for (const fence of fences) drawClearFence(out, ...fence, openings);
   drawLandForts(out, corners, straights, openings);
   for (const s of sites) { s.gates ||= []; s.posts ||= []; } L.push(seal(out, 0)); join(group, L); sync(true);

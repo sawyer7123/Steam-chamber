@@ -1482,6 +1482,7 @@ function tap(...args) {
   }
   if (!Number.isFinite(x) || !Number.isFinite(y)) return true;
 
+  if (api?.onTap?.(x, y)) return true;
   const view = viewport();
   // HTML buttons normally consume the event before it reaches the map.
   const element = document.elementFromPoint(x, y);
@@ -1514,8 +1515,8 @@ function tap(...args) {
   return true;
 }
 
-export function setup({ getState, onBlock, onArmy }) {
-  api = { getState, onBlock, onArmy };
+export function setup({ getState, onBlock, onArmy, onTap }) {
+  api = { getState, onBlock, onArmy, onTap };
   ensureLayer();
   if (!installed) {
     installed = true;
