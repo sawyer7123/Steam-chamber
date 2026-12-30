@@ -821,8 +821,8 @@ export function goal(S) {
       blocks: Object.fromEntries(s.gangs.map(o => [o, totalBlocks(s, o)]))
     } : {}),
     text: town(s) ?
-      `Hold ${T.townWin} blocks for ${T.hold} checks in a row.` :
-      `Hold Downtown West for ${T.hold} checks in a row.`
+      `Hold ${T.townWin} blocks for ${T.hold} turns in a row.` :
+      `Hold Downtown West for ${T.hold} turns in a row.`
   };
 }
 
@@ -2582,7 +2582,7 @@ function aiDeals(s, o, events) {
   }
   if (s.turn < 3 || g.offerAt != null && s.turn - g.offerAt < 5) return;
   const choices = rivals(s, o).filter(b =>
-    b !== l && !cannotDeal(s, o, b) && (b !== 1 || !s.offer));
+    b !== l && !cannotDeal(s, o, b) && (b !== 1 || !s.offer && (!town(s) || s.turn >= 4)));
   if (!choices.length) return;
   if (random(s) >= (o === 3 ? 0.42 : 0.08)) return;
   const b = choices.sort((a, b) =>
@@ -2953,7 +2953,7 @@ function finish(s, events) {
       g.hold = qualifies ? g.hold + 1 : 0;
       if (g.hold) {
         const text = town(s) ?
-          `${who(o)} held ${n} blocks for ${g.hold} of ${T.hold} checks.` :
+          `${who(o)} held ${n} blocks for ${g.hold} of ${T.hold} turns.` :
           `${who(o)} held Downtown West for ${g.hold} of ${T.hold} turns.`;
         emit(s, events, 'hold', text, town(s) ?
           { o, blocks: n, hold: g.hold } : { o, i: MARK, hold: g.hold });
@@ -3187,6 +3187,14 @@ export function act(S, action) {
     why = breakTruce(s, 1, action.with, events);
   } else if (t === 'rampage' || t === 'feud' || t === 'buyout') {
     why = special(s, 1, action, events);
+  } else if (t === 'style') {
+    // A guided game picks its style after a few turns, once the choice means something.
+    if (!town(s) || !Object.hasOwn(STYLE, action.k)) return fail('Choose a style.');
+    if (s.turn > 12 || s.armies.some(a => a.o === 1 && a.squads.some(q => specialKind(q.kind)))) {
+      return fail('Your style is already set.');
+    }
+    s.style = action.k;
+    emit(s, events, 'style', `Your gang’s style is ${STYLE[action.k].name}.`, { o: 1 });
   } else if (t === 'raid') {
     why = raid(s, action, events);
   } else if (t === 'challenge') {
