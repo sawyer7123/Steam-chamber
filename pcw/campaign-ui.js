@@ -10,6 +10,7 @@ import { face } from './faces.js';
 import { icon, sound } from './ui.js';
 import * as board from './board.js';
 import * as war from './war.js';
+import * as raids from './raidshow.js';
 
 const $ = id => document.getElementById(id);
 const KEY = 'pcw-campaign-v1';
@@ -219,6 +220,8 @@ let quietRecap = false, toastTimer = null;
 let displayedAdvice = null;
 let baseFocus = '';
 let replayUsed = 0;
+let raiding = false, raidDone = null, raidCrew = null;
+const underRaid = () => started && town() && S.phase === 'you' && !!S.raids?.now;
 let flashFrame = 0;
 
 const town = () => S.map === 'town';
@@ -488,10 +491,10 @@ const WHAT = {
   hq: 'The heart of your base. A bigger HQ lets you hold more blocks.',
   shop: 'Sells anything. Pays you every turn.',
   barracks: 'Trains your crews. Higher levels add crews and squads.',
-  guards: 'Gun turrets and walls. Protect every block you own.'
+  guards: 'Gun turrets and walls. Protect every block you own and shoot at raiders.'
 };
 const pic = k => `<img src="base/${k}.webp" alt="" width="72" height="54">`;
-const CARD_ORDER = ['hq', 'barracks', 'guards', 'shop', 'pump', 'garage', 'refinery', 'depot'];
+const CARD_ORDER = ['hq', 'barracks', 'guards', 'shop', 'pump', 'tower', 'garage', 'refinery', 'depot', 'coil'];
 const inBase = () => started && !busy && town() && page === 'base';
 function lookAt(k, whole = false) {
   view = () => {
@@ -591,6 +594,7 @@ async function finishPlacing() {
 }
 // A tap on one of your buildings opens it.
 function onTap(x, y) {
+  if (raiding) { raids.tap(x, y); return true; }
   if (placing) {
     const g = terrain.groundAt(x, y);
     if (g) war.carry.to(g.x, g.y);
@@ -609,7 +613,7 @@ function onTap(x, y) {
 const levelTags = new Map();
 function positionLevels() {
   const box = $('base-tags');
-  const on = ready && started && !busy && town() && !placing && terrain.cam.d < 1100 &&
+  const on = ready && started && !busy && !raiding && town() && !placing && terrain.cam.d < 1100 &&
     ['', 'base'].includes(page) && !result && S.phase === 'you' && $('cover').hidden;
   box.hidden = !on;
   if (!on) return;
@@ -1127,6 +1131,7 @@ function dock() {
         noticeDot('Upgrade suggested') : ''}`, {
         cls: 'secondary', value: upgrade ? action.k || '' : ''
       })}
+      ${town() ? button('raid', `Raid${S.turn > 1 && raidable().length ? noticeDot('You can raid') : ''}`, { cls: 'secondary' }) : ''}
       ${button('rivals', `Rivals${alerts.length ?
         noticeDot(alerts.join('. ')) : ''}`, { cls: 'secondary' })}
       ${button('end', `${armed ? 'End turn anyway' : 'End turn'} ${svg('go')}`,
@@ -1525,6 +1530,113 @@ function challengeResult(f) {
     ${f.won ? challengeTerms(f.gang) :
       '<p>You can’t try again for 10 turns.</p>'}
     ${button('dismiss', 'Continue', { cls: 'primary wide' })}`;
+}
+
+// ---------- raids on home bases ----------
+const starRow = n => `<span class="stars" role="img" aria-label="${n} of 3 stars">${[1, 2, 3].map(k =>
+  `<b class="${k <= n ? 'on' : ''}">★</b>`).join('')}</span>`;
+const raidable = () => town() ? independent().map(o => rules.raidInfo(S, o)).filter(r => r.can) : [];
+function raidCard(r) {
+  const o = r.gang;
+  return `<section class="upgrade raid-pick team${o}">
+    <div class="spread"><div class="row">${portrait(o)}<div>${boss(o)}
+      <p class="muted">${r.guns} ${r.guns === 1 ? 'gun' : 'guns'} · HQ level ${S.G[o].hq}</p></div></div>
+      <div class="rival-stats">${starRow(r.best)}<p>${r.best ? 'Your best' : 'Never raided'}</p></div></div>
+    ${lootLine(r)}
+    ${button('raidGo', r.can ? `Raid ${esc(owners[o])}` : esc(r.why), { value: o, cls: `wide${r.can ? ' primary' : ''}`, disabled: !r.can })}
+  </section>`;
+}
+const lootLine = r => `<div class="raid-loot">${r.loot.map((n, k) =>
+  `<div><small>${'★'.repeat(k + 1)}</small><b>${money(n)}</b></div>`).join('')}</div>`;
+function raidSheet() {
+  return `${heading('Raid a base')}
+    <p>Send one crew at a boss’s home. Wreck it for up to 3 stars. More stars, more money.</p>
+    ${independent().map(o => raidCard(rules.raidInfo(S, o))).join('')}
+    <p class="muted">You can’t take a home block. With 2 stars or more, their guards everywhere are 20% weaker for ${turns(3)}, so their blocks are easier to take.</p>`;
+}
+function raidGoSheet() {
+  const r = rules.raidInfo(S, pending.gang);
+  const o = r.gang;
+  if (!r.crews.includes(raidCrew)) raidCrew = r.crews[0];
+  return `${heading(`Raid ${owners[o]}`)}
+    ${lootLine(r)}
+    <h3>Who goes?</h3>
+    <div class="raid-crews">${r.crews.map(army).map(a => button('raidCrew', `<strong>${esc(a.name)}</strong>
+      ${meter(health(a))}<small>${a.squads.filter(q => q.hp > 0).length} squads · ${health(a)}% health</small>`,
+      { value: a.id, cls: a.id === raidCrew ? 'chosen' : '', attrs: `aria-pressed="${a.id === raidCrew}"` })).join('')}</div>
+    <ol class="raid-how"><li>Pick a squad, then tap near their base to drop it.</li>
+      <li>Squads fight on their own. Tough ones first, to soak up the guns.</li>
+      <li>You have 75 seconds. Smoke stops a few guns once.</li></ol>
+    <p class="muted">This is their turn’s work. The crew comes back hurt but is never lost.</p>
+    <div class="row">${button('raidAuto', 'Send them', { cls: 'grow', disabled: !r.can, aria: 'Send them without you and see the result' })}
+      ${button('raidPlay', 'Lead the raid', { cls: 'primary grow', disabled: !r.can })}</div>`;
+}
+function raidedSheet() {
+  const o = S.raids.now.by;
+  const a = army(S.raids.now.army);
+  return `<div class="heading"><h2>${esc(owners[o])} is raiding your base!</h2></div>
+    <div class="versus"><div>${portrait(o)}</div><div><strong>${esc(a?.name || owners[o])}</strong>
+      <p>${a ? `${a.squads.filter(q => q.hp > 0).length} squads · ${health(a)}% health` : ''}</p></div></div>
+    <p>Your turrets, Watchtower and Missile battery shoot back. If they get no stars you keep what they leave behind. If they win they grab some cash. You never lose buildings.</p>
+    <div class="row">${button('raidedAuto', 'Leave it to the guns', { cls: 'grow' })}
+      ${button('raidedPlay', 'Defend it', { cls: 'primary grow' })}</div>`;
+}
+function raidResult() {
+  const e = raidDone;
+  const defend = e.k === 'raided';
+  const o = defend ? e.o : e.target;
+  const good = defend ? !e.stars : !!e.stars;
+  const a = defend ? null : army(e.army);
+  return `<div class="raid-end ${good ? 'good' : 'bad'}">
+    <h2>${defend ? (good ? 'Your base held!' : 'They got through') : e.stars === 3 ? 'Flattened!' : e.stars ? 'Good raid!' : 'They held you off'}</h2>
+    ${starRow(e.stars)}<p>${e.pct}% wrecked</p></div>
+    <p>${defend ? good ? `${esc(owners[o])} ran and left ${money(e.amount)} behind. It is yours.` :
+        `${esc(owners[o])} took ${money(e.amount)}. Your builders have already patched everything up.` :
+      e.stars ? `You took ${money(e.amount)} from ${esc(owners[o])}.` : 'No stars, no money. Try from the side with fewer guns, or upgrade your Barracks first.'}</p>
+    ${e.soft ? `<p class="good">${esc(owners[o])}’s guards are 20% weaker for ${turns(3)}. Now is the time to take their blocks.</p>` : ''}
+    ${defend && !good ? '<p class="muted">Upgrade your Guards or build a Watchtower in your base. Guns cover each other best when they stand close to the HQ.</p>' : ''}
+    ${a ? `<div class="spread"><span>${esc(a.name)}</span><span>${health(a)}% health</span></div>${meter(health(a))}
+      <p class="muted">Crews heal every turn, twice as fast at home.</p>` : ''}
+    <div class="row">${defend ? button('raidBase', 'Upgrade my base', { cls: 'grow' }) : ''}
+      ${button('raidOk', 'Continue', { cls: 'primary grow' })}</div>`;
+}
+function lookHome(o) {
+  view = () => {
+    const at = war.site(o)[0]?.r;
+    window.pcw.goal.a = 0;
+    if (at) terrain.flyTo({ x: at.x, y: at.y - (innerWidth < 760 ? 190 : 0), d: 560 });
+  };
+}
+async function runRaid(auto) {
+  const incoming = S.raids.now;
+  const o = incoming ? incoming.by : pending.gang;
+  const who = incoming ? { by: o, on: 1, army: incoming.army } : { on: o, army: raidCrew };
+  const setup = rules.raidSetup(S, who);
+  setup.squads.forEach((q, n) => {
+    q.name = army(who.army).squads[n].name || kindLabel(q.kind);
+    q.icon = kindIcon(q.kind);
+  });
+  let res;
+  if (auto) res = raids.quick(setup);
+  else {
+    raiding = true;
+    page = '';
+    map.hide(true);
+    render();
+    res = await new Promise(done => raids.start({ setup, mine: !incoming, side: o === 1 || !incoming ? 1 : o, foeName: owners[o], onEnd: done }));
+    raiding = false;
+    map.hide(false);
+  }
+  if (!res) { page = 'raid'; render(); return; }
+  const out = await act(incoming ? { t: 'raided', result: res } :
+    { t: 'raid', gang: o, army: who.army, result: res });
+  if (!out.ok) return;
+  raidDone = out.events.find(e => ['raid', 'raided'].includes(eventKind(e))) || null;
+  if (raidDone) fx((raidDone.k === 'raided' ? !raidDone.stars : raidDone.stars) ? 'win' : 'lose');
+  pending = null;
+  if (incoming) lookAt('hq', true);
+  else lookHome(o);
+  render();
 }
 
 // Rivals and deals.
@@ -2206,6 +2318,7 @@ function blockSheet() {
     ${town() && S.own[i] && blocks(S.own[i]) < 6 ?
       '<p class="muted">Under 6 blocks. Guards are 25% stronger.</p>' : ''}
     ${buyoutButton(i)}
+    ${town() && homeOwner(i) ? button('raid', `${svg('rush')} Raid this base`, { cls: 'primary wide' }) : ''}
     ${challengeButton(homeOwner(i))}
     ${deal ? `<p>Truce until turn ${deal.until}. You cannot attack this block.</p>
       ${button('rivals', 'View your truce', { cls: 'wide' })}` : ''}
@@ -2477,6 +2590,8 @@ function quietRecapHtml() {
 }
 
 function sheet() {
+  if (raidDone) return raidResult();
+  if (underRaid()) return raidedSheet();
   if (started && S.phase === 'defend') return defendSheet();
   if (started && (S.phase === 'claim' || result)) return fightSheet();
   if (picking()) return perkSheet();
@@ -2492,6 +2607,8 @@ function sheet() {
     case 'place': return placeSheet();
     case 'districts': return districtsSheet();
     case 'rivals': return rivalsSheet();
+    case 'raid': return raidSheet();
+    case 'raidGo': return raidGoSheet();
     case 'deal': return confirmDeal();
     case 'challenge': return challengeSheet();
     case 'squads': return squadSheet();
@@ -2606,20 +2723,28 @@ function render() {
   const choosing = picking() && !result;
   const offeringNow = offering() && !choosing && !result && ui.rampage == null;
   const fighting = started && (S.phase === 'claim' || !!result || ui.rampage != null);
-  const choice = defending || fighting || offeringNow || choosing;
+  const raided = !!raidDone || underRaid();
+  const choice = raided || defending || fighting || offeringNow || choosing;
   const panel = !busy && !cover && (page || (started && (current() || choice)));
   const normal = started && !busy && !end;
   const modal = choice ||
     ['menu', 'confirm', 'history', 'squads', 'rivals', 'deal',
-      'districts', 'challenge'].includes(page) || page === 'base' && !town();
+      'districts', 'challenge', 'raid', 'raidGo'].includes(page) || page === 'base' && !town();
   const yard = started && town() && ['base', 'place'].includes(page);
   levelTags.list = null;
   $('campaign').classList.toggle('in-base', yard && !busy);
   $('campaign').classList.toggle('covered', !!cover || !!modal && !busy);
   $('campaign').classList.toggle('playing', started);
-  $('world').inert = !!(busy || cover || modal || end);
+  $('campaign').classList.toggle('raiding', raiding);
+  $('world').inert = !raiding && !!(busy || cover || modal || end);
 
   displayedAdvice = null;
+  if (raiding) {
+    for (const id of ['cover', 'hud', 'tools', 'dock', 'sheet', 'watch', 'notice']) region(id, '');
+    $('crew-tags')?.style.setProperty('visibility', 'hidden');
+    ringTarget = null;
+    return;
+  }
   region('cover', cover ? (end ? finishScreen() : startScreen()) : '');
   region('hud', normal && !modal && !yard ? hud() : '');
   region('tools', normal && !modal && !yard ? button('overview', svg('map'), {
@@ -2631,7 +2756,7 @@ function render() {
     ui.rampage == null && !result ? lesson() : null;
   const showAdvice = normal && panel && !modal && !choice &&
     S.phase === 'you' && page !== 'endWarning' && !yard;
-  const panelKey = defending ? `defend-${S.defend.army}-${S.defend.i}` :
+  const panelKey = raided ? 'raided' : defending ? `defend-${S.defend.army}-${S.defend.i}` :
     choosing ? `perk-${S.pick.army}-${S.pick.options.join('-')}` :
     offeringNow ? 'offer' : ui.rampage != null ? 'rampage' :
     fighting ? 'fight' : page === 'base' ? `base-${baseFocus}` :
@@ -3557,11 +3682,14 @@ $('campaign').addEventListener('click', event => {
     if (action === 'skip') skip();
     return;
   }
+  if (raiding) return;
+  if (raidDone ? !['raidOk', 'raidBase'].includes(action) :
+    underRaid() && !['raidedPlay', 'raidedAuto'].includes(action)) return;
   if (S.phase === 'defend' && started &&
       !['defend', 'roll'].includes(action)) return;
   if (S.phase === 'claim' && started &&
       !['take', 'loot', 'skipTips', 'advice'].includes(action)) return;
-  if (started && S.phase === 'you') {
+  if (started && S.phase === 'you' && !raidDone && !underRaid()) {
     if (result) {
       if (action !== 'dismiss') return;
     } else if (picking()) {
@@ -3757,6 +3885,13 @@ $('campaign').addEventListener('click', event => {
       closePage();
       if (value) look(Number(value));
       break;
+    case 'raid': clearSelection(); closePage(); page = 'raid'; break;
+    case 'raidGo': pending = { gang: Number(value) }; page = 'raidGo'; lookHome(pending.gang); break;
+    case 'raidCrew': raidCrew = Number(value); break;
+    case 'raidPlay': case 'raidedPlay': runRaid(false); return;
+    case 'raidAuto': case 'raidedAuto': runRaid(true); return;
+    case 'raidOk': raidDone = null; break;
+    case 'raidBase': raidDone = null; openBase('guards'); break;
     case 'rivals': openRivals(); break;
     case 'showFixer': {
       if (page !== 'rivals') return;

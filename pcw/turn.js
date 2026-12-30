@@ -4,6 +4,8 @@ import {
   MAP, DISTRICT, DISTRICTS, LANDMARKS, useMap
 } from './corner.js';
 
+import * as raidSim from './raid-sim.js';
+
 export const GANG = {
   1: { name: 'You' },
   2: { name: 'Dozer', boss: 'Dozer', colour: '#e8336d' },
@@ -259,7 +261,17 @@ const WORKS = {
   refinery: { name: 'Refinery', hq: 3, max: 5, cost: 9000, rate: 0.04,
     say: 'Turns oil into more money. Raises all your pay.' },
   depot: { name: 'Tank depot', hq: 4, max: 5, cost: 10000, rate: 0.03,
-    say: 'Armour and heavy guns. Every crew hits harder.' }
+    say: 'Armour and heavy guns. Every crew hits harder.' },
+  tower: { name: 'Watchtower', hq: 2, max: 5, cost: 6000, raid: true,
+    say: 'A gun with a long reach. Shoots at gangs that raid your base.' },
+  coil: { name: 'Missile battery', hq: 5, max: 5, cost: 14000, raid: true,
+    say: 'Slow, huge blasts that hit a whole group of raiders.' }
+};
+// Raids on home bases. Stars: half the base, the HQ, everything.
+const RAID = {
+  loot: [0, 1, 1.5, 2.5], hurt: [0, 0.4, 0.7, 1], shield: 4, mine: 6, from: 8, shaken: 3, soft: 0.8, bounty: 0.5,
+  chance: { easy: 0.05, normal: 0.09, hard: 0.14 },
+  guns: { easy: 1, normal: 1.25, hard: 1.4 }, foe: { easy: 0.7, normal: 0.8, hard: 0.95 }
 };
 const WORK_KEYS = Object.keys(WORKS);
 const isWork = k => Object.hasOwn(WORKS, k);
@@ -504,12 +516,13 @@ function politics(s) {
 }
 
 function initTown(s) {
-  s.townRules = 6;
+  s.townRules = 7;
   s.since ??= Object.fromEntries(
     IDS.filter(i => s.own[i]).map(i => [i, s.turn])
   );
   s.pressure ??= { turn: s.turn, gangs: [], attacks: 0 };
   s.boss ??= {};
+  s.raids ??= { shield: {}, best: {}, soft: {}, now: null, done: 0 };
   s.taken ??= {};
   s.locks ??= {};
   s.frozenOpinions ??= {};
@@ -569,9 +582,9 @@ export function newGame({
 }
 
 function migrateTown(S) {
-  if (S.townRules === 6) return S;
+  if (S.townRules === 7) return S;
   const s = clone(S);
-  if (S.townRules === 5) {
+  if ([5, 6].includes(S.townRules)) {
     initTown(s);
     return s;
   }
@@ -1329,6 +1342,10 @@ function effect(s, k, level, f) {
     const w = WORKS[k];
     if (!level) return 'Not built yet';
     if (k === 'pump') return `${money(Math.round(w.pay * w.growth ** (level - 1) * f))} a turn`;
+    if (w.raid) {
+      const [near, power] = raidSim.gunStats(k, V5[level]);
+      return `${power} damage a second, reaches ${near} m`;
+    }
     if (k === 'garage') return `Hurt crews heal ${w.heal * level}% more each turn`;
     if (k === 'refinery') return `${Math.round(w.rate * level * 100)}% more pay from everything`;
     return `Crews fight ${Math.round(w.rate * level * 100)}% harder`;
@@ -1582,8 +1599,10 @@ function ambusher(s, attacker, i) {
 function guardFactor(s, o, i) {
   return (o && schemer(s, o) ? 0.9 : 1) *
     (o && s.word[o] === 'rat' ? 0.75 : 1) *
-    (active(s, s.sab[i]) ? 0.7 : 1);
+    (active(s, s.sab[i]) ? 0.7 : 1) *
+    (shaken(s, o) ? RAID.soft : 1);
 }
+const shaken = (s, o) => town(s) && !!o && s.raids.soft[o] > s.turn;
 
 function comeback(s, o) {
   return !!o && count(s, o) <=
@@ -1792,6 +1811,7 @@ function forecast(s, a, i, path, reveal = false) {
   if (owner && schemer(s, owner)) adjust('Schemer', 0.9);
   if (owner && s.word[owner] === 'rat') adjust('Broken promises', 0.75);
   if (active(s, s.sab[i])) adjust('Sabotage', 0.7);
+  if (shaken(s, owner)) adjust('Base raided', RAID.soft);
   if (town(s)) {
     for (const x of bonuses) adjust(x.t, x.f);
   } else if (bonus) {
@@ -2365,7 +2385,7 @@ function aiBuild(s, o, events) {
     const g = s.G[o];
     townBuild(s, o, events);
     for (let n = builders(s, o); n > 1 && !g.built; n--) {
-      const b = base(s, o).find(b => isWork(b.k) && b.can &&
+      const b = base(s, o).find(b => isWork(b.k) && !WORKS[b.k].raid && b.can &&
         (s.free || b.cost * 1.5 <= g.cash));
       if (b) build(s, o, b.k, events);
     }
@@ -2965,7 +2985,141 @@ function nextTurn(s, events) {
   emit(s, events, 'turn', `Turn ${s.turn} has started.`, { o: 1, turn: s.turn });
   begin(s, 1, events);
   announce(s, events);
+  planRaid(s);
   findPick(s);
+}
+
+// ---------- raids ----------
+// What stands on a home base: [type, strength from 1 to 10].
+const V5 = [0, 1, 4, 6, 8, 10], V7 = [0, 1, 3, 5, 6, 8, 9, 10];
+function homeBase(s, o) {
+  const g = s.G[o];
+  const list = [['hq', g.hq], ['cannon', V5[g.guards]], ['shop', V5[g.shop]], ['barracks', V7[g.barracks]]];
+  const works = { pump: g.pump, garage: g.garage, refinery: g.refinery, depot: g.depot };
+  if (o === 1) Object.assign(works, { tower: g.tower, coil: g.coil });
+  else {
+    if (g.guards >= 3) list.push(['cannon', V5[g.guards] - 2]);
+    list.push(['house', Math.min(10, g.hq + 1)]);
+    works.tower = Math.min(5, g.hq - 1);
+    works.coil = Math.max(0, Math.min(5, g.hq - 4));
+  }
+  for (const [t, l] of Object.entries(works)) if (l > 0) list.push([t, V5[l]]);
+  return list.map(([t, l]) => ({ t, l }));
+}
+export const raidBase = (S, o) => homeBase(migrate(S), o);
+
+const raidPower = (s, o) => T.strength[s.G[o].barracks - 1] / 100 *
+  (1 + WORKS.depot.rate * s.G[o].depot);
+const raidLoot = (s, o, stars) => Math.round(
+  grossIncome(s, o).gross * (o === 1 ? RAID.hurt : RAID.loot)[stars] / 100) * 100;
+
+// Everything the raid itself needs. The map adds where each building stands.
+export function raidSetup(S, { by = 1, on, army: id }) {
+  const s = migrate(S);
+  const a = army(s, id);
+  const mine = by === 1;
+  return {
+    by, on, army: id, buildings: homeBase(s, on),
+    squads: a.squads.map(q => ({ kind: q.kind, hp: q.hp, rank: Math.floor(q.rank) })),
+    power: raidPower(s, by) * (mine ? 1 : RAID.foe[s.level]),
+    guards: mine ? RAID.guns[s.level] : 1, seed: s.turn * 7 + id
+  };
+}
+// Places the buildings on a plain grid, for results worked out without the map.
+const SPOTS = [[0, 0], [79, 21], [-79, 21], [0, 79], [79, -37], [-79, -37], [0, -79], [74, 79], [-74, 79], [-84, -89], [84, -89], [150, 30], [-150, 30]];
+function quickRaid(setup) {
+  const wide = { hq: [96, 96], barracks: [96, 48], refinery: [96, 48], depot: [96, 48] };
+  const r = raidSim.autoRun(raidSim.create({
+    ...setup,
+    buildings: setup.buildings.map((q, n) => {
+      const [w, d] = wide[q.t] || [48, 48];
+      return { ...q, w, d, a: 0, x: SPOTS[n][0], y: SPOTS[n][1] };
+    })
+  }), setup.seed);
+  return { stars: r.stars, pct: r.pct, hp: raidSim.health(r, setup.squads) };
+}
+
+export function raidInfo(S, o) {
+  const s = migrate(S);
+  const crews = town(s) ? s.armies.filter(a => a.o === 1 && ready(a) && hp(a) >= 20) : [];
+  const until = s.raids?.shield[o] || 0;
+  const pact = town(s) && treaty(s, 1, o);
+  const why = !town(s) || !validRival(s, 1, o) ? 'Choose a rival boss.' :
+    s.phase !== 'you' || s.pick ? 'Finish this choice first.' :
+    master(s, o) === 1 ? 'They work for you.' :
+    allied(s, 1, o) ? 'They are on your side.' :
+    pact ? 'You have a truce. Break it first.' :
+    until > s.turn ? `On guard until turn ${until}. Try again then.` :
+    !crews.length ? 'No crew is ready. Crews can raid again next turn.' : '';
+  return {
+    gang: o, can: !why, why, until, crews: crews.map(a => a.id), best: s.raids?.best[o] || 0,
+    loot: town(s) ? [1, 2, 3].map(n => raidLoot(s, o, n)) : [], turns: RAID.shaken,
+    guns: town(s) ? homeBase(s, o).filter(q => raidSim.isGun(q.t) && q.t !== 'hq').length : 0
+  };
+}
+const goodResult = (r, a) => Number.isInteger(r?.stars) && r.stars >= 0 && r.stars <= 3 &&
+  Number.isInteger(r.pct) && r.pct >= 0 && r.pct <= 100 && validHp(r.hp, a.squads.length);
+
+function raid(s, action, events) {
+  const o = Number(action.gang);
+  const info = raidInfo(s, o);
+  if (!info.can) return info.why;
+  const a = army(s, action.army);
+  if (!a || !info.crews.includes(a.id)) return 'Choose a ready crew.';
+  const fought = action.result;
+  if (fought && !goodResult(fought, a)) return 'That raid could not be counted.';
+  const r = fought || quickRaid(raidSetup(s, { on: o, army: a.id }));
+  const before = a.squads.map(q => q.hp);
+  a.squads.forEach((q, n) => { q.hp = Math.max(q.hp ? 1 : 0, Math.min(q.hp, Math.round(r.hp[n]))); });
+  a.done = true;
+  a.held = false;
+  a.stance = 'guard';
+  s.raids.done++;
+  s.raids.shield[o] = s.turn + (r.stars ? RAID.shield : 2);
+  s.raids.best[o] = Math.max(s.raids.best[o] || 0, r.stars);
+  const cash = raidLoot(s, o, r.stars);
+  s.G[1].cash += cash;
+  s.G[o].cash = Math.max(0, s.G[o].cash - cash);
+  if (r.stars >= 2) s.raids.soft[o] = s.turn + RAID.shaken;
+  reason(s, o, 1, 'You raided my base', -1, T.grudge);
+  if (r.stars) earn(s, a, events);
+  emit(s, events, 'raid',
+    r.stars ? `${a.name} raided ${who(o)} for ${r.stars} ${r.stars === 1 ? 'star' : 'stars'} and ${money(cash)}.` :
+      `${who(o)} held off ${a.name}.`,
+    { o: 1, target: o, army: a.id, stars: r.stars, pct: r.pct, amount: cash,
+      soft: r.stars >= 2, before, after: a.squads.map(q => q.hp) });
+  return '';
+}
+
+// Now and then a rival comes for your base. One raid at a time, with a long break after it.
+function planRaid(s) {
+  if (!town(s) || s.turn < RAID.from || s.raids.now || (s.raids.shield[1] || 0) > s.turn) return;
+  for (const o of rivals(s, 1)) {
+    if (master(s, o) || treaty(s, 1, o)) continue;
+    const a = s.armies.filter(a => a.o === o && live(a) && hp(a) >= 45).sort((x, y) => hp(y) - hp(x) || x.id - y.id)[0];
+    if (!a || random(s) >= RAID.chance[s.level]) continue;
+    s.raids.now = { by: o, army: a.id };
+    return;
+  }
+}
+function raided(s, result, events) {
+  const { by, army: id } = s.raids.now;
+  const a = army(s, id);
+  s.raids.now = null;
+  s.raids.shield[1] = s.turn + RAID.mine;
+  if (!a) return '';
+  if (result && !goodResult(result, a)) return 'That raid could not be counted.';
+  const r = result || quickRaid(raidSetup(s, { by, on: 1, army: id }));
+  a.squads.forEach((q, n) => { q.hp = Math.max(q.hp ? 1 : 0, Math.min(q.hp, Math.round(r.hp[n]))); });
+  const lost = Math.min(s.G[1].cash, raidLoot(s, 1, r.stars));
+  const won = r.stars ? 0 : Math.round(grossIncome(s, by).gross * RAID.bounty / 100) * 100;
+  s.G[1].cash += won - lost;
+  s.G[by].cash += lost;
+  emit(s, events, 'raided',
+    r.stars ? `${who(by)} raided your base for ${r.stars} ${r.stars === 1 ? 'star' : 'stars'} and took ${money(lost)}.` :
+      `Your base beat ${who(by)}. You kept ${money(won)} they left behind.`,
+    { o: by, target: 1, playerTarget: true, stars: r.stars, pct: r.pct, amount: r.stars ? lost : won });
+  return '';
 }
 
 export function act(S, action) {
@@ -2987,6 +3141,13 @@ export function act(S, action) {
     nextTurn(s, events);
     return success();
   }
+
+  // A raid on you is settled before anything else. Headless play settles it by itself.
+  if (town(s) && s.raids.now) {
+    const why = raided(s, t === 'raided' ? action.result : null, events);
+    if (why) return fail(why);
+    if (t === 'raided') return success();
+  } else if (t === 'raided') return fail('Nobody is raiding you.');
 
   if (s.pick) {
     if (t !== 'perk') return fail('Choose your leader’s ability first.');
@@ -3026,6 +3187,8 @@ export function act(S, action) {
     why = breakTruce(s, 1, action.with, events);
   } else if (t === 'rampage' || t === 'feud' || t === 'buyout') {
     why = special(s, 1, action, events);
+  } else if (t === 'raid') {
+    why = raid(s, action, events);
   } else if (t === 'challenge') {
     if (!town(s)) return fail('Challenges are available in town.');
     why = challenge(s, 1, action.gang, events);
@@ -3414,7 +3577,7 @@ export function check(S) {
     test((town(s) ? ['1,2,3', '1,2,3,4'] : ['1,2', '1,2,3'])
       .includes(s.gangs.join(',')), 'Bad gangs.');
     if (town(s)) {
-      test(s.townRules === 6, 'Wrong town rules.');
+      test(s.townRules === 7, 'Wrong town rules.');
       test(typeof s.stats.border === 'boolean', 'Bad border flag.');
       test(s.since && typeof s.since === 'object', 'Missing block history.');
       for (const [i, turn] of Object.entries(s.since || {})) {
@@ -3427,6 +3590,11 @@ export function check(S) {
         new Set(pressure.gangs).size === pressure.gangs.length &&
         pressure.gangs.every(o => validRival(s, 1, o)),
         'Bad rival attack history.');
+      test(s.raids && integer(s.raids.done, 0) && ['shield', 'best', 'soft'].every(k => s.raids[k] &&
+        Object.entries(s.raids[k]).every(([o, n]) => s.gangs.includes(Number(o)) && integer(n, 0, k === 'best' ? 3 : s.turn + 9))),
+        'Bad raid record.');
+      if (s.raids?.now) test(validRival(s, 1, s.raids.now.by) &&
+        army(s, s.raids.now.army)?.o === s.raids.now.by, 'Bad raid on you.');
       test(!s.boss[1], 'The player cannot work for a rival.');
       for (const [key, owner] of Object.entries(s.boss)) {
         const b = Number(key);

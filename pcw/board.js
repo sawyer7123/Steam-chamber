@@ -1,6 +1,7 @@
 // Lets war.js (bases, walls, front lines, flags) draw the turn-based campaign. It only reads the campaign state.
 import * as R from './rules.js';
 import * as W from './war.js';
+import { raidBase } from './turn.js';
 import { cam, redraw, world } from './map.js';
 import { HOME, IDS, MAP, useMap } from './corner.js';
 
@@ -8,7 +9,7 @@ let S = null, turf = '', boardMap = '', hq = 4;
 const mid = (i) => { const c = world.turf.tiles[i].c; return { x: c[0] / 10, y: c[1] / 10 }; };
 // [building on the map, its name in the rules, its level]
 const PLOTS = [['hq', 'hq', () => hq], ['shop', 'shop', (g) => g.shop], ['barracks', 'barracks', (g) => g.barracks], ['cannon', 'guards', (g) => g.guards],
-  ['pump', 'pump', (g) => g.pump || 0], ['garage', 'garage', (g) => g.garage || 0], ['refinery', 'refinery', (g) => g.refinery || 0], ['depot', 'depot', (g) => g.depot || 0], ['wall', null, (g) => g.guards]];
+  ['pump', 'pump', (g) => g.pump || 0], ['garage', 'garage', (g) => g.garage || 0], ['refinery', 'refinery', (g) => g.refinery || 0], ['depot', 'depot', (g) => g.depot || 0], ['tower', 'tower', (g) => g.tower || 0], ['coil', 'coil', (g) => g.coil || 0], ['wall', null, (g) => g.guards]];
 export const typeOf = (k) => PLOTS.find((q) => q[1] === k)?.[0];
 export const keyOf = (t) => PLOTS.find((q) => q[0] === t)?.[1];
 export const building = (k) => S?.b.find((q) => q.t === typeOf(k));
@@ -50,10 +51,11 @@ export function refresh(campaign) {
   S.hqs = Object.fromEntries(campaign.gangs
     .filter(o => o !== 1 && HOME[o] != null)
     .map(o => [o, HOME[o]]));
+  S.rb = MAP.name === 'town' ? Object.fromEntries(Object.keys(S.hqs).map((o) => [o, raidBase(campaign, Number(o))])) : null;
   S.own = {};
   for (const i of IDS) if (campaign.own[i]) S.own[i] = campaign.own[i];
   settle(campaign);
-  const key = JSON.stringify([boardMap, S.home, S.hqs, S.own, S.b.map((q) => [q.t, q.l, q.z, q.g, q.x, q.y])]);
+  const key = JSON.stringify([boardMap, S.home, S.hqs, S.rb, S.own, S.b.map((q) => [q.t, q.l, q.z, q.g, q.x, q.y])]);
   if (key !== turf) { turf = key; redraw(); }
 }
 // A new building or upgrade goes up behind scaffolding for a moment. Drawing only, the rules are already done.
