@@ -144,7 +144,7 @@ function loadSave(key, candidate) {
         !state.armies.some(a => a.o === 1 && a.id === ui.rampage)) {
       delete ui.rampage;
     }
-    for (const key of ['recap', 'elsewhere', 'finish']) {
+    for (const key of ['recap', 'elsewhere', 'finish', 'lastRecap', 'lastElsewhere']) {
       if (!Array.isArray(ui[key])) delete ui[key];
       else ui[key] = ui[key].filter(e => e && typeof e === 'object');
     }
@@ -152,6 +152,25 @@ function loadSave(key, candidate) {
     if (!Number.isFinite(ui.replayUsed)) delete ui.replayUsed;
     else ui.replayUsed = Math.max(0, Math.min(RIVAL_REPLAY_MS, ui.replayUsed));
     if (!Number.isInteger(ui.truceAlert)) delete ui.truceAlert;
+    const validOwner = o => o === 0 || state.gangs.includes(o);
+    if (!ui.turnOwners ||
+        !IDS.every(i => validOwner(ui.turnOwners[i]))) {
+      delete ui.turnOwners;
+    }
+
+    for (const key of ['turnLoot', 'lastLoot']) {
+      if (!Array.isArray(ui[key])) delete ui[key];
+      else ui[key] = ui[key]
+        .filter(x => x && IDS.includes(x.i))
+        .map(x => ({ i: x.i, full: x.full === true }));
+    }
+
+    if (!Array.isArray(ui.changes)) delete ui.changes;
+    else ui.changes = ui.changes.filter(x =>
+      x && IDS.includes(x.i) && validOwner(x.from) &&
+      validOwner(x.to) && x.from !== x.to);
+
+    if (!Array.isArray(ui.changes)) delete ui.flashPending;
     return { state, ui };
   } catch { return null; }
   finally { useMap(previous); }
@@ -198,6 +217,7 @@ let quietRecap = false, toastTimer = null;
 let displayedAdvice = null;
 let baseFocus = '';
 let replayUsed = 0;
+let flashFrame = 0;
 
 const town = () => S.map === 'town';
 const army = id => S.armies.find(a => String(a.id) === String(id));
@@ -269,6 +289,132 @@ const milestone = e => ['boss', 'border', 'watch', 'bossOfTheBorder'].includes(e
 const ending = e => ['win', 'won', 'lose', 'loss', 'victory', 'defeat'].includes(eventKind(e)) ||
   /\b(wins? the game|won the game|you won|you lost|held 44 blocks)\b/i.test(e?.text || '');
 
+function snapshotOwners() {
+  return Object.fromEntries(IDS.map(i => [i, S.own[i]]));
+}
+
+function ensureTurnSnapshot() {
+  if (!ui.turnOwners) ui.turnOwners = snapshotOwners();
+  if (!Array.isArray(ui.turnLoot)) ui.turnLoot = [];
+}
+
+function recordLoot(i, full) {
+  if (!IDS.includes(i)) return;
+  ensureTurnSnapshot();
+  const existing = ui.turnLoot.find(x => x.i === i);
+  if (existing) existing.full ||= !!full;
+  else ui.turnLoot.push({ i, full: !!full });
+}
+
+function recordAutomaticLoot(action, preview, events) {
+  if (!preview || S.phase === 'claim') return;
+  const looted = events.some(e =>
+    eventKind(e) === 'loot' &&
+    (e.i == null || e.i === action.i) &&
+    (eventOwner(e) == null || eventOwner(e) === 1));
+  if (looted) recordLoot(action.i, preview.room?.full);
+}
+
+function finishTurnSnapshot() {
+  ensureTurnSnapshot();
+  ui.changes = IDS.filter(i => ui.turnOwners[i] !== S.own[i])
+    .map(i => ({ i, from: ui.turnOwners[i], to: S.own[i] }));
+  ui.lastLoot = ui.turnLoot.map(x => ({ ...x }));
+  ui.turnLoot = [];
+  ui.turnOwners = snapshotOwners();
+  ui.flashPending = !!(ui.changes.length || ui.lastLoot.length);
+}
+
+function changeSummary() {
+  if (!Array.isArray(ui.changes)) return '';
+  const gained = ui.changes.filter(x => x.to === 1).length;
+  const lost = ui.changes.filter(x => x.from === 1).length;
+  return `You gained ${gained}, lost ${lost}`;
+}
+
+function changeRows() {
+  const changes = ui.changes || [];
+  const mine = changes.filter(x => x.from === 1 || x.to === 1);
+  const loot = ui.lastLoot || [];
+  return mine.map(x => button('log',
+    `<span class="${x.to === 1 ? 'good' : 'bad'}">
+      ${x.to === 1 ? '+' : '-'} ${esc(here(x.i))}
+      · ${esc(owners[x.to])}</span>${svg('pin')}`,
+    { cls: 'log-row', value: x.i })).join('') +
+    loot.map(x => button('log',
+      `<span class="cash">${esc(here(x.i))} · Looted${x.full ? ' (no room)' : ''}</span>${svg('pin')}`,
+      { cls: 'log-row', value: x.i })).join('');
+}
+
+function scheduleTurnFlash() {
+  if (!ready || !started || busy || S.phase !== 'you' ||
+      !ui.flashPending || page || current() || result ||
+      offering() || picking() || ui.rampage != null ||
+      document.hidden || flashFrame) return;
+
+  flashFrame = requestAnimationFrame(() => {
+    flashFrame = 0;
+    if (!started || busy || page || current() || result ||
+        S.phase !== 'you' || offering() || picking() ||
+        ui.rampage != null || !ui.flashPending ||
+        document.hidden) return;
+    const changes = ui.changes || [];
+    const loot = ui.lastLoot || [];
+    const ids = [...new Set([
+      ...changes.map(x => x.i), ...loot.map(x => x.i)
+    ])];
+    if (ids.length) map.frame(ids, { min: 1300 });
+    map.flashChanges(changes, loot);
+    delete ui.flashPending;
+    save();
+  });
+}
+
+function canFillCrew(a) {
+  return !!a && a.o === 1 && S.phase === 'you' &&
+    emptySlots(a) > 0 &&
+    !!rules.act(S, { t: 'fill', army: a.id }).ok;
+}
+
+function readyToFill() {
+  return ours().find(a => available(a) && canFillCrew(a));
+}
+
+function fillAdvice(a) {
+  return {
+    text: `Fill ${a.name}’s ${slotText(a)}.`,
+    action: { t: 'fill', army: a.id }
+  };
+}
+
+function fullRoomAdvice() {
+  if (!town()) return null;
+  const room = rules.room(S, 1);
+  const preview = page === 'attack' && current() && target != null ?
+    rules.preview(S, selected, target) : null;
+  const full = preview?.ok ?
+    !!preview.room?.full : room.full === true || room.held >= room.max;
+  if (!full) return null;
+  const hq = rules.base(S, 1).find(b => b.k === 'hq');
+  if (!hq || hq.next == null) return null;
+  return {
+    text: hq.can ?
+      'Upgrade HQ first. You need room to keep more blocks.' :
+      S.G[1].built ?
+        'Your HQ is full. Upgrade it next turn for more room.' :
+        'Your HQ is full. Check the next HQ upgrade.',
+    action: { t: 'build', k: 'hq' }
+  };
+}
+
+function crewPortrait(a) {
+  const pin = map.crewIdentity(S, a);
+  return `<span class="crew-portrait"
+    style="--crew-colour:${pin.colour};--crew-hue:${(pin.number - 1) * 55}deg">
+    ${portrait(a.o)}
+    <b class="crew-number" aria-hidden="true">${pin.number}</b>
+  </span>`;
+}
 function rememberEvents(events) {
   const notes = events.filter(e => milestone(e) && e.text).map(e => e.text);
   if (notes.length) ui.milestone = [...new Set(notes)].join(' ');
@@ -281,6 +427,7 @@ function rememberEvents(events) {
 }
 
 function save() {
+  if (started) ensureTurnSnapshot();
   const data = { ...S, _campaignUI: ui };
   if (!write(KEY, data)) return false;
   saved = { state: S, ui: { ...ui } };
@@ -338,9 +485,11 @@ function hideQuietRecap() {
 function showQuietRecap() {
   hideQuietRecap();
   quietRecap = true;
-  $('live').textContent = elsewhere.length ?
-    `Your turn. Elsewhere in town, ${elsewhere.length} events.` :
-    'Your turn. No attacks on you.';
+  $('live').textContent = [
+    'Your turn.', changeSummary(),
+    elsewhere.length ? `Elsewhere in town, ${elsewhere.length} events.` :
+      'No attacks on you.'
+  ].filter(Boolean).join(' ');
   toastTimer = setTimeout(() => {
     quietRecap = false;
     toastTimer = null;
@@ -352,7 +501,9 @@ function showRecap() {
   hideQuietRecap();
   if (S.phase !== 'you' || offering() || picking() ||
       result || ui.rampage != null) return;
-  if (recap.length) page = 'history';
+  if (recap.length || ui.lastLoot?.length ||
+      ui.changes?.some(x => x.from === 1 || x.to === 1))
+    page = 'history';
   else showQuietRecap();
 }
 function clearSavedRecap() {
@@ -500,7 +651,11 @@ function lesson() {
   if (S.turn === 1) {
     if (S.phase === 'claim') return ['Take the block to keep its pay.', 'take'];
     const a = ours()[0];
-    if (!available(a)) return ['End your turn to see your rivals move.', 'end'];
+    if (!available(a)) {
+      const fill = readyToFill();
+      if (fill) return ['Fill the empty squad slots.', 'fill', fill.id];
+      return ['End your turn to see your rivals move.', 'end'];
+    }
     if (selected == null) return ['Pick your crew to see where it can go.', 'select', a.id];
     if (page === 'attack') return ['Choose how to fight.', 'attack'];
     const choices = legal(current()).attack.map(x => rules.preview(S, selected, x.i))
@@ -512,7 +667,9 @@ function lesson() {
     return page === 'base' ? ['Pick one upgrade this turn.', 'build'] :
       ['Open your base to pick an upgrade.', 'base'];
   if (S.turn === 3) {
-    const t = rules.threat(S);
+    const truces = new Set(rules.deals(S).filter(d => d.active).map(d => d.with));
+    const t = rules.threats(S).find(t =>
+      !truces.has(t.by) && !hidden(army(t.army)));
     return t ? [`The arrow shows where ${owners[t.by]} plans to strike.`, 'threat', t.i] :
       ['Watch for your rivals’ next moves on the map.', 'overview'];
   }
@@ -572,6 +729,9 @@ function defaultAdvice() {
 }
 
 function normalizedAdvice() {
+  const hqAdvice = fullRoomAdvice();
+  if (hqAdvice) return hqAdvice;
+  const recruit = readyToFill();
   const raw = rules.advice(S) || {};
   const d = raw.action ?? raw.do;
   const action = typeof d === 'string' ? { t: d } :
@@ -588,6 +748,11 @@ function normalizedAdvice() {
   else delete action.i;
 
   let text = String(typeof raw === 'string' ? raw : raw.text || '').trim();
+  if (recruit && (
+      ['end', 'endTurn', 'fill'].includes(action.t) ||
+      /\bend (?:your |the )?turn\b/i.test(text) ||
+      /\bempty (?:squad )?slots?\b/i.test(text)))
+    return fillAdvice(recruit);
   const named = namedBlock(text);
   const building = adviceBuilding(action, text);
   const fill = action.t === 'fill' ||
@@ -663,6 +828,7 @@ function normalizedAdvice() {
   }
   if (text && action.t) return { text, action };
   const fallback = defaultAdvice();
+  if (recruit && fallback.action.t === 'end') return fillAdvice(recruit);
   return { text: text || fallback.text, action: fallback.action };
 }
 
@@ -749,21 +915,33 @@ function hud() {
 function crewChip(a) {
   const pin = map.crewIdentity(S, a);
   const slots = slotText(a);
-  return button('select', `
-    <span class="crew-portrait" style="--crew-colour:${pin.colour}">
-      ${portrait(a.o)}
-      <b class="crew-number" aria-hidden="true">${pin.number}</b>
-    </span>
+  const fill = slots && canFillCrew(a);
+  const chip = button('select', `
+    ${crewPortrait(a)}
     <span class="chip-text"><strong>${esc(a.name)}</strong>
     ${meter(health(a))}
-    <span class="${available(a) ? 'good' : ''}">${status(a)}</span>
+    <span class="${available(a) ? 'good' : ''}">${esc(status(a))}</span>
     ${slots ? `<span class="empty-slots">${slots}</span>` : ''}
-    ${town() && a.stance === 'ambush' ? '<span class="cash">Ambush</span>' : ''}</span>`,
+    ${town() && a.stance === 'ambush' ?
+      '<span class="cash">Ambush</span>' : ''}</span>`,
     { value: a.id, cls: `chip ${selected === a.id ? 'chosen' : ''}`,
       aria: `Crew ${pin.number}, ${a.name}, ${status(a)}, ${health(a)}% health` +
         (slots ? `, ${slots}` : '') +
         (town() && a.stance === 'ambush' ? ', Ambush' : ''),
       attrs: `aria-pressed="${selected === a.id}"` });
+
+  return `<div class="crew-card${a.out > 0 ? ' crew-out' : ''}"
+    data-value="${esc(a.id)}">
+    ${chip}
+    ${slots ? button('fill', 'Fill', {
+      value: a.id,
+      cls: 'fill-chip',
+      disabled: !fill,
+      aria: fill ? `Fill a slot for ${a.name}` :
+        `${a.name} cannot fill a slot yet`,
+      attrs: !fill && !home(a) ? 'title="Return home to fill slots"' : ''
+    }) : ''}
+  </div>`;
 }
 function dock() {
   const list = ours();
@@ -827,7 +1005,9 @@ function leaderPanel(a) {
     `${wins} more ${wins === 1 ? 'win' : 'wins'} to level ${next}`;
   return `<section class="leader-panel">
     <div class="spread">
-      <strong>${esc(l.name)}</strong><b class="cash">Level ${l.level}</b>
+      <div class="row">${crewPortrait(a)}
+        <strong>${esc(l.name)}</strong></div>
+      <b class="cash">Level ${l.level}</b>
     </div>
     <span class="meter xp" role="meter" aria-label="Experience"
       aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"
@@ -872,7 +1052,7 @@ function crewSheet() {
     ${slots ? `<p class="cash">${slots}${home(a) ?
       '. Change squads to fill them.' : '. Return home to fill them.'}</p>` : ''}
     ${leaderPanel(a)}
-    <div class="squads">${a.squads.map((q, n) => squad(q, n)).join('')}</div>
+    <div class="squads${a.out > 0 ? ' crew-out' : ''}">${a.squads.map((q, n) => squad(q, n)).join('')}</div>
     ${stancePanel(a)}
     <p>${available(a) ? `${m.move.length} places to move · ${m.attack.length} to attack` :
       (a.out || a.resting) ? 'Resting at home.' : 'This crew has finished its turn.'}</p>
@@ -883,15 +1063,13 @@ function crewSheet() {
 }
 function squadSheet() {
   const a = current();
-  const barracks = S.G[1].barracks;
   const max = squadCapacity();
   const extra = town() ? rules.specialSquad(S.style) : null;
   const heavy = town() && rules.squadKinds ?
     rules.squadKinds(S, a.id).filter(x => ['tank', 'drone'].includes(x.kind))
       .map(x => x.kind) : [];
   const options = [...(extra ? [...kinds, extra.kind] : kinds), ...heavy];
-  const canFill = barracks >= 4 &&
-    (town() ? rules.act(S, { t: 'fill', army: a.id }).ok : a.squads.length < max);
+  const canFill = canFillCrew(a);
   return `${heading('Change squads')}
     <p>${a.squads.length} of ${max} slots filled.</p>
     ${emptySlots(a) ? `<p class="cash">${slotText(a)}</p>` : ''}
@@ -1119,21 +1297,22 @@ function nearHome(i) {
 
 function fightButtons({
   pct, live, simulate, defence = false, i = null,
-  liveDisabled = false, simulateDisabled = false
+  liveDisabled = false, simulateDisabled = false, lootOnly = false
 }) {
   const closeFight = Number.isFinite(pct) && pct >= 35 && pct <= 75;
   const importantDefence = defence &&
     (LANDMARKS.includes(i) || i === MARK || nearHome(i));
-  const promote = !liveDisabled && (closeFight || importantDefence);
+  const promote = !lootOnly && !liveDisabled && (closeFight || importantDefence);
 
   const manual = button(live, 'Fight it yourself', {
     cls: promote ? 'primary wide' : 'quiet wide fight-link',
     disabled: liveDisabled
   });
-  const auto = button(simulate, 'Simulate', {
+  const auto = button(simulate, lootOnly ? 'Loot it (no room)' : 'Simulate', {
     cls: promote ? 'secondary wide' : 'primary wide',
     disabled: simulateDisabled,
-    aria: Number.isFinite(pct) ? `Simulate · ${pct}% chance to win` : 'Simulate'
+    aria: lootOnly ? `Loot it (no room). Simulate at ${pct}% chance to win.` :
+      Number.isFinite(pct) ? `Simulate · ${pct}% chance to win` : 'Simulate'
   });
   return `<div class="fight-buttons">${promote ? manual + auto : auto + manual}</div>`;
 }
@@ -1640,6 +1819,7 @@ function bossFight(next, gang, pct, events, manual = false) {
 }
 function returnFromBattle() {
   activate(S);
+  if (saved) ensureTurnSnapshot();
   const req = read(BATTLE_REQ);
   const res = read(BATTLE_RES);
   if (saved && S.phase === 'defend') {
@@ -1737,13 +1917,14 @@ function returnFromBattle() {
     const fight = challenge ? bossFight(out.S, o, c.pct, events, true) :
       playerFight(S, out.S, action, p, events);
     S = activate(out.S);
+    if (!challenge) recordAutomaticLoot(action, p, events);
     if (challenge) {
       delete ui.fight;
       delete ui.battle;
     } else {
       ui = {
         ...ui, fight,
-        battle: { pay: p.pay, loot: p.loot, manual: true }
+        battle: { pay: p.pay, loot: p.loot, manual: true, full: !!p.room?.full }
       };
     }
     rememberEvents(events);
@@ -1823,9 +2004,12 @@ function attackSheet() {
     ${buyoutButton(target)}
     ${challengeButton(homeOwner(target))}
     <div class="sticky">
-      ${fightButtons({ pct: p.pct, live: 'battle', simulate: 'attack' })}
+      ${fightButtons({
+        pct: p.pct, live: 'battle', simulate: 'attack',
+        lootOnly: !!p.room?.full
+      })}
       ${p.room?.full ?
-        '<p class="cash">Loot only. You cannot keep this block.</p>' :
+        '<p class="cash">A win lets you loot this block. You cannot keep it.</p>' :
         '<p class="muted">The odds above are for simulation.</p>'}
     </div>`;
 }
@@ -1915,7 +2099,7 @@ function fightSheet() {
   const details = ui.battle || {};
   const pay = details.pay ?? payFor(i);
   const room = rules.room(S, 1);
-  const full = room.held >= room.max;
+  const full = details.full ?? (room.held >= room.max);
   const locked = (S.looted[i]?.until ?? 0) > S.turn;
   const take = won ? rules.act(S, { t: 'claim', how: 'take' }) : null;
   const loot = won ? rules.act(S, { t: 'claim', how: 'loot' }) : null;
@@ -1931,7 +2115,7 @@ function fightSheet() {
       ${f ? `<span>${f.pct}% odds</span>` : ''}</div>
     ${won ? districtNote(i) : ''}
     ${details.manual ? '<p class="muted">You fought it yourself.</p>' : ''}
-    ${a && f ? `<div class="squads">${a.squads.map((q, n) =>
+    ${a && f ? `<div class="squads${a.out > 0 ? ' crew-out' : ''}">${a.squads.map((q, n) =>
       squad({ ...q, hp: f.after[n] ?? q.hp }, n, f.before[n])).join('')}</div>` : ''}
     ${won ? `<div class="choices">
       ${town() && full ? '<p class="cash">Your HQ is full. Upgrade it for more room.</p>' : ''}
@@ -1942,10 +2126,10 @@ function fightSheet() {
             `Stay here and earn ${money(pay)} a turn.`) :
           esc(take.why || (full ? 'No room for another block.' : 'Unavailable.'))}</span>`,
         { cls: 'primary choice', disabled: !take.ok })}
-      ${button('loot', `<strong>Loot and leave</strong>
+      ${button('loot', `<strong>${full ? 'Loot it (no room)' : 'Loot and leave'}</strong>
         <span>${loot.ok ? `Get ${money(lootPay)} and head back.` :
           esc(loot.why || (locked ? 'Already looted.' : 'Unavailable.'))}</span>`,
-        { cls: 'choice', disabled: !loot.ok })}
+        { cls: full ? 'primary choice' : 'choice', disabled: !loot.ok })}
       ${loot.ok ? `<p class="muted">${rivals().includes(S.own[i]) ?
         `${owners[S.own[i]]} loses two paydays.` :
         'The block pays nothing for two paydays.'}
@@ -1967,7 +2151,7 @@ function menu() {
     ${switchButton('free', 'Unlimited money (testing)', started ? S.free : prefs.free)}
     <p class="muted">Free upgrades for every gang, one each turn.
       ${whole ? 'Buyouts are free too.' : ''}</p>
-    ${started && (recap.length || elsewhere.length) ?
+    ${started && (recap.length || elsewhere.length || ui.changes || ui.lastLoot?.length) ?
       button('recap', 'Last rival turn', { cls: 'wide' }) : ''}
     <h3>Move your game</h3>
     <p class="muted">Copy your save code here, then paste it in the other copy of the game.</p>
@@ -2101,7 +2285,10 @@ function historySheet() {
     entries = direct.length ? direct : list.filter(e => keepInterest(e)).slice(0, 3);
   }
   const { top, more } = recapRows(entries);
+  const summary = changeSummary();
   return `${heading(reopen ? 'Welcome back' : 'While your rivals moved')}
+    ${summary ? `<div class="turn-summary">${esc(summary)}</div>` : ''}
+    ${changeRows()}
     ${top.map(logRow).join('')}
     ${!reopen && !top.length ? '<p class="good">No attacks on you.</p>' : ''}
     ${elsewhereList(more, 'More updates')}
@@ -2110,9 +2297,9 @@ function historySheet() {
 }
 function quietRecapHtml() {
   return `<div class="quiet-recap">
-    <strong>Your turn</strong>
+    <strong>${esc(changeSummary() || 'Your turn')}</strong>
     ${elsewhere.length ? button('recap',
-      `<span>Elsewhere in town (${elsewhere.length})</span> ${svg('go')}`,
+      `<span>Recap (${elsewhere.length})</span> ${svg('go')}`,
       { cls: 'quiet', aria: `Open recap of ${elsewhere.length} events elsewhere in town` }) :
       '<span>No attacks on you.</span>'}
   </div>`;
@@ -2346,6 +2533,7 @@ function render() {
     tags.style.visibility = hide ? 'hidden' : '';
     tags.inert = !!(hide || busy);
   }
+  scheduleTurnFlash();
   const active = document.activeElement;
   if (active && active.closest?.('[hidden]')) {
     const first = $('campaign').querySelector(
@@ -2415,6 +2603,9 @@ function onArmy(id) {
 
 function begin(continuing) {
   if (!ready) return;
+  cancelAnimationFrame(flashFrame);
+  flashFrame = 0;
+  map.clearChanges();
   hideQuietRecap();
   if (continuing && saved) {
     S = activate(saved.state);
@@ -2427,8 +2618,9 @@ function begin(continuing) {
   armed = false;
   result = null;
   picks = {};
-  recap = Array.isArray(ui.recap) ? ui.recap.filter(e => keepInterest(e)) : [];
-  elsewhere = Array.isArray(ui.elsewhere) ? ui.elsewhere.filter(e => keepInterest(e)) : [];
+  ensureTurnSnapshot();
+  recap = (ui.recap || ui.lastRecap || []).filter(e => keepInterest(e));
+  elsewhere = (ui.elsewhere || ui.lastElsewhere || []).filter(e => keepInterest(e));
   replayUsed = ui.replayUsed || 0;
   clearSelection();
   closePage();
@@ -2764,6 +2956,7 @@ async function act(action) {
 
   hideQuietRecap();
 
+  ensureTurnSnapshot();
   const old = S;
   const before = action.t === 'attack' ?
     rules.preview(S, action.army, action.i) : null;
@@ -2783,7 +2976,11 @@ async function act(action) {
   const claimedArmy = old.claim?.army;
 
   if (action.t === 'end') {
+    map.clearChanges();
+    cancelAnimationFrame(flashFrame);
+    flashFrame = 0;
     write(BACK, { ...old, _campaignUI: ui });
+    delete ui.flashPending;
     clearSavedRecap();
     recap = [];
     elsewhere = [];
@@ -2792,6 +2989,15 @@ async function act(action) {
 
   S = activate(out.S);
   const events = out.events || [];
+  if (action.t === 'claim' && old.claim &&
+      (action.how === 'loot' || events.some(e =>
+        eventKind(e) === 'loot' &&
+        (e.i == null || e.i === old.claim.i))) &&
+      S.own[old.claim.i] !== 1) {
+    const room = rules.room(old, 1);
+    recordLoot(old.claim.i, ui.battle?.full ?? (room.held >= room.max));
+  }
+  if (action.t === 'attack') recordAutomaticLoot(action, before, events);
   rememberEvents(events);
 
   let queue = [];
@@ -2812,6 +3018,11 @@ async function act(action) {
     ui.recap = recap;
     ui.elsewhere = elsewhere;
     ui.replayUsed = replayUsed;
+    if (S.phase !== 'defend') {
+      finishTurnSnapshot();
+      ui.lastRecap = recap;
+      ui.lastElsewhere = elsewhere;
+    }
   }
 
   const fight = action.t === 'attack' ?
@@ -2821,7 +3032,7 @@ async function act(action) {
   delete ui.rampage;
   if (fight && !fight.challenge) {
     ui.fight = fight;
-    ui.battle = { pay: before.pay, loot: before.loot };
+    ui.battle = { pay: before.pay, loot: before.loot, full: !!before.room?.full };
   } else if (action.t === 'claim') {
     delete ui.fight;
     delete ui.battle;
@@ -2935,6 +3146,13 @@ async function act(action) {
     } else if (action.t === 'rampage') {
       select(action.army);
       announce('Your crew can go again this turn.');
+    } else if (action.t === 'claim' &&
+        ui.turnLoot?.some(x => x.i === old.claim?.i)) {
+      const loot = ui.turnLoot.find(x => x.i === old.claim.i);
+      announce(`${here(loot.i)} · Looted${loot.full ? ' (no room)' : ''}.`);
+    } else if (action.t === 'fill') {
+      const a = army(action.army);
+      announce(a ? `${a.name} · Squad added.` : 'Squad added.');
     } else if (action.t === 'build') {
       baseFocus = '';
       announce(events.find(e => eventKind(e) === 'build')?.text || 'Upgrade complete.');
@@ -3011,6 +3229,7 @@ function doAdvice() {
     case 'fill': {
       const a = army(d.army);
       if (a?.o === 1) {
+        if (canFillCrew(a)) return act({ t: 'fill', army: a.id });
         select(a.id);
         if (home(a)) page = 'squads';
         else camera(a.at, homeId(1));
@@ -3410,7 +3629,15 @@ $('campaign').addEventListener('click', event => {
       const [n, kind] = value.split('/');
       return act({ t: 'squad', army: selected, n: Number(n), kind });
     }
-    case 'fill': return act({ t: 'fill', army: selected });
+    case 'fill': {
+      const a = army(value || selected);
+      if (!a || a.o !== 1 || !canFillCrew(a)) return;
+      if (page === 'endWarning') {
+        clearSelection();
+        closePage();
+      }
+      return act({ t: 'fill', army: a.id });
+    }
     case 'hold': return act({ t: 'hold', army: selected });
     case 'why': whyOpen = !whyOpen; break;
     case 'move': return act({ t: 'move', army: selected, i: target });
@@ -3462,6 +3689,9 @@ function refreshLayout() {
   });
 }
 
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) scheduleTurnFlash();
+});
 window.addEventListener('resize', refreshLayout, { passive: true });
 window.visualViewport?.addEventListener('resize', refreshLayout, { passive: true });
 document.fonts?.ready.then(refreshLayout);

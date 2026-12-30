@@ -199,6 +199,8 @@ export const TUNE = {
   dugIn: 1.65,
   homeGuard: 1.45,
   lateTurn: 40,
+  closeBlocks: 36,
+  closeFactor: 0.8,
   hqGuard: 22,
   playerHqGuard: 12,
   nearbyGuard: 0.12,
@@ -816,6 +818,7 @@ function pressureAllowed(s, o, owner) {
 
   // A second gang only joins while the player has a clear lead.
   if (!watching(s) && !p.gangs.includes(o)) return false;
+  if (s.turn > T.lateTurn + 20) return p.attacks < 1;
   const limit = s.level === 'easy' ? 1 :
     s.level === 'hard' ? (watching(s) ? 4 : 2) :
       watching(s) ? 2 : 1;
@@ -1713,7 +1716,8 @@ function forecast(s, a, i, path, reveal = false) {
   const atk = matched * (trap ? T.ambush : 1);
   const tired = town(s) && owner && s.turn > T.lateTurn ?
     Math.max(0.45, 1 - (s.turn - T.lateTurn) * 0.018) : 1;
-  const def = (guard + bonus + help) * (1 - bias * T.match) * tired;
+  const closing = town(s) && owner && count(s, o) >= T.closeBlocks ? T.closeFactor : 1;
+  const def = (guard + bonus + help) * (1 - bias * T.match) * tired * closing;
   const townAttack = town(s) && o === 1;
   const exponent = townAttack ? T.townExponent : T.exponent;
   let pct = atk <= 0 ? 0 :
