@@ -5,6 +5,7 @@ import { windows } from './arch.js';
 import { C, Pen } from './home-art.js';
 import { FORT, cornerFort, gateHouse, wallRun } from './fort-art.js';
 import { WORKS } from './town-works-art.js';
+import { dress } from './dress-art.js';
 const LAMP = 9, TRIM = 10, STUCCO = 12, FLAT = 2, METAL = 7, WARM = [255, 214, 140];
 
 class Site extends Pen {
@@ -37,7 +38,7 @@ export function drawCorner(out, x, y, a, tile, own, l) { cornerFort(new Site(out
 export function drawBase(out, r, tile, t, l, seed, own, prog = null) {
   const P = new Site(out, r, tile, seed, own), w = r.w - 5, d = r.d - 5;
   if (!(w > 0 && d > 0) || !Number.isFinite(w + d)) return 0;
-  if (prog == null) { ART[t](P, Math.max(1, l), w, d); return P.top; }
+  if (prog == null) { ART[t](P, Math.max(1, l), w, d); if (out.rich !== false) dress(P, t, Math.max(1, l), w, d); return P.top; }
   // a building site: scaffold and frame go up with the timer, over the old building if there was one
   if (l) ART[t](P, l, w, d); else P.pad(-w / 2, -d / 2, w / 2, d / 2, C.dirt); const h = l ? Math.min(P.top * 0.7, 30) : 6 + prog * 14, a = w * 0.42, b = d * 0.36; for (let u = -a; u <= a + 0.1; u += a / 3) for (const v of [-b, b]) P.bar([u, 0, v], [u, h, v], 0.5, l ? C.orange : [176, 92, 66]); for (let y = 5; y <= h; y += 5) { for (const v of [-b, b]) P.bar([-a, y, v], [a, y, v], 0.5, l ? C.wood : [176, 92, 66]); for (const u of [-a, a]) P.bar([u, y, -b], [u, y, b], 0.4, C.wood); } P.crane(a + 1, -b, h + 16, Math.min(30, w * 0.6), -1); P.lumber(-a + 3, b + 5); return Math.max(P.top, h + 20);
 }

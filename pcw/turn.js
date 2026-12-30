@@ -250,9 +250,24 @@ export const TUNE = {
 
 const T = TUNE;
 const KEYS = ['shop', 'barracks', 'guards'];
-const TOWN_KEYS = [...KEYS, 'hq'];
+const WORKS = {
+  // Extra buildings for the town map. Level 0 means it isn't built yet.
+  pump: { name: 'Pumpjack', hq: 1, max: 5, cost: 3000, pay: 900, growth: 1.25,
+    say: 'Pumps oil. Pays you every turn.' },
+  garage: { name: 'Motor pool', hq: 2, max: 3, cost: 5000, heal: 8,
+    say: 'Medics and mechanics. Hurt crews recover faster.' },
+  refinery: { name: 'Refinery', hq: 3, max: 5, cost: 9000, rate: 0.04,
+    say: 'Turns oil into more money. Raises all your pay.' },
+  depot: { name: 'Tank depot', hq: 4, max: 5, cost: 10000, rate: 0.03,
+    say: 'Armour and heavy guns. Every crew hits harder.' }
+};
+const WORK_KEYS = Object.keys(WORKS);
+const isWork = k => Object.hasOwn(WORKS, k);
+const TOWN_KEYS = [...KEYS, 'hq', ...WORK_KEYS];
+const builders = (s, o) => town(s) ? (s.G[o].hq >= 6 ? 3 : 2) : 1;
 const LABEL = {
-  shop: 'Shop', barracks: 'Barracks', guards: 'Guards', hq: 'HQ'
+  shop: 'Shop', barracks: 'Barracks', guards: 'Guards', hq: 'HQ',
+  ...Object.fromEntries(WORK_KEYS.map(k => [k, WORKS[k].name]))
 };
 
 const town = s => s.map === 'town';
@@ -277,7 +292,7 @@ const slots = (s, level) => T.initialSquads +
   Number(level >= T.fourthSquad) +
   Number(town(s) && level >= T.fifthSquad);
 const capacity = (s, o) => slots(s, s.G[o].barracks);
-const maxLevel = (s, k) => k === 'hq' ? T.hqRoom.length :
+const maxLevel = (s, k) => isWork(k) ? WORKS[k].max : k === 'hq' ? T.hqRoom.length :
   town(s) && k === 'barracks' ? T.townBarracks : T.levels;
 const hp = a => a.squads.reduce((n, q) => n + q.hp, 0) / a.squads.length;
 const live = a => !a.out && !a.resting && a.squads.some(q => q.hp > 0);
@@ -489,7 +504,7 @@ function politics(s) {
 }
 
 function initTown(s) {
-  s.townRules = 5;
+  s.townRules = 6;
   s.since ??= Object.fromEntries(
     IDS.filter(i => s.own[i]).map(i => [i, s.turn])
   );
@@ -505,6 +520,9 @@ function initTown(s) {
     s.G[o].buyAt ??= null;
     s.G[o].travelAt ??= null;
     s.G[o].hq ??= 1;
+    for (const k of WORK_KEYS) s.G[o][k] ??= 0;
+    s.G[o].used ??= s.G[o].built ? ['old'] : [];
+    s.G[o].built = s.G[o].used.length >= builders(s, o);
     for (const a of s.armies.filter(a => a.o === o)) {
       const n = [0, 1, 2].find(n => crewId(o, n) === a.id);
       initCrew(a, n ?? 0);
@@ -551,8 +569,12 @@ export function newGame({
 }
 
 function migrateTown(S) {
-  if (S.townRules === 5) return S;
+  if (S.townRules === 6) return S;
   const s = clone(S);
+  if (S.townRules === 5) {
+    initTown(s);
+    return s;
+  }
 
   // Keep old levels, earned abilities and progress towards the next level.
   for (const a of s.armies) {
@@ -1267,10 +1289,14 @@ function grossIncome(s, o) {
   if (!town(s)) return { total: blocks + shop, blocks, shop };
   const landmarks = (owns(s, o, 134) ? 3000 : 0) +
     (owns(s, o, 299) ? 4000 : 0);
-  const base = blocks + shop + landmarks;
-  const gross = Math.round(base * (rich(s, o) ? T.moneyIncome : 1));
+  const g = s.G[o];
+  const oil = g.pump ?
+    Math.round(WORKS.pump.pay * WORKS.pump.growth ** (g.pump - 1) * f) : 0;
+  const base = blocks + shop + landmarks + oil;
+  const refined = Math.round(base * WORKS.refinery.rate * g.refinery);
+  const gross = Math.round((base + refined) * (rich(s, o) ? T.moneyIncome : 1));
   return {
-    blocks, shop, landmarks, bonus: gross - base, gross,
+    blocks, shop, landmarks, oil, refined, bonus: gross - base - refined, gross,
     tribute: master(s, o) ? Math.round(gross * T.tribute) : 0
   };
 }
@@ -1299,6 +1325,14 @@ function pay(s, o, events) {
 }
 
 function effect(s, k, level, f) {
+  if (isWork(k)) {
+    const w = WORKS[k];
+    if (!level) return 'Not built yet';
+    if (k === 'pump') return `${money(Math.round(w.pay * w.growth ** (level - 1) * f))} a turn`;
+    if (k === 'garage') return `Hurt crews heal ${w.heal * level}% more each turn`;
+    if (k === 'refinery') return `${Math.round(w.rate * level * 100)}% more pay from everything`;
+    return `Crews fight ${Math.round(w.rate * level * 100)}% harder`;
+  }
   if (k === 'shop') {
     return `${money(Math.round(T.shop * T.shopGrowth ** (level - 1) * f))} a turn`;
   }
@@ -1315,6 +1349,9 @@ function effect(s, k, level, f) {
 function upgradeCost(s, k, level) {
   if (level >= maxLevel(s, k) || s.free) return 0;
   if (k === 'hq') return T.hqCost[level - 1];
+  if (isWork(k)) {
+    return Math.round(WORKS[k].cost * 1.8 ** level / T.costRound) * T.costRound;
+  }
   return Math.round(T.cost[k] * T.costGrowth ** (level - 1) /
     T.costRound) * T.costRound;
 }
@@ -1331,12 +1368,16 @@ export function base(S, o = 1) {
   return (town(s) ? TOWN_KEYS : KEYS).map(k => {
     const level = g[k];
     const max = maxLevel(s, k);
-    const need = k === 'hq' ? 0 : T.needBlocks[level] || 0;
+    const need = k === 'hq' || isWork(k) ? 0 : T.needBlocks[level] || 0;
+    const needHq = isWork(k) ? WORKS[k].hq + level : 0;
     const cost = upgradeCost(s, k, level);
     const required = k === 'hq' ? hqNeed(g) : 0;
     const why = level === max ? 'Fully upgraded.' :
       s.phase !== 'you' || s.pick ? 'Finish this turn first.' :
-      g.built ? 'One upgrade each turn.' :
+      g.built ? (town(s) ? 'Your builders are done for this turn.' :
+        'One upgrade each turn.') :
+      town(s) && g.used.includes(k) ? 'Done for now. Upgrade it again next turn.' :
+      needHq > g.hq ? `Needs HQ level ${needHq}.` :
       g.barracks < required || g.guards < required ?
         `Upgrade Barracks and Guards to level ${required} first.` :
       n < need ? `Hold ${need} blocks first. You have ${n}.` :
@@ -1345,7 +1386,8 @@ export function base(S, o = 1) {
       k, name: LABEL[k], level, max,
       now: effect(s, k, level, f),
       next: level < max ? effect(s, k, level + 1, f) : null,
-      cost, can: !why, why
+      cost, can: !why, why,
+      ...(isWork(k) ? { say: WORKS[k].say } : {})
     };
   });
 }
@@ -1355,9 +1397,13 @@ function build(s, o, k, events) {
   if (!b?.can) return b?.why || 'Choose a base upgrade.';
   const g = s.G[o];
   g.cash -= b.cost;
-  g.built = true;
+  if (town(s)) {
+    g.used.push(k);
+    g.built = g.used.length >= builders(s, o);
+  } else g.built = true;
   g[k]++;
-  let text = `${who(o)} upgraded the ${b.name} to level ${g[k]}.`;
+  let text = g[k] === 1 ? `${who(o)} built a ${b.name}.` :
+    `${who(o)} upgraded the ${b.name} to level ${g[k]}.`;
   if (k === 'barracks') {
     if (g[k] === T.secondCrew || town(s) && g[k] === T.thirdCrew) {
       const a = makeArmy(s, o, crewCount(s, g[k]) - 1);
@@ -1462,7 +1508,8 @@ function raw(s, a, defending = false) {
     const early = [0.82, 0.70, 0.58, 0.48, 0.42, 0.38, 0.38];
     mil = Math.max(mil, early[s.G[a.o].barracks - 1]);
   }
-  const power = muscle(s, a.o) ? 1.08 : 1;
+  const power = (muscle(s, a.o) ? 1.08 : 1) *
+    (town(s) ? 1 + WORKS.depot.rate * s.G[a.o].depot : 1);
   return T.strength[s.G[a.o].barracks - 1] *
     mil * power * value / T.initialSquads *
     (perk(a, 'veteran') ? 1.10 : 1) *
@@ -2078,12 +2125,14 @@ function hold(s, a, events, text = '', stance = 'guard') {
 
 function begin(s, o, events) {
   s.G[o].built = false;
+  if (town(s)) s.G[o].used = [];
   for (const a of s.armies) {
     if (a.o !== o) continue;
     const before = a.squads.map(q => q.hp);
     const fullHeal = owns(s, o, 188) && hops(a.at, 188) <= 1;
     const extra = perk(a, 'medic') ? 25 : 0;
-    const amount = (a.at === home(s, o) ? T.homeHeal : T.heal) + extra;
+    const amount = (a.at === home(s, o) ? T.homeHeal : T.heal) + extra +
+      (town(s) ? WORKS.garage.heal * s.G[o].garage : 0);
     for (const q of a.squads) {
       if (!q.hp) {
         q.hp = Math.min(T.maxHp, T.revive + extra);
@@ -2310,8 +2359,18 @@ function townBuild(s, o, events) {
   }
 }
 
+// Rivals upgrade one main building a turn. Their other builders put up the works.
 function aiBuild(s, o, events) {
-  if (town(s)) return townBuild(s, o, events);
+  if (town(s)) {
+    const g = s.G[o];
+    townBuild(s, o, events);
+    for (let n = builders(s, o); n > 1 && !g.built; n--) {
+      const b = base(s, o).find(b => isWork(b.k) && b.can &&
+        (s.free || b.cost * 1.5 <= g.cash));
+      if (b) build(s, o, b.k, events);
+    }
+    return;
+  }
   const cfg = T.ai[s.level];
   if (cfg.buildChance < 1 && random(s) >= cfg.buildChance) return;
   const choices = base(s, o);
@@ -3355,7 +3414,7 @@ export function check(S) {
     test((town(s) ? ['1,2,3', '1,2,3,4'] : ['1,2', '1,2,3'])
       .includes(s.gangs.join(',')), 'Bad gangs.');
     if (town(s)) {
-      test(s.townRules === 5, 'Wrong town rules.');
+      test(s.townRules === 6, 'Wrong town rules.');
       test(typeof s.stats.border === 'boolean', 'Bad border flag.');
       test(s.since && typeof s.since === 'object', 'Missing block history.');
       for (const [i, turn] of Object.entries(s.since || {})) {
@@ -3410,8 +3469,10 @@ export function check(S) {
       test(integer(g.cash, 0), `Bad cash for ${o}.`);
       test(typeof g.built === 'boolean', `Bad upgrade flag for ${o}.`);
       for (const k of town(s) ? TOWN_KEYS : KEYS) {
-        test(integer(g[k], 1, maxLevel(s, k)), `Bad ${k} for ${o}.`);
+        test(integer(g[k], isWork(k) ? 0 : 1, maxLevel(s, k)), `Bad ${k} for ${o}.`);
       }
+      if (town(s)) test(Array.isArray(g.used) && g.used.length <= 3 &&
+        (g.built || g.used.length < builders(s, o)), `Bad builders for ${o}.`);
       test(integer(g.hold, 0, T.hold), `Bad hold for ${o}.`);
       if (!town(s)) {
         test(!g.hold || s.own[MARK] === o, `Wrong landmark holder ${o}.`);
@@ -3609,4 +3670,11 @@ export function check(S) {
     errors.push(`Incomplete state: ${error.message}`);
   }
   return errors;
+}
+// How many upgrades are left this turn, and how many builders you have.
+export function builderCount(S, o = 1) {
+  const s = migrate(S);
+  const all = builders(s, o);
+  return { all, left: town(s) ? Math.max(0, all - s.G[o].used.length) :
+    Number(!s.G[o].built) };
 }

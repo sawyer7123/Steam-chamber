@@ -8,6 +8,8 @@ import {
 } from './corner.js';
 import { face } from './faces.js';
 import { icon, sound } from './ui.js';
+import * as board from './board.js';
+import * as war from './war.js';
 
 const $ = id => document.getElementById(id);
 const KEY = 'pcw-campaign-v1';
@@ -475,6 +477,174 @@ function openBase(focus = '') {
   reply = null;
   baseFocus = focus;
   page = 'base';
+  if (town()) {
+    if (focus === 'guards' || board.building(focus)) lookAt(focus);
+    else lookAt('hq', true);
+  }
+}
+// ---------- your base, built on the real block ----------
+let placing = null; // the building being put down or moved
+const WHAT = {
+  hq: 'The heart of your base. A bigger HQ lets you hold more blocks.',
+  shop: 'Sells anything. Pays you every turn.',
+  barracks: 'Trains your crews. Higher levels add crews and squads.',
+  guards: 'Gun turrets and walls. Protect every block you own.'
+};
+const pic = k => `<img src="base/${k}.webp" alt="" width="72" height="54">`;
+const CARD_ORDER = ['hq', 'barracks', 'guards', 'shop', 'pump', 'garage', 'refinery', 'depot'];
+const inBase = () => started && !busy && town() && page === 'base';
+function lookAt(k, whole = false) {
+  view = () => {
+    const q = board.building(k) || board.building('hq');
+    window.pcw.goal.a = 0; // buildings face you in the base view
+    if (q) war.look(q, whole ? 560 : 330, innerWidth < 760 ? 0.24 : 0.05);
+  };
+}
+function yardSheet() {
+  const list = rules.base(S, 1).sort((a, b) => CARD_ORDER.indexOf(a.k) - CARD_ORDER.indexOf(b.k));
+  const crew = rules.builderCount(S, 1);
+  const b = list.find(b => b.k === baseFocus);
+  const top = `<div class="spread base-top">
+    <strong>${svg('build')} Builders <span class="${crew.left ? 'good' : 'muted'}">${crew.left} of ${crew.all} free</span></strong>
+    <span class="cash">${S.free ? 'Unlimited money' : money(S.G[1].cash)}</span></div>`;
+  const cards = `<div class="base-cards" role="group" aria-label="Your buildings">${list.map(b =>
+    button('building', `<span class="base-pic">${pic(b.k)}${b.can ? '<i class="up-dot">▲</i>' : ''}</span>
+      <strong>${esc(b.name)}</strong>
+      <small>${b.level ? `Level ${b.level}` : b.can ? 'Build it' : esc(b.why.replace('Needs ', '').replace(/\.$/, ''))}</small>`, {
+        value: b.k, cls: `base-card${b.k === baseFocus ? ' chosen' : ''}${b.level ? '' : ' unbuilt'}`,
+        attrs: `aria-pressed="${b.k === baseFocus}"`,
+        aria: `${b.name}. ${b.level ? `Level ${b.level}` : 'Not built'}. ${b.can ? 'Ready to upgrade' : b.why}`
+      })).join('')}</div>`;
+  if (!b) return `${heading('Your base')}${top}${cards}
+    <p class="muted">Tap a building to upgrade it or move it.</p>`;
+  const word = b.level ? `Upgrade to level ${b.level + 1}` : 'Build it';
+  return `${heading(`${b.name}${b.level ? ` · Level ${b.level}` : ''}`)}
+    <p>${esc(b.say || WHAT[b.k])}</p>
+    <div class="then">
+      <div><small>Now</small><b>${esc(b.now)}</b></div>
+      ${b.next != null ? `<span>${svg('go')}</span><div><small>Level ${b.level + 1}</small><b class="good">${esc(b.next)}</b></div>` : ''}
+    </div>
+    <div class="row">
+      ${b.next != null ? button(b.level ? 'build' : 'place',
+        `${svg('up')} ${word} · ${S.free ? 'Free' : money(b.cost)}`,
+        { value: b.k, cls: 'primary grow', disabled: !b.can }) :
+        '<p class="good grow">Fully upgraded</p>'}
+      ${b.level && b.k !== 'guards' || b.k === 'guards' ? button('moveBuilding', 'Move', { value: b.k }) : ''}
+    </div>
+    ${b.next != null && !b.can && b.why ? `<p class="muted">${esc(b.why)}</p>` : ''}
+    ${top}${cards}`;
+}
+function startPlacing(k, fresh) {
+  const t = board.typeOf(k);
+  const q = board.building(k);
+  war.carry.on = info => {
+    if (!placing) return;
+    placing.ok = info.ok;
+    placing.swap = info.block.length;
+    region('sheet', placeSheet());
+  };
+  placing = { k, fresh, ok: true, swap: 0 };
+  if (!war.carry.start(t, fresh ? null : q)) {
+    placing = null;
+    say('There is no free spot. Take another block first.');
+    return;
+  }
+  page = 'place';
+}
+function placeSheet() {
+  const name = rules.base(S, 1).find(b => b.k === placing.k).name;
+  return `<div class="heading"><h2>${placing.fresh ? 'Place' : 'Move'} your ${esc(name)}</h2></div>
+    <p>${!placing.ok ? '<span class="bad">It does not fit there. Try a green square.</span>' :
+      placing.swap ? 'The building there will shift to make room.' :
+      'Drag it, or tap a green square on land you own.'}</p>
+    <div class="row">${button('placeCancel', 'Cancel', { cls: 'grow' })}
+    ${button('placeOk', placing.fresh ? 'Build here' : 'Put it here',
+      { cls: 'primary grow', disabled: !placing.ok })}</div>`;
+}
+function stopPlacing() {
+  const ghost = war.carry.drop();
+  const was = placing;
+  placing = null;
+  war.carry.on = null;
+  page = 'base';
+  baseFocus = was?.k || '';
+  return ghost;
+}
+async function finishPlacing() {
+  const { k, fresh } = placing;
+  const held = war.carry.held();
+  const spots = {};
+  // Remember where everything stands, so nothing else shuffles.
+  for (const q of board.state().b) {
+    const key = board.keyOf(q.t);
+    if (key && q.z >= 0) spots[key] = { z: q.z, g: q.g, x: q.x, y: q.y };
+  }
+  for (const { q, p } of held.plan?.list || []) spots[board.keyOf(q.t)] = { z: p.z, g: p.g, x: p.x, y: p.y };
+  spots[k] = { z: held.p.z, g: held.p.g, x: held.p.x, y: held.p.y };
+  stopPlacing();
+  S = activate({ ...S, lay: spots });
+  if (fresh) return act({ t: 'build', k });
+  save();
+  map.sync(S);
+  fx('tap');
+  render();
+}
+// A tap on one of your buildings opens it.
+function onTap(x, y) {
+  if (placing) {
+    const g = terrain.groundAt(x, y);
+    if (g) war.carry.to(g.x, g.y);
+    return true;
+  }
+  if (!started || busy || !town() || S.phase !== 'you' || result || picking() ||
+      selected != null || terrain.cam.d > 1500) return false;
+  const q = war.pick(x, y);
+  const k = q && board.keyOf(q.t);
+  if (!k) return false;
+  hideQuietRecap();
+  openBase(k);
+  render();
+  return true;
+}
+const levelTags = new Map();
+function positionLevels() {
+  const box = $('base-tags');
+  const on = ready && started && !busy && town() && !placing && terrain.cam.d < 1100 &&
+    ['', 'base'].includes(page) && !result && S.phase === 'you' && $('cover').hidden;
+  box.hidden = !on;
+  if (!on) return;
+  const list = levelTags.list ||= rules.base(S, 1);
+  for (const b of list) {
+    let el = levelTags.get(b.k);
+    if (!el) {
+      el = document.createElement('div');
+      box.append(el);
+      levelTags.set(b.k, el);
+    }
+    const q = b.level && board.building(b.k);
+    el.hidden = !q;
+    if (!q) continue;
+    const html = `<b>${b.level}</b>${b.can ? '<i>▲</i>' : ''}`;
+    if (el._html !== html) el.innerHTML = el._html = html;
+    el.className = `level-tag${b.k === baseFocus && page === 'base' ? ' on' : ''}`;
+    const [x, y] = war.screen(q);
+    el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
+  }
+}
+async function showBuilt(k, level) {
+  levelTags.list = null;
+  fx('build');
+  await board.raise(k, motion.matches ? 1 : 1500);
+  const q = board.building(k);
+  if (!q || !inBase()) return;
+  const [x, y] = war.screen(q);
+  const pop = document.createElement('div');
+  pop.className = 'level-pop';
+  pop.textContent = level === 1 ? 'Built!' : `Level ${level}!`;
+  pop.style.left = `${x}px`;
+  pop.style.top = `${y}px`;
+  $('campaign').append(pop);
+  setTimeout(() => pop.remove(), 1500);
 }
 
 function hideQuietRecap() {
@@ -664,7 +834,7 @@ function lesson() {
     return ['Stay here and guard this block.', 'hold'];
   }
   if (S.turn === 2 && !S.G[1].built)
-    return page === 'base' ? ['Pick one upgrade this turn.', 'build'] :
+      return page === 'base' ? ['Pick an upgrade.', 'build'] :
       ['Open your base to pick an upgrade.', 'base'];
   if (S.turn === 3) {
     const truces = new Set(rules.deals(S).filter(d => d.active).map(d => d.with));
@@ -2054,6 +2224,7 @@ function roomLine() {
   </div>`;
 }
 function baseSheet() {
+  if (town()) return yardSheet();
   const g = S.G[1];
   const icons = { shop: 'shop', barracks: 'yard', guards: 'tower', hq: 'home' };
   const buildings = [...rules.base(S, 1)];
@@ -2149,7 +2320,7 @@ function menu() {
     ${switchButton('sound', 'Sound', prefs.sound)}
     ${switchButton('liveDefence', 'Defend live', prefs.defend)}
     ${switchButton('free', 'Unlimited money (testing)', started ? S.free : prefs.free)}
-    <p class="muted">Free upgrades for every gang, one each turn.
+    <p class="muted">Free upgrades for every gang.
       ${whole ? 'Buyouts are free too.' : ''}</p>
     ${started && (recap.length || elsewhere.length || ui.changes || ui.lastLoot?.length) ?
       button('recap', 'Last rival turn', { cls: 'wide' }) : ''}
@@ -2165,7 +2336,7 @@ function menu() {
       <li>Collect pay at the start of your turn.</li>
       <li>Move, attack or stay with each crew.</li>
       <li>Take a block or loot it and leave.</li>
-      <li>Build one upgrade each turn.</li>
+      <li>${whole ? 'Open Base to build. Tap a building to upgrade it, or press Move to put it somewhere else. You have two builders each turn, three from HQ 6.' : 'Build one upgrade each turn.'}</li>
       <li>Tap your advisor above the crews to follow the suggested move.</li>
       <li>Match each crew’s number to its map pin.</li>
       <li>Simulate a fight or fight it yourself on the streets.</li>
@@ -2318,6 +2489,7 @@ function sheet() {
       <div class="row">${button('cancel', 'Keep this game', { cls: 'grow' })}
       ${button('reset', 'Start over', { cls: 'primary grow' })}</div>`;
     case 'base': return baseSheet();
+    case 'place': return placeSheet();
     case 'districts': return districtsSheet();
     case 'rivals': return rivalsSheet();
     case 'deal': return confirmDeal();
@@ -2438,16 +2610,19 @@ function render() {
   const panel = !busy && !cover && (page || (started && (current() || choice)));
   const normal = started && !busy && !end;
   const modal = choice ||
-    ['menu', 'confirm', 'history', 'squads', 'base', 'rivals', 'deal',
-      'districts', 'challenge'].includes(page);
+    ['menu', 'confirm', 'history', 'squads', 'rivals', 'deal',
+      'districts', 'challenge'].includes(page) || page === 'base' && !town();
+  const yard = started && town() && ['base', 'place'].includes(page);
+  levelTags.list = null;
+  $('campaign').classList.toggle('in-base', yard && !busy);
   $('campaign').classList.toggle('covered', !!cover || !!modal && !busy);
   $('campaign').classList.toggle('playing', started);
   $('world').inert = !!(busy || cover || modal || end);
 
   displayedAdvice = null;
   region('cover', cover ? (end ? finishScreen() : startScreen()) : '');
-  region('hud', normal && !modal ? hud() : '');
-  region('tools', normal && !modal ? button('overview', svg('map'), {
+  region('hud', normal && !modal && !yard ? hud() : '');
+  region('tools', normal && !modal && !yard ? button('overview', svg('map'), {
     cls: 'square', aria: 'Show the whole map'
   }) : '');
   region('dock', normal && !panel ? dock() : '');
@@ -2455,7 +2630,7 @@ function render() {
   const tip = started && !busy && !end && !defending && !offeringNow && !choosing &&
     ui.rampage == null && !result ? lesson() : null;
   const showAdvice = normal && panel && !modal && !choice &&
-    S.phase === 'you' && page !== 'endWarning';
+    S.phase === 'you' && page !== 'endWarning' && !yard;
   const panelKey = defending ? `defend-${S.defend.army}-${S.defend.i}` :
     choosing ? `perk-${S.pick.army}-${S.pick.options.join('-')}` :
     offeringNow ? 'offer' : ui.rampage != null ? 'rampage' :
@@ -2529,7 +2704,7 @@ function render() {
   if (view && ready) { const go = view; view = null; go(); }
   const tags = $('crew-tags');
   if (tags) {
-    const hide = !started || cover || modal && !busy;
+    const hide = !started || cover || (modal || yard) && !busy;
     tags.style.visibility = hide ? 'hidden' : '';
     tags.inert = !!(hide || busy);
   }
@@ -2546,6 +2721,7 @@ function positionRing() {
   const ring = $('map-ring');
   const xy = ready && ringTarget != null ? map.screen(ringTarget) : null;
   ring.hidden = !xy;
+  positionLevels();
   if (xy) ring.style.transform = `translate(${xy[0]}px,${xy[1]}px) translate(-50%,-50%)`;
   requestAnimationFrame(positionRing);
 }
@@ -3154,7 +3330,11 @@ async function act(action) {
       const a = army(action.army);
       announce(a ? `${a.name} · Squad added.` : 'Squad added.');
     } else if (action.t === 'build') {
-      baseFocus = '';
+      if (town()) {
+        page = 'base';
+        baseFocus = action.k;
+        showBuilt(action.k, S.G[1][action.k]);
+      } else baseFocus = '';
       announce(events.find(e => eventKind(e) === 'build')?.text || 'Upgrade complete.');
     } else if (action.t === 'stance') {
       page = '';
@@ -3486,6 +3666,7 @@ $('campaign').addEventListener('click', event => {
         delete ui.truceAlert;
         save();
       }
+      if (page === 'base' && town()) camera(HOME[1]);
       if (page) closePage();
       else clearSelection();
       break;
@@ -3623,6 +3804,11 @@ $('campaign').addEventListener('click', event => {
     case 'base': openBase(value || ''); break;
     case 'upgradeHQ': openBase('hq'); break;
     case 'build': return act({ t: 'build', k: value });
+    case 'building': openBase(value); break;
+    case 'place': startPlacing(value, true); break;
+    case 'moveBuilding': startPlacing(value, false); break;
+    case 'placeOk': return finishPlacing();
+    case 'placeCancel': stopPlacing(); break;
     case 'squads': page = 'squads'; break;
     case 'backCrew': page = ''; break;
     case 'kind': {
@@ -3667,7 +3853,7 @@ function mapReady() {
   if (mapStarted) return;
   mapStarted = true;
   activate(S);
-  map.setup({ getState: () => S, onBlock, onArmy });
+  map.setup({ getState: () => S, onBlock, onArmy, onTap });
   ready = true;
   $('load').hidden = true;
   map.sync(S);
