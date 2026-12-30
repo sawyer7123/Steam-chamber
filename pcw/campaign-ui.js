@@ -73,7 +73,7 @@ function remove(key) {
   catch { storageOK = false; }
 }
 
-const prefs = { sound: true, free: true, defend: true, seen: false, ...read(PREF) };
+const prefs = { guide: true, sound: true, free: true, defend: true, seen: false, ...read(PREF) };
 function preferences() { write(PREF, prefs); }
 function fx(name) {
   if (!prefs.sound) return;
@@ -220,6 +220,7 @@ let quietRecap = false, toastTimer = null;
 let displayedAdvice = null;
 let baseFocus = '';
 let replayUsed = 0;
+let moreOpen = false;
 let raiding = false, raidDone = null, raidCrew = null;
 const underRaid = () => started && town() && S.phase === 'you' && !!S.raids?.now;
 let flashFrame = 0;
@@ -604,7 +605,7 @@ function onTap(x, y) {
       selected != null || terrain.cam.d > 1500) return false;
   const q = war.pick(x, y);
   const k = q && board.keyOf(q.t);
-  if (!k) return false;
+  if (!k || !open('base')) return false;
   hideQuietRecap();
   openBase(k);
   render();
@@ -613,7 +614,7 @@ function onTap(x, y) {
 const levelTags = new Map();
 function positionLevels() {
   const box = $('base-tags');
-  const on = ready && started && !busy && !raiding && town() && !placing && terrain.cam.d < 1100 &&
+  const on = ready && started && !busy && !raiding && town() && open('base') && !placing && terrain.cam.d < 1100 &&
     ['', 'base'].includes(page) && !result && S.phase === 'you' && $('cover').hidden;
   box.hidden = !on;
   if (!on) return;
@@ -837,9 +838,11 @@ function lesson() {
     if (choices.length) return ['Tap the lit block to see your odds.', 'target', choices[0].i];
     return ['Stay here and guard this block.', 'hold'];
   }
-  if (S.turn === 2 && !S.G[1].built)
+  if (S.turn === 2 && !S.G[1].used?.length && !S.G[1].built)
       return page === 'base' ? ['Pick an upgrade.', 'build'] :
       ['Open your base to pick an upgrade.', 'base'];
+  if (S.turn === 3 && raidable().length)
+    return page === 'raid' ? ['Pick a base.', 'raidGo'] : page === 'raidGo' ? ['Lead the raid.', 'raidPlay'] : ['Raid a rival base.', 'raid'];
   if (S.turn === 3) {
     const truces = new Set(rules.deals(S).filter(d => d.active).map(d => d.with));
     const t = rules.threats(S).find(t =>
@@ -852,6 +855,8 @@ function lesson() {
 function finishTips() {
   prefs.seen = true;
   ui.teach = false;
+  delete ui.ease;
+  prefs.guide = false;
   preferences();
   save();
 }
@@ -1008,7 +1013,8 @@ function normalizedAdvice() {
 
 function adviser() {
   const tip = lesson();
-  const advice = normalizedAdvice();
+  let advice = normalizedAdvice();
+  if (!open('base') && baseActions.has(advice.action.t)) advice = defaultAdvice();
   displayedAdvice = advice;
   return `<div class="adviser">
     ${button('advice', `${portrait(0)}<span>${esc(advice.text)}</span>${svg('go')}`,
@@ -1029,7 +1035,7 @@ function rivalAlerts() {
     d.active && d.until != null && d.until <= S.turn + 1);
   if (endingSoon) alerts.push('Truce ending');
   if (ui.truceAlert === S.turn) alerts.push('Truce ended');
-  if (rules.schemes(S, 1).some(s => s.ready)) alerts.push('Fixer ready');
+  if (open('fixer') && rules.schemes(S, 1).some(s => s.ready)) alerts.push('Fixer ready');
   return alerts;
 }
 
@@ -1043,14 +1049,15 @@ function goalLine() {
     const held = counted(1);
     const leader = S.gangs.find(o => goal.hold[o] > 0) || 1;
     const count = goal.hold[leader] || 0;
-    const checks = `${goal.need}+ blocks held: ${count} of 3 checks`;
+    const checks = count ? `Held for ${count} of 3 turns` : `Get ${goal.need} to win`;
     return button('districts',
       `<span>${svg('flag')} Blocks ${held} / ${goal.need}</span>
        <span class="race owner${leader}">
          ${leader !== 1 ? esc(owners[leader]) : ''}
          ${pips(count)}<span>${checks}</span></span>
-       <span>Districts ${svg('go')}</span>`, {
+       ${open('districts') ? `<span>Districts ${svg('go')}</span>` : ''}`, {
         cls: 'landmark town-goal',
+        disabled: !open('districts'),
         aria: `Open Districts. You hold ${held} of ${goal.need} blocks. ` +
           `${owners[leader]}. ${checks}. Show room and upgrades.`
       });
@@ -1058,9 +1065,9 @@ function goalLine() {
   const o = S.own[MARK], count = o ? goal.hold[o] || 0 : 0;
   return button('landmark', `<span>${svg('flag')} ${esc(here(MARK))}</span>
     <span class="race owner${o}">${esc(owners[o])}
-      ${pips(count)}<span>Held ${count} of 3 checks</span></span>`, {
+      ${pips(count)}<span>Held ${count} of 3 turns</span></span>`, {
       cls: 'landmark quick-goal',
-      aria: `Show ${here(MARK)}. ${owners[o]}. Held ${count} of 3 checks.`
+      aria: `Show ${here(MARK)}. ${owners[o]}. Held ${count} of 3 turns.`
     });
 }
 function hud() {
@@ -1080,6 +1087,7 @@ function hud() {
     ${button('menu', svg('list'), { cls: 'square', aria: 'Menu' })}
   </div>
   ${button('rivals', strip, {
+    disabled: !open('rivals'),
     cls: `gang-strip ${S.gangs.length === 4 ? 'four-gangs' : ''}`,
     aria: `Open Rivals. ${S.gangs.map(g =>
       `${owners[g]}, ${blocks(g)} blocks. ${worksFor(g)}`).join(' ')}`
@@ -1127,12 +1135,12 @@ function dock() {
     <div class="crews ${list.length >= 3 ? 'three-crews' : ''}">
       ${list.map(crewChip).join('')}</div>
     <div class="row actions">
-      ${button('base', `${svg('build')} Base${upgrade ?
+      ${!open('base') ? '' : button('base', `${svg('build')} Base${upgrade ?
         noticeDot('Upgrade suggested') : ''}`, {
         cls: 'secondary', value: upgrade ? action.k || '' : ''
       })}
-      ${town() ? button('raid', `Raid${S.turn > 1 && raidable().length ? noticeDot('You can raid') : ''}`, { cls: 'secondary' }) : ''}
-      ${button('rivals', `Rivals${alerts.length ?
+      ${town() && open('raid') ? button('raid', `Raid${S.turn > 1 && raidable().length ? noticeDot('You can raid') : ''}`, { cls: 'secondary' }) : ''}
+      ${!open('rivals') ? '' : button('rivals', `Rivals${alerts.length ?
         noticeDot(alerts.join('. ')) : ''}`, { cls: 'secondary' })}
       ${button('end', `${armed ? 'End turn anyway' : 'End turn'} ${svg('go')}`,
         { cls: 'primary grow' })}
@@ -1205,7 +1213,7 @@ function perkSheet() {
     </div>`;
 }
 function stancePanel(a) {
-  if (!town()) return '';
+  if (!town() || !open('ambush')) return '';
   const stance = a.stance || 'guard';
   return `<div class="stance-panel">
     <div class="row" role="group" aria-label="Crew stance">
@@ -1323,7 +1331,7 @@ function districtsSheet() {
       <strong>You hold ${counted(1)}. Win at ${goal.need}.</strong>
       <p>Room now: ${room.max}${next}.</p>
       <p class="muted">Your HQ limits how many blocks you can keep yourself.
-        Hold ${goal.need} or more for 3 checks in a row to win.</p>
+        Hold ${goal.need} or more for 3 turns in a row to win.</p>
       ${extra ? `<p class="good">${blocks(1)} of your own blocks and ${extra} from gangs
         working for you. ${counted(1)} count toward ${goal.need}.</p>` : ''}
       ${room.nextAt != null && room.nextMax > room.max ?
@@ -1380,6 +1388,7 @@ function challengeFor(o) {
   return town() ? rules.challenges(S).find(c => c.gang === o) : null;
 }
 function challengeButton(o) {
+  if (ui.ease && S.G[1].hq < 6) return ''; // comes up once you can use it
   if (!town() || !o) return '';
   const work = worksFor(o);
   if (work) return `<p class="cash work-tag">♛ ${esc(work)}</p>`;
@@ -1639,6 +1648,48 @@ async function runRaid(auto) {
   render();
 }
 
+// ---------- a gentle start: one new thing at a time ----------
+const OPENS = [
+  { k: 'base', turn: 2, title: 'Build your base', act: 'base', go: 'Open my base',
+    text: 'You have two builders every turn. Start with the Barracks to make your crew stronger. A bigger HQ lets you hold more blocks.' },
+  { k: 'raid', turn: 3, title: 'Raid a rival', act: 'raid', go: 'Pick a base to raid',
+    text: 'Send a crew to smash a boss’s home base for up to 3 stars and a pile of cash. Your crew comes back hurt but is never lost.' },
+  { k: 'rivals', turn: 4, title: 'Make a truce', act: 'rivals', go: 'Meet the rivals',
+    text: 'You can’t fight everyone at once. A truce stops attacks between you and one boss for 10 turns. Break it and nobody trusts you.' },
+  { k: 'style', turn: 5, title: 'What kind of boss are you?', act: '',
+    text: 'Pick one. It lasts the whole game.' },
+  { k: 'fixer', turn: 6, title: 'Meet your Fixer', act: 'fixer', go: 'See the jobs',
+    text: 'The Fixer does your dirty work: scout a gang, weaken the guards on a block, or blame someone else for what you did.' },
+  { k: 'ambush', turn: 7, title: 'Set an ambush', act: '', go: 'Got it',
+    text: 'Tap a crew and choose Ambush to hide it. Anyone who attacks next to it gets hit from the side.' },
+  { k: 'districts', turn: 8, title: 'Own a whole district', act: 'districts', go: 'Show the districts',
+    text: 'Hold every block in a district and it pays 50% more. From now on rivals may raid your base too, so build a Watchtower.' }
+];
+const open = k => !ui.ease || !town() || S.turn >= (OPENS.find(x => x.k === k)?.turn || 0);
+const newThing = () => started && !busy && town() && ui.ease && S.phase === 'you' && !page && !result && !raidDone &&
+  !underRaid() && !picking() && !offering() && ui.rampage == null && S.turn > 1 ?
+  OPENS.find(x => x.turn <= S.turn && !ui.met?.includes(x.k)) : null;
+function newSheet(x) {
+  const done = OPENS.indexOf(x) + 1;
+  return `<div class="new-thing"><small class="cash">New · ${done} of ${OPENS.length}</small>
+    <h2>${esc(x.title)}</h2><p>${esc(x.text)}</p></div>
+    ${x.k === 'style' ? `<div class="style-list">${styles.map(k => button('meetStyle',
+      `<strong>${esc(STYLE[k].name)}</strong><span class="good">${esc(STYLE[k].strength)}</span>
+       <span>${esc(STYLE[k].move)}</span><span class="bad">${esc(STYLE[k].weakness)}</span>`,
+      { value: k, cls: 'style-card wide' })).join('')}</div>` :
+      `<div class="row">${x.act ? button('meetLater', 'Later', { cls: 'grow' }) : ''}
+       ${button(x.act ? 'meet' : 'meetLater', esc(x.go), { cls: 'primary grow' })}</div>`}`;
+}
+function met(k) {
+  ui.met = [...(ui.met || []), k];
+  if (ui.met.length >= OPENS.length) {
+    delete ui.ease;
+    prefs.guide = false;
+    preferences();
+  }
+  save();
+}
+
 // Rivals and deals.
 function opinionText(score) {
   return score <= -3 ? 'Hates you' : score < 0 ? "Doesn't trust you" :
@@ -1873,11 +1924,11 @@ function rivalsSheet() {
   const cooldown = (S.style === 'schemer' ? 2 : 3) -
     Number(town() && S.own[158] === 1);
   return `${heading('Rivals')}
-    <div class="spread"><b>${esc(STYLE[S.style].name)}</b>
+    <div class="spread"><b>${open('style') ? esc(STYLE[S.style].name) : ''}</b>
       <span>Your word · <b>${esc(word(1))}</b></span></div>
     ${ui.truceAlert === S.turn ?
       '<p class="cash">A truce ended this turn. Check your borders.</p>' : ''}
-    ${list.some(s => s.ready) ?
+    ${open('fixer') && list.some(s => s.ready) ?
       button('showFixer', `Your Fixer is ready ${svg('go')}`,
         { cls: 'wide' }) : ''}
     ${S.word[1] === 'rat' ?
@@ -1885,6 +1936,7 @@ function rivalsSheet() {
     ${reply ? `<div class="reply" role="status">${reply}</div>` : ''}
     ${rivals().map(o => rivalCard(o, deals.find(d => d.with === o))).join('')}
     ${feudSection()}
+    ${!open('fixer') ? `${button('close', 'Back to the map', { cls: 'primary wide' })}` : `
     <div class="spread fixer-heading"><h3>Your Fixer</h3>
       <strong class="${list.some(s => s.ready) ? 'good' : 'muted'}">
         ${esc(fixerStatus(list))}</strong></div>
@@ -1892,7 +1944,7 @@ function rivalsSheet() {
       `One job every ${cooldown} turns.`}
       Get caught twice in a row and your Fixer is out for 3 turns.</p>
     ${list.map(schemeCard).join('')}
-    ${button('close', 'Back to the map', { cls: 'primary wide' })}`;
+    ${button('close', 'Back to the map', { cls: 'primary wide' })}`}`;
 }
 function confirmDeal() {
   const a = pending.action;
@@ -2359,7 +2411,7 @@ function baseSheet() {
     </section>`).join('')}`;
 }
 function canRampage(id) {
-  return id != null && S.phase === 'you' && S.style === 'muscle' &&
+  return id != null && open('style') && S.phase === 'you' && S.style === 'muscle' &&
     special('rampage')?.ready &&
     rules.act(S, { t: 'rampage', army: id }).ok;
 }
@@ -2443,6 +2495,7 @@ function menu() {
     ${button('pasteCode', 'Load save code', { cls: 'grow' })}</div>
     <textarea id="code-box" rows="3" aria-label="Save code" placeholder="Paste a save code here, then tap Load save code"></textarea>
     <p class="muted" id="offline-note">${offlineNote()}</p>
+    ${started && ui.ease ? button('openAll', 'Open everything now', { cls: 'wide' }) : ''}
     ${started ? button('restart', `${svg('reset')} Start over`, { cls: 'wide' }) : ''}
     <h3>How it works</h3>
     <ol>
@@ -2459,6 +2512,8 @@ function menu() {
         <li>Landmarks pay double and give you a perk while you hold them.
           Own a whole district for x1.5 pay there.
           Homes do not count for district control.</li>
+        <li>Open Raid to send a crew at a boss’s home. You get a star each for wrecking half the base, the HQ, and everything. Two stars weaken their guards for 3 turns.</li>
+        <li>From turn 8 rivals may raid you. Guards, the Watchtower and the Missile battery shoot back. You can lose cash, never buildings.</li>
         <li>Tap the blocks goal to see your room, all eight districts and your perks.</li>
         <li>Gangs with fewer than 6 blocks have 25% stronger guards.</li>
         <li>At 22 blocks you become Boss of the Border.
@@ -2486,8 +2541,8 @@ function menu() {
       <li>Your guards level sets your Den level. A stronger Den improves your odds.</li>
       <li>Muscle can use Rampage after a win. Schemer can break a truce between two rivals.</li>
       <li>End your turn. Dozer moves first, then Nikki${duke ? ', then Duke' : ''}.</li>
-      <li>${whole ? 'Hold 44 blocks for 3 checks in a row to win.' :
-        'Hold Downtown West for 3 checks in a row to win.'}</li>
+      <li>${whole ? 'Hold 44 blocks for 3 turns in a row to win.' :
+        'Hold Downtown West for 3 turns in a row to win.'}</li>
     </ol>
     <p class="credit">Map data © OpenStreetMap contributors, Overture Maps Foundation. Contains modified Copernicus Sentinel data 2026.</p>`;
 }
@@ -2592,6 +2647,7 @@ function quietRecapHtml() {
 function sheet() {
   if (raidDone) return raidResult();
   if (underRaid()) return raidedSheet();
+  if (newThing()) return newSheet(newThing());
   if (started && S.phase === 'defend') return defendSheet();
   if (started && (S.phase === 'claim' || result)) return fightSheet();
   if (picking()) return perkSheet();
@@ -2637,8 +2693,8 @@ function styleCard(k) {
 }
 function mapCard(k) {
   const text = k === 'town' ?
-    '86 blocks, 8 districts. Hold 44 for 3 checks to win. Long game.' :
-    '18 blocks downtown. Hold Downtown West for 3 checks.';
+    '86 blocks, 8 districts. Hold 44 for 3 turns to win. Long game.' :
+    '18 blocks downtown. Hold Downtown West for 3 turns.';
   return button('mapChoice', `<strong>${mapNames[k]}</strong>
     <span>${text}</span>`, {
       value: k, cls: `style-card map-card ${mapChoice === k ? 'chosen' : ''}`,
@@ -2668,7 +2724,14 @@ function startScreen() {
         normal: 'Rival crews are a bit weaker than yours.',
         hard: 'Rival crews are as strong as yours.'
       })[level]}</p>
-      <strong>Pick your style for a new game</strong>
+      ${button('start', 'Start', {
+        cls: `${saved ? '' : 'primary'} wide`, disabled: !ready,
+        aria: `Start a new game. ${mapNames[mapChoice]}. ${cap(level)}.`
+      })}
+      ${button('more', moreOpen ? 'Fewer options' : 'More options', { cls: 'quiet wide', attrs: `aria-expanded="${moreOpen}"` })}
+      ${!moreOpen ? '' : `${switchButton('guide', 'Guided start', prefs.guide)}
+      <p class="muted">One new thing each turn. Turn it off to have everything from turn 1.</p>
+      <strong>Pick your style</strong>
       <div class="style-cards ${whole ? 'three-styles' : ''}"
         role="group" aria-label="Gang style">
         ${styleCard('muscle')}${styleCard('schemer')}${whole ? styleCard('money') : ''}
@@ -2676,11 +2739,7 @@ function startScreen() {
       <strong>Pick your map</strong>
       <div class="style-cards map-cards" role="group" aria-label="Map for a new game">
         ${mapCard('town')}${mapCard('corner')}
-      </div>
-      ${button('start', 'Start', {
-        cls: `${saved ? '' : 'primary'} wide`, disabled: !ready,
-        aria: `Start a new game. ${mapNames[mapChoice]}. ${cap(level)}. ${STYLE[style].name}.`
-      })}
+      </div>`}
       ${button('menu', `${svg('list')} Menu`, { cls: 'quiet wide' })}
     </div></div>`;
 }
@@ -2697,8 +2756,8 @@ function finishScreen() {
       independent().sort((a, b) => counted(b) - counted(a))[0]);
   const name = owners[o];
   const reason = goal.kind === 'blocks' ?
-    `${name} held ${goal.need} blocks for 3 checks.` :
-    `${name} held ${here(MARK)} for 3 checks.`;
+    `${name} held ${goal.need} blocks for 3 turns.` :
+    `${name} held ${here(MARK)} for 3 turns.`;
   const extra = [...new Set(lines.map(e => e.text).filter(t => t &&
     t !== reason && t !== `${name} won` && t !== `${name} won.`))];
   return `<div class="start-inner">
@@ -2724,7 +2783,8 @@ function render() {
   const offeringNow = offering() && !choosing && !result && ui.rampage == null;
   const fighting = started && (S.phase === 'claim' || !!result || ui.rampage != null);
   const raided = !!raidDone || underRaid();
-  const choice = raided || defending || fighting || offeringNow || choosing;
+  const fresh = newThing();
+  const choice = raided || !!fresh || defending || fighting || offeringNow || choosing;
   const panel = !busy && !cover && (page || (started && (current() || choice)));
   const normal = started && !busy && !end;
   const modal = choice ||
@@ -2756,7 +2816,7 @@ function render() {
     ui.rampage == null && !result ? lesson() : null;
   const showAdvice = normal && panel && !modal && !choice &&
     S.phase === 'you' && page !== 'endWarning' && !yard;
-  const panelKey = raided ? 'raided' : defending ? `defend-${S.defend.army}-${S.defend.i}` :
+  const panelKey = raided ? 'raided' : fresh ? `new-${fresh.k}` : defending ? `defend-${S.defend.army}-${S.defend.i}` :
     choosing ? `perk-${S.pick.army}-${S.pick.options.join('-')}` :
     offeringNow ? 'offer' : ui.rampage != null ? 'rampage' :
     fighting ? 'fight' : page === 'base' ? `base-${baseFocus}` :
@@ -2788,7 +2848,7 @@ function render() {
   const suggested = normal && !modal ? displayedAdvice?.action.i : null;
   const adviceTarget = IDS.includes(suggested) ? suggested : null;
 
-  if (started && !busy && tip && !end && (!modal || page === 'base')) {
+  if (started && !busy && tip && !end && (!modal || ['base', 'raid', 'raidGo'].includes(page))) {
     const [, action, value] = tip;
     if (action === 'target' || action === 'threat') ringTarget = value;
     else {
@@ -2913,7 +2973,9 @@ function begin(continuing) {
     ui = { ...saved.ui };
   } else {
     S = freshGame(Date.now() % 1e9, level, style, mapChoice);
-    ui = { teach: !prefs.seen };
+    const guided = prefs.guide && town();
+    ui = { teach: guided || !prefs.seen, ...(guided ? { ease: true, met: style === 'muscle' ? [] : ['style'] } : {}) };
+    if (guided) prefs.seen = false;
   }
   started = true;
   armed = false;
@@ -3685,6 +3747,7 @@ $('campaign').addEventListener('click', event => {
   if (raiding) return;
   if (raidDone ? !['raidOk', 'raidBase'].includes(action) :
     underRaid() && !['raidedPlay', 'raidedAuto'].includes(action)) return;
+  if (newThing() && !['meet', 'meetLater', 'meetStyle'].includes(action)) return;
   if (S.phase === 'defend' && started &&
       !['defend', 'roll'].includes(action)) return;
   if (S.phase === 'claim' && started &&
@@ -3885,6 +3948,31 @@ $('campaign').addEventListener('click', event => {
       closePage();
       if (value) look(Number(value));
       break;
+    case 'meetLater': met(newThing().k); break;
+    case 'meetStyle': {
+      if (!styles.includes(value)) return;
+      met('style');
+      return act({ t: 'style', k: value });
+    }
+    case 'meet': {
+      const x = newThing();
+      met(x.k);
+      clearSelection();
+      closePage();
+      if (x.act === 'base') openBase('barracks');
+      else if (x.act === 'rivals') openRivals();
+      else if (x.act === 'fixer') {
+        openRivals();
+        render();
+        const fixer = $('sheet').querySelector('.fixer-heading');
+        if (fixer) $('sheet').scrollTop = Math.max(0, fixer.offsetTop - 60);
+        return;
+      } else page = x.act;
+      break;
+    }
+    case 'more': moreOpen = !moreOpen; break;
+    case 'guide': prefs.guide = !prefs.guide; preferences(); break;
+    case 'openAll': delete ui.ease; ui.teach = false; save(); page = ''; break;
     case 'raid': clearSelection(); closePage(); page = 'raid'; break;
     case 'raidGo': pending = { gang: Number(value) }; page = 'raidGo'; lookHome(pending.gang); break;
     case 'raidCrew': raidCrew = Number(value); break;
