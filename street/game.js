@@ -120,8 +120,7 @@ function paint(force) {
     t = performance.now();
   for (const q of Q) {
     O.set(q.i, q.o);
-    for (const b of seats(q))
-      if (!R.TRAP[b.k]) L.push({ i: q.i, o: q.o, k: b.k === 'hid' ? 'empty' : b.k, l: b.l, lot: b.lot, up: null }); // what is hidden stays hidden
+    for (const b of seats(q)) if (!R.TRAP[b.k]) L.push({ i: q.i, o: q.o, k: b.k === 'hid' ? 'empty' : b.k, l: b.l, lot: b.lot, up: null }); // what is hidden stays hidden
   }
   const left = Q.filter((q) => foes.has(`${q.i}.${q.l}`) || (performance.now() - t < 25 && foe(q))).length < Q.length; // rivals' walls: a few streets at a time, so nothing stalls
   if (!left) theirs = Q.map((q) => ({ id: `f${q.i}`, o: q.o, P: foe(q).W }));
@@ -704,10 +703,12 @@ function army() {
           )
           .join('')
       : `<p>${R.room(s) ? 'Empty. Tap a fighter below to add one.' : 'Build a camp and an armoury first.'}</p>`
-  }</div><p>Fighters are free, ready at once, and all back after every raid.</p><div class="cards bigc">${Object.keys(R.CREW)
+  }</div><p>One tap in battle sends a squad. Everyone is free and back at full strength for the next battle, even if you quit early.</p><div class="cards bigc">${Object.keys(
+    R.CREW,
+  )
     .map((k) => {
       const no = !s.test && T[k].need > R.bar(s);
-      return `<div class="cardb big ${no ? 'no' : ''}"><b class=nm2>${R.crewName(s, k)}</b><button class=add data-a=hire data-k=${k} aria-label="Add one">${pc('@' + k, g)}</button><button class=inf data-a=who data-k=${k} aria-label="About">i</button><small class=jb>${no ? `Needs your armoury at level ${T[k].need}.` : `<b>${job(k)}</b><span>${T[k].room} room</span>`}</small>${mini(k, g)}<button class="price pb" data-a=hire data-k=${k} ${no ? 'disabled' : ''}>Add</button></div>`;
+      return `<div class="cardb big ${no ? 'no' : ''}"><b class=nm2>${R.crewName(s, k)}</b><button class=add data-a=hire data-k=${k} aria-label="Add one">${pc('@' + k, g)}</button><button class=inf data-a=who data-k=${k} aria-label="About">i</button><small class=jb>${no ? `Needs your armoury at level ${T[k].need}.` : `<b>${job(k)}</b><span>${T[k].room} room each</span>`}</small>${mini(k, g)}<button class="price pb" data-a=hire data-k=${k} ${no ? 'disabled' : ''}>Add ${R.squadOf(k, g) > 1 ? R.squadOf(k, g) : ''}</button></div>`;
     })
     .join('')}</div><h3>How far each one shoots</h3>${reachStrip('', g)}<button class="go big" data-a=fill>Fill my camp</button>`;
 }
@@ -923,7 +924,7 @@ function fight(q, free) {
     crew,
     gear,
     r: R.raid(list, crew, gear, W),
-    pick: R.LINE.find((k) => crew[k]),
+    pick: crew.goon ? 'goon' : R.LINE.find((k) => crew[k]),
     acc: 0,
     last: 0,
     key: '',
@@ -1011,7 +1012,7 @@ function redrawBase() {
 const strip = () => {
   const { r, crew: C, gear } = raid,
     L = R.LINE.filter((k) => C[k]);
-  return `<div id=raidbar class="${phone() && L.length > 4 ? 'many' : ''}">${L.map((k) => `<button class="tr0 ${k === raid.pick && r.left[k] ? 'on' : ''}" data-a=pick data-k=${k} ${r.left[k] && !raid.h && (raid.g === undefined || k === raid.pick) ? '' : 'disabled'}><b class=t>x${r.left[k]}</b>${pc('@' + k, gear)}<span class=t>${R.TOWN.lloyd[k][gear]}</span></button>`).join('')}${phone() ? '' : '<i class=slot></i>'.repeat(Math.max(0, 8 - L.length))}</div>`;
+  return `<div id=raidbar class="${phone() && L.length > 4 ? 'many' : ''}">${L.map((k) => `<button class="tr0 ${k === raid.pick && r.left[k] ? 'on' : ''}" data-a=pick data-k=${k} ${r.left[k] && !raid.h && (raid.g === undefined || k === raid.pick) ? '' : 'disabled'}><b class=t>x${r.left[k]}</b>${pc('@' + k, gear)}<em>${'<i></i>'.repeat(Math.min(6, Math.ceil(r.left[k] / R.squadOf(k, gear))))}</em><span class=t>${R.TOWN.lloyd[k][gear]}</span></button>`).join('')}${phone() ? '' : '<i class=slot></i>'.repeat(Math.max(0, 8 - L.length))}</div>`;
 };
 function bar(msg) {
   // laid out like Clash's battle screen: them top left, the clock top middle, damage bottom right, your crew along the bottom
@@ -1038,7 +1039,7 @@ function bar(msg) {
       ? ''
       : raid.g !== undefined || went
         ? ''
-        : `Tap outside the line to send one ${R.TOWN.lloyd[raid.pick][raid.gear]}. Hold to pour them in. Tap their guns to see how far they shoot.`);
+        : `Tap outside the line to send ${R.squadOf(raid.pick, raid.gear) > 1 ? `a squad of ${R.squadOf(raid.pick, raid.gear)}` : 'one'} ${R.TOWN.lloyd[raid.pick][raid.gear]}. Hold to keep sending. Tap their guns to see how far they shoot.`);
   hint.hidden = !t;
   hint.textContent = t;
 }
@@ -1136,7 +1137,7 @@ function send(x, y, pour) {
     raid.msg = performance.now() + 2600;
     return;
   }
-  const e = R.drop(r, k, x, y, raid.g === undefined);
+  const e = R.drop(r, k, x, y, raid.g === undefined ? 2 : 0);
   raid.msg = e ? performance.now() + 1600 : 0;
   if (e && r.left[k]) {
     D.zone(r.zone, 1);
@@ -1186,7 +1187,7 @@ canvas.addEventListener('pointerdown', (e) => {
         if (g) send(g.x, g.y, 1);
       };
       go();
-      down.i = setInterval(go, 110);
+      down.i = setInterval(go, 420);
     }, 260),
   };
 });
@@ -1198,6 +1199,22 @@ canvas.addEventListener('pointermove', (e) => {
 });
 hooks.move = () => {};
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, stop);
+function squads(r) {
+  // a flag over every squad: how many are still up, and how healthy they are together
+  const M = new Map();
+  for (const u of r.u) {
+    let q = M.get(u.sq);
+    if (!q) M.set(u.sq, (q = { id: u.sq, x: 0, y: 0, n: 0, hp: 0, max: 0, h: R.T[u.k].air ? 26 : 12, all: 0 }));
+    q.all++;
+    q.max += u.max;
+    if (u.hp <= 0) continue;
+    q.x += u.x;
+    q.y += u.y;
+    q.n++;
+    q.hp += u.hp;
+  }
+  D.banners([...M.values()].filter((q) => q.n && q.all > 1).map((q) => ({ ...q, x: q.x / q.n, y: q.y / q.n, pct: q.hp / q.max })));
+}
 function loop(now) {
   if (!raid) return;
   const { r } = raid,
@@ -1254,6 +1271,7 @@ function loop(now) {
       ]);
   }
   D.draw(r, dt, Math.min(1, raid.acc / R.STEP));
+  squads(r);
   if (r.over && !raid.done) {
     raid.done = true;
     setTimeout(finish, 1200);
@@ -1267,8 +1285,8 @@ const BEAT = {
   tower: 'It reaches a long way. Put your tough ones in front and go for it early.',
   coil: 'It hits a whole group at once. Send people in small bunches from different sides, and get right beside it, where it cannot shoot.',
   mg: 'It mows down people but hardly scratches a truck. Send trucks at it first, or shoot it from far off with rifles.',
-  hid: 'It hides until someone gets close. Send one fighter ahead to bring it up, then swarm it.',
-  mine: 'You cannot see it coming. Send one fighter ahead to set it off before the crowd gets there.',
+  hid: 'It hides until someone gets close. Send one small squad ahead to bring it up, then swarm it.',
+  mine: 'You cannot see it coming. Send one small squad ahead to set it off before the crowd gets there.',
   spikes: 'It only catches wheels. Send people ahead of your trucks, or come in from another side.',
 };
 const part = (t, h, c = '') => `<section class="eb ${c}"><h3 class=t>${t}</h3>${h}</section>`,
@@ -1291,12 +1309,12 @@ function result(r, C, gear, win, X) {
     tot = D0.reduce((n, q) => n + q[1], 0);
   const crew = part(
     'Your crew',
-    `<div class=e3><span><b class=t>${all}</b>went in</span><span><b class="t good">${back}</b>came home</span><span><b class="t bad">${all - back}</b>lost</span></div><div class=pors>${K.filter(
+    `<div class=e3><span><b class=t>${all}</b>went in</span><span><b class="t good">${back}</b>still standing</span><span><b class="t bad">${all - back}</b>knocked out</span></div><p class=allb>Your whole crew is back and ready for the next battle.</p><div class=pors>${K.filter(
       sent,
     )
       .map(
         (k) =>
-          `<div class="por two" title="${R.TOWN.lloyd[k][gear]}">${pc('@' + k, gear)}<b class=t>x${sent(k)}</b><u class="t ${alive(k) ? '' : 'none'}">${alive(k)} home</u></div>`,
+          `<div class="por two" title="${R.TOWN.lloyd[k][gear]}">${pc('@' + k, gear)}<b class=t>x${sent(k)}</b><u class="t ${alive(k) ? '' : 'none'}">${alive(k)} up</u></div>`,
       )
       .join(
         '',
@@ -1334,6 +1352,7 @@ function finish() {
   if (!raid) return;
   const { h, free: F, r, q, crew: C, gear } = raid;
   raid = null;
+  D.banners([]);
   D.close();
   D.setPlates([]);
   D.reach([]);
@@ -1497,8 +1516,8 @@ document.addEventListener('click', (ev) => {
   if (!e || !s) return;
   const a = e.dataset.a,
     k = e.dataset.k,
-      q = e.dataset.i && s.home >= 0 && (rivals().find((o) => o.i === +e.dataset.i) || (s.L && LL.target(s, +e.dataset.i)));
-    if (a !== 'close' && !a.startsWith('w')) wsel = null;
+    q = e.dataset.i && s.home >= 0 && (rivals().find((o) => o.i === +e.dataset.i) || (s.L && LL.target(s, +e.dataset.i)));
+  if (a !== 'close' && !a.startsWith('w')) wsel = null;
   if (a === 'close') {
     shut();
     if (s.home < 0) flyTo({ x: cam.x, y: cam.y, d: 1500 });
@@ -1546,7 +1565,7 @@ document.addEventListener('click', (ev) => {
     );
   } else if (a === 'hire' || a === 'less') {
     const y = (sheet.querySelector('.scr') || {}).scrollTop;
-    const w = R.hire(s, k, a === 'less' ? -1 : 1);
+    const w = R.hire(s, k, (a === 'less' ? -1 : 1) * R.squadOf(k, R.gear(s)));
     s.own = 1;
     if (w) toast(w);
     targets();
@@ -1644,6 +1663,7 @@ document.addEventListener('click', (ev) => {
     const L = open(),
       i = L.findIndex((o) => o.i === raid.q.i);
     raid = null;
+    D.banners([]);
     D.close();
     D.setPlates([]);
     fight(L[(i + 1) % L.length]);
@@ -1672,10 +1692,18 @@ document.addEventListener('click', (ev) => {
       return;
     }
     if (raid.r.u.length) {
+      if (!raid.free && !raid.sure) {
+        raid.sure = 1;
+        bar(`Tap End battle again to stop here. You keep your stars and what you took, and your whole crew comes back.`);
+        raid.msg = performance.now() + 4000;
+        setTimeout(() => raid && (raid.sure = 0), 4000);
+        return;
+      }
       raid.r.over = true;
     } else {
       const f = raid.free;
       raid = null;
+      D.banners([]);
       D.close();
       D.setPlates([]);
       D.reach([]);
@@ -1698,8 +1726,8 @@ document.addEventListener('click', (ev) => {
     if (s.test) {
       const o = read(KEY + '.real');
       if (o) {
-          s = C.migrate({ ...o, test: false });
-          for (const k in R.CREW) s.crew[k] ??= 0;
+        s = C.migrate({ ...o, test: false });
+        for (const k in R.CREW) s.crew[k] ??= 0;
         localStorage.removeItem(KEY + '.real');
       } else s.test = false;
       R.tick(s, Date.now());

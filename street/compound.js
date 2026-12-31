@@ -7,7 +7,6 @@ export const PIECE = 8;
 const W = 25,
   D = 27, // a lot, as in base.js
   C = 2, // size of a square while working out the walls, in metres
-  LINK = 13, // buildings with less than two of these between them share the walls
   EDGE = 2.4; // how far outside the lots the outer wall runs
 const IMP = { hq: 6, coil: 4, tower: 4, hid: 4, mg: 3.5, cannon: 3.5, vault: 3, tank: 3, barracks: 2, yard: 1.5, shop: 1, pump: 1 };
 const far = (f, w, h) => {
@@ -38,16 +37,16 @@ const far = (f, w, h) => {
   for (let y = 0; y < h; y++) go(g, w, 1, y * w);
   return g.map((v) => Math.sqrt(v) * C);
 };
-function squares(L) {
+function squares(L, LINK) {
   // who owns which square of ground. Worked out in line with your own street, so straight streets give straight walls
   const t = ((L[0].a || 0) * Math.PI) / 180,
     c = Math.cos(t),
     s = Math.sin(t),
     P = L.map((b) => [b.x * c + b.y * s, -b.x * s + b.y * c, ((b.a || 0) * Math.PI) / 180 - t]),
-    x0 = Math.floor((Math.min(...P.map((p) => p[0])) - 44) / C) * C,
-    y0 = Math.floor((Math.min(...P.map((p) => p[1])) - 44) / C) * C,
-    w = Math.ceil((Math.max(...P.map((p) => p[0])) + 44 - x0) / C),
-    h = Math.ceil((Math.max(...P.map((p) => p[1])) + 44 - y0) / C),
+    x0 = Math.floor((Math.min(...P.map((p) => p[0])) - 34 - LINK) / C) * C,
+    y0 = Math.floor((Math.min(...P.map((p) => p[1])) - 34 - LINK) / C) * C,
+    w = Math.ceil((Math.max(...P.map((p) => p[0])) + 34 + LINK - x0) / C),
+    h = Math.ceil((Math.max(...P.map((p) => p[1])) + 34 + LINK - y0) / C),
     d = new Float32Array(w * h).fill(1e6),
     m = new Float32Array(w * h).fill(1e6),
     l = new Int16Array(w * h),
@@ -56,7 +55,7 @@ function squares(L) {
     const ca = Math.cos(a),
       sa = Math.sin(a),
       give = -sa * 0.31 + ca * 0.95 > 0 ? 11 : 0, // the street between two rows belongs to one side, so no wall runs down the middle of a road
-      R = 52;
+      R = Math.max(52, LINK * 1.5 + 20);
     for (let j = Math.max(0, Math.floor((Y - R - y0) / C)); j < Math.min(h, (Y + R - y0) / C); j++)
       for (let i = Math.max(0, Math.floor((X - R - x0) / C)); i < Math.min(w, (X + R - x0) / C); i++) {
         const dx = x0 + (i + 0.5) * C - X,
@@ -208,19 +207,41 @@ function gaps(p, q, map) {
 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export function layout(list, n, map, road) {
+  // One wall round your whole section: the widest wrap that takes everything in, with the pieces you have. Bonus lots stay out in the open on purpose.
+  const all = list.filter((b) => !b.trap && !b.bo && IMP[b.k] !== undefined && b.k !== 'mine' && b.k !== 'spikes').length;
+  let best = null,
+    m = -1e9;
+  for (const [link, long] of [
+    [13, 1.08],
+    [34, 1.5],
+    [55, 1.5],
+    [20, 1.5],
+  ]) {
+    const q = plan(list, n, map, road, link, long),
+      inn = q.core.filter((i) => !list[i].bo),
+      v = inn.reduce((a, i) => a + 3 + IMP[list[i].k], 0) - (long > 1.1 ? 2 : 0);
+    if (v > m) {
+      m = v;
+      best = q;
+    }
+    if (inn.length >= all) return q;
+  }
+  return best;
+}
+function plan(list, n, map, road, link, long) {
   // list = [{ k, x, y, a }], n = pieces to spend. Gives the pieces, outer wall first, then the rooms, then small rings round far buildings
   const L = list.map((b, i) => ({ ...b, i })).filter((b) => !b.trap && IMP[b.k] !== undefined && b.k !== 'mine' && b.k !== 'spikes');
   L.sort((a, b) => (b.k === 'hq') - (a.k === 'hq') || a.i - b.i);
   const none = { P: [], room: {}, core: [], n: 0 };
   if (!L.length || n < 8) return none;
-  const G = squares(L),
+  const G = squares(L, link),
     N = L.length,
     X = new Map(), // how many pieces lie between any two neighbours (0 = outside)
     own = Array.from({ length: N + 1 }, (_, i) => i);
   for (const t of trace(G, own)) {
     const S = plain(corner(t.L)).map((p) => G.world(...p));
     let c = 0;
-    for (let i = 1; i < S.length; i++) for (const [s, e, l] of gaps(S[i - 1], S[i], map)) c += ((e - s) * l) / (PIECE * 1.08); // pieces may stretch a little to fit
+    for (let i = 1; i < S.length; i++) for (const [s, e, l] of gaps(S[i - 1], S[i], map)) c += ((e - s) * l) / (PIECE * long); // pieces may stretch a little to fit
     const k = t.a * 1000 + t.b,
       q = X.get(k) || { a: t.a, b: t.b, c: 0, m: 0 };
     q.c += c;
@@ -244,7 +265,7 @@ export function layout(list, n, map, road) {
     },
     imp = (i) => IMP[L[i - 1].k];
   let S = grow(new Set(own.slice(1)));
-  const share = (k) => (k < 4 ? 1 : k < 7 ? 0.76 : 0.62) * n; // OURS: about a third of the pieces is kept for the rooms inside
+  const share = (k) => (k < 4 ? 1 : 0.88) * n; // OURS: the wall round everything comes first, the rest makes rooms inside
   const lim = () => share(S.size);
   while (S.size > 1 && ring(S) > lim()) {
     // too long for the pieces you have: leave out what matters least and saves most
@@ -287,15 +308,17 @@ export function layout(list, n, map, road) {
   }
   if (ring(S) > n)
     return N > 1
-      ? layout(
+      ? plan(
           list.map((b) => (b.k === 'hq' ? b : { ...b, k: '' })),
           n,
           map,
           road,
+          link,
+          long,
         )
       : none; // an awkward corner: walls round the house alone
   const rest = n - ring(S) - 1,
-    away = own.slice(1).filter((i) => !S.has(i)),
+    away = [], // nothing outside gets a ring of its own
     split = (budget) => {
       // every building starts with a room of its own; the least useful walls go until the pieces are enough
       const R = own.map((i) => (S.has(i) ? i : 0)),
@@ -374,8 +397,8 @@ export function layout(list, n, map, road) {
     };
   let len = PIECE,
     P = cut(len);
-  while (P.length > n && len < 14) P = cut((len += 0.4));
-  if (P.length > n) return layout(list, n - 4, map, road); // still too many: plan a smaller one
+  while (P.length > n && len < 14.5) P = cut((len += 0.4));
+  if (P.length > n) return plan(list, n - 4, map, road, link, long); // still too many: plan a smaller one
   if (road) for (const p of P) if (road((p.x1 + p.x2) / 2, (p.y1 + p.y2) / 2)) p.g = 1; // across a street: drawn as a gate
   const where = {};
   L.forEach((b, i) => {
