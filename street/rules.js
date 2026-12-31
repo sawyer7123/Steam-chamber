@@ -37,7 +37,9 @@ export function why(s, k, b) { // what stops this build or upgrade, or ''
 export function build(s, k, lot, now) { if (why(s, k)) return null; const r = row(k, 1); pay(s, B[k].pay, r[0]); const b = { id: s.id++, k, l: 0, lot, end: now + r[1] * 1000, from: now, got: 0 }; s.b.push(b); tick(s, now); return b; }
 export function upgrade(s, b, now) { if (why(s, b.k, b)) return false; const r = row(b.k, b.l + 1); pay(s, B[b.k].pay, r[0]); b.from = now; b.end = now + r[1] * 1000; tick(s, now); return true; }
 export function collect(s, b) { const g = Math.floor(add(s, b.k === 'shop' ? 'cash' : 'oil', b.got)); b.got -= g; return g; }
-export function hire(s, k) { if (!s.test && T[k].need > bar(s)) return `Needs your armoury at level ${T[k].need}.`; if (used(s) + T[k].room > room(s)) return 'Your camp is full.'; if (!pay(s, 'oil', CREW[k].cost)) return 'Not enough oil.'; s.q.push(k); return ''; }
+// Fighters cost nothing and are ready at once, and they are all back after every raid: Clash dropped the cost in 2022 and the wait in 2025
+export function hire(s, k, n = 1) { if (n < 0) { if (s.crew[k]) s.crew[k]--; return ''; } if (!s.test && T[k].need > bar(s)) return `Needs your armoury at level ${T[k].need}.`; if (used(s) + T[k].room > room(s)) return 'Your camp is full. Take someone out, or upgrade the camp.'; s.crew[k]++; return ''; }
+export const needHouse = (s, k) => { for (let h = 1; h <= 6; h++) if (COUNT[h][k] > count(s, k)) return h; return 0; };
 
 // ---------- rival streets ----------
 const rnd = (i, n) => { const v = Math.sin(i * 127.1 + n * 311.7) * 43758.5; return v - Math.floor(v); };
@@ -56,10 +58,13 @@ export function filled(s, h, n) { // test mode: every building a house of level 
 
 // ---------- the raid: plain numbers, 0.1 s steps. TILE = one Clash tile in metres on our streets ----------
 export const TILE = 8, TIME = 180, STEP = 0.1;
-export function raid(list, crew, gear = 0) { return { gear, time: 0, over: false, stars: 0, pct: 0, u: [], shots: [], fell: [], left: { ...crew }, b: list.map((q, n) => ({ n, k: q.k, l: q.l, x: q.x, y: q.y, r: 10, hp: row(q.k, q.l)[2], max: row(q.k, q.l)[2], dps: row(q.k, q.l)[3], range: (RANGE[q.k] || 0) * TILE, cool: 0, hit: -9 })) }; }
-export function drop(r, k, x, y) { // a tap sends a handful
-  if (r.over || !r.left[k]) return 'None left. Pick someone else.'; if (r.b.some((b) => b.hp > 0 && Math.hypot(b.x - x, b.y - y) < 21)) return 'Too close. Tap a bit farther from the buildings.'; if (!r.b.some((b) => Math.hypot(b.x - x, b.y - y) < 150)) return 'Too far away. Tap closer to their street.';
-  const n = Math.min(CREW[k].squad, r.left[k]); for (let i = 0; i < n; i++) { const a = i * 2.4, d = i ? 5 : 0; r.u.push({ id: r.u.length, k, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, hp: T[k].hp * POWER[r.gear], max: T[k].hp * POWER[r.gear], a: 0, t: null, go: false }); } r.left[k] -= n; return '';
+export function raid(list, crew, gear = 0) { return { gear, zone: zone(list), time: 0, over: false, stars: 0, pct: 0, u: [], shots: [], fell: [], left: { ...crew }, b: list.map((q, n) => ({ n, k: q.k, l: q.l, x: q.x, y: q.y, r: 10, hp: row(q.k, q.l)[2], max: row(q.k, q.l)[2], dps: row(q.k, q.l)[3], range: (RANGE[q.k] || 0) * TILE, cool: 0, hit: -9 })) }; }
+export function zone(list, m = 13) { // the red area: nobody can be dropped inside it. A line pulled tight around the whole base, a bit out from the walls
+  const P = list.flatMap((b) => Array.from({ length: 10 }, (_, i) => [b.x + Math.cos(i * 0.6283) * (13 + m), b.y + Math.sin(i * 0.6283) * (13 + m)])).sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (L) => { const o = []; for (const p of L) { while (o.length > 1 && (o.at(-1)[0] - o.at(-2)[0]) * (p[1] - o.at(-2)[1]) - (o.at(-1)[1] - o.at(-2)[1]) * (p[0] - o.at(-2)[0]) <= 0) o.pop(); o.push(p); } o.pop(); return o; }; return [...half(P), ...half([...P].reverse())]; }
+export const inZone = (Z, x, y) => Z.every((p, i) => { const q = Z[(i + 1) % Z.length]; return (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]) >= 0; });
+export function drop(r, k, x, y, one) { // a tap sends one, rivals send a handful
+  if (r.over || !r.left[k]) return 'None left. Pick someone else.'; if (r.zone ? inZone(r.zone, x, y) : r.b.some((b) => b.hp > 0 && Math.hypot(b.x - x, b.y - y) < 21)) return 'Not inside the red area. Start from outside their base.'; if (!r.b.some((b) => Math.hypot(b.x - x, b.y - y) < 150)) return 'Too far away. Tap closer to their street.';
+  const n = Math.min(one ? 1 : CREW[k].squad, r.left[k]); for (let i = 0; i < n; i++) { const a = i * 2.4, d = i ? 5 : 0; r.u.push({ id: r.u.length, k, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, hp: T[k].hp * POWER[r.gear], max: T[k].hp * POWER[r.gear], a: 0, t: null, go: false }); } r.left[k] -= n; return '';
 }
 const WANT = { ice: (b) => b.range > 0, pirate: (b) => ['shop', 'pump', 'vault', 'tank'].includes(b.k) };
 export function step(r) {
@@ -73,25 +78,25 @@ export function step(r) {
   const gone = r.b.filter((b) => b.hp <= 0); r.pct = Math.floor((100 * gone.length) / r.b.length); r.stars = (r.pct >= 50 ? 1 : 0) + (r.b[0].hp <= 0 ? 1 : 0) + (r.pct === 100 ? 1 : 0);
   if (r.pct === 100 || r.time >= TIME || (!r.u.some((u) => u.hp > 0) && !Object.values(r.left).some(Boolean))) r.over = true;
 }
-export function settle(s, i, l, r) { // loot in, crew that went in is spent, a beaten house takes the street
-  const P = loot(l), g = { cash: add(s, 'cash', (P.cash * r.pct) / 100), oil: add(s, 'oil', (P.oil * r.pct) / 100) }; for (const k in s.crew) s.crew[k] = r.left[k] + r.u.filter((u) => u.k === k && u.hp > 0).length; if (r.stars >= 2 && !s.took.includes(i)) { s.took.push(i); g.took = true; } s.beat[i] = Math.max(s.beat[i] || 0, r.stars); return g;
+export function settle(s, i, l, r) { // loot in, everyone is ready again, a beaten house takes the street. Each street only holds so much: raid it again and you get what you missed
+  s.paid ||= {}; const P = loot(l), was = s.paid[i] || 0, d = Math.max(0, r.pct - was) / 100, g = { cash: add(s, 'cash', P.cash * d), oil: add(s, 'oil', P.oil * d), was }; g.lost = g.cash < P.cash * d - 1 ? 'cash vault' : g.oil < P.oil * d - 1 ? 'oil tank' : ''; s.paid[i] = Math.max(was, r.pct); if (r.stars >= 2 && !s.took.includes(i)) { s.took.push(i); g.took = true; } s.beat[i] = Math.max(s.beat[i] || 0, r.stars); return g;
 }
 
 // ---------- rivals raiding you: the same raid the other way round, fought by your defences while you are away ----------
 const HOUR = 3600e3, AWAY = 2 * HOUR; // OURS: they wait until you have been gone two hours
 export const shieldFor = (pct) => (pct >= 90 ? 16 : pct >= 60 ? 14 : pct >= 30 ? 12 : 4) * HOUR; // 12, 14 and 16 are Clash's; the short one after a weak hit is OURS
 export function army(l, n) { // what a gang of level l brings, a different size each time
-  const max = ROOM[Math.min(5, l - 1)] * COUNT[Math.min(6, l)].yard * (0.17 + 0.3 * rnd(n, 3)) * [0.45, 1.3, 0.72, 1.05, 0.85, 0.95][Math.min(5, l - 1)], a = { goon: 0, sparky: 0, ice: 0, pirate: 0 }; let left = Math.floor(max); if (l >= 3) { a.ice = Math.floor((left * 0.35) / 5); left -= a.ice * 5; } if (l >= 4) { a.pirate = Math.floor(left * 0.2); left -= a.pirate; } if (l >= 2) { a.sparky = Math.floor(left * 0.4); left -= a.sparky; } a.goon = left; return a;
+  const max = ROOM[Math.min(5, l - 1)] * COUNT[Math.min(6, l)].yard * (0.22 + 0.38 * rnd(n, 3)) * [0.45, 1.3, 0.72, 1.05, 0.85, 0.95][Math.min(5, l - 1)], a = { goon: 0, sparky: 0, ice: 0, pirate: 0 }; let left = Math.floor(max); if (l >= 3) { a.ice = Math.floor((left * 0.35) / 5); left -= a.ice * 5; } if (l >= 4) { a.pirate = Math.floor(left * 0.2); left -= a.pirate; } if (l >= 2) { a.sparky = Math.floor(left * 0.4); left -= a.sparky; } a.goon = left; return a;
 }
 export function plan(list, crew, n) { // where and when they come in: one side of the street, in waves
-  const a = rnd(n, 5) * 6.2832, c = list.reduce((p, b) => [p[0] + b.x / list.length, p[1] + b.y / list.length], [0, 0]), out = [], left = { ...crew }; let t = 0, w = 0;
-  for (const k of ['ice', 'goon', 'sparky', 'pirate']) while (left[k] > 0) { const e = a + (((w * 7) % 5) - 2) * 0.16; let d = 10, x, y; do { d += 4; x = c[0] + Math.cos(e) * d; y = c[1] + Math.sin(e) * d; } while (d < 600 && list.some((b) => Math.hypot(b.x - x, b.y - y) < 24)); out.push({ t, k, x: Math.round(x), y: Math.round(y) }); left[k] -= CREW[k].squad; t += 0.8; w++; } return out;
+  const Z = zone(list), a = rnd(n, 5) * 6.2832, c = list.reduce((p, b) => [p[0] + b.x / list.length, p[1] + b.y / list.length], [0, 0]), out = [], left = { ...crew }; let t = 0, w = 0;
+  for (const k of ['ice', 'goon', 'sparky', 'pirate']) while (left[k] > 0) { const e = a + (((w * 7) % 5) - 2) * 0.16; let d = 10, x, y; do { d += 4; x = c[0] + Math.cos(e) * d; y = c[1] + Math.sin(e) * d; } while (d < 600 && inZone(Z, x, y)); out.push({ t, k, x: Math.round(x), y: Math.round(y) }); left[k] -= CREW[k].squad; t += 0.8; w++; } return out;
 }
 export function script(r, drops) { while (r.next < drops.length && drops[r.next].t <= r.time + 1e-6) { const d = drops[r.next++]; drop(r, d.k, d.x, d.y); } }
-export function defence(list, hit) { const r = raid(list, hit.crew, hit.gear); r.next = 0; return r; }
+export function defence(list, hit) { const r = raid(list, hit.crew, hit.gear); if (!hit.z) r.zone = null; r.next = 0; return r; }
 export function play(list, hit) { const r = defence(list, hit); while (!r.over) { script(r, hit.drops); step(r); } return r; }
 export function hitBy(s, who, list, now, n, lv) { // one attack from start to finish; list = your standing buildings with their places
-  const l = lv || Math.min(hq(s), 6), crew = army(l, n), hit = { at: now, i: who.i, o: who.o, l, gear: tier(l), crew, drops: plan(list, crew, n), list: list.map(({ k, l, lot, x, y }) => ({ k, l, lot, x: +x.toFixed(1), y: +y.toFixed(1) })) }, r = play(hit.list, hit);
+  const l = lv || Math.min(hq(s), 6), crew = army(l, n), hit = { z: 1, at: now, i: who.i, o: who.o, l, gear: tier(l), crew, drops: plan(list, crew, n), list: list.map(({ k, l, lot, x, y }) => ({ k, l, lot, x: +x.toFixed(1), y: +y.toFixed(1) })) }, r = play(hit.list, hit);
   for (const w of ['cash', 'oil']) { const store = r.b.filter((b) => b.k === 'hq' || b.k === (w === 'cash' ? 'vault' : 'tank')), part = store.filter((b) => b.hp <= 0).length / store.length; let lost = Math.floor(s[w] * 0.2 * part); s[w] -= lost; // a fifth of what is stored, half of what is waiting to be collected (from memory, OURS until checked)
     r.b.forEach((b, j) => { if (b.hp <= 0 && b.k === (w === 'cash' ? 'shop' : 'pump')) { const m = s.b.find((q) => q.id === list[j].id); if (m) { const g = Math.floor(m.got * 0.5); m.got -= g; lost += g; } } }); hit[w] = lost; }
   hit.pct = r.pct; hit.stars = r.stars; s.shield = now + shieldFor(r.pct); s.hits = [hit, ...(s.hits || [])].slice(0, 5); s.hitn = (s.hitn || 0) + 1; return hit;
