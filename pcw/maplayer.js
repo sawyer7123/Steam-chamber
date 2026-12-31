@@ -9,6 +9,7 @@ import {
 import { preview, threats, deals, GANG, vassals, specialSquad } from './turn.js';
 import { refresh } from './board.js';
 import { face } from './faces.js';
+import { war as lots } from './lots.js';
 
 const COLOUR = ['#b2b9ae', '#ffb21a', '#e8336d', '#22a6d6', '#8a5cf0'];
 
@@ -51,7 +52,9 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = t => (t = clamp(t, 0, 1), t * t * (3 - 2 * t));
 const range = (t, a, b) => smooth((t - a) / (b - a));
-const size = () => clamp(cam.d / 135, 2, 9);
+const size = () => clamp(cam.d / 135, 2, 9); // lines and markers on the ground
+const truck = () => clamp(cam.d / 330, 1.35, 3.4); // vehicles stay close to real size
+const SEEN = 1700; // farther out the crew's badge says it all
 const reduced = () =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -251,38 +254,44 @@ const orderLabels = [];
 const ray = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
-// One merged, flat-shaded mesh per convoy.
+// One merged mesh per convoy: real shapes at close to real size, lit by the same sun as the town.
+const PAINT = {
+  body: ['#c9ccc8', '#4b5458', '#8d9493', '#6b5d4c'], tyre: '#17191b', rim: '#9aa09f', glass: '#2b3a44',
+  frame: '#262b2e', steel: '#7f8786', lamp: '#fff1c4', tail: '#a5221c', load: '#8a6f49', tarp: '#5b6350'
+};
 function boxes() {
   const positions = [], normals = [], colours = [];
-  const faces = [
-    [[1, 0, 0], [1, 3, 7, 5]],
-    [[-1, 0, 0], [0, 4, 6, 2]],
-    [[0, 1, 0], [2, 6, 7, 3]],
-    [[0, -1, 0], [0, 1, 5, 4]],
-    [[0, 0, 1], [4, 5, 7, 6]],
-    [[0, 0, -1], [0, 2, 3, 1]]
-  ];
-
-  function box(x, y, z, w, h, d, colour, angle = 0) {
-    const c = rgb(colour);
-    const cs = Math.cos(angle), sn = Math.sin(angle);
-    const corners = [];
-    for (let k = 0; k < 8; k++) {
-      const u = (k & 1 ? .5 : -.5) * w;
-      const v = (k & 4 ? .5 : -.5) * d;
-      corners.push([
-        x + cs * u + sn * v,
-        y + (k & 2 ? .5 : -.5) * h,
-        z - sn * u + cs * v
-      ]);
+  function face(pts, colour) { // flat polygon, wound so its normal faces out
+    const c = typeof colour === 'string' ? rgb(colour) : colour, [A, B, C] = pts;
+    const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const l = Math.hypot(...n) || 1;
+    for (let k = 1; k < pts.length - 1; k++) for (const q of [A, pts[k], pts[k + 1]]) {
+      positions.push(...q); normals.push(n[0] / l, n[1] / l, n[2] / l); colours.push(...c);
     }
-    for (const [[nx, ny, nz], q] of faces) {
-      for (const j of [0, 1, 2, 0, 2, 3]) {
-        positions.push(...corners[q[j]]);
-        normals.push(cs * nx + sn * nz, ny, -sn * nx + cs * nz);
-        colours.push(...c);
-      }
-    }
+  }
+  // A side view [[x, y], ...], anticlockwise, pulled across the width. Colours can differ per edge.
+  function shape(x, z, side, w, colour, edges = {}, taper = 0) {
+    const at = ([u, y], s) => [x + u, y, z + s * (w / 2 - taper * y)];
+    face(side.map(p => at(p, 1)), edges.side || colour);
+    face([...side].reverse().map(p => at(p, -1)), edges.side || colour);
+    side.forEach((p, k) => {
+      const q = side[(k + 1) % side.length];
+      face([at(q, 1), at(p, 1), at(p, -1), at(q, -1)], edges[k] || colour);
+    });
+  }
+  function box(x, y, z, w, h, d, colour) {
+    shape(x, z, [[-w / 2, y - h / 2], [w / 2, y - h / 2], [w / 2, y + h / 2], [-w / 2, y + h / 2]], d, colour);
+  }
+  function wheel(x, z, r, w) {
+    const ring = [...Array(10)].map((_, k) => [Math.cos(k * .628) * r, r + Math.sin(k * .628) * r]);
+    shape(x, z, ring, w, PAINT.tyre);
+    shape(x, z, ring.map(([u, y]) => [u * .55, r + (y - r) * .55]), w + .06, PAINT.rim);
+  }
+  function drum(x0, x1, y, z, r, colour) {
+    const p = (x, k) => [x, y + Math.sin(k * .628) * r, z + Math.cos(k * .628) * r];
+    for (let k = 0; k < 10; k++) face([p(x0, k), p(x0, k + 1), p(x1, k + 1), p(x1, k)].reverse(), colour);
+    for (const [x, s] of [[x0, -1], [x1, 1]]) { const c = [...Array(10)].map((_, k) => p(x, k)); face(s > 0 ? c.reverse() : c, colour); }
   }
 
   function build(parent) {
@@ -296,118 +305,93 @@ function boxes() {
     return mesh(parent, g, new THREE.ShaderMaterial({
       ...SOLID,
       uniforms: {
+        sun: uni.sun, amb: uni.amb, sunC: uni.sunC, night: uni.night,
         brightness: { value: 1 },
         flash: { value: 0 }
       },
       vertexShader: `
         attribute vec3 paint;
-        varying vec3 colour;
-        varying vec3 norm;
+        varying vec3 colour, norm;
+        varying float high;
         void main() {
-          colour = paint;
+          colour = paint; high = position.y;
           norm = normalize(mat3(modelMatrix) * normal);
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
         }`,
       fragmentShader: `
-        varying vec3 colour;
-        varying vec3 norm;
-        uniform float brightness, flash;
+        varying vec3 colour, norm;
+        varying float high;
+        uniform vec3 sun, amb, sunC;
+        uniform float brightness, flash, night;
         void main() {
           vec3 n = normalize(norm);
-          float light = .64 + .40 * max(0.,dot(n,normalize(vec3(-.4,.9,.55))))
-                            + .10 * max(0.,n.y);
-          vec3 c = colour * light * brightness;
+          vec3 light = amb*(.84+.22*n.y) + sunC*min(max(dot(n,sun),0.)*1.35,1.1) + vec3(1.,.72,.4)*night*.22;
+          vec3 c = colour * light * mix(.72,1.,smoothstep(0.,1.4,high)) * mix(1.,brightness,.5);
           gl_FragColor = vec4(mix(c,vec3(1.,.92,.65),flash),1.);
         }`
     }), 10);
   }
-  return { box, build };
+  return { box, shape, wheel, drum, build };
 }
 
-function vehicle(b, x, z, kind, paint) {
-  const box = (u, y, v, w, h, d, c, a) =>
-    b.box(x + u, y, z + v, w, h, d, c, a);
-
+// Sizes in metres, front towards +x. The gang's colour is a stripe, a roof or a door, never the whole truck.
+function vehicle(b, x, z, kind, paint, n = 0) {
+  const P = PAINT, body = P.body[n % P.body.length];
   if (kind === 'bikers') {
-    for (const [u, v] of [[1.3, 0], [-1.4, -1.65], [-1.4, 1.65]]) {
-      for (const dx of [-.92, .92]) {
-        box(u + dx, .46, v, .77, .92, .43, DARK);
-        box(u + dx, .46, v, .35, .39, .48, STEEL);
-      }
-      box(u, .85, v, 2.15, .55, .78, paint);
-      box(u - .25, 1.3, v, .83, 1.03, .76, DARK);
-      box(u - .1, 1.96, v, .78, .68, .73, paint);
-      box(u + .28, 1.95, v, .09, .27, .7, GLASS);
-      box(u + .77, 1.35, v, .2, .15, 1.2, STEEL);
-      box(u + 1.12, 1.03, v, .21, .29, .45, WHITE);
+    for (const [u, v] of [[1.6, .2], [-.9, -1.3], [-1.3, 1.4]]) {
+      for (const d of [-.72, .72]) b.wheel(x + u + d, z + v, .36, .2);
+      b.shape(x + u, z + v, [[-.6, .5], [.5, .5], [.62, .95], [.1, 1.05], [-.8, .9]], .34, paint);
+      b.box(x + u + .55, 1.12, z + v, .1, .08, .8, P.frame);
+      b.shape(x + u - .15, z + v, [[-.25, .95], [.2, .95], [.3, 1.6], [-.1, 1.65]], .5, P.frame);
+      b.box(x + u + .1, 1.82, z + v, .32, .32, .32, paint);
     }
     return;
   }
-
   const lead = kind === 'lead';
-  const van = kind === 'shields';
-  const length = lead ? 7.4 : 6.4;
-  const width = lead ? 3.5 : 3;
-  const front = length / 2;
-
-  for (const u of lead ? [-2.4, -.8, 2.35] : [-2, 1.95]) {
-    for (const side of [-1, 1]) {
-      box(u, .7, side * width * .46, 1.37, 1.4, .61, DARK);
-      box(u, .7, side * width * .56, .68, .72, .19, STEEL);
+  const cab = (u, w, high, c) => { // bonnet, sloped windscreen and roof
+    b.shape(x + u, z, [[-1.2, .55], [2.1, .55], [2.15, 1.2], [1.95, 1.4], [.85, 1.5], [.25, high], [-1.2, high]], w, c, { 4: P.glass, 5: c });
+    b.shape(x + u, z, [[-.95, 1.5], [.62, 1.5], [.18, high - .16], [-.95, high - .16]], w + .04, P.glass);
+    b.box(x + u + 2.14, .72, z, .14, .3, w + .05, P.frame);
+    for (const s of [-1, 1]) b.box(x + u + 2.13, 1.1, z + s * w * .36, .08, .18, .34, P.lamp);
+  };
+  if (lead || kind === 'shields') { // box truck, or an armoured one with a ram
+    const w = 2.3;
+    for (const u of [-2.6, -1.7, 1.9]) for (const s of [-1, 1]) b.wheel(x + u, z + s * .95, .5, .4);
+    b.box(x - .4, .72, z, 6.2, .24, 1.5, P.frame);
+    cab(1.5, w, 2.45, lead ? paint : P.body[1]);
+    b.box(x - 1.65, 2, z, 3.6, 2.3, w + .1, lead ? P.body[0] : P.body[1]);
+    b.box(x - 1.65, 1.35, z, 3.64, .42, w + .16, paint);
+    for (let k = 0; k < 5; k++) b.box(x - 3.2 + k * .78, 2.1, z, .08, 2, w + .15, P.steel);
+    b.box(x - 1.65, 3.2, z, 3.4, .1, w - .3, lead ? P.body[2] : P.steel);
+    for (const s of [-1, 1]) b.box(x - 3.48, 1, z + s * .85, .06, .22, .3, P.tail);
+    if (lead) {
+      b.box(x + .9, 2.62, z, .5, .2, 1.4, '#e8842a');
+      b.box(x - .1, 4, z - .9, .05, 2.6, .05, P.steel);
+      b.box(x - .55, 5, z - .9, .9, .55, .05, paint);
+    } else {
+      b.shape(x + 3.75, z, [[-.1, .3], [.55, .3], [.1, 1.7], [-.1, 1.7]], 2.7, P.steel);
+      b.box(x - 1.6, 3.4, z, 1, .35, 1, P.frame);
     }
+    return;
   }
-
-  box(0, 1.15, 0, length, .83, width, DARK);
-  box(0, 1.7, 0, length - .26, .8, width, paint);
-  box(front - .82, 2.15, 0, 1.56, .55, width - .19, paint);
-  box(front - 2.32, 2.55, 0, 2.18, 1.55, width - .13, paint);
-  box(front - 2.17, 2.82, 0, 1.95, .7, width + .02, GLASS);
-  box(front - 2.25, 3.31, 0, 2.35, .29, width + .13, paint);
-  box(front, 1.15, 0, .35, .48, width + .3, STEEL);
-  for (const s of [-1, 1]) {
-    box(front + .04, 1.81, s * width * .33, .18, .4, .61, WHITE);
-  }
-
-  if (lead || van) {
-    box(-1.62, 2.51, 0, lead ? 3.8 : 3.1, 1.96, width, paint);
-    box(-1.61, 2.74, 0, lead ? 3.86 : 3.18, .39, width + .08, DARK);
-    box(-1.55, 3.56, 0, 3.26, .2, width + .11, STEEL);
-  }
-
-  if (lead) {
-    box(-1.6, 5.79, 0, .22, 5.3, .22, WHITE);
-    box(-3.76, 7.28, 0, 4.3, 2.39, .2, paint);
-    box(-3.75, 6.22, 0, 4.3, .3, .24, WHITE);
-    box(-2.78, 7.49, 0, .5, 1.35, .26, WHITE);
-    box(-2.78, 7.49, 0, 1.35, .5, .28, WHITE);
-    box(.12, 3.65, 0, 1.25, .48, 1.8, DARK);
-    box(.12, 3.96, 0, 1.09, .22, 1.6, paint);
-  } else if (van) {
-    box(front + .42, 1.83, 0, .45, 2.98, 3.88, STEEL);
-    box(front + .67, 1.83, 0, .14, 2.66, 3.52, paint);
-    box(front + .76, 2.22, 0, .13, .39, 2.35, DARK);
-    box(front + .78, 1.24, 0, .15, .24, 3.52, WHITE);
-    box(-1.4, 3.81, 0, 1.6, .35, 2.4, paint);
-  } else if (kind === 'shooters') {
-    box(-1.61, 2.05, 0, 2.83, .19, 2.56, STEEL);
-    for (const s of [-1, 1]) {
-      box(-1.66, 2.35, s * 1.4, 3.03, .8, .23, paint);
-    }
-    box(-1.7, 2.94, 0, .65, 1.93, .66, DARK);
-    box(-1.32, 3.98, 0, 2.11, .83, 1.13, STEEL);
-    box(.76, 4.09, 0, 3.44, .35, .37, DARK);
-    box(2.48, 4.09, 0, .53, .51, .54, STEEL);
-    box(-1.6, 4.53, 0, .9, .34, .68, paint);
-  } else if (kind === 'bruisers') {
-    box(-1.8, 2.12, 0, 3.16, .24, 3.39, STEEL);
-    for (const u of [-2.78, -1.79, -.8]) {
-      box(u, 2.33, 0, .45, .22, 3.35, paint);
-    }
-    for (const s of [-1, 1]) {
-      box(front + .43, 1.16, s, 1.84, .61, .58, DARK);
-      box(front + 1.16, 1.33, s * 1.02, .72, 1.65, 2.29, paint, s * .36);
-      box(front + 1.38, .68, s * 1.02, .67, .35, 2.35, STEEL, s * .36);
-    }
+  // pickups: the bed says what they carry
+  for (const u of [-1.65, 1.75]) for (const s of [-1, 1]) b.wheel(x + u, z + s * .92, .46, .34);
+  cab(.55, 2.05, 2.05, body);
+  b.box(x - 1.75, .92, z, 2.2, .5, 2.05, body);
+  for (const s of [-1, 1]) b.box(x - 1.75, 1.3, z + s * .97, 2.2, .3, .1, body);
+  b.box(x - 2.82, 1.1, z, .1, .7, 2.05, body);
+  b.box(x + .1, 1.02, z, 4.6, .16, 2.12, paint);
+  for (const s of [-1, 1]) b.box(x - 2.89, 1.15, z + s * .85, .05, .2, .2, P.tail);
+  if (kind === 'shooters') {
+    b.box(x - 1.7, 1.75, z, .16, 1.1, .16, P.frame);
+    b.shape(x - 1.7, z, [[-.5, 2.2], [.4, 2.2], [.4, 2.6], [-.5, 2.6]], .4, P.frame);
+    b.drum(x - 1.3, x + .7, 2.45, z, .08, P.frame);
+    b.box(x - 1.45, 2.4, z, .08, .75, 1, paint);
+  } else {
+    b.drum(x - 2.6, x - 1, 1.6, z - .45, .38, P.steel);
+    b.box(x - 1.5, 1.45, z + .5, .9, .6, .7, P.load);
+    b.box(x - 2.4, 1.4, z + .5, .7, .5, .7, P.tarp);
+    b.shape(x + 2.85, z, [[-.1, .35], [.35, .35], [.1, 1.25], [-.1, 1.25]], 2.3, P.steel);
   }
 }
 
@@ -417,7 +401,7 @@ function shadow(parent, slots) {
     for (const [u, v] of [
       [-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]
     ]) {
-      p.push(x + u * 5.2, .15, z + v * 3.4);
+      p.push(x + u * 4.2, .15, z + v * 1.9);
       uv.push(u, v);
     }
   }
@@ -445,19 +429,15 @@ function convoy(owner, kinds) {
   const b = boxes();
   const slots = [[6, 0]];
   vehicle(b, 6, 0, 'lead', COLOUR[owner]);
-  const formation = [
-    [-2.9, -3.55], [-2.9, 3.55], [-11.9, -3.55], [-11.9, 3.55],
-    [-20.9, -3.55], [-20.9, 3.55], [-29.9, -3.55], [-29.9, 3.55]
-  ];
+  const formation = [[-3.4, 0], [-11, 0], [-18.6, 0], [-26.2, 0], [-33.8, 0], [-41.4, 0], [-49, 0], [-56.6, 0]];
   kinds.slice(0, formation.length).forEach((kind, k) => {
     let [x, z] = formation[k];
-    if (k === kinds.length - 1 && k % 2 === 0) z = 0;
     slots.push([x, z]);
-    vehicle(b, x, z, vehicleKinds[kind] || kind, COLOUR[owner]);
+    vehicle(b, x, z, vehicleKinds[kind] || kind, COLOUR[owner], k + owner);
   });
   shadow(group, slots);
   const body = b.build(group);
-  group.scale.setScalar(size());
+  group.scale.setScalar(truck());
   return { group, body };
 }
 
@@ -1236,7 +1216,7 @@ function makeCrew(a) {
   c.body.userData.armyId = a.id;
   c.tag = label('crew', 0, () => {
     const p = c.group.position.clone();
-    p.y += 9 * size();
+    p.y += 5 * truck();
     return p;
   }, () => api?.onArmy(c.id));
   c.tag.dy = -26;
@@ -1291,12 +1271,44 @@ function updateSelection(c) {
   c.tag.dy = on ? -32 : -26;
 }
 
+// Crews park along a real street, clear of the bases, not in the middle of the block.
+const curbs = new Map();
+function curb(i) {
+  const net = window.pcw?.fx?.()?.net, ring = world.turf?.tiles?.[i]?.ring, m = middle(i);
+  if (!net || !ring || !m) return null;
+  const key = `${i}:${lots.rects.length}`;
+  if (curbs.has(key)) return curbs.get(key);
+  let best = null, score = 1e9;
+  for (const l of net.L) {
+    if (l.len < 45) continue;
+    const h = l.p.length >> 1, [ax, ay] = l.p[h - 1], [bx, by] = l.p[h], x = (ax + bx) / 2, z = -(ay + by) / 2;
+    const d = Math.hypot(x - m.x, z - m.z);
+    if (d > 700 || d >= score) continue;
+    if (lots.rects.some(r => Math.hypot(r.x - x, -r.y - z) < Math.max(r.w, r.d) * .75 + 12)) continue;
+    const away = inside(ring, x, z, 0) ? 0 : 160;
+    if (d + away >= score) continue;
+    const a = Math.atan2(by - ay, bx - ax), side = 3.2;
+    score = d + away;
+    best = { x: x + Math.sin(a) * side, z: z + Math.cos(a) * side, a };
+  }
+  if (best && score > 420) best = null;
+  curbs.set(key, best);
+  return best;
+}
 function park(c) {
   const p = middle(c.at);
   if (!p) return;
   c.group.position.copy(p);
-  c.group.position.x += c.offset * size();
-  c.group.position.z += c.offset * size() * .23;
+  const q = curb(c.at);
+  if (q) {
+    c.group.position.set(q.x, 0, q.z);
+    c.group.rotation.y = q.a;
+    const k = c.offset * truck();
+    c.group.position.x += Math.cos(q.a) * k; c.group.position.z -= Math.sin(q.a) * k;
+    return;
+  }
+  c.group.position.x += c.offset * truck();
+  c.group.position.z += c.offset * truck() * .23;
 }
 
 function syncCrews(S) {
@@ -1324,10 +1336,10 @@ function syncCrews(S) {
     c.parked = true;
     const together = visible.filter(b => b.at === a.at && b.o === a.o);
     c.offset = together.length > 1
-      ? (together.findIndex(b => b.id === a.id) - (together.length - 1) / 2) * 24
+      ? (together.findIndex(b => b.id === a.id) - (together.length - 1) / 2) * 32
       : 0;
     c.group.visible = true;
-    c.group.scale.setScalar(size());
+    c.group.scale.setScalar(truck());
     c.group.rotation.y = a.o === 1 ? 0 : Math.PI;
     c.body.material.uniforms.flash.value = 0;
     park(c);
@@ -1340,7 +1352,8 @@ function updateWorld() {
   clock.value = uni?.time?.value ?? performance.now() / 1000;
   motion.value = reduced() ? 0 : 1;
   for (const c of crews.values()) {
-    c.group.scale.setScalar(zoom.value);
+    c.group.scale.setScalar(truck());
+    c.group.visible = cam.d < SEEN;
     if (c.parked) park(c);
   }
   if (crown) {
@@ -1648,7 +1661,7 @@ function finishAt(c, i, p = middle(i)) {
   );
   if (together.length > 1 && i === homeId(c.o)) {
     together.forEach((a, n) => {
-      a.offset = (n - (together.length - 1) / 2) * 24;
+      a.offset = (n - (together.length - 1) / 2) * 32;
       park(a);
     });
   } else park(c);
@@ -1803,7 +1816,7 @@ function fight(e, attacker) {
     const pushing = range(t, .38, .57);
     const shake = reduced() ? 0 : hit * distance * .19;
 
-    defender.group.scale.setScalar(size());
+    defender.group.scale.setScalar(truck());
     attacker.group.rotation.y = angle;
     defender.group.rotation.y = angle + Math.PI;
 
@@ -1818,7 +1831,7 @@ function fight(e, attacker) {
       if (escape) drive(loser, escape, retreat);
       else {
         loser.group.position.copy(pushed).lerp(fallback, retreat);
-        loser.group.scale.setScalar(size() * (1 - retreat));
+        loser.group.scale.setScalar(truck() * (1 - retreat));
       }
       if (returnCurve) drive(winner, returnCurve, retreat);
       else winner.group.position.copy(winnerEnd);
