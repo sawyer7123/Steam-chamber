@@ -153,3 +153,23 @@ export function drawStreet(out, r, tile, t, l, seed, own, prog = null) { // draw
   else { for (let u = -8; u <= 6; u += 3.5) P.bar([u, 0, 4.6], [u, P.top * 0.6, 4.6], 0.18, C.orange); for (let y = 2; y < P.top * 0.6; y += 2.2) P.box(-8, 4.1, 6, 5, y, y + 0.14, C.wood); }
   P.lumber(-W + 4, F - 4); P.crate(W - 9.4, F - 3); P.pickup(W - 5, F - 5, true, C.white); for (const u of [-W + 1, -5, 1]) { P.box(u, F - 1.2, u + 3.4, F - 1, 0.5, 1.1, C.orange); P.bar([u + 0.4, 0, F - 1.1], [u + 0.4, 1.1, F - 1.1], 0.14, C.white); P.bar([u + 3, 0, F - 1.1], [u + 3, 1.1, F - 1.1], 0.14, C.white); } return Math.max(P.top, 7);
 }
+
+// ---------- fences: 12 pieces round a lot, six looks you can tell apart from the air. 0 = broken ----------
+const FH = [2.7, 2.5, 3, 3.8, 3.6, 4.4];
+export function drawFence(out, r, lv, seed, own, small) {
+  const P = new Lot(out, r, 0, seed, own), W = small || r.w / 2 - 0.35, F = small || r.d / 2 - 0.35, N = small ? 1 : 3; P.W = W; P.F = F;
+  const S = [[1, 0, 0, F], [0, 1, W, 0], [1, 0, 0, -F], [0, 1, -W, 0]];
+  for (let i = 0; i < 4 * N; i++) {
+    const l = lv[i], [x, y, cu, cv] = S[Math.floor(i / N)], half = x ? W : F, len = (2 * half) / N, m = ((i % N) - (N - 1) / 2) * len, at = (t) => [cu + x * (m + t), cv + y * (m + t)], a = -len / 2, b = len / 2, bx = (t0, t1, w, y0, y1, c, st = WALL, top) => { const p = at(t0), q = at(t1); P.box(p[0] - (y ? w : 0), p[1] - (x ? w : 0), q[0] + (y ? w : 0), q[1] + (x ? w : 0), y0, y1, c, st, top); }, tk = (t, rr, y0, y1, c, n) => { const p = at(t); P.tank(p[0], p[1], rr, y0, y1, c, n); };
+    if (!l) { for (let k = 0; k < 6; k++) { const p = at(a + 0.6 + k * (len / 6)), e = 0.25 + P.rnd() * 0.35, w = (P.rnd() - 0.5) * 1.8; P.box(p[0] + w * y - e, p[1] + w * x - e, p[0] + w * y + e, p[1] + w * x + e, 0, e, [118, 108, 96]); } continue; }
+    const h = FH[l - 1]; { const p = at(a), q = at(b); P.mass(p[0] - 0.4, p[1] - 0.4, q[0] + 0.4, q[1] + 0.4, h); }
+    if (l === 1) { const n = Math.round(len / 1.05); for (let k = 0; k < n; k++) { const t = a + ((k + 0.5) * len) / n, e = 0.92 + P.rnd() * 0.14, c = [166, 112, 62].map((q) => q * (0.86 + P.rnd() * 0.26)); tk(t, 0.5, 0, h * e, c, 7); const p = at(t); P.tank(p[0], p[1], 0.3, h * e, h * e + 0.4, [214, 170, 108], 6); } bx(a, b, 0.62, h * 0.52, h * 0.52 + 0.34, [226, 206, 150]); }
+    if (l === 2) { const n = Math.round(len / 1.5); for (let k = 0; k < n; k++) { const t = a + (k * len) / n, w = len / n, j = P.rnd(); bx(t + 0.05, t + w - 0.05, 0.72, 0, 1.15 + j * 0.3, [132, 130, 124].map((c) => c * (0.88 + P.rnd() * 0.24))); bx(t + w * 0.18, t + w * 0.92, 0.56, 1.15 + j * 0.3, h - P.rnd() * 0.5, [156, 153, 144].map((c) => c * (0.88 + P.rnd() * 0.24))); } }
+    if (l === 3) { for (let k = 0; k < 2; k++) { const w = len / 2, t = a + k * w; bx(t + 0.06, t + w - 0.06, 0.95, 0, 0.7, [176, 174, 166], STUCCO); bx(t + 0.06, t + w - 0.06, 0.6, 0.7, h, [204, 202, 194], STUCCO); bx(t + 0.6, t + w - 0.6, 0.64, 1.5, 2, [226, 176, 40]); } bx(a, b, 0.7, h, h + 0.25, [222, 220, 212]); }
+    if (l === 4) { bx(a, b, 0.55, 0, h, [92, 100, 110], METAL); for (const t of [a + 0.35, 0, b - 0.35]) bx(t - 0.35, t + 0.35, 0.85, 0, h + 0.55, [66, 72, 80]); bx(a, b, 0.62, h - 0.7, h - 0.35, [150, 158, 168]); bx(a, b, 0.62, 0.5, 0.85, [150, 158, 168]); for (let k = 0; k < 8; k++) { const p = at(a + ((k + 0.5) * len) / 8); P.bar([p[0], h, p[1]], [p[0], h + 0.7, p[1]], 0.16, [120, 126, 134]); } }
+    if (l === 5) { bx(a, b, 0.8, 0, 1, [150, 104, 28]); bx(a, b, 0.6, 1, h, [246, 188, 46]); bx(a, b, 0.78, h, h + 0.35, [255, 222, 112]); for (const t of [a + 0.7, 0, b - 0.7]) { bx(t - 0.55, t + 0.55, 1, 0, h - 0.4, [224, 160, 30]); bx(t - 0.4, t + 0.4, 0.7, h + 0.35, h + 1.05, [255, 226, 126]); } }
+    if (l === 6) { bx(a, b, 0.95, 0, 1.1, [58, 50, 76]); bx(a, b, 0.62, 1.1, h - 0.6, [150, 62, 214]); bx(a, b, 0.7, 2.1, 2.45, [244, 150, 255], LAMP); for (let k = 0; k < 4; k++) { const t = a + ((k + 0.5) * len) / 4, p = at(t); P.tank(p[0], p[1], 0.75, 0, h - 0.2, [176, 72, 236], 5); P.tank(p[0], p[1], 0.42, h - 0.2, h + 1.1, [226, 140, 255], 5); } }
+    for (const t of [b]) if (i % N === N - 1 && l > 1) { const c = [0, [142, 140, 134], [214, 212, 204], [70, 76, 86], [255, 206, 74], [74, 60, 100]][l - 1], p = at(t); P.box(p[0] - 0.95, p[1] - 0.95, p[0] + 0.95, p[1] + 0.95, 0, h + 0.5, c); if (l > 4) P.box(p[0] - 0.5, p[1] - 0.5, p[0] + 0.5, p[1] + 0.5, h + 0.5, h + 1.3, l === 6 ? [244, 150, 255] : WARM, LAMP); }
+  }
+  return P.top;
+}
