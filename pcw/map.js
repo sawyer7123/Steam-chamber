@@ -46,6 +46,8 @@ let dpr = Math.min(devicePixelRatio || 1, 2);
 renderer.setPixelRatio(dpr);
 renderer.setClearColor(HAZE);
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the palette is authored in display colours, so nothing is converted
+// solid things are drawn nearest first, so hidden walls cost nothing; see-through layers keep back to front
+renderer.setTransparentSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.renderOrder === 10 ? a.z - b.z : b.z - a.z) || a.id - b.id);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 5, 20000);
 
@@ -142,13 +144,20 @@ function groundTile(x0, y0, size, order) {
   return { mesh: m, x: x0 + size / 2, y: y0 + size / 2, size, state: 0, used: 0 };
 }
 const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+// Pictures are unpacked off the main thread and handed over one per frame, so new streets don't make the map hitch.
+const inbox = []; const unpack = () => { const f = inbox.shift(); if (f) f(); if (inbox.length) requestAnimationFrame(unpack); };
+function picture(url, ok, bad) {
+  if (!window.createImageBitmap) { loader.load(url, ok, undefined, bad); return; }
+  fetch(url).then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.blob(); }).then((b) => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
+    .then((img) => { const x = new THREE.Texture(img); x.flipY = false; x.needsUpdate = true; inbox.push(() => ok(x)); if (inbox.length === 1) requestAnimationFrame(unpack); }).catch(bad);
+}
 function loadTile(t, url, done) { // the paint and its light tile (d…) arrive together
   t.state = 1; const got = [], U = t.mesh.material.uniforms; let over = false;
   const fail = () => { if (over) return; over = true; for (const x of got) x && x.dispose(); t.state = 0; t.retry = performance.now() + 4000; setTimeout(() => { t.retry = 0; if (t === farTile) loadTile(t, url); dirty = true; }, 4000); done && done(); };
-  [url, url.replace('g/', 'g/d')].forEach((u, i) => loader.load(u, (tex) => {
+  [url, url.replace('g/', 'g/d')].forEach((u, i) => picture(u, (tex) => {
     if (over) { tex.dispose(); return; } tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = i ? 2 : aniso; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; got[i] = tex; if (!got[0] || !got[1]) return;
     U.map.value = got[0]; U.info.value = got[1]; t.mesh.visible = true; t.state = 2; t.born = performance.now(); dirty = true; done && done();
-  }, undefined, fail));
+  }, fail));
 }
 const farTile = groundTile(MIN, MIN, 12288, 0);
 const mids = [], nears = [];
@@ -370,7 +379,7 @@ function place() {
   uni.hazeK.value = 1 / (cam.d * 1.5 + 2600); uni.wide.value = clamp((cam.d - 900) / 2500, 0, 1);
 }
 function resize() {
-  size = { w: innerWidth, h: innerHeight }; renderer.setPixelRatio(dpr); renderer.setSize(size.w, size.h, false); camera.aspect = size.w / size.h;
+  size = { w: innerWidth, h: innerHeight }; renderer.setPixelRatio(dpr * part); renderer.setSize(size.w, size.h, false); camera.aspect = size.w / size.h;
   camera.fov = size.w > size.h ? 30 : clamp((2 * Math.atan(Math.tan((13 * Math.PI) / 180) / camera.aspect) * 180) / Math.PI, 30, 46); dirty = true;
 }
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
@@ -449,9 +458,14 @@ function stream(now) {
     let fading = false; for (const t of have) { const u = t.mesh.material.uniforms.fade; if (u.value < 1) { u.value = Math.min(1, (now - t.born) / 260); fading = true; } } return fading;
   };
   const a = run(mids, 14, 9000), b = run(nears, 18, 1900); farTile.mesh.material.uniforms.fade.value = 1;
+  // paint each piece of ground once: a layer hidden by a finished sharper one is skipped
+  const done = (t) => t.state === 2 && t.mesh.material.uniforms.fade.value >= 1; let open = false;
+  for (const m of mids) { const seen = see(m); if (seen && !done(m)) open = true; if (m.state !== 2) continue; let n = 0, ok = true; for (const t of nears) if (Math.abs(t.x - m.x) < 1024 && Math.abs(t.y - m.y) < 1024) { n++; if (!done(t) && see(t)) { ok = false; break; } } m.mesh.visible = !(ok && n === 16); }
+  farTile.mesh.visible = open || !inTown();
   for (const c of chunks.values()) { const d = Math.hypot(c.x - E.x, E.y, -c.y - E.z); if (c.b) c.b.visible = d < 6500 && !c.n; if (c.t) c.t.visible = d < 5200; if (c.c) c.c.visible = d < 1250; }
   return detail() || a || b;
 }
+const inTown = () => [[0, 0], [size.w, 0], [0, size.h], [size.w, size.h]].every(([x, y]) => { const g = groundAt(x, y); return g && Math.abs(g.x) < 6144 && Math.abs(g.y) < 6144; });
 let last = 0, slow = 0, frames = 0, fx = null, drawn = 0, touched = 0;
 for (const e of ['pointerdown', 'wheel', 'keydown']) addEventListener(e, () => { touched = performance.now(); }, { passive: true, capture: true });
 function frame(now) {
@@ -462,10 +476,15 @@ function frame(now) {
   }
   if (moodStep(dt)) dirty = true;
   // traffic, steam and swaying trees alone never need more than 30 frames a second (15 when nobody has touched the map for two minutes)
+  if (part < 1 && now - still > 180) dirty = true;
   if (!dirty && picked < 0 && !loading && !(uni.goal.value >= 0 && now - drawn >= 40) && !(fx && fx.busy() && now - drawn > (now - touched > 120000 ? 64 : 31))) return; uni.time.value = (now / 1000) % 3600; uni.flash.value = Math.max(0, uni.flash.value - dt / 450); draw(now);
   // step the resolution down if this phone can't keep up, rather than stutter
-  if (dt < 50 && ++frames > 40) { slow = slow * 0.95 + dt * 0.05; if (slow > 27 && dpr > 1.1) { dpr = Math.max(1.1, dpr - 0.3); slow = 16; frames = 0; resize(); } }
+  // While the map moves on a slow machine it is drawn a little softer, and sharp again the moment it stops.
+  const spot = cam.x + cam.y * 3.1 + cam.d * 7.7 + cam.a * 997, went = Math.abs(spot - at) > 1e-6; at = spot; if (went) still = now; const moving = went || now - still < 180;
+  if (moving && !fresh) { slow = slow * 0.9 + dt * 0.1; if (++frames > 10 && slow > 24 && soft > 0.5) { soft = Math.max(0.5, soft - 0.15); slow = 16; frames = 0; } } fresh = !moving;
+  const want = moving ? soft : 1; if (want !== part) { part = want; resize(); draw(now); }
 }
+let soft = 1, part = 1, still = 0, fresh = true, at = 0;
 function draw(now) { dirty = false; place(); fx && fx.step(Math.min(120, now - drawn)); drawn = now; if (stream(now)) dirty = true; renderer.render(scene, camera); layoutLabels(); hooks.drawn && hooks.drawn(now); $('b-north').style.setProperty('--r', `${(-cam.a * 180) / Math.PI}deg`); }
 canvas.addEventListener('webglcontextrestored', () => { dirty = true; });
 addEventListener('resize', resize); resize(); tidy(cam); light();

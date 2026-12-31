@@ -100,8 +100,24 @@ function mats() {
     vertexShader: 'attribute vec4 base; attribute vec3 aux; uniform float time; varying vec2 q; varying float t,f,sd; void main(){ f=base.w; sd=aux.y; float s=aux.z; t=fract(aux.x+time*(f>1.5?1.7:f>.5?.9:.10)); vec3 o; float r; if(f>1.5){ o=vec3(0.); r=(3.+2.*sin(time*23.+sd*40.))*s; } else if(f>.5){ o=vec3(sin(time*5.+sd*6.)*.5+t*2.,t*7.,0.)*s; r=2.9*(1.-t*.75)*s; } else { o=vec3(t*26.+(sd-.5)*4.,t*34.,-t*12.)*s; r=(2.4+t*11.)*s; } vec4 v=viewMatrix*vec4(base.xyz+o,1.); q=position.xy*2.; v.xy+=position.xy*r*2.; gl_Position=projectionMatrix*v; }',
     fragmentShader: 'uniform float night; varying vec2 q; varying float t,f,sd; float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),k=fract(p); k=k*k*(3.-2.*k); return mix(mix(h(i),h(i+vec2(1,0)),k.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),k.x),k.y); } void main(){ float r=length(q); if(r>1.) discard; if(f>1.5){ float a=pow(1.-r,2.5)*(.35+.65*step(.45,h(vec2(floor(t*9.),sd)))); gl_FragColor=vec4(vec3(.45,.85,1.)*a,a*.2); return; } if(f>.5){ float a=pow(1.-r,1.4)*(1.-t*.6); vec3 c=mix(vec3(1.,.9,.5),vec3(1.,.32,.06),clamp(t*1.4+r*.5,0.,1.)); gl_FragColor=vec4(c*a*1.35,a*.3); return; } float k=n(q*1.8+sd*9.)*.65+n(q*4.+sd*4.)*.35, a=smoothstep(1.,.1,r+(k-.5)*.75)*smoothstep(0.,.08,t)*pow(1.-t,1.3)*.55; vec3 c=mix(vec3(.62,.64,.66),vec3(.90,.91,.92),k)*mix(1.,.34,night); gl_FragColor=vec4(c*a,a); }' });
 }
-function join(g, L) { // a list of baked buildings becomes one set of meshes
-  mats(); const put = (parts, mat, order, extra) => { if (!parts.some((q) => q.p.length)) return; const e = new THREE.BufferGeometry(), at = (k, T, n, norm) => new THREE.BufferAttribute(glue(parts.map((q) => q[k]), T), n, norm); e.setAttribute('position', at('p', Float32Array, 3)); e.setAttribute('normal', at('n', Int8Array, 3, true)); e.setAttribute('color', at('c', Uint8Array, 3, true)); e.setAttribute('aux', at('a', Float32Array, 4)); if (extra) { e.setAttribute('piv', at('piv', Float32Array, 3)); e.setAttribute('ax', at('ax', Float32Array, 3)); } const m = new THREE.Mesh(e, mat); m.renderOrder = order; m.frustumCulled = false; g.add(m); };
+// Big joined meshes are cut into map squares, so what is off screen is skipped, and sorted large to small, so far-off squares leave out bits too small to see.
+const cells = new Set(), CELL_M = 420;
+function carve(g, e, mat, order) {
+  const P = e.attributes.position.array, n = P.length / 9, box = new Map(), size = new Float32Array(n);
+  for (let t = 0; t < n; t++) { const o = t * 9, ax = P[o], ay = P[o + 1], az = P[o + 2], bx = P[o + 3], by = P[o + 4], bz = P[o + 5], cx = P[o + 6], cy = P[o + 7], cz = P[o + 8]; size[t] = Math.sqrt(Math.max((ax - bx) ** 2 + (ay - by) ** 2 + (az - bz) ** 2, (cx - bx) ** 2 + (cy - by) ** 2 + (cz - bz) ** 2, (ax - cx) ** 2 + (ay - cy) ** 2 + (az - cz) ** 2)); const k = `${Math.floor((ax + bx + cx) / 3 / CELL_M)}_${Math.floor((az + bz + cz) / 3 / CELL_M)}`; let q = box.get(k); if (!q) box.set(k, q = []); q.push(t); }
+  for (const T of box.values()) {
+    T.sort((a, b) => size[b] - size[a]); const q = new THREE.BufferGeometry();
+    for (const [k, a] of Object.entries(e.attributes)) { const w = a.itemSize * 3, src = a.array, out = new src.constructor(T.length * w); T.forEach((t, i) => { for (let j = 0; j < w; j++) out[i * w + j] = src[t * w + j]; }); q.setAttribute(k, new THREE.BufferAttribute(out, a.itemSize, a.normalized)); }
+    q.computeBoundingSphere(); const m = new THREE.Mesh(q, mat); m.renderOrder = order; m.matrixAutoUpdate = false; m.userData.size = Float32Array.from(T, (t) => size[t]); g.add(m); cells.add(m);
+  }
+  e.dispose();
+}
+function trim() { // how much of each square is worth drawing from here
+  const k = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, world.size.h), E = camera.position;
+  for (const m of cells) { if (!m.parent) { cells.delete(m); continue; } const b = m.geometry.boundingSphere, d = Math.max(60, b.center.distanceTo(E) - b.radius), min = d * k * 1.6, S = m.userData.size; let lo = 0, hi = S.length; while (lo < hi) { const j = (lo + hi) >> 1; if (S[j] >= min) lo = j + 1; else hi = j; } m.geometry.setDrawRange(0, lo * 3); }
+}
+function join(g, L, whole = false) { // a list of baked buildings becomes one set of meshes
+  mats(); const put = (parts, mat, order, extra) => { if (!parts.some((q) => q.p.length)) return; const e = new THREE.BufferGeometry(), at = (k, T, n, norm) => new THREE.BufferAttribute(glue(parts.map((q) => q[k]), T), n, norm); e.setAttribute('position', at('p', Float32Array, 3)); e.setAttribute('normal', at('n', Int8Array, 3, true)); e.setAttribute('color', at('c', Uint8Array, 3, true)); e.setAttribute('aux', at('a', Float32Array, 4)); if (extra) { e.setAttribute('piv', at('piv', Float32Array, 3)); e.setAttribute('ax', at('ax', Float32Array, 3)); } if (!whole && !extra) { carve(g, e, mat, order); return; } const m = new THREE.Mesh(e, mat); m.renderOrder = order; m.frustumCulled = false; g.add(m); };
   put(L.map((b) => b.pad), padMat, 8); const s = new THREE.BufferGeometry(); s.setAttribute('position', new THREE.BufferAttribute(glue(L.map((b) => b.sh), Float32Array), 3)); const m = new THREE.Mesh(s, shadeMat); m.renderOrder = 9; m.frustumCulled = false; g.add(m); put(L.map((b) => b.solid), world.bMat, 10); put(L.map((b) => b.move), moveMat, 10, 1);
   const base = [], aux = []; for (const b of L) for (const [x, y, z, k, size] of b.puffs) { const n = k === 0 ? 8 : k === 1 ? 5 : 1; for (let i = 0; i < n; i++) { base.push(x, y, z, k); aux.push(i / n, rand(x + i, z), size); } } if (base.length) { const e = new THREE.Mesh(instanced(geom({ position: [[-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3] }), { base: [base, 4], aux: [aux, 3] }), puffMat); e.renderOrder = 13; e.frustumCulled = false; g.add(e); }
 }
@@ -334,7 +350,7 @@ let staged = null; const near2hq = (r) => dist(r, sites[0]) < 330;
 export const site = (o) => (o === 1 ? [...tops.values()].filter((e) => near2hq(e.r)).map((e) => ({ t: e.q.t, l: e.q.l, r: e.r, h: e.h, b: e.b })) : theirs.filter((e) => e.i === game().S.hqs[o]));
 export function stage(o) {
   if (held.key === '' && o === 1) sync(true); staged = { o, i: o === 1 ? -1 : game().S.hqs[o], g: new THREE.Group() }; const list = site(o); build(); scene.add(staged.g);
-  return list.map((e) => { const g = new THREE.Group(); staged.g.add(g); join(g, [e.b]); const parts = g.children.map((m) => ({ m, y: m.geometry.attributes.position.array.slice() }));
+  return list.map((e) => { const g = new THREE.Group(); staged.g.add(g); join(g, [e.b], true); const parts = g.children.map((m) => ({ m, y: m.geometry.attributes.position.array.slice() }));
     return { t: e.t, l: e.l, r: e.r, h: e.h, fall(k) { parts.forEach(({ m, y }, n) => { if (m.geometry.attributes.base || n < 2) { m.visible = k <= 0; return; } const p = m.geometry.attributes.position, a = p.array; for (let i = 1; i < a.length; i += 3) a[i] = y[i] * (1 - 0.86 * k) + (k > 0 ? Math.sin(y[i - 1] * 1.7 + y[i + 1] * 2.3) * k * 1.4 : 0); p.needsUpdate = true; }); redraw(); } }; });
 }
 export function unstage() { if (!staged) return; const g = staged.g; staged = null; scene.remove(g); g.traverse((m) => m.geometry && m.geometry.dispose()); build(); }
@@ -374,7 +390,7 @@ export const carry = { on: null, held: () => ghost, start(t, q) { const S = game
     sheet(hand, [r], color, 0.55, 8.5, 1); townRims(hand, town);
     for (const a of occupied) rim(hand, a, 0xff3026, 14, 4.5);
     rim(hand, r, color, 15, 1.8);
-    join(hand, [bake(t, ghost.l, r, p.z, 1, (id || 5) * 37 % 997, null)]);
+    join(hand, [bake(t, ghost.l, r, p.z, 1, (id || 5) * 37 % 997, null)], true);
     if (carry.on) carry.on(info); redraw();
   },
   drop() { if (!ghost) return null; const o = ghost; ghost = null; wipe(hand); sync(); return o; },
@@ -425,8 +441,8 @@ function banners() {
   const o = boxes(); o.box(-0.18, 0.18, 0, 17, -0.18, 0.18, 0); o.box(-0.4, 0.4, 17, 17.8, -0.4, 0.4, 0); const uv = []; for (let i = 0; i < o.a.length / 2; i++) uv.push(0, 0);
   for (let i = 0; i < 8; i++) for (const [e, f] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { const u = (i + e) / 8; o.p.push(0.2 + u * 9, 9.6 + f * 6.6, 0); o.n.push(0, 0, 1); o.a.push(1, u); uv.push(u, f); }
   const inst = [], F = (x, y, h, s, who) => inst.push(x, h, -y, Math.round(s * 10) * 10 + who);
-  for (const s of sites) { F(s.x, s.y, (s.h || 20) + 2, 2, s.o); for (const [x, z] of s.posts) F(x, -z, 12, 0.7, s.o); }
-  for (const [i, w] of own) if (!sites.some((s) => s.i === i)) { const c = mid(i); F(c.x, c.y, 0, 1.4, w); }
+  for (const s of sites) { F(s.x, s.y, (s.h || 20) + 1, 0.8, s.o); for (const [x, z] of s.posts) F(x, -z, 12, 0.7, s.o); }
+  for (const [i, w] of own) if (!sites.some((s) => s.i === i)) { const c = mid(i); F(c.x, c.y, 0, 0.9, w); }
   if (fight != null) { const c = mid(fight), d = foeSite(), l = dist(c, d); F(c.x + ((d.x - c.x) / l) * 20, c.y + ((d.y - c.y) / l) * 20, 0, 1, foe); }
   add(instanced(geom({ position: [o.p, 3], normal: [o.n, 3], aux: [o.a, 2], uv2: [uv, 2] }), { inst: [inst, 4] }), new THREE.ShaderMaterial({ uniforms: U, ...SOLID,
     vertexShader: 'attribute vec4 inst; attribute vec2 aux,uv2; uniform float big,time,yaw; varying vec2 q; varying float k,w,li; void main(){ float who=mod(inst.w,10.), s=(inst.w-who)*.01*big; vec3 p=position; k=aux.x; w=who; q=uv2; li=1.; if(k>.5){ float f=aux.y*6.-time*4.2+inst.x; p.z+=sin(f)*aux.y*1.1; p.y+=sin(f*.5)*aux.y*.35-aux.y*.5; li=.93+.24*cos(f)*aux.y; } p.xz=vec2(p.x*cos(yaw)-p.z*sin(yaw),p.x*sin(yaw)+p.z*cos(yaw)); gl_Position=projectionMatrix*viewMatrix*vec4(p*s+inst.xyz,1.); }',
@@ -499,8 +515,8 @@ function place(now) {
 // ================= every frame =================
 const along = (P, len, s, o) => { let i = 0; while (i < len.length - 2 && len[i + 1] < s) i++; const a = P[i], b = P[(i + 1) % P.length], t = (s - len[i]) / (len[i + 1] - len[i] || 1); o.x = a[0] + (b[0] - a[0]) * t; o.y = a[1] + (b[1] - a[1]) * t; return Math.atan2(b[1] - a[1], b[0] - a[0]); }, tmp = {}; let sec = 0;
 function step(now) { if (!game() || !game().S) return;
-  group.visible = uni.tint.value > 0; place(now); if (show) show.frame(now); pins(); if (!people) return; const dt = Math.min(0.1, now / 1000 - sec); sec = now / 1000; U.yaw.value = cam.a; U.big.value = Math.min(6, Math.max(0.8, cam.d / 430));
-  const close = cam.d < 1500, size = Math.min(5, Math.max(1.9, cam.d / 135)); const quietly = show && show.solo || staged; people.visible = blobs.visible = close && !quietly; rigs.visible = rigBlobs.visible = cam.d < 2600 && !quietly; if (!group.visible) return;
+  group.visible = uni.tint.value > 0; trim(); place(now); if (show) show.frame(now); pins(); if (!people) return; const dt = Math.min(0.1, now / 1000 - sec); sec = now / 1000; U.yaw.value = cam.a; U.big.value = Math.min(6, Math.max(0.8, cam.d / 600));
+  const close = cam.d < 1100, size = Math.min(2.6, Math.max(1.4, cam.d / 330)); const quietly = show && show.solo || staged; people.visible = blobs.visible = close && !quietly; rigs.visible = rigBlobs.visible = cam.d < 2600 && !quietly; if (!group.visible) return;
   if (close) { people.material.uniforms.size.value = size; const A = people.geometry.attributes.inst; men.forEach((m, i) => { let x = m.x, y = m.y, a = m.a, w = 0; if (m.walk) { const L = m.walk.len.at(-1); m.walk.s = (m.walk.s + dt * 3.4) % L; const z = along(m.walk.P, m.walk.len, (m.walk.s + L) % L, tmp); a = -z; x = tmp.x - Math.sin(z) * m.walk.side; y = -(tmp.y + Math.cos(z) * m.walk.side); w = 100 + ((sec * 7 + m.ph) % 6.283); } else if (m.clash) { const k = Math.sin(sec * 2.6 + m.ph); x += Math.cos(a) * k * 1.6; y += Math.sin(a) * k * 1.6; w = 100 + ((sec * 10 + m.ph) % 6.283); } A.array.set([x, -y, a, w], i * 4); }); A.needsUpdate = true; }
   const robbed = game().S.p ? game().S.p.conv : {}, on2 = game().S.p ? game().S.p.on : 0; const A = rigs.geometry.attributes.inst, k = Math.min(5, Math.max(1.35, cam.d / 260)); trucks.forEach((t, i) => { const s = (sec * (t.R.hot ? 13 : 10)) % (t.R.L + 50) - t.i * 9.2 * k, in1 = Math.min(1, Math.max(0, s / 12)) * Math.min(1, Math.max(0, (t.R.L - s) / 12)), a = along(t.R.P, t.R.len, Math.min(t.R.L, Math.max(0, s)), tmp); t.a += Math.atan2(Math.sin(a - t.a), Math.cos(a - t.a)) * Math.min(1, dt * 6 + (in1 < 0.1 ? 1 : 0)); const gone = t.o > 1 && !t.R.hot && robbed[t.o] > on2; t.x = tmp.x; t.y = tmp.y; t.seen = in1 > 0.5 && !gone; A.array.set([tmp.x, -tmp.y, t.a, gone ? 0 : in1 * k], i * 4); }); A.needsUpdate = true; for (const m of boards) { m.rotation.y = -cam.a; m.scale.setScalar(Math.min(3.2, Math.max(1, cam.d / 480))); }
 }
