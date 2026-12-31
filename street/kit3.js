@@ -1,11 +1,12 @@
 // Made by assemble.py from ../app/war.js: turns drawn buildings into fast meshes.
 import { rand } from './arch.js';
+import { LIT } from './look.js';
 import { THREE, Builder, camera, scene, uni, world } from './map.js';
-const U = { ...uni };
+const U = uni;
 const geom = (attrs) => { const g = new THREE.BufferGeometry(); for (const [k, [a, n]] of Object.entries(attrs)) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); return g; };
 const SOLID = { transparent: true, blending: THREE.NoBlending, forceSinglePass: true, side: THREE.DoubleSide };
 const FLAT = { transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true };
-const HAZE = 'uniform float night; uniform vec3 amb,sunC,sun;';
+const HAZE = 'uniform float night; uniform vec3 amb,sunC,sun; ' + LIT;
 function pen() { // the paper a building is drawn on: solid parts, flat ground, shadow, rocking parts, smoke
   const sun = uni.sun.value, sy = Math.max(0.05, sun.y);
   const kx = -sun.x / sy, kz = -sun.z / sy, sh = [];
@@ -21,7 +22,7 @@ function seal(out, h) { // moving parts carry their own pivot
 const glue = (L, T) => { const o = new T(L.reduce((a, q) => a + q.length, 0)); let i = 0; for (const q of L) { o.set(q, i); i += q.length; } return o; };
 let padMat, moveMat, shadeMat, puffMat;
 function mats() {
-  if (padMat) return; padMat = Object.assign(world.bMat.clone(), { uniforms: uni, depthWrite: false, depthTest: false }); shadeMat = new THREE.MeshBasicMaterial({ color: 0x141c28, transparent: true, opacity: 0.38, depthTest: true, depthWrite: true, depthFunc: THREE.LessDepth, side: THREE.DoubleSide, forceSinglePass: true });
+  if (padMat) return; padMat = Object.assign(world.bMat.clone(), { uniforms: uni, depthWrite: false, depthTest: false }); shadeMat = new THREE.ShaderMaterial({ uniforms: uni, vertexShader: 'void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float night; void main(){ gl_FragColor=vec4(.05,.07,.11,mix(.42,.36,night)); }', transparent: true, depthTest: true, depthWrite: true, depthFunc: THREE.LessDepth, side: THREE.DoubleSide, forceSinglePass: true });
   moveMat = Object.assign(world.bMat.clone(), { uniforms: uni }); moveMat.vertexShader = `uniform float time; attribute vec3 piv,ax; vec3 rock(){ float a=sin(time*1.5+ax.z)*.30; vec3 p=position-piv; float u=dot(p.xz,ax.xy); p.xz+=ax.xy*(u*(cos(a)-1.)-p.y*sin(a)); p.y=u*sin(a)+p.y*cos(a); return p+piv; }\n${world.bMat.vertexShader.replace('vP=position', 'vP=rock()').replace('vec4(position,1.)', 'vec4(rock(),1.)')}`;
   puffMat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: 'attribute vec4 base; attribute vec3 aux; uniform float time; varying vec2 q; varying float t,f,sd; void main(){ f=base.w; sd=aux.y; float s=aux.z; t=fract(aux.x+time*(f>1.5?1.7:f>.5?.9:.10)); vec3 o; float r; if(f>1.5){ o=vec3(0.); r=(3.+2.*sin(time*23.+sd*40.))*s; } else if(f>.5){ o=vec3(sin(time*5.+sd*6.)*.5+t*2.,t*7.,0.)*s; r=2.9*(1.-t*.75)*s; } else { o=vec3(t*26.+(sd-.5)*4.,t*34.,-t*12.)*s; r=(2.4+t*11.)*s; } vec4 v=viewMatrix*vec4(base.xyz+o,1.); q=position.xy*2.; v.xy+=position.xy*r*2.; gl_Position=projectionMatrix*v; }',

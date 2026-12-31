@@ -1,7 +1,8 @@
 // The rules, with no screen in them. Numbers come from clash.js; the few marked OURS are not in that data.
 import { B, COUNT, T } from './clash.js';
+import { DECO } from './deco.js';
 import { FAR, GUN, RANGE, TRAP, arm, fire, guard, setTraps, spotOf, topAt, trapSpots, versus, wheels } from './guns.js';
-export { B, COUNT, T, FAR, GUN, RANGE, TRAP, guard, spotOf, trapSpots, versus, wheels };
+export { B, COUNT, T, DECO, FAR, GUN, RANGE, TRAP, guard, spotOf, trapSpots, versus, wheels };
 export const NAME = {
   hq: 'Your house',
   shop: 'Corner store',
@@ -17,6 +18,8 @@ export const NAME = {
   hid: 'Hidden gun',
   mine: 'Buried charge',
   spikes: 'Spike pit',
+  hut: 'Builder’s cabin',
+  ...Object.fromEntries(Object.entries(DECO).map(([k, d]) => [k, d[0]])),
 };
 export const SAY = {
   hq: 'The heart of your street. Every level opens more buildings. If it falls in a raid, that is a star for the other side.',
@@ -33,8 +36,27 @@ export const SAY = {
   hid: 'Looks like an empty yard until someone gets close or half your street is gone. Then it comes up out of the ground.',
   mine: 'Raiders cannot see it. It goes off under the first bunch to walk over it. Ready again for the next raid.',
   spikes: 'Raiders cannot see it. Trucks and quads drive in and do not come out. Ready again for the next raid.',
+  hut: 'Raiders have to knock it down to wreck everything, and stop to do it. Good cover for what matters.',
+  ...Object.fromEntries(Object.entries(DECO).map(([k, d]) => [k, `${d[1]} Raiders leave it alone.`])),
 };
-export const ORDER = ['shop', 'pump', 'vault', 'tank', 'yard', 'barracks', 'cannon', 'tower', 'coil', 'mg', 'hid', 'mine', 'spikes', 'hq'];
+export const ORDER = [
+  'shop',
+  'pump',
+  'vault',
+  'tank',
+  'yard',
+  'barracks',
+  'hut',
+  ...Object.keys(DECO),
+  'cannon',
+  'tower',
+  'coil',
+  'mg',
+  'hid',
+  'mine',
+  'spikes',
+  'hq',
+];
 // Locals who took up arms. Each town has its own crew names; the three names follow the armoury: levels 1-2, 3-4, 5 and up.
 export const TOWN = {
   lloyd: {
@@ -257,7 +279,7 @@ export function why(s, k, b) {
   // what stops this build or upgrade, or ''
   const l = b ? b.l + 1 : 1,
     r = row(k, l);
-  if (s.test) return r ? '' : 'That is the top level.';
+  if (s.test) return !r ? 'That is the top level.' : !b && count(s, k) >= COUNT[6][k] ? 'That is as many as the biggest house allows.' : '';
   if (b && b.end) return 'Still being built.';
   if (!r) return 'That is as far as it goes for now.';
   if (!b && count(s, k) >= COUNT[Math.min(6, hq(s))][k]) return 'Upgrade your house to build more.';
@@ -322,9 +344,10 @@ export function rival(i, l) {
   for (const k of ORDER)
     if (k !== 'hq' && !TRAP[k]) {
       const top = B[k].L.filter((r) => r[4] <= l).length;
-      for (let n = 0; n < Math.min(C[k], 4); n++) if (top) L.push({ k, l: Math.max(1, top - Math.floor(rnd(i, L.length) * 2)) });
+      for (let n = 0; n < C[k]; n++) if (top) L.push({ k, l: Math.max(1, top - Math.floor(rnd(i, L.length) * 2)) });
     }
-  const D = L.slice(1).sort((a, b) => (RANGE[b.k] ? 1 : 0) - (RANGE[a.k] ? 1 : 0) || rnd(i, a.l) - 0.5);
+  const w = (b) => (RANGE[b.k] ? 2 : DECO[b.k] ? 0 : 1),
+    D = L.slice(1).sort((a, b) => w(b) - w(a) || rnd(i, a.l) - 0.5); // guns nearest the house, decorations on the outside
   return [L[0], ...D].map((b, n) => ({ ...b, lot: n }));
 }
 const trapsAt = (h) => Object.fromEntries(Object.keys(TRAP).map((k) => [k, { n: COUNT[Math.min(6, h)][k], l: Math.max(1, topAt(k, h)) }]));
@@ -378,21 +401,28 @@ export const squad = (l) => {
   a.goon = Math.floor((m - a.ice * 5 - a.sparky - 5 - a.wb * 2) / 1);
   return { goon: a.goon, sparky: a.sparky, ice: a.ice, wb: a.wb, pirate: a.pirate };
 }; // OURS: a mixed crew that fits one camp
-const FIRST = (k) => (RANGE[k] ? 2 : k === 'vault' || k === 'tank' ? 1 : 0); // guns next to the house, then what is worth stealing
-export function filled(s, h, n) {
+const FIRST = (k) => (RANGE[k] ? 2 : k === 'vault' || k === 'tank' ? 1 : DECO[k] ? -2 : k === 'hut' ? -1 : 0); // guns next to the house, then what is worth stealing
+export function fillUp(s, h, near) {
+  // test mode: add whatever a house of level h still allows, each at its best level, on the free lots, nearest first (near = lot numbers in that order)
+  const u = new Set(s.b.filter((b) => !TRAP[b.k]).map((b) => b.lot));
+  let lot = 0,
+    put = 0;
+  for (const k of [...ORDER].sort((a, b) => FIRST(b) - FIRST(a)))
+    if (k !== 'hq' && !TRAP[k])
+      for (let i = count(s, k); i < COUNT[h][k]; i++) {
+        while (u.has(near[lot])) lot++;
+        if (lot >= near.length) break;
+        u.add(near[lot]);
+        s.b.push({ id: s.id++, k, l: Math.max(1, B[k].L.filter((r) => r[4] <= h).length), lot: near[lot], end: 0, from: 0, got: 0 });
+        put++;
+      }
+  return put;
+}
+export function filled(s, h, near) {
   // test mode: every building a house of level h allows, at its best level
   s.b = s.b.filter((b) => b.k === 'hq').slice(0, 1);
   Object.assign(s.b[0], { l: h, end: 0 });
-  const u = new Set([s.b[0].lot]);
-  let lot = 0;
-  for (const k of [...ORDER].sort((a, b) => FIRST(b) - FIRST(a)))
-    if (k !== 'hq' && !TRAP[k])
-      for (let i = 0; i < COUNT[h][k]; i++) {
-        while (u.has(lot)) lot++;
-        if (lot >= n) break;
-        u.add(lot);
-        s.b.push({ id: s.id++, k, l: Math.max(1, B[k].L.filter((r) => r[4] <= h).length), lot, end: 0, from: 0, got: 0 });
-      }
+  fillUp(s, h, near);
   for (const b of setTraps(s.b, trapsAt(h), () => 0)) s.b.push({ id: s.id++, ...b, end: 0, from: 0, got: 0 });
 }
 

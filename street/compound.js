@@ -8,7 +8,7 @@ const W = 25,
   D = 27, // a lot, as in base.js
   C = 2, // size of a square while working out the walls, in metres
   EDGE = 2.4; // how far outside the lots the outer wall runs
-const IMP = { hq: 6, coil: 4, tower: 4, hid: 4, mg: 3.5, cannon: 3.5, vault: 3, tank: 3, barracks: 2, yard: 1.5, shop: 1, pump: 1 };
+const IMP = { hq: 6, coil: 4, tower: 4, hid: 4, mg: 3.5, cannon: 3.5, vault: 3, tank: 3, barracks: 2, yard: 1.5, shop: 1, pump: 1, hut: 0.6 };
 const far = (f, w, h) => {
   // distance from every square to the nearest square where f is 0 (Felzenszwalb and Huttenlocher's exact two passes)
   const go = (g, n, st, o) => {

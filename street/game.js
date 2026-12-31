@@ -143,7 +143,7 @@ const spots = new Map(),
     if (!o) spots.set(i, (o = C.bonuses(i, D.lots(i), D.facts(i))));
     return o;
   },
-  seats = (q) => R.trapped(q.i, q.l, C.rivalSeats(q.i, q.l, R.rival(q.i, q.l), bon(q.i))),
+  seats = (q) => R.trapped(q.i, q.l, C.rivalSeats(q.i, q.l, R.rival(q.i, q.l).slice(0, D.lots(q.i).length), bon(q.i))),
   placed = (i, L) => L.map((b) => ({ ...b, ...(({ x, y, a }) => ({ x, y, a }))(D.place(i, b.lot) || D.spot(i)) }));
 function foe(q) {
   // a rival's buildings and walls
@@ -451,7 +451,7 @@ function replay(h) {
     speed: 1,
   };
   frame(s.home, h.list, 300, 700);
-  D.open(h.gear);
+  D.open(h.gear, h.crew);
   raid.crew = h.crew;
   raid.gear = h.gear;
   redrawBase();
@@ -547,15 +547,24 @@ const KIND = {
     army: ['yard', 'barracks'],
     def: ['cannon', 'tower', 'coil', 'mg', 'hid'],
     trap: ['mine', 'spikes'],
+    deco: ['hut', ...Object.keys(R.DECO)],
   },
-  BT = { all: 'Buildings', eco: 'Cash and oil', army: 'Army', def: 'Defences', trap: 'Traps' };
+  BT = { all: 'Buildings', eco: 'Cash and oil', army: 'Army', def: 'Defences', trap: 'Traps', deco: 'Fill your block' };
 // the build list, laid out like Clash's: docked at the side with your street still live, wooden rows, tabs along the bottom
 const crow = (act, kind, l, name, tm, cost, pay, o = {}) =>
   `<button class="crow ${o.no ? 'no' : ''}" ${act}><span class=ci>${pc(kind, Math.max(1, l))}${o.fresh ? '<b class=new>New</b>' : `<b>${l}</b>`}</span><b class="cn t">${name}</b><span class=cr>${tm ? `<i class=t>${tm}${I.clock}</i>` : ''}${o.lock ? '' : `<i class="t ${!s.test && pay && s[pay] < cost ? 'poor' : ''}">${cost ? n0(cost) : 'Free'}${pay ? I[pay] : ''}</i>`}</span>${o.say ? `<small>${o.say}</small>` : ''}${o.bar === undefined ? '' : `<span class=time><i style="width:${o.bar}%"></i></span>`}</button>`;
+const closest = () => {
+  // your lots by how near they are to your house
+  const L = D.lots(s.home),
+    h = L[s.b.find((b) => b.k === 'hq').lot];
+  return L.map((q, i) => [Math.hypot(q.x - h.x, q.y - h.y), i])
+    .sort((a, b) => a[0] - b[0])
+    .map((q) => q[1]);
+};
 function shop() {
   const now = Date.now(),
     h = Math.min(6, R.hq(s)),
-    ks = bt === 'all' ? ['hq', ...KIND.def, ...KIND.trap, ...KIND.army, ...KIND.eco] : KIND[bt],
+    ks = bt === 'all' ? ['hq', ...KIND.def, ...KIND.trap, ...KIND.army, ...KIND.eco, ...KIND.deco] : KIND[bt],
     top = ((sheet.classList.contains('dock') && sheet.querySelector('.scr')) || {}).scrollTop || 0,
     was = sheet.classList.contains('dock') && !sheet.hidden;
   const pays = (k) => R.B[k].pay,
@@ -564,7 +573,7 @@ function shop() {
     lock = [];
   for (const k of ks)
     if (k !== 'hq') {
-      const left = s.test ? 1 : R.COUNT[h][k] - R.count(s, k),
+      const left = R.COUNT[s.test ? 6 : h][k] - R.count(s, k),
         r = R.row(k, 1);
       if (left > 0)
         fresh.push(
@@ -575,7 +584,7 @@ function shop() {
         );
       else {
         const n = R.needHouse(s, k);
-        if (n && !R.count(s, k))
+        if (n && !R.count(s, k) && !s.test)
           lock.push(
             crow('data-a=gohq', k, 1, R.NAME[k], '', 0, '', { fresh: 0, no: 1, lock: 1, say: `Opens when your house is level ${n}.` }),
           );
@@ -593,6 +602,14 @@ function shop() {
         }),
       );
   }
+  const more = R.ORDER.reduce((n, k) => n + (k === 'hq' || R.TRAP[k] ? 0 : Math.max(0, R.COUNT[6][k] - R.count(s, k))), 0);
+  if (s.test && bt === 'deco' && more)
+    fresh.unshift(
+      crow('data-a=fillup', 'park', 1, 'Fill my whole block', '', 0, '', {
+        fresh: 1,
+        say: 'Test mode: puts up everything you do not have yet.',
+      }),
+    );
   const up = s.b
       .filter((b) => !b.end && ks.includes(b.k) && R.row(b.k, b.l + 1))
       .map((b) => ({ b, r: R.row(b.k, b.l + 1), gate: !s.test && b.k !== 'hq' && R.row(b.k, b.l + 1)[4] > R.hq(s) })),
@@ -628,6 +645,7 @@ function shop() {
         ['all', `<span>${R.builders(s)}/2</span>`, I.hammer],
         ['def', '<span>Guns</span>', I.fence],
         ['trap', '<span>Traps</span>', I.aim],
+        ['deco', '<span>Fill</span>', I.hut],
         ['army', '<span>Army</span>', I.crew],
         ['eco', '<span>Cash, oil</span>', I.cash],
       ]),
@@ -703,12 +721,12 @@ function army() {
           )
           .join('')
       : `<p>${R.room(s) ? 'Empty. Tap a fighter below to add one.' : 'Build a camp and an armoury first.'}</p>`
-  }</div><p>One tap in battle sends a squad. Everyone is free and back at full strength for the next battle, even if you quit early.</p><div class="cards bigc">${Object.keys(
+  }</div><p>Each one you add is a whole squad. Everyone is free and back at full strength for the next battle, even if you quit early.</p><div class="cards bigc">${Object.keys(
     R.CREW,
   )
     .map((k) => {
       const no = !s.test && T[k].need > R.bar(s);
-      return `<div class="cardb big ${no ? 'no' : ''}"><b class=nm2>${R.crewName(s, k)}</b><button class=add data-a=hire data-k=${k} aria-label="Add one">${pc('@' + k, g)}</button><button class=inf data-a=who data-k=${k} aria-label="About">i</button><small class=jb>${no ? `Needs your armoury at level ${T[k].need}.` : `<b>${job(k)}</b><span>${T[k].room} room each</span>`}</small>${mini(k, g)}<button class="price pb" data-a=hire data-k=${k} ${no ? 'disabled' : ''}>Add ${R.squadOf(k, g) > 1 ? R.squadOf(k, g) : ''}</button></div>`;
+      return `<div class="cardb big ${no ? 'no' : ''}"><b class=nm2>${R.crewName(s, k)}</b><button class=add data-a=hire data-k=${k} aria-label="Add one">${pc('@' + k, g)}</button><button class=inf data-a=who data-k=${k} aria-label="About">i</button><small class=jb>${no ? `Needs your armoury at level ${T[k].need}.` : `<b>${job(k)}</b><span>${T[k].room} room</span>`}</small>${mini(k, g)}<button class="price pb" data-a=hire data-k=${k} ${no ? 'disabled' : ''}>Add</button></div>`;
     })
     .join('')}</div><h3>How far each one shoots</h3>${reachStrip('', g)}<button class="go big" data-a=fill>Fill my camp</button>`;
 }
@@ -789,7 +807,7 @@ function benchTap({ f, v }) {
     practice({ k: tb.foe === 'street' ? '' : tb.foe, l: tb.fl, crew: { ...tb.crew }, gear: tb.gear, w: tb.w });
     return;
   } else if (f === 'fill') {
-    R.filled(s, tb.h, D.lots(s.home).length);
+    R.filled(s, tb.h, closest());
     save();
     shut();
     refresh();
@@ -937,7 +955,7 @@ function fight(q, free) {
     const v = window.pcw.goal;
     v.y -= v.d * (phone() ? 0.05 : 0.07);
   }
-  D.open(gear);
+  D.open(gear, crew);
   D.zone(raid.r.zone);
   redrawBase();
   if (free && free.guide) {
@@ -967,6 +985,7 @@ function juicy() {
 const looks = (b, n) => {
   // how it stands right now. The other side cannot see a trap until it goes off, or a hidden gun until it comes up
   const q = raid.r.b[n];
+  if (q.deco) return { k: b.k };
   if (q.trap) return { k: q.went ? (b.k === 'mine' ? 'crater' : 'pit') : b.k, gone: !raid.h && !q.lit };
   return { k: q.down && !raid.h ? 'empty' : b.k, dead: q.hp <= 0 };
 };
@@ -1012,7 +1031,7 @@ function redrawBase() {
 const strip = () => {
   const { r, crew: C, gear } = raid,
     L = R.LINE.filter((k) => C[k]);
-  return `<div id=raidbar class="${phone() && L.length > 4 ? 'many' : ''}">${L.map((k) => `<button class="tr0 ${k === raid.pick && r.left[k] ? 'on' : ''}" data-a=pick data-k=${k} ${r.left[k] && !raid.h && (raid.g === undefined || k === raid.pick) ? '' : 'disabled'}><b class=t>x${r.left[k]}</b>${pc('@' + k, gear)}<em>${'<i></i>'.repeat(Math.min(6, Math.ceil(r.left[k] / R.squadOf(k, gear))))}</em><span class=t>${R.TOWN.lloyd[k][gear]}</span></button>`).join('')}${phone() ? '' : '<i class=slot></i>'.repeat(Math.max(0, 8 - L.length))}</div>`;
+  return `<div id=raidbar class="${phone() && L.length > 4 ? 'many' : ''}">${L.map((k) => `<button class="tr0 ${k === raid.pick && r.left[k] ? 'on' : ''}" data-a=pick data-k=${k} ${r.left[k] && !raid.h && (raid.g === undefined || k === raid.pick) ? '' : 'disabled'}><b class=t>x${r.left[k]}</b>${pc('@' + k, gear)}<span class=t>${R.TOWN.lloyd[k][gear]}</span></button>`).join('')}${phone() ? '' : '<i class=slot></i>'.repeat(Math.max(0, 8 - L.length))}</div>`;
 };
 function bar(msg) {
   // laid out like Clash's battle screen: them top left, the clock top middle, damage bottom right, your crew along the bottom
@@ -1039,7 +1058,7 @@ function bar(msg) {
       ? ''
       : raid.g !== undefined || went
         ? ''
-        : `Tap outside the line to send ${R.squadOf(raid.pick, raid.gear) > 1 ? `a squad of ${R.squadOf(raid.pick, raid.gear)}` : 'one'} ${R.TOWN.lloyd[raid.pick][raid.gear]}. Hold to keep sending. Tap their guns to see how far they shoot.`);
+        : `Tap outside the line to send ${R.MEN[raid.pick] > 1 ? `a squad of ${R.MEN[raid.pick]}` : 'one'} ${R.TOWN.lloyd[raid.pick][raid.gear]}. Hold to keep sending. Tap their guns to see how far they shoot.`);
   hint.hidden = !t;
   hint.textContent = t;
 }
@@ -1137,7 +1156,7 @@ function send(x, y, pour) {
     raid.msg = performance.now() + 2600;
     return;
   }
-  const e = R.drop(r, k, x, y, raid.g === undefined ? 2 : 0);
+  const e = R.drop(r, k, x, y, raid.g === undefined);
   raid.msg = e ? performance.now() + 1600 : 0;
   if (e && r.left[k]) {
     D.zone(r.zone, 1);
@@ -1187,7 +1206,7 @@ canvas.addEventListener('pointerdown', (e) => {
         if (g) send(g.x, g.y, 1);
       };
       go();
-      down.i = setInterval(go, 420);
+      down.i = setInterval(go, 160);
     }, 260),
   };
 });
@@ -1199,22 +1218,6 @@ canvas.addEventListener('pointermove', (e) => {
 });
 hooks.move = () => {};
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, stop);
-function squads(r) {
-  // a flag over every squad: how many are still up, and how healthy they are together
-  const M = new Map();
-  for (const u of r.u) {
-    let q = M.get(u.sq);
-    if (!q) M.set(u.sq, (q = { id: u.sq, x: 0, y: 0, n: 0, hp: 0, max: 0, h: R.T[u.k].air ? 26 : 12, all: 0 }));
-    q.all++;
-    q.max += u.max;
-    if (u.hp <= 0) continue;
-    q.x += u.x;
-    q.y += u.y;
-    q.n++;
-    q.hp += u.hp;
-  }
-  D.banners([...M.values()].filter((q) => q.n && q.all > 1).map((q) => ({ ...q, x: q.x / q.n, y: q.y / q.n, pct: q.hp / q.max })));
-}
 function loop(now) {
   if (!raid) return;
   const { r } = raid,
@@ -1271,7 +1274,6 @@ function loop(now) {
       ]);
   }
   D.draw(r, dt, Math.min(1, raid.acc / R.STEP));
-  squads(r);
   if (r.over && !raid.done) {
     raid.done = true;
     setTimeout(finish, 1200);
@@ -1309,7 +1311,7 @@ function result(r, C, gear, win, X) {
     tot = D0.reduce((n, q) => n + q[1], 0);
   const crew = part(
     'Your crew',
-    `<div class=e3><span><b class=t>${all}</b>went in</span><span><b class="t good">${back}</b>still standing</span><span><b class="t bad">${all - back}</b>knocked out</span></div><p class=allb>Your whole crew is back and ready for the next battle.</p><div class=pors>${K.filter(
+    `<div class=e3><span><b class=t>${all}</b>squads went in</span><span><b class="t good">${back}</b>still standing</span><span><b class="t bad">${all - back}</b>knocked out</span></div><p class=allb>Your whole crew is back and ready for the next battle.</p><div class=pors>${K.filter(
       sent,
     )
       .map(
@@ -1352,7 +1354,6 @@ function finish() {
   if (!raid) return;
   const { h, free: F, r, q, crew: C, gear } = raid;
   raid = null;
-  D.banners([]);
   D.close();
   D.setPlates([]);
   D.reach([]);
@@ -1565,7 +1566,7 @@ document.addEventListener('click', (ev) => {
     );
   } else if (a === 'hire' || a === 'less') {
     const y = (sheet.querySelector('.scr') || {}).scrollTop;
-    const w = R.hire(s, k, (a === 'less' ? -1 : 1) * R.squadOf(k, R.gear(s)));
+    const w = R.hire(s, k, a === 'less' ? -1 : 1);
     s.own = 1;
     if (w) toast(w);
     targets();
@@ -1597,6 +1598,13 @@ document.addEventListener('click', (ev) => {
       s.b.find((b) => b.k === 'hq'),
       deskApi,
     );
+  } else if (a === 'fillup') {
+    const n = R.fillUp(s, 6, closest());
+    save();
+    shut();
+    refresh();
+    home();
+    toast(n ? `${n} new things on your block.` : 'Your block is full.');
   } else if (a === 'raise') {
     raise();
     save();
@@ -1663,7 +1671,6 @@ document.addEventListener('click', (ev) => {
     const L = open(),
       i = L.findIndex((o) => o.i === raid.q.i);
     raid = null;
-    D.banners([]);
     D.close();
     D.setPlates([]);
     fight(L[(i + 1) % L.length]);
@@ -1703,7 +1710,6 @@ document.addEventListener('click', (ev) => {
     } else {
       const f = raid.free;
       raid = null;
-      D.banners([]);
       D.close();
       D.setPlates([]);
       D.reach([]);
@@ -1776,12 +1782,32 @@ LU.init({
   fight: (q) => scout(q),
   fresh: () => names.clear(),
 });
+const SKY = ['night', 'day', 'clock'],
+  skyKey = 'pcw-sky',
+  skyBtn = document.createElement('button');
+let sky = localStorage.getItem(skyKey) || 'night';
+function skyNow() {
+  setMood(sky === 'clock' ? { hour: new Date().getHours() + new Date().getMinutes() / 60 } : { time: sky });
+  skyBtn.textContent = { night: 'Night', day: 'Day', clock: 'Real time' }[sky];
+  skyBtn.setAttribute('aria-label', `Sky: ${skyBtn.textContent}. Tap to change`);
+}
+skyBtn.id = 'sky';
+skyBtn.onclick = () => {
+  sky = SKY[(SKY.indexOf(sky) + 1) % 3];
+  localStorage.setItem(skyKey, sky);
+  skyNow();
+};
+document.body.append(skyBtn);
+setInterval(() => sky === 'clock' && skyNow(), 60000);
+setInterval(() => {
+  skyBtn.hidden = !!raid;
+}, 300);
 const boot = () => {
   if (!window.pcwReady || !D.ready() || !LU.ready()) {
     setTimeout(boot, 60);
     return;
   }
-  setMood({ time: 'day' });
+  skyNow();
   s = read(KEY) || read(KEY + '.bak') || R.fresh(Date.now());
   for (const k in R.CREW) s.crew[k] ??= 0;
   if (TESTING && !s.test) {
@@ -1836,6 +1862,7 @@ addEventListener('resize', () => {
   raid ? bar() : refresh();
 });
 window.game = {
+  closest,
   get s() {
     return s;
   },
