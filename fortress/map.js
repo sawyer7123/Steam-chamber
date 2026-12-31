@@ -57,7 +57,7 @@ const uni = {
 const MOODS = {
   golden: { amb: [0.455, 0.505, 0.625], sun: [0.705, 0.600, 0.442], sky: [0.94, 0.835, 0.71], haze: [0.845, 0.835, 0.815], night: 0, gr: [1.065, 0.36] },
   day: { amb: [0.50, 0.555, 0.635], sun: [0.72, 0.635, 0.475], sky: [0.74, 0.86, 0.96], haze: [0.80, 0.865, 0.90], night: 0, gr: [1.06, 0.42] },
-  night: { amb: [0.300, 0.340, 0.415], sun: [0.200, 0.235, 0.300], sky: [0.16, 0.21, 0.32], haze: [0.035, 0.050, 0.085], night: 1, gr: [1.16, 0.22] },
+  night: { amb: [0.270, 0.300, 0.350], sun: [0.250, 0.280, 0.330], sky: [0.22, 0.28, 0.40], haze: [0.020, 0.030, 0.050], night: 1, gr: [1.12, 0.62] },
 };
 const mood = { time: 'golden', snow: 0, hour: null, w: [1, 0, 0], s: 0, t: null };
 const hourWeights = (h) => { // 0..24, local time: night, golden at both ends of the day, plain daylight between
@@ -88,7 +88,7 @@ const HAZE_GLSL = `${LIT}
   vec3 air(vec3 c, vec3 p){ c=grade(c); float d=distance(p,eye); float f=1.-exp(-pow(d*hazeK,1.9)); return mix(c,haze,f*.46); }`;
 const NOISE_GLSL = `
   float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-  float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }`;
+  uniform sampler2D nz; float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return texture2D(nz,(i+f+.5)/256.).r; }`; // one lookup instead of four sums
 
 // ---------- ground ----------
 const loader = new THREE.TextureLoader();
@@ -123,7 +123,7 @@ const groundFrag = `uniform sampler2D map, info; uniform float fade, time; varyi
     vec3 concrete=vec3(143.,137.,126.)/255.+vec3((lum-.56)*.55);
     float dry=smoothstep(.07,.20,(paint.r+paint.g)*.5-paint.b)*mid*blue*(1.-grass)*(1.-neutral);
     c=mix(paint,vec3(128.,129.,72.)/255.*clamp(1.+(lum-.45)*.8,.82,1.2),dry*.72);
-    float turf=n(vP.xz*.045)*.6+n(vP.xz*.19)*.4, blade=n(vP.xz*2.3)*.5+n(vP.xz*5.7)*.5; lawn*=mix(vec3(.80,.78,.70),vec3(.74,.70,.66),night)*(.80+turf*.34)*(1.+(blade-.5)*.42*near); lawn=mix(lawn,lawn.grr*vec3(1.05,1.12,.62),smoothstep(.60,.84,n(vP.xz*.11+7.))*.22);
+    float turf=n(vP.xz*.045)*.6+n(vP.xz*.19)*.4, blade=n(vP.xz*2.3)*.5+n(vP.xz*5.7)*.5; lawn*=mix(vec3(.80,.78,.70),vec3(.72,.64,.62),night)*(.80+turf*.34)*(1.+(blade-.5)*.42*near); lawn=mix(lawn,lawn.grr*vec3(1.05,1.12,.62),smoothstep(.60,.84,n(vP.xz*.11+7.))*.22);
     vec3 rz=rdAt(vP.xz); float yard=rz.z*smoothstep(-17.,-11.,rz.x)*(1.-smoothstep(.62,.72,lum)); c=mix(c,lawn,max(grass*.94,yard*.80*(1.-snow)));
     road*=1.+(n(vP.xz*3.1)+n(vP.xz*7.)-1.)*.16*near; c=mix(c,mix(road,concrete*.92,paving),neutral*.94*(1.-yard*.85));
     vec3 rs=rdAt(vP.xz); float px=.10+d*.00035, big=step(.62,lum)*step(chroma,.5), onroad=rs.z*smoothstep(-px,px,rs.x), ondrive=rs.z*smoothstep(-px,px,rs.y)*(1.-smoothstep(-px,px,rs.x));
@@ -135,12 +135,12 @@ const groundFrag = `uniform sampler2D map, info; uniform float fade, time; varyi
       c=mix(c,con*.80,ondrive*.88); c=mix(c,con*1.10,verge*smoothstep(-.38-px,-.38+px,rs.x)); c=mix(c,asp,onroad); }
     c*=mix(grain,1.,onroad);
     float sn=smoothstep(.30,.74,k.r*snow+(n(vP.xz*.55)+n(vP.xz*2.1)*.5-.75)*.16); c=mix(c,vec3(.735,.785,.865)*(1.+g*.04*near+(n(vP.xz*.09)-.5)*.07),sn*.95);
-    float slush=smoothstep(.03,.22,k.r*snow)*(1.-sn)*smoothstep(.2,.6,snow); c=mix(c,vec3(.50,.49,.48),slush*.45); vec3 L=amb+sunC*(1.-sh); vec3 G=lmAt(vP.xz); L+=mix(vec3(1.32,.88,.46),vec3(1.80,1.36,.82),smoothstep(.15,.85,k.b))*k.b*night*(1.05-.35*sn)*(1.-lmR.w)+G*night*1.45;
+    float slush=smoothstep(.03,.22,k.r*snow)*(1.-sn)*smoothstep(.2,.6,snow); c=mix(c,vec3(.50,.49,.48),slush*.45); vec3 L=amb+sunC*(1.-sh); vec3 G=lmAt(vP.xz); L+=mix(vec3(1.32,.88,.46),vec3(1.80,1.36,.82),smoothstep(.15,.85,k.b))*k.b*night*(1.05-.35*sn)*(1.-lmR.w)+G*night*1.75;
     vec3 o=c*L;
     float damp=max(onroad,ondrive*.45)*wet*near*(1.-sn);
-    if(damp>.02){ vec2 D=normalize(vP.xz-eye.xz); float w=n(vP.xz*.11)*.6+n(vP.xz*.43)*.4, pud=smoothstep(.42,.70,w), rp=(n(vP.xz*vec2(2.1,2.1)+time*.12)-.5)*1.1; vec2 Q=vP.xz+vec2(-D.y,D.x)*rp; vec3 R=vec3(0.);
-      for(int i=0;i<9;i++){ float t=1.+float(i)*2.3; vec4 q=lmRaw(Q+D*t); R+=q.rgb/(max(q.r,max(q.g,q.b))+.02)*q.a*(1.-float(i)*.075); }
-      R*=lmR.w; o*=1.-damp*.38; o+=(R*vec3(.50,.47,.42)*(.55+.60*pud)*(.75+.5*n(vP.xz*1.3))+sky*(.05+.34*pud*pud*(.6+.8*n(vP.xz*.8))))*damp; }
+    if(damp>.02){ vec2 D=normalize(vP.xz-eye.xz); float w=n(vP.xz*.16)*.45+n(vP.xz*.6)*.30+n(vP.xz*2.3)*.25, pud=smoothstep(.40,.66,w), rp=(n(vP.xz*4.3+time*.12)-.5)*.55; vec2 Q=vP.xz+vec2(-D.y,D.x)*rp; vec3 R=vec3(0.);
+      if(night>.05) for(int i=0;i<6;i++){ float t=1.+float(i)*3.4; vec4 q=lmRaw(Q+D*t); R+=q.rgb/(max(q.r,max(q.g,q.b))+.02)*q.a*1.5*(1.-float(i)*.11); }
+      R*=lmR.w; o*=1.-damp*.38; o+=(R*vec3(.66,.62,.56)*(.60+.60*pud)*(.45+1.1*n(vP.xz*5.1))+sky*(.06+.30*pud*(.25+1.5*n(vP.xz*3.7))))*damp; }
     vec3 V=normalize(eye-vP); float rip=n(vP.xz*.22+time*.35)+n(vP.xz*.7-time*.5)*.6; o=mix(o,sky*(.55+.16*rip),water*(.30+.25*(1.-V.y))); o+=sunC*water*smoothstep(1.05,1.6,rip)*.28;
     gl_FragColor=vec4(air(o,vP),fade); }`;
 const tileGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -214,8 +214,8 @@ const bFrag = `uniform vec3 sun; uniform float tint,wide,war; varying vec3 vC,vN
     vec3 H=normalize(sun+V); Lt+=sunC*spec*pow(max(dot(N,H),0.),18.)*(1.-sn);
     if(s>7.5&&s<8.5) Lt=mix(Lt,vec3(1.),.35);
     // street and yard light washes the lower walls at night
-    Lt+=vec3(1.,.70,.38)*night*(1.-up)*.10*exp(-max(vP.y,0.)*.30); Lt+=lmAt(vP.xz+N.xz*2.2)*night*mix(1.75,1.25,up)*exp(-max(vP.y-1.,0.)*.075);
-    c*=Lt*foot;
+    Lt+=vec3(1.,.70,.38)*night*(1.-up)*.10*exp(-max(vP.y,0.)*.30); Lt+=lmAt(vP.xz+N.xz*2.2)*night*mix(2.1,1.55,up)*exp(-max(vP.y-1.,0.)*.075);
+    c*=Lt*foot; if(s>2.5&&s<3.5&&up>.5&&vP.y<.5&&wet>.02){ float pd=smoothstep(.50,.72,n(vP.xz*.33)*.65+n(vP.xz*1.1)*.35); c+=(lmAt(vP.xz)*.16+sky*.12)*pd*wet; }
     // owned roofs pick up the owner's colour, but stay recognisable
     float lum=dot(c,vec3(.3,.59,.11));
     float ownerMix=vO.a*tint*mix(.075+.035*war,.16+.065*war,up)*(1.+.55*wide);
@@ -258,16 +258,16 @@ const treeFrag = `uniform sampler2D map; varying vec2 vUv,vQ; varying vec3 vP; v
   void main(){ vec4 t=texture2D(map,vUv); if(t.a<.42) discard;
     vec3 leaf=t.rgb/max(t.a,.6);
     float l=dot(leaf,vec3(.3,.59,.11));
-    float relief=clamp(.34+l*1.95,.42,1.60);
+    float relief=clamp(.16+l*2.45,.30,1.75);
     vec3 green=mix(vec3(76.,122.,46.),vec3(46.,98.,58.),vK)/255.;
-    green*=vec3(.80+vS*.40,.88+vS*.22,.80+vS*.25);
+    green*=vec3(.98+vS*.46,.80+vS*.16,.74+vS*.20);
     vec3 c=mix(leaf,green*relief,.79);
     float lit=smoothstep(-.34,.40,vQ.y-vQ.x*.72);
     c*=mix(vec3(.79,.84,.88),vec3(1.13,1.09,.96),lit);
     c=mix(c,vec3(.58,.56,.56)*(.40+l*1.3),snow*(1.-vK)*.88); c=mix(c,vec3(.80,.84,.91),snow*smoothstep(.20,.62,l+vQ.y*.26)*mix(.52,.62,vK)); // frost on bare crowns, snow on spruce
    
     vec3 L=amb*1.10+sunC*(.32+.54*lit+.39*smoothstep(.12,.48,l))
-          +lmAt(vP.xz)*night*(1.15-.8*vQ.y)+vec3(.05,.06,.05)*night;
+          +lmAt(vP.xz)*night*(1.35-.9*vQ.y)+vec3(.05,.06,.05)*night;
     gl_FragColor=vec4(air(c*L,vP),1.); }`;
 export const carVert = `attribute vec4 inst; attribute vec3 icol; varying vec3 vC,vN,vP,vL; varying float vT; void main(){ float c=cos(inst.z),s=sin(inst.z),t=step(.5,mod(inst.w,2.)); vec3 p=position; vL=p; vT=t;
     if(t>.5){ if(p.x<-1.&&p.y>1.2) p.x=-.55; if(p.x<-1.&&p.y>.9) p.y=1.0; p*=vec3(1.2,1.2,1.07); } // every other one is a pickup
@@ -377,9 +377,9 @@ function markers(mat) { const B = new Builder(); buildMarkers(B); solid(B.mesh(m
 
 // ---------- camera ----------
 const cam = { x: -60, y: 380, d: 640, a: 0 }, goal = { ...cam }, vel = { x: 0, y: 0 }; let ready = false, size = { w: 1, h: 1 };
-export const lim = { min: 170 }; const DMAX = 5600;
+export const lim = { min: 170, max: 5600 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-function tidy(c) { c.d = clamp(c.d, lim.min, DMAX); const e = 1 - c.d / 9000; c.x = clamp(c.x, -5200 * e, 5000 * e); c.y = clamp(c.y, -4600 * e, 5200 * e); }
+function tidy(c) { c.d = clamp(c.d, lim.min, lim.max); const e = Math.max(0.35, 1 - c.d / 9000); c.x = clamp(c.x, -5200 * e, 5000 * e); c.y = clamp(c.y, -4600 * e, 5200 * e); }
 function place() {
   const tilt = (45 + 9 * clamp((cam.d - 1500) / 4000, 0, 1)) * (Math.PI / 180), h = Math.sin(tilt) * cam.d, b = Math.cos(tilt) * cam.d;
   camera.position.set(cam.x - Math.sin(cam.a) * b, h, -cam.y + Math.cos(cam.a) * b); camera.lookAt(cam.x, 0, -cam.y);
@@ -404,9 +404,9 @@ canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.point
 canvas.addEventListener('pointermove', (e) => {
   const p = ptr.get(e.pointerId); if (!p || !grip) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy); p.x = e.clientX; p.y = e.clientY; if (held && ptr.size === 1) { hooks.move(p.x, p.y); moved = 99; return; } if (moved < 7) return;
   const v = [...ptr.values()], ox = cam.x, oy = cam.y;
-  if (p.b === 2) { cam.a += dx * 0.006; cam.d = clamp(cam.d * (1 + dy * 0.004), lim.min, DMAX); }
+  if (p.b === 2) { cam.a += dx * 0.006; cam.d = clamp(cam.d * (1 + dy * 0.004), lim.min, lim.max); }
   else {
-    if (v.length > 1) { const s = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y), a = Math.atan2(v[1].y - v[0].y, v[1].x - v[0].x); cam.d = clamp((grip.d * grip.span) / Math.max(20, s), lim.min, DMAX); let da = a - grip.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > 0.12 || grip.twist) { if (!grip.twist) { grip.twist = true; grip.off = da; } cam.a = grip.a - (da - grip.off); } }
+    if (v.length > 1) { const s = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y), a = Math.atan2(v[1].y - v[0].y, v[1].x - v[0].x); cam.d = clamp((grip.d * grip.span) / Math.max(20, s), lim.min, lim.max); let da = a - grip.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > 0.12 || grip.twist) { if (!grip.twist) { grip.twist = true; grip.off = da; } cam.a = grip.a - (da - grip.off); } }
     place(); const m = mid(v), g = groundAt(m.x, m.y); if (g && grip.g) { cam.x += grip.g.x - g.x; cam.y += grip.g.y - g.y; }
   }
   tidy(cam); const now = performance.now(), dt = Math.max(8, now - lastMove); lastMove = now; if (v.length === 1) { vel.x = vel.x * 0.6 + ((cam.x - ox) / dt) * 0.4; vel.y = vel.y * 0.6 + ((cam.y - oy) / dt) * 0.4; }
@@ -414,7 +414,7 @@ canvas.addEventListener('pointermove', (e) => {
 });
 function up(e) { if (!ptr.delete(e.pointerId)) return; if (!ptr.size) { if (moved < 7 && performance.now() - downAt < 500 && e.type === 'pointerup') tap(e.clientX, e.clientY); if (performance.now() - lastMove > 70) vel.x = vel.y = 0; } else vel.x = vel.y = 0; regrip(); }
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('lostpointercapture', up); canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); const g = groundAt(e.clientX, e.clientY), k = Math.exp(clamp(e.deltaY, -120, 120) * 0.0022), d = clamp(goal.d * k, lim.min, DMAX), f = d / goal.d; if (g) { goal.x = g.x + (goal.x - g.x) * f; goal.y = g.y + (goal.y - g.y) * f; } goal.d = d; tidy(goal); dirty = true; }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); const g = groundAt(e.clientX, e.clientY), k = Math.exp(clamp(e.deltaY, -120, 120) * 0.0022), d = clamp(goal.d * k, lim.min, lim.max), f = d / goal.d; if (g) { goal.x = g.x + (goal.x - g.x) * f; goal.y = g.y + (goal.y - g.y) * f; } goal.d = d; tidy(goal); dirty = true; }, { passive: false });
 addEventListener('keydown', (e) => { const s = goal.d * 0.12, c = Math.cos(goal.a), n = Math.sin(goal.a), k = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (e.target !== document.body && e.target !== canvas) return; if (k) { goal.x += (k[0] * c + k[1] * n) * s; goal.y += (k[1] * c - k[0] * n) * s; } else if (e.key === '+' || e.key === '=') goal.d /= 1.25; else if (e.key === '-') goal.d *= 1.25; else if (e.key === 'Escape') select(-1); else return; tidy(goal); dirty = true; });
 
 // ---------- card ----------
