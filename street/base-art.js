@@ -8,7 +8,7 @@ import { WORKS } from './town-works-art.js';
 import { dress } from './dress-art.js';
 const LAMP = 9, TRIM = 10, STUCCO = 12, FLAT = 2, METAL = 7, WARM = [255, 214, 140];
 
-class Site extends Pen {
+export class Site extends Pen {
   constructor(out, r, tile, seed, own) { super(out, r, tile, seed); this.own = own; this.dim = own.map((v) => v * 0.55); this.hs = 1; }
   spin(piv, fn) { const S = this.S, B = new Builder(); this.S = B; fn(); this.S = S; const q = this.p(...piv); if (this.out.moves) this.out.moves.push({ B, at: q, ax: [this.c, -this.s] }); else for (const k of ['p', 'n', 'c', 'a']) for (const v of B[k]) S[k].push(v); }
   puff(u, y, v, size, kind = 0) { const q = this.p(u, y, v); this.out.puffs && this.out.puffs.push([...q, kind, size]); } // kind 0 smoke, 1 flame
