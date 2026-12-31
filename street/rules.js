@@ -296,12 +296,12 @@ export function collect(s, b) {
 // Fighters cost nothing and are ready at once, and they are all back after every raid: Clash dropped the cost in 2022 and the wait in 2025
 export function hire(s, k, n = 1) {
   if (n < 0) {
-    if (s.crew[k]) s.crew[k]--;
+    s.crew[k] = Math.max(0, s.crew[k] + n);
     return '';
   }
   if (!s.test && T[k].need > bar(s)) return `Needs your armoury at level ${T[k].need}.`;
   if (used(s) + T[k].room > room(s)) return 'Your camp is full. Take someone out, or upgrade the camp.';
-  s.crew[k]++;
+  s.crew[k] += Math.min(n, Math.floor((room(s) - used(s)) / T[k].room));
   return '';
 }
 export const needHouse = (s, k) => {

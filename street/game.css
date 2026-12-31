@@ -3542,3 +3542,49 @@ button.plate {
 .foes .no {
   opacity: 0.55;
 }
+/* squads */
+.sqb {
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+.sqb b {
+  background: #17110bdd;
+  color: #fff;
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 16px;
+  min-width: 20px;
+  text-align: center;
+  border-radius: 5px 5px 0 0;
+}
+.sqb i {
+  width: 34px;
+  height: 7px;
+  background: #17110b;
+  border-radius: 4px;
+  padding: 1.5px;
+}
+.sqb u {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #8be04e;
+}
+.tr0 em {
+  position: absolute;
+  left: 4px;
+  top: 5px;
+  display: grid;
+  gap: 2px;
+}
+.tr0 em i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: #ffd23c;
+  border: 1.5px solid #17110b;
+}
+.allb {
+  margin: 6px 0;
+}

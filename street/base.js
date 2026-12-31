@@ -681,10 +681,40 @@ export function setPlates(L) {
   });
   redraw();
 }
+let flags = new Map();
+export function banners(L) {
+  // [{ id, x, y, h, n, pct }]: one small flag over each squad, moved every frame, so the same element is kept
+  const F = new Map();
+  for (const q of L) {
+    let f = flags.get(q.id);
+    if (!f) {
+      const e = document.createElement('div');
+      e.className = 'plate sqb';
+      e.innerHTML = '<b></b><i><u></u></i>';
+      e.style.visibility = 'hidden';
+      box.after(e);
+      f = { e, x: q.x, y: q.y };
+    }
+    f.x += (q.x - f.x) * 0.2;
+    f.y += (q.y - f.y) * 0.2;
+    f.h = q.h;
+    if (f.n !== q.n) f.e.firstChild.textContent = f.n = q.n;
+    const p = Math.round(q.pct * 20) * 5;
+    if (f.p !== p) f.e.lastChild.firstChild.style.width = `${(f.p = p)}%`;
+    F.set(q.id, f);
+  }
+  for (const [id, f] of flags) if (!F.has(id)) f.e.remove();
+  flags = F;
+}
 const before = hooks.drawn;
 hooks.drawn = (now) => {
   before && before(now);
   trim();
+  for (const f of flags.values()) {
+    const [x, y, ok] = at(f.x, f.y, f.h);
+    f.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
+    f.e.style.visibility = ok && cam.d < 1100 ? '' : 'hidden';
+  }
   for (const p of plates) {
     const [x, y, ok] = at(p.x, p.y, p.h || 0),
       on = ok && cam.d < (p.far || 1400) && x > -30 && x < innerWidth + 30 && y > 30 && y < innerHeight;

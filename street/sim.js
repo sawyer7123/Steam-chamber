@@ -289,21 +289,48 @@ export const inZone = (Z, x, y) =>
     const q = Z[(i + 1) % Z.length];
     return (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]) >= 0;
   });
+// OURS (Total War's idea, Clash sends one at a time): a tap sends a squad that lines up in ranks and goes for the same target. Better gear, bigger squads
+const SQUAD = {
+  goon: [5, 8, 10],
+  sparky: [3, 5, 6],
+  ice: [1, 1, 1],
+  wb: [2, 2, 2],
+  pirate: [2, 3, 4],
+  drone: [2, 3, 3],
+  rocket: [2, 2, 2],
+  medic: [2, 2, 2],
+};
+export const squadOf = (k, gear) => SQUAD[k][Math.min(2, gear || 0)];
 export function drop(r, k, x, y, one) {
-  // a tap sends one, rivals send a handful
+  // one: 1 = a single fighter, 2 = a squad, nothing = the handful rivals send
   if (r.over || !r.left[k]) return 'None left. Pick someone else.';
   if (r.zone ? inZone(r.zone, x, y) : r.b.some((b) => b.hp > 0 && Math.hypot(b.x - x, b.y - y) < 21))
     return 'Not inside the red area. Start from outside their base.';
   if (!r.b.some((b) => Math.hypot(b.x - x, b.y - y) < 150)) return 'Too far away. Tap closer to their street.';
-  const n = Math.min(one ? 1 : CREW[k].squad, r.left[k]);
+  const n = Math.min(one === 2 ? squadOf(k, r.gear) : one ? 1 : CREW[k].squad, r.left[k]),
+    C = r.zone ? r.zone.reduce((c, p) => [c[0] + p[0] / r.zone.length, c[1] + p[1] / r.zone.length], [0, 0]) : [r.b[0].x, r.b[0].y],
+    H = Math.atan2(C[1] - y, C[0] - x),
+    ch = Math.cos(H),
+    sh = Math.sin(H),
+    wide = n > 6 ? 5 : n > 4 ? 3 : n,
+    room = 2 * BODY[k] + 0.7;
+  r.sq = (r.sq || 0) + 1;
   for (let i = 0; i < n; i++) {
-    const a = i * 2.4,
-      d = i ? 5 : 0,
-      X = x + Math.cos(a) * d,
-      Y = y + Math.sin(a) * d,
-      h = Math.atan2(r.b[0].y - Y, r.b[0].x - X);
+    const row = Math.floor(i / wide),
+      inRow = Math.min(wide, n - row * wide),
+      side = ((i % wide) - (inRow - 1) / 2) * room;
+    let back = row * room,
+      X,
+      Y;
+    do {
+      X = x - ch * back - sh * side;
+      Y = y - sh * back + ch * side;
+      back += 1.5;
+    } while (r.zone && back < 60 && inZone(r.zone, X, Y));
+    const h = Math.atan2(r.b[0].y - Y, r.b[0].x - X);
     r.u.push({
       id: r.u.length,
+      sq: r.sq,
       k,
       x: X,
       y: Y,
@@ -593,6 +620,7 @@ function land(r, q) {
 const WANT = { ice: (b) => b.range > 0, pirate: (b) => ['shop', 'pump', 'vault', 'tank'].includes(b.k) };
 const stands = (b) => b.hp > 0 && !b.trap && !b.down;
 function pick(r, u) {
+  for (const q of r.u) if (q !== u && q.sq === u.sq && q.hp > 0 && q.t && stands(q.t)) return q.t; // the squad stays on one target
   const w = WANT[u.k];
   for (const only of w ? [w, null] : [null]) {
     let m = 1e9,
