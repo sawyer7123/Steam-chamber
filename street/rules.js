@@ -25,7 +25,9 @@ export const fresh = (at) => ({ v: 1, t: at, home: -1, cash: 750, oil: 750, b: [
 export const row = (k, l) => B[k].L[l - 1];
 export const hq = (s) => (s.b.find((b) => b.k === 'hq') || { l: 1 }).l;
 export const cap = (s, w) => HOME[hqi(s)] + s.b.filter((b) => b.k === (w === 'cash' ? 'vault' : 'tank')).reduce((n, b) => n + (HOLD[b.l - 1] || 0), 0);
-export const room = (s) => s.b.filter((b) => b.k === 'yard').reduce((n, b) => n + (ROOM[b.l - 1] || 0), 0);
+const camps = (s) => s.b.filter((b) => b.k === 'yard').reduce((n, b) => n + (ROOM[b.l - 1] || 0), 0);
+export const room = (s) => (s.test ? Math.max(camps(s), COUNT[6].yard * ROOM[5]) : camps(s)); // testing: room for the biggest crew there is, camp or no camp
+export const fullCrew = (l) => { const m = COUNT[Math.min(6, l)].yard * ROOM[Math.min(5, l - 1)], a = { goon: 0, sparky: Math.floor(m * 0.25), ice: Math.max(1, Math.floor((m * 0.3) / 5)), wb: l > 1 ? Math.floor((m * 0.12) / 2) : 0, pirate: Math.floor(m * 0.1) }; a.goon = m - a.sparky - a.ice * 5 - a.wb * 2 - a.pirate; return a; }; // OURS: a full mixed crew for a street of this level
 export const used = (s) => Object.keys(s.crew).reduce((n, k) => n + s.crew[k] * T[k].room, 0) + s.q.reduce((n, k) => n + T[k].room, 0);
 export const bar = (s) => Math.max(0, ...s.b.filter((b) => b.k === 'barracks').map((b) => b.l));
 export const rate = (b) => (b.l ? RATE[b.l - 1] : 0);
