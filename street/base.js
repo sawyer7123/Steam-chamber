@@ -1,93 +1,697 @@
 // Draws your base, rival bases and raids on the real Lloyd map.
 import { THREE, cam, camera, hooks, inside, redraw, scene, setOwner, setOutfits, uni, world } from './map.js';
-import { drawFence, drawStreet } from './street-art.js';
+import { drawWalls, drawStreet } from './street-art.js';
 import { clear, houses, survey, under, war } from './lots.js';
 import { HAZE, pen, seal, mats, trim, join, U } from './kit3.js';
-import { model, body, puffs, QUAD, instanced } from './people.js';
-import { CREW } from './rules.js';
+import { model, body, instanced } from './people.js';
+import { CREW, TRAP, spotOf } from './rules.js';
 export const COL = ['#ffb21a', '#e8336d', '#3b8df0', '#9a5cf0'];
-const num = (h) => parseInt(h.slice(1), 16), rgb = (h) => [num(h) >> 16, (num(h) >> 8) & 255, num(h) & 255];
+const num = (h) => parseInt(h.slice(1), 16),
+  rgb = (h) => [num(h) >> 16, (num(h) >> 8) & 255, num(h) & 255];
 setOutfits(COL.map((c) => ({ name: '', color: num(c) })));
-export const spot = (i) => { const c = world.turf.tiles[i].c; return { x: c[0] / 10, y: c[1] / 10 }; };
+export const spot = (i) => {
+  const c = world.turf.tiles[i].c;
+  return { x: c[0] / 10, y: c[1] / 10 };
+};
 // ---------- where a building can go: real house lots, squared up to the street in front of them ----------
 export const LOT = { w: 25, d: 27 };
-let roads = null; fetch('roads.json').then((q) => q.json()).then((d) => { roads = new Map(); const N = d.n, put = (x, y, X, Y, h) => { const s = [x / 10, y / 10, X / 10, Y / 10, h], n = Math.ceil(Math.hypot(X - x, Y - y) / 400) || 1, seen = new Set(); for (let i = 0; i <= n; i++) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const k = `${Math.floor((x + ((X - x) * i) / n) / 600) + a}_${Math.floor((y + ((Y - y) * i) / n) / 600) + b}`; if (seen.has(k)) continue; seen.add(k); if (!roads.has(k)) roads.set(k, []); roads.get(k).push(s); } }; for (const [a, b, c, m] of d.e) { const L = [N[a * 2], N[a * 2 + 1], ...m, N[b * 2], N[b * 2 + 1]], h = ROADW[c] || 5; for (let i = 0; i + 3 < L.length; i += 2) put(L[i], L[i + 1], L[i + 2], L[i + 3], h); } });
-const ROADW = { 1: 4, 2: 5.5, 3: 5.5, 4: 8, 5: 11 }; export const ready = () => !!roads;
-function road(x, y) { let m = 1e9, o = null; for (const s of roads.get(`${Math.floor(x / 60)}_${Math.floor(y / 60)}`) || []) { const dx = s[2] - s[0], dy = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (y - s[1]) * dy) / (dx * dx + dy * dy || 1))), X = s[0] + dx * t, Y = s[1] + dy * t, e = Math.hypot(X - x, Y - y) - s[4]; if (e < m) { m = e; o = { e, s, X, Y, dx, dy }; } } return o; }
-const memo = new Map();
-const cor = (r, g = 0) => { const a = (r.a * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), w = r.w / 2 + g, d = r.d / 2 + g; return [[-w, -d], [w, -d], [w, d], [-w, d]].map(([u, v]) => [r.x + u * c - v * s, r.y + u * s + v * c]); };
-const apart = (p, q) => { for (const r of [p, q]) { const a = (r.a * Math.PI) / 180; for (const [x, y] of [[Math.cos(a), Math.sin(a)], [-Math.sin(a), Math.cos(a)]]) { const A = p.k.map((c) => c[0] * x + c[1] * y), B = q.k.map((c) => c[0] * x + c[1] * y); if (Math.max(...A) <= Math.min(...B) + 0.01 || Math.max(...B) <= Math.min(...A) + 0.01) return true; } } return false; };
-export function lots(i) {
-  if (memo.has(i)) return memo.get(i); const T = world.turf.tiles[i], c = spot(i), H = survey(i), L = [], big = H.filter((b) => b.area > 420), homes = H.filter((b) => b.area > 55 && b.area < 420 && b.kind !== 'shed'); if (!roads) return [];
-  for (const b of homes) { const q = road(b.x, b.y); if (!q || q.e > 24) continue; const l = Math.hypot(q.dx, q.dy) || 1; let nx = -q.dy / l, ny = q.dx / l; if (nx * (q.X - b.x) + ny * (q.Y - b.y) < 0) { nx = -nx; ny = -ny; }
-    for (const s of [0, -7, 7]) { const x = b.x + ny * s, y = b.y - nx * s, g = road(x, y); if (!g || g.s !== q.s && Math.abs(g.dx * q.dy - g.dy * q.dx) > 0.2 * l * Math.hypot(g.dx, g.dy)) continue; const f = g.e - 1.6 - LOT.d / 2, r = { x: x + nx * f, y: y + ny * f, a: (Math.atan2(ny, nx) * 180) / Math.PI - 90, ...LOT }; const K = cor(r, 0), M = cor(r, 5); if (!M.every(([x, y]) => inside(T.ring, x, -y, 0)) || [...K, ...K.map((p, n) => [(p[0] + K[(n + 1) % 4][0]) / 2, (p[1] + K[(n + 1) % 4][1]) / 2]), [r.x, r.y]].some(([x, y]) => (road(x, y) || { e: 99 }).e < 0.6)) continue; r.k = K; r.home = 1; if (big.some((o) => Math.hypot(o.x - r.x, o.y - r.y) < 16 + Math.sqrt(o.area) / 2)) continue; r.e = Math.hypot(r.x - c.x, r.y - c.y) + (s ? 4 : 0) + (ny > 0.3 ? 60 : ny > -0.6 ? 35 : 0); L.push(r); } }
-  const M = []; for (const g of T.g) { const a = (g[2] * Math.PI) / 180, C = Math.cos(a), S = Math.sin(a), n = 2; for (let x = 0; x < g[5]; x++) for (let y = 0; y < g[6]; y++) if (g[7][y * g[5] + x] === '1') for (let k = 0; k < n; k++) { const u = (x + (k + 0.5) / n - g[5] / 2) * g[3], v = (y + 0.5 - g[6] / 2) * g[4], X = g[0] + u * C - v * S, Y = g[1] + u * S + v * C, q = road(X, Y); let r = null; // shops, schoolyards and fields: any open lot, on its street when there is one
-    if (q && q.e < 45) { const l = Math.hypot(q.X - X, q.Y - Y) || 1, nx = (q.X - X) / l, ny = (q.Y - Y) / l, f = q.e - 1.6 - LOT.d / 2; r = { x: X + nx * f, y: Y + ny * f, a: (Math.atan2(ny, nx) * 180) / Math.PI - 90, ...LOT }; } else r = { x: X, y: Y, a: Math.cos(a) > 0 ? g[2] + 180 : g[2], ...LOT }; r.k = cor(r); if (!cor(r, 5).every(([x, y]) => inside(T.ring, x, -y, 0)) || [...r.k, [r.x, r.y]].some(([x, y]) => (road(x, y) || { e: 99 }).e < 0.4)) continue; if (H.some((o) => o.area > 600 && Math.hypot(o.x - r.x, o.y - r.y) < 16 + Math.sqrt(o.area) / 2)) continue; r.e = Math.hypot(r.x - c.x, r.y - c.y); M.push(r); } }
-  // one tight base like a real village: start where the most lots sit close together, then keep taking the nearest one
-  const A = [...L, ...M], O = [], cost = (h, q) => Math.hypot(q.x - h.x, q.y - h.y) + (q.home ? 0 : 14); let h = null, best = 1e9; for (const p of L.length ? L : M) { const D = [], T = []; for (const q of A) { const d = cost(p, q); if (d < 170) D.push([d, q]); } D.sort((a, b) => a[0] - b[0]); let sum = 0; for (const [d, q] of D) { if (T.length >= 14) break; if (T.every((o) => apart(o, q))) { T.push(q); sum += d; } } sum += (14 - T.length) * 200 + (1 - Math.cos((p.a * Math.PI) / 180 + Math.PI)) * 90 + p.e * 0.3; if (sum < best) { best = sum; h = p; } }
-  if (h) { for (const q of A) q.e = q === h ? -1 : cost(h, q); A.sort((p, q) => p.e - q.e); for (const q of A) if (O.length < 40 && O.every((o) => apart(o, q))) O.push(q); } memo.set(i, O); return O;
+let roads = null;
+fetch('roads.json')
+  .then((q) => q.json())
+  .then((d) => {
+    roads = new Map();
+    const N = d.n,
+      put = (x, y, X, Y, h) => {
+        const s = [x / 10, y / 10, X / 10, Y / 10, h],
+          n = Math.ceil(Math.hypot(X - x, Y - y) / 400) || 1,
+          seen = new Set();
+        for (let i = 0; i <= n; i++)
+          for (let a = -1; a < 2; a++)
+            for (let b = -1; b < 2; b++) {
+              const k = `${Math.floor((x + ((X - x) * i) / n) / 600) + a}_${Math.floor((y + ((Y - y) * i) / n) / 600) + b}`;
+              if (seen.has(k)) continue;
+              seen.add(k);
+              if (!roads.has(k)) roads.set(k, []);
+              roads.get(k).push(s);
+            }
+      };
+    for (const [a, b, c, m] of d.e) {
+      const L = [N[a * 2], N[a * 2 + 1], ...m, N[b * 2], N[b * 2 + 1]],
+        h = ROADW[c] || 5;
+      for (let i = 0; i + 3 < L.length; i += 2) put(L[i], L[i + 1], L[i + 2], L[i + 3], h);
+    }
+  });
+const ROADW = { 1: 4, 2: 5.5, 3: 5.5, 4: 8, 5: 11 };
+export const ready = () => !!roads;
+function road(x, y) {
+  let m = 1e9,
+    o = null;
+  for (const s of roads.get(`${Math.floor(x / 60)}_${Math.floor(y / 60)}`) || []) {
+    const dx = s[2] - s[0],
+      dy = s[3] - s[1],
+      t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (y - s[1]) * dy) / (dx * dx + dy * dy || 1))),
+      X = s[0] + dx * t,
+      Y = s[1] + dy * t,
+      e = Math.hypot(X - x, Y - y) - s[4];
+    if (e < m) {
+      m = e;
+      o = { e, s, X, Y, dx, dy };
+    }
+  }
+  return o;
 }
-const stand = new Map(); export function around(list) { const k = list.map((b) => `${Math.round(b.x)},${Math.round(b.y)}`).join(); let m = stand.get(k); if (!m) { m = houses(list.map((b) => ({ ...b, r: { x: b.x, y: b.y, a: b.a || 0, ...LOT } }))); if (stand.size > 12) stand.delete(stand.keys().next().value); stand.set(k, m); } return m; } // ordinary houses the crews have to walk round
-const baked = new Map(), group = new THREE.Group(); scene.add(group); let sig = '';
-function bake(q) { const r = q.r; const key = [q.k, q.l, r.x.toFixed(1), r.y.toFixed(1), q.o, q.up, uni.sun.value.x.toFixed(2)].join('|'); let b = baked.get(key); if (b) return b; const out = pen(); out.soft = []; const h = drawStreet(out, r, q.i, q.k, q.l, Math.abs(Math.round(r.x * 7 + r.y * 3)) % 997, rgb(COL[q.o]), q.up); b = seal(out, h); b.soft = out.soft; if (out.gun) b.gun = { g: out.gun, at: out.gunAt, a: ((r.a + 90) * Math.PI) / 180 }; if (baked.size > 300) baked.delete(baked.keys().next().value); baked.set(key, b); return b; }
-// fences are their own meshes, so one broken piece does not redraw the base
-const fenceG = new THREE.Group(), fenceR = new THREE.Group(); scene.add(fenceG, fenceR); const rings = new Map(), fkey = new Map();
-function ring(q) { const k = `${q.r.x.toFixed(1)}|${q.r.y.toFixed(1)}|${q.f}|${uni.sun.value.x.toFixed(2)}`; let b = rings.get(k); if (!b) { const out = pen(); out.soft = []; const h = drawFence(out, q.r, q.f, Math.abs(Math.round(q.r.x * 7)) % 997, rgb(COL[q.o])); b = seal(out, h); if (rings.size > 200) rings.delete(rings.keys().next().value); rings.set(k, b); } return b; }
-export function fences(L, live) { const g = live ? fenceR : fenceG, key = L.map((q) => `${q.i}.${q.lot}.${q.f}`).join() + uni.sun.value.x.toFixed(2); if (fkey.get(g) === key) return; fkey.set(g, key); for (const m of [...g.children]) { g.remove(m); m.geometry.dispose(); } mats(); const P = L.map((q) => ({ ...q, r: q.r || lots(q.i)[q.lot] })).filter((q) => q.r); if (P.length) join(g, P.map(ring)); redraw(); }
-export function show(list, owners) { // list: [{ i, o, k, l, lot, up, dead }], owners: Map tile -> owner
-  if (!world.bMat) return; world.turf.tiles.forEach((_, i) => { const o = owners.has(i) ? owners.get(i) + 1 : 0; if (world.owner(i) !== o) setOwner(i, o); });
-  const L = list.map((q) => ({ ...q, r: lots(q.i)[q.lot] })).filter((q) => q.r); fences(L.filter((q) => q.f && q.gid === undefined)); fences(L.filter((q) => q.f && q.gid !== undefined), 1); const key = JSON.stringify(L.map((q) => [q.i, q.k, q.l, q.lot, q.up, q.dead, q.gid])) + uni.sun.value.x.toFixed(2); if (key === sig) return; sig = key; mats(); for (const m of [...group.children]) { group.remove(m); m.geometry.dispose(); }
-  for (const m of guns.values()) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } guns.clear(); war.hide.clear(); war.rects.length = 0; const B = []; for (const q of L) { for (const b of under(q.r)) war.hide.add(b); war.rects.push({ ...q.r, w: q.r.w - 2, d: q.r.d - 3, f: 0 }); const b = bake(q.dead ? { ...q, k: 'rubble', l: 1 } : q); q.h = b.h; B.push(b); if (b.gun) { const m = gunMesh(b.gun); scene.add(m); guns.set(q.gid ?? `${q.i}.${q.lot}`, m); } } if (B.length) { join(group, B); ground(B); } clear(); redraw();
+const memo = new Map();
+const cor = (r, g = 0) => {
+  const a = (r.a * Math.PI) / 180,
+    c = Math.cos(a),
+    s = Math.sin(a),
+    w = r.w / 2 + g,
+    d = r.d / 2 + g;
+  return [
+    [-w, -d],
+    [w, -d],
+    [w, d],
+    [-w, d],
+  ].map(([u, v]) => [r.x + u * c - v * s, r.y + u * s + v * c]);
+};
+const apart = (p, q) => {
+  for (const r of [p, q]) {
+    const a = (r.a * Math.PI) / 180;
+    for (const [x, y] of [
+      [Math.cos(a), Math.sin(a)],
+      [-Math.sin(a), Math.cos(a)],
+    ]) {
+      const A = p.k.map((c) => c[0] * x + c[1] * y),
+        B = q.k.map((c) => c[0] * x + c[1] * y);
+      if (Math.max(...A) <= Math.min(...B) + 0.01 || Math.max(...B) <= Math.min(...A) + 0.01) return true;
+    }
+  }
+  return false;
+};
+export function lots(i) {
+  if (memo.has(i)) return memo.get(i);
+  const T = world.turf.tiles[i],
+    c = spot(i),
+    H = survey(i),
+    L = [],
+    big = H.filter((b) => b.area > 420),
+    homes = H.filter((b) => b.area > 55 && b.area < 420 && b.kind !== 'shed');
+  if (!roads) return [];
+  for (const b of homes) {
+    const q = road(b.x, b.y);
+    if (!q || q.e > 24) continue;
+    const l = Math.hypot(q.dx, q.dy) || 1;
+    let nx = -q.dy / l,
+      ny = q.dx / l;
+    if (nx * (q.X - b.x) + ny * (q.Y - b.y) < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    for (const s of [0, -7, 7]) {
+      const x = b.x + ny * s,
+        y = b.y - nx * s,
+        g = road(x, y);
+      if (!g || (g.s !== q.s && Math.abs(g.dx * q.dy - g.dy * q.dx) > 0.2 * l * Math.hypot(g.dx, g.dy))) continue;
+      const f = g.e - 1.6 - LOT.d / 2,
+        r = { x: x + nx * f, y: y + ny * f, a: (Math.atan2(ny, nx) * 180) / Math.PI - 90, ...LOT };
+      const K = cor(r, 0),
+        M = cor(r, 5);
+      if (
+        !M.every(([x, y]) => inside(T.ring, x, -y, 0)) ||
+        [...K, ...K.map((p, n) => [(p[0] + K[(n + 1) % 4][0]) / 2, (p[1] + K[(n + 1) % 4][1]) / 2]), [r.x, r.y]].some(
+          ([x, y]) => (road(x, y) || { e: 99 }).e < 0.6,
+        )
+      )
+        continue;
+      r.k = K;
+      r.home = 1;
+      if (big.some((o) => Math.hypot(o.x - r.x, o.y - r.y) < 16 + Math.sqrt(o.area) / 2)) continue;
+      r.e = Math.hypot(r.x - c.x, r.y - c.y) + (s ? 4 : 0) + (ny > 0.3 ? 60 : ny > -0.6 ? 35 : 0);
+      L.push(r);
+    }
+  }
+  const M = [];
+  for (const g of T.g) {
+    const a = (g[2] * Math.PI) / 180,
+      C = Math.cos(a),
+      S = Math.sin(a),
+      n = 2;
+    for (let x = 0; x < g[5]; x++)
+      for (let y = 0; y < g[6]; y++)
+        if (g[7][y * g[5] + x] === '1')
+          for (let k = 0; k < n; k++) {
+            const u = (x + (k + 0.5) / n - g[5] / 2) * g[3],
+              v = (y + 0.5 - g[6] / 2) * g[4],
+              X = g[0] + u * C - v * S,
+              Y = g[1] + u * S + v * C,
+              q = road(X, Y);
+            let r = null; // shops, schoolyards and fields: any open lot, on its street when there is one
+            if (q && q.e < 45) {
+              const l = Math.hypot(q.X - X, q.Y - Y) || 1,
+                nx = (q.X - X) / l,
+                ny = (q.Y - Y) / l,
+                f = q.e - 1.6 - LOT.d / 2;
+              r = { x: X + nx * f, y: Y + ny * f, a: (Math.atan2(ny, nx) * 180) / Math.PI - 90, ...LOT };
+            } else r = { x: X, y: Y, a: Math.cos(a) > 0 ? g[2] + 180 : g[2], ...LOT };
+            r.k = cor(r);
+            if (
+              !cor(r, 5).every(([x, y]) => inside(T.ring, x, -y, 0)) ||
+              [...r.k, [r.x, r.y]].some(([x, y]) => (road(x, y) || { e: 99 }).e < 0.4)
+            )
+              continue;
+            if (H.some((o) => o.area > 600 && Math.hypot(o.x - r.x, o.y - r.y) < 16 + Math.sqrt(o.area) / 2)) continue;
+            r.e = Math.hypot(r.x - c.x, r.y - c.y);
+            M.push(r);
+          }
+  }
+  // one tight base like a real village: start where the most lots sit close together, then keep taking the nearest one
+  const A = [...L, ...M],
+    O = [],
+    cost = (h, q) => Math.hypot(q.x - h.x, q.y - h.y) + (q.home ? 0 : 14);
+  let h = null,
+    best = 1e9;
+  for (const p of L.length ? L : M) {
+    const D = [],
+      T = [];
+    for (const q of A) {
+      const d = cost(p, q);
+      if (d < 170) D.push([d, q]);
+    }
+    D.sort((a, b) => a[0] - b[0]);
+    let sum = 0;
+    for (const [d, q] of D) {
+      if (T.length >= 14) break;
+      if (T.every((o) => apart(o, q))) {
+        T.push(q);
+        sum += d;
+      }
+    }
+    sum += (14 - T.length) * 200 + (1 - Math.cos((p.a * Math.PI) / 180 + Math.PI)) * 90 + p.e * 0.3;
+    if (sum < best) {
+      best = sum;
+      h = p;
+    }
+  }
+  if (h) {
+    for (const q of A) q.e = q === h ? -1 : cost(h, q);
+    A.sort((p, q) => p.e - q.e);
+    for (const q of A) if (O.length < 40 && O.every((o) => apart(o, q))) O.push(q);
+  }
+  memo.set(i, O);
+  return O;
+}
+export const place = (i, lot) => spotOf(lots(i), lot); // where a building stands. Traps have their own small spots beside the lots
+const stand = new Map();
+export function around(all) {
+  const list = all.filter((b) => !TRAP[b.k]);
+  const k = list.map((b) => `${Math.round(b.x)},${Math.round(b.y)}`).join();
+  let m = stand.get(k);
+  if (!m) {
+    m = houses(list.map((b) => ({ ...b, r: { x: b.x, y: b.y, a: b.a || 0, ...LOT } })));
+    if (stand.size > 40) stand.delete(stand.keys().next().value);
+    stand.set(k, m);
+  }
+  return m;
+} // ordinary houses the crews have to walk round
+const baked = new Map(),
+  group = new THREE.Group();
+scene.add(group);
+let sig = '',
+  wsig = '',
+  yards = [];
+function bake(q) {
+  const r = q.r;
+  const key = [q.k, q.l, r.x.toFixed(1), r.y.toFixed(1), q.o, q.up, uni.sun.value.x.toFixed(2)].join('|');
+  let b = baked.get(key);
+  if (b) return b;
+  const out = pen();
+  out.soft = [];
+  const h = drawStreet(out, r, q.i, q.k, q.l, Math.abs(Math.round(r.x * 7 + r.y * 3)) % 997, rgb(COL[q.o]), q.up);
+  b = seal(out, h);
+  b.soft = out.soft;
+  if (out.gun) b.gun = { g: out.gun, at: out.gunAt, a: ((r.a + 90) * Math.PI) / 180 };
+  if (baked.size > 300) baked.delete(baked.keys().next().value);
+  baked.set(key, b);
+  return b;
+}
+// walls are their own meshes, a dozen pieces each in a raid, so one broken piece does not redraw the base
+const wallG = new Map();
+export function walls(L) {
+  // L = [{ id, o, P: [{ x1, y1, x2, y2, l, c, g }] }], l = 0 when a piece is broken
+  const want = new Set(),
+    sun = uni.sun.value.x.toFixed(2);
+  let hit = false;
+  mats();
+  for (const w of L) {
+    const BUNCH = w.id === 'raid' ? 12 : 48;
+    for (let i = 0; i < w.P.length; i += BUNCH) {
+      const Q = w.P.slice(i, i + BUNCH),
+        id = `${w.id}/${i}`,
+        key = Q.map((p) => `${p.x1},${p.y1},${p.x2},${p.y2},${p.l}`).join('|') + sun;
+      want.add(id);
+      const old = wallG.get(id);
+      if (old && old.key === key) continue;
+      if (old) drop(old.g);
+      const out = pen(),
+        g = new THREE.Group();
+      out.soft = [];
+      const h = drawWalls(out, Q, rgb(COL[w.o]));
+      join(g, [seal(out, h)]);
+      scene.add(g);
+      wallG.set(id, { key, g });
+      hit = true;
+    }
+  }
+  for (const [id, q] of wallG)
+    if (!want.has(id)) {
+      drop(q.g);
+      wallG.delete(id);
+      hit = true;
+    }
+  if (hit) redraw();
+}
+function drop(g) {
+  scene.remove(g);
+  for (const m of [...g.children]) {
+    g.remove(m);
+    m.geometry.dispose();
+  }
+}
+const strip = (p) => ({
+  x: (p.x1 + p.x2) / 2,
+  y: (p.y1 + p.y2) / 2,
+  a: (Math.atan2(p.y2 - p.y1, p.x2 - p.x1) * 180) / Math.PI,
+  w: Math.hypot(p.x2 - p.x1, p.y2 - p.y1),
+  d: 1.6,
+});
+const glowG = new THREE.Group();
+scene.add(glowG);
+let glowKey = '';
+export function glow(L) {
+  // light on the ground: free lots while you place something, and the wall pieces you picked. L = [{ r: { x, y, a, w, d } or a wall piece, c, out }]
+  const key = JSON.stringify(L);
+  if (key === glowKey) return;
+  glowKey = key;
+  for (const m of [...glowG.children]) {
+    glowG.remove(m);
+    m.geometry.dispose();
+  }
+  const S = [];
+  for (const { r, c, out = 0 } of L) {
+    const q = r.x1 === undefined ? r : strip(r),
+      I = cor(q, out - 1.2),
+      M = cor(q, out),
+      O = cor(q, out + (out ? 1.6 : 0.4)),
+      v = (p, k) => S.push(p[0], -p[1], ...c, k);
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      if (!out) for (const p of [I[0], I[i], I[j]]) v(p, 70);
+      else for (const p of [M[0], M[i], M[j]]) v(p, 150);
+      for (const [A, B, k, l] of [
+        [out ? M : I, out ? M : M, 255, 255],
+        [M, O, out ? 150 : 255, 0],
+      ]) {
+        v(A[i], k);
+        v(B[i], l);
+        v(B[j], l);
+        v(A[i], k);
+        v(B[j], l);
+        v(A[j], k);
+      }
+    }
+  }
+  if (S.length) glowG.add(groundMesh(S, 8.7, ringMat));
+  redraw();
+}
+export const onRoad = (x, y) => (road(x, y) || { e: 99 }).e < 0.3;
+const BORDER = 56; // the border markers stand here on the map, and the border runs straight north and south
+export const facts = (i) => {
+  const H = survey(i).filter((b) => b.area > 60 && (b.kind === 'metal' || b.kind === 'shed'));
+  return (q) => around1(q, H);
+};
+function around1(q, H) {
+  // what is really around a lot: metres to a main road, to the nearest steel shed and to the border
+  let main = 99;
+  for (const s of roads.get(`${Math.floor(q.x / 60)}_${Math.floor(q.y / 60)}`) || [])
+    if (s[4] >= 8) {
+      const dx = s[2] - s[0],
+        dy = s[3] - s[1],
+        t = Math.max(0, Math.min(1, ((q.x - s[0]) * dx + (q.y - s[1]) * dy) / (dx * dx + dy * dy || 1)));
+      main = Math.min(main, Math.hypot(s[0] + dx * t - q.x, s[1] + dy * t - q.y) - s[4]);
+    }
+  return { main, border: Math.abs(q.x - BORDER), shed: Math.min(120, ...H.map((b) => Math.hypot(b.x - q.x, b.y - q.y))) };
+}
+export function show(list, owners, W = []) {
+  // list: [{ i, o, k, l, lot, up, dead }], owners: Map tile -> owner
+  if (!world.bMat) return;
+  world.turf.tiles.forEach((_, i) => {
+    const o = owners.has(i) ? owners.get(i) + 1 : 0;
+    if (world.owner(i) !== o) setOwner(i, o);
+  });
+  const L = list.map((q) => ({ ...q, r: place(q.i, q.lot) })).filter((q) => q.r);
+  walls(W);
+  const key = JSON.stringify(L.map((q) => [q.i, q.k, q.l, q.lot, q.up, q.dead, q.gid])) + uni.sun.value.x.toFixed(2);
+  const wkey = W.map((w) => `${w.id}${w.P.length}${(w.P[0] || {}).x1}${(w.P.at(-1) || {}).y2}`).join(),
+    lines = () => {
+      // no trees or parked cars in the wall
+      wsig = wkey;
+      war.rects = [...yards, ...W.flatMap((w) => w.P.map((p) => ({ ...strip(p), f: 0, thin: 1 })))];
+    };
+  if (key === sig) {
+    if (wkey !== wsig) {
+      lines();
+      clear();
+    }
+    return;
+  }
+  sig = key;
+  mats();
+  for (const m of [...group.children]) {
+    group.remove(m);
+    m.geometry.dispose();
+  }
+  for (const m of guns.values()) {
+    scene.remove(m);
+    m.geometry.dispose();
+    m.material.dispose();
+  }
+  guns.clear();
+  war.hide.clear();
+  yards = [];
+  const B = [];
+  for (const q of L) {
+    for (const b of under(q.r)) war.hide.add(b);
+    yards.push({ ...q.r, w: q.r.w - (q.r.trap ? 0 : 2), d: q.r.d - (q.r.trap ? 0 : 3), f: 0 });
+    const b = bake(q.dead ? { ...q, k: 'rubble', l: 1 } : q);
+    q.h = b.h;
+    B.push(b);
+    if (b.gun) {
+      const m = gunMesh(b.gun);
+      scene.add(m);
+      guns.set(q.gid ?? `${q.i}.${q.lot}`, m);
+    }
+  }
+  lines();
+  if (B.length) {
+    join(group, B);
+    ground(B);
+  }
+  clear();
+  redraw();
 }
 // ---------- guns turn and kick, so each is its own piece ----------
 const guns = new Map();
-function gunMesh(G) { const e = new THREE.BufferGeometry(), B = G.g; e.setAttribute('position', new THREE.BufferAttribute(new Float32Array(B.p), 3)); e.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(B.n), 3)); e.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(B.c), 3, true)); e.setAttribute('aux', new THREE.BufferAttribute(new Float32Array(B.a), 4));
-  const M = Object.assign(world.bMat.clone(), { uniforms: { ...uni, gp: { value: new THREE.Vector3(...G.at) }, gt: { value: 0 }, gk: { value: 0 }, gf: { value: new THREE.Vector2(Math.cos(G.a), -Math.sin(G.a)) } } });
+function gunMesh(G) {
+  const e = new THREE.BufferGeometry(),
+    B = G.g;
+  e.setAttribute('position', new THREE.BufferAttribute(new Float32Array(B.p), 3));
+  e.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(B.n), 3));
+  e.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(B.c), 3, true));
+  e.setAttribute('aux', new THREE.BufferAttribute(new Float32Array(B.a), 4));
+  const M = Object.assign(world.bMat.clone(), {
+    uniforms: {
+      ...uni,
+      gp: { value: new THREE.Vector3(...G.at) },
+      gt: { value: 0 },
+      gk: { value: 0 },
+      gf: { value: new THREE.Vector2(Math.cos(G.a), -Math.sin(G.a)) },
+    },
+  });
   M.vertexShader = `uniform vec3 gp; uniform float gt,gk; uniform vec2 gf; vec2 tn(vec2 v){ float c=cos(gt),s=sin(gt); return vec2(v.x*c+v.y*s,-v.x*s+v.y*c); } vec3 gx(){ vec3 p=position; p.xz-=gf*gk; p.xz=tn(p.xz-gp.xz)+gp.xz; return p; }\n${world.bMat.vertexShader.replace('vN=normal', 'vN=vec3(tn(normal.xz),normal.y).xzy').replace('vP=position', 'vP=gx()').replace('vec4(position,1.)', 'vec4(gx(),1.)')}`;
-  const m = new THREE.Mesh(e, M); m.renderOrder = 10; m.frustumCulled = false; m.userData = { rest: G.a, want: G.a, now: G.a, kick: 0 }; return m; }
-export function aim(id, a, fire) { const m = guns.get(id); if (!m) return; m.userData.want = a; if (fire) m.userData.kick = 1; }
-export function turn(dt) { for (const m of guns.values()) { const u = m.userData, e = Math.atan2(Math.sin(u.want - u.now), Math.cos(u.want - u.now)); if (Math.abs(e) < 0.002 && !u.kick) continue; u.now += e * Math.min(1, dt * 9); u.kick = Math.max(0, u.kick - dt * 4); m.material.uniforms.gt.value = u.now - u.rest; m.material.uniforms.gk.value = u.kick * u.kick * 1.3; redraw(); } }
+  const m = new THREE.Mesh(e, M);
+  m.renderOrder = 10;
+  m.frustumCulled = false;
+  m.userData = { rest: G.a, want: G.a, now: G.a, kick: 0 };
+  return m;
+}
+export function aim(id, a, fire) {
+  const m = guns.get(id);
+  if (!m) return;
+  m.userData.want = a;
+  if (fire) m.userData.kick = 1;
+}
+export const muzzle = (id) => (guns.has(id) ? guns.get(id).material.uniforms.gp.value : null); // where a turning gun pivots
+export function turn(dt) {
+  for (const m of guns.values()) {
+    const u = m.userData,
+      e = Math.atan2(Math.sin(u.want - u.now), Math.cos(u.want - u.now));
+    if (Math.abs(e) < 0.002 && !u.kick) continue;
+    u.now += e * Math.min(1, dt * 9);
+    u.kick = Math.max(0, u.kick - dt * 4);
+    m.material.uniforms.gt.value = u.now - u.rest;
+    m.material.uniforms.gk.value = u.kick * u.kick * 1.3;
+    redraw();
+  }
+}
 // ---------- how far a defence reaches, drawn on the ground ----------
-const reachG = new THREE.Group(); scene.add(reachG); let reachKey = '';
-export function reach(L, f = 1) { const key = JSON.stringify(L); if (key === reachKey) return; reachKey = key; for (const m of [...reachG.children]) { reachG.remove(m); m.geometry.dispose(); } if (L.length) { const S = []; for (const { x, y, r, c } of L) for (let i = 0; i < 72; i++) { const a = (i / 72) * 6.2832, b = ((i + 1) / 72) * 6.2832, put = (t, q, k) => S.push(x + Math.cos(t) * q, -(y + Math.sin(t) * q), ...c, k), band = (p, q, k, l) => { put(a, p, k); put(a, q, l); put(b, q, l); put(a, p, k); put(b, q, l); put(b, p, k); }; band(0, r - 1, 26 * f, 52 * f); band(r - 1.4, r - 1.1, 0, 255); band(r - 1.1, r - 0.1, 255, 255); band(r - 0.1, r + 0.2, 255, 0); } reachG.add(groundMesh(S, 8.6, ringMat)); } redraw(); }
-const zoneG = new THREE.Group(); scene.add(zoneG); let zoneKey = '';
-export function zone(Z, hot) { // the line around a base that nobody can be dropped inside; hot = red right now
-  const key = Z ? `${Z[0]}|${Z.length}|${hot}` : ''; if (key === zoneKey) return; zoneKey = key; for (const m of [...zoneG.children]) { zoneG.remove(m); m.geometry.dispose(); } if (Z) { const S = [], put = (p, c) => S.push(p[0], -p[1], ...c), c = Z.reduce((a, p) => [a[0] + p[0] / Z.length, a[1] + p[1] / Z.length], [0, 0]), out = (p, k) => { const d = Math.hypot(p[0] - c[0], p[1] - c[1]); return [p[0] + ((p[0] - c[0]) / d) * k, p[1] + ((p[1] - c[1]) / d) * k]; }, F = [235, 30, 24, hot ? 120 : 34], E = hot ? [255, 70, 50, 255] : [255, 255, 255, 235]; Z.forEach((p, i) => { const q = Z[(i + 1) % Z.length]; put(c, F); put(p, F); put(q, F); for (const v of [p, out(p, 1.1), out(q, 1.1), p, out(q, 1.1), q]) put(v, E); }); zoneG.add(groundMesh(S, 8.5, ringMat)); } redraw(); }
-const ringMat = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'attribute vec4 rgba; varying vec4 c; void main(){ c=rgba; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec4 c; void main(){ gl_FragColor=c; }' });
+const reachG = new THREE.Group();
+scene.add(reachG);
+let reachKey = '';
+export function reach(L, f = 1) {
+  const key = JSON.stringify(L);
+  if (key === reachKey) return;
+  reachKey = key;
+  for (const m of [...reachG.children]) {
+    reachG.remove(m);
+    m.geometry.dispose();
+  }
+  if (L.length) {
+    const S = [];
+    for (const { x, y, r, c } of L)
+      for (let i = 0; i < 72; i++) {
+        const a = (i / 72) * 6.2832,
+          b = ((i + 1) / 72) * 6.2832,
+          put = (t, q, k) => S.push(x + Math.cos(t) * q, -(y + Math.sin(t) * q), ...c, k),
+          band = (p, q, k, l) => {
+            put(a, p, k);
+            put(a, q, l);
+            put(b, q, l);
+            put(a, p, k);
+            put(b, q, l);
+            put(b, p, k);
+          };
+        band(0, r - 1, 26 * f, 52 * f);
+        band(r - 1.4, r - 1.1, 0, 255);
+        band(r - 1.1, r - 0.1, 255, 255);
+        band(r - 0.1, r + 0.2, 255, 0);
+      }
+    reachG.add(groundMesh(S, 8.6, ringMat));
+  }
+  redraw();
+}
+const zoneG = new THREE.Group();
+scene.add(zoneG);
+let zoneKey = '';
+export function zone(Z, hot) {
+  // the line around a base that nobody can be dropped inside; hot = red right now
+  const key = Z ? `${Z[0]}|${Z.length}|${hot}` : '';
+  if (key === zoneKey) return;
+  zoneKey = key;
+  for (const m of [...zoneG.children]) {
+    zoneG.remove(m);
+    m.geometry.dispose();
+  }
+  if (Z) {
+    const S = [],
+      put = (p, c) => S.push(p[0], -p[1], ...c),
+      c = Z.reduce((a, p) => [a[0] + p[0] / Z.length, a[1] + p[1] / Z.length], [0, 0]),
+      out = (p, k) => {
+        const d = Math.hypot(p[0] - c[0], p[1] - c[1]);
+        return [p[0] + ((p[0] - c[0]) / d) * k, p[1] + ((p[1] - c[1]) / d) * k];
+      },
+      F = [235, 30, 24, hot ? 120 : 34],
+      E = hot ? [255, 70, 50, 255] : [255, 255, 255, 235];
+    Z.forEach((p, i) => {
+      const q = Z[(i + 1) % Z.length];
+      put(c, F);
+      put(p, F);
+      put(q, F);
+      for (const v of [p, out(p, 1.1), out(q, 1.1), p, out(q, 1.1), q]) put(v, E);
+    });
+    zoneG.add(groundMesh(S, 8.5, ringMat));
+  }
+  redraw();
+}
+const ringMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthTest: false,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  vertexShader: 'attribute vec4 rgba; varying vec4 c; void main(){ c=rgba; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
+  fragmentShader: 'varying vec4 c; void main(){ gl_FragColor=c; }',
+});
 // ---------- small pictures of any building or fighter for the menus, taken from the same models ----------
-const pics = new Map(), W2 = 224; let target = null;
+const YARD = [
+  [1, 1, 1, -1],
+  [1, -1, -1, -1],
+  [-1, -1, -1, 1],
+  [-1, 1, 1, 1],
+].map((q) => ({ x1: q[0] * 4.4, y1: q[1] * 4.4, x2: q[2] * 4.4, y2: q[3] * 4.4, c: 3 }));
+const pics = new Map(),
+  W2 = 224;
+let target = null;
 export const seen = (k, l, o = 0) => pics.get(`${k}|${l}|${o}`) || '';
-export function pic(kind, l, o = 0) { if (!world.bMat) return ''; const key = `${kind}|${l}|${o}`; if (pics.has(key)) return pics.get(key); mats(); const R = window.pcw.renderer, S = new THREE.Scene(), C = new THREE.PerspectiveCamera(24, 1, 1, 400); let kill = [];
-  if (kind.startsWith('@')) { const rig = CREW[kind.slice(1)].rig, base = model(kind.slice(1), l), M = body(!rig), c = rgb(CREW[kind.slice(1)].col).map((v) => v / 255), m = new THREE.Mesh(instanced(base, { inst: [new Float32Array([0, 0, -0.9, 0]), 4], icol: [new Float32Array([...c, l * 2]), 4] }), M); m.frustumCulled = false; S.add(m); kill = [m.geometry, M]; const d = rig === 1 ? 33 : rig ? 15 : 18.5, h = rig === 1 ? 2.8 : rig ? 2.2 : 3.6; C.position.set(d * 0.35, h + d * 0.32, d * 0.88); C.lookAt(0.3, h, 0); }
-  else { const fe = kind === 'fence', r = { x: 0, y: 0, a: 180, ...LOT }, out = pen(); out.soft = []; const h = fe ? drawFence(out, r, [l, l, l, l], 5, rgb(COL[o]), 4.2) : drawStreet(out, r, 0, kind, l, 5, rgb(COL[o]), null), b = seal(out, h), g = new THREE.Group(); join(g, [b]); g.add(groundMesh(out.soft, 7.5, soil)); if (out.gun) { const m = gunMesh({ g: out.gun, at: out.gunAt, a: -Math.PI / 2 }); m.material.uniforms.gt.value = -0.55; g.add(m); } S.add(g); g.traverse((m) => m.geometry && kill.push(m.geometry)); const T = kind === 'cannon' ? [0, 1.6, 3.4, [47, 47, 49, 50, 50, 57, 60][l - 1]] : fe ? [0, 1.4, 0, 33] : [0, 1.5 + Math.max(0, h - 11) * 0.3, 0, 66 + Math.max(0, h - 11) * 1.9]; C.position.set(T[0] + T[3] * 0.32, T[3] * 0.66, T[2] + T[3] * 0.68); C.lookAt(T[0], T[1], T[2]); }
-  C.updateMatrixWorld(); target ||= new THREE.WebGLRenderTarget(W2, W2, { samples: 4 }); const e = uni.eye.value.clone(), k = R.getClearAlpha(); uni.eye.value.copy(C.position); R.setClearAlpha(0); R.setRenderTarget(target); R.clear(); R.render(S, C); const P = new Uint8Array(W2 * W2 * 4); R.readRenderTargetPixels(target, 0, 0, W2, W2, P); R.setRenderTarget(null); R.setClearAlpha(k); uni.eye.value.copy(e); kill.forEach((q) => q.dispose()); redraw();
-  const V = document.createElement('canvas'); V.width = V.height = W2; const X = V.getContext('2d'), D = X.createImageData(W2, W2); for (let y = 0; y < W2; y++) D.data.set(P.subarray((W2 - 1 - y) * W2 * 4, (W2 - y) * W2 * 4), y * W2 * 4); X.putImageData(D, 0, 0); const u = V.toDataURL(); pics.set(key, u); return u; }
-const soil = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, // worn ground that fades into the lawn
-  vertexShader: 'attribute vec4 rgba; varying vec4 c; varying vec2 q; void main(){ c=rgba; q=position.xz; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
-  fragmentShader: `${HAZE} varying vec4 c; varying vec2 q; float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),k=fract(p); k=k*k*(3.-2.*k); return mix(mix(h(i),h(i+vec2(1,0)),k.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),k.x),k.y); } void main(){ float m=n(q*.55)*.6+n(q*1.9)*.4, a=c.a*smoothstep(0.,.35,c.a*1.25-m*.42+.12); vec3 L=amb+sunC*max(sun.y,0.); gl_FragColor=vec4(c.rgb*L*(.9+m*.2),a); }` });
-function groundMesh(S, order, mat) { const n = S.length / 6, P = new Float32Array(n * 3), K = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { P[i * 3] = S[i * 6]; P[i * 3 + 1] = 0.02; P[i * 3 + 2] = S[i * 6 + 1]; for (let k = 0; k < 4; k++) K[i * 4 + k] = S[i * 6 + 2 + k]; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('rgba', new THREE.BufferAttribute(K, 4, true)); const m = new THREE.Mesh(g, mat); m.renderOrder = order; m.frustumCulled = false; return m; }
-function ground(B) { group.add(groundMesh(B.flatMap((b) => b.soft), 7.5, soil)); }
-const v3 = new THREE.Vector3(); export const at = (x, y, h = 0) => { v3.set(x, h, -y).project(camera); return [((v3.x + 1) / 2) * innerWidth, ((1 - v3.y) / 2) * innerHeight, v3.z < 1]; };
-const box = document.getElementById('plates'); let plates = [];
-export function setPlates(L) { // [{ x, y, h, html, cls, on }]
-  const key = JSON.stringify(L.map((q) => [q.x, q.y, q.html, q.cls])); if (box.dataset.key === key) return; box.dataset.key = key; box.textContent = ''; plates = L.map((q) => { const e = document.createElement(q.on ? 'button' : 'div'); e.className = `plate ${q.cls || ''}`; e.innerHTML = q.html; e.style.visibility = 'hidden'; if (q.on) e.onclick = q.on; box.append(e); return { ...q, e }; }); redraw();
+export function pic(kind, l, o = 0) {
+  if (!world.bMat) return '';
+  const key = `${kind}|${l}|${o}`;
+  if (pics.has(key)) return pics.get(key);
+  mats();
+  const R = window.pcw.renderer,
+    S = new THREE.Scene(),
+    C = new THREE.PerspectiveCamera(24, 1, 1, 400);
+  let kill = [];
+  if (kind.startsWith('@')) {
+    const rig = CREW[kind.slice(1)].rig,
+      base = model(kind.slice(1), l),
+      M = body(!rig, rig === 3),
+      c = rgb(CREW[kind.slice(1)].col).map((v) => v / 255),
+      m = new THREE.Mesh(
+        instanced(base, {
+          inst: [new Float32Array([0, 0, -0.9, 0]), 4],
+          icol: [new Float32Array([...c, l * 2]), 4],
+          act: [new Float32Array(2), 2],
+        }),
+        M,
+      );
+    m.frustumCulled = false;
+    S.add(m);
+    kill = [m.geometry, M];
+    const d = rig === 1 ? 33 : rig === 3 ? 17 : rig ? 15 : 18.5,
+      h = rig === 1 ? 2.8 : rig === 3 ? 13 : rig ? 2.2 : 3.6;
+    C.position.set(d * 0.35, h + d * 0.32, d * 0.88);
+    C.lookAt(0.3, h, 0);
+  } else {
+    const fe = kind === 'fence',
+      r = { x: 0, y: 0, a: 180, ...LOT },
+      out = pen();
+    out.soft = [];
+    const h = fe
+        ? drawWalls(
+            out,
+            YARD.map((p) => ({ ...p, l })),
+            rgb(COL[o]),
+          )
+        : drawStreet(out, r, 0, kind, l, 5, rgb(COL[o]), null),
+      b = seal(out, h),
+      g = new THREE.Group();
+    join(g, [b]);
+    g.add(groundMesh(out.soft, 7.5, soil));
+    if (out.gun) {
+      const m = gunMesh({ g: out.gun, at: out.gunAt, a: -Math.PI / 2 });
+      m.material.uniforms.gt.value = -0.55;
+      g.add(m);
+    }
+    S.add(g);
+    g.traverse((m) => m.geometry && kill.push(m.geometry));
+    const T =
+      kind === 'cannon'
+        ? [0, 1.6, 3.4, [47, 47, 49, 50, 50, 57, 60][l - 1]]
+        : fe
+          ? [0, 1.4, 0, 33]
+          : TRAP[kind]
+            ? [0, 0.3, 0, 27]
+            : [0, 1.5 + Math.max(0, h - 11) * 0.3, 0, 66 + Math.max(0, h - 11) * 1.9];
+    C.position.set(T[0] + T[3] * 0.32, T[3] * 0.66, T[2] + T[3] * 0.68);
+    C.lookAt(T[0], T[1], T[2]);
+  }
+  C.updateMatrixWorld();
+  target ||= new THREE.WebGLRenderTarget(W2, W2, { samples: 4 });
+  const e = uni.eye.value.clone(),
+    k = R.getClearAlpha();
+  uni.eye.value.copy(C.position);
+  R.setClearAlpha(0);
+  R.setRenderTarget(target);
+  R.clear();
+  R.render(S, C);
+  const P = new Uint8Array(W2 * W2 * 4);
+  R.readRenderTargetPixels(target, 0, 0, W2, W2, P);
+  R.setRenderTarget(null);
+  R.setClearAlpha(k);
+  uni.eye.value.copy(e);
+  kill.forEach((q) => q.dispose());
+  redraw();
+  const V = document.createElement('canvas');
+  V.width = V.height = W2;
+  const X = V.getContext('2d'),
+    D = X.createImageData(W2, W2);
+  for (let y = 0; y < W2; y++) D.data.set(P.subarray((W2 - 1 - y) * W2 * 4, (W2 - y) * W2 * 4), y * W2 * 4);
+  X.putImageData(D, 0, 0);
+  const u = V.toDataURL();
+  pics.set(key, u);
+  return u;
 }
-const before = hooks.drawn; hooks.drawn = (now) => { before && before(now); trim(); for (const p of plates) { const [x, y, ok] = at(p.x, p.y, p.h || 0), on = ok && cam.d < (p.far || 1400) && x > -30 && x < innerWidth + 30 && y > 30 && y < innerHeight; p.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; p.e.style.visibility = on ? '' : 'hidden'; } };
+const soil = new THREE.ShaderMaterial({
+  uniforms: U,
+  transparent: true,
+  depthTest: false,
+  depthWrite: false,
+  side: THREE.DoubleSide, // worn ground that fades into the lawn
+  vertexShader:
+    'attribute vec4 rgba; varying vec4 c; varying vec2 q; void main(){ c=rgba; q=position.xz; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
+  fragmentShader: `${HAZE} varying vec4 c; varying vec2 q; float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),k=fract(p); k=k*k*(3.-2.*k); return mix(mix(h(i),h(i+vec2(1,0)),k.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),k.x),k.y); } void main(){ float m=n(q*.55)*.6+n(q*1.9)*.4, a=c.a*smoothstep(0.,.35,c.a*1.25-m*.42+.12); vec3 L=amb+sunC*max(sun.y,0.); gl_FragColor=vec4(c.rgb*L*(.9+m*.2),a); }`,
+});
+function groundMesh(S, order, mat) {
+  const n = S.length / 6,
+    P = new Float32Array(n * 3),
+    K = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    P[i * 3] = S[i * 6];
+    P[i * 3 + 1] = 0.02;
+    P[i * 3 + 2] = S[i * 6 + 1];
+    for (let k = 0; k < 4; k++) K[i * 4 + k] = S[i * 6 + 2 + k];
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  g.setAttribute('rgba', new THREE.BufferAttribute(K, 4, true));
+  const m = new THREE.Mesh(g, mat);
+  m.renderOrder = order;
+  m.frustumCulled = false;
+  return m;
+}
+function ground(B) {
+  group.add(
+    groundMesh(
+      B.flatMap((b) => b.soft),
+      7.5,
+      soil,
+    ),
+  );
+}
+const v3 = new THREE.Vector3();
+export const at = (x, y, h = 0) => {
+  v3.set(x, h, -y).project(camera);
+  return [((v3.x + 1) / 2) * innerWidth, ((1 - v3.y) / 2) * innerHeight, v3.z < 1];
+};
+const box = document.getElementById('plates');
+let plates = [];
+export function setPlates(L) {
+  // [{ x, y, h, html, cls, on }]
+  const key = JSON.stringify(L.map((q) => [q.x, q.y, q.html, q.cls]));
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.textContent = '';
+  plates = L.map((q) => {
+    const e = document.createElement(q.on ? 'button' : 'div');
+    e.className = `plate ${q.cls || ''}`;
+    e.innerHTML = q.html;
+    e.style.visibility = 'hidden';
+    if (q.on) e.onclick = q.on;
+    box.append(e);
+    return { ...q, e };
+  });
+  redraw();
+}
+const before = hooks.drawn;
+hooks.drawn = (now) => {
+  before && before(now);
+  trim();
+  for (const p of plates) {
+    const [x, y, ok] = at(p.x, p.y, p.h || 0),
+      on = ok && cam.d < (p.far || 1400) && x > -30 && x < innerWidth + 30 && y > 30 && y < innerHeight;
+    p.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
+    p.e.style.visibility = on ? '' : 'hidden';
+  }
+};
 
-// ---------- the crew in a raid ----------
-const MAX = 260, NP = 260; let army = null;
-export function open(tier = 0) { close(); const mk = (base, n, mat, o) => { const m = new THREE.Mesh(instanced(base, { inst: [new Float32Array(n * 4), 4], icol: [new Float32Array(n * 4), 4], ...(o === 10 ? { act: [new Float32Array(n * 2), 2] } : {}) }), mat); m.renderOrder = o; m.frustumCulled = false; scene.add(m); return m; }; army = { unit: Object.fromEntries(Object.keys(CREW).map((k) => [k, mk(model(k, tier), k === 'ice' ? 40 : MAX, body(!CREW[k].rig), 10)])), fx: mk(QUAD, NP, puffs, 14), sh: [], t: 0, kick: new Map() }; }
-export function close() { if (!army) return; for (const m of [...Object.values(army.unit), army.fx]) { scene.remove(m); m.geometry.dispose(); if (m !== army.fx) m.material.dispose(); } army = null; redraw(); }
-export function dust(x, y) { for (let i = 0; i < 4; i++) army.sh.push({ b: 1, x: x + Math.sin(i * 2.4) * 2.5, y: y + Math.cos(i * 3.1) * 2.5, t: -i * 0.04 }); }
-export function boom(x, y) { for (let i = 0; i < 9; i++) army.sh.push({ b: 1, x: x + Math.sin(i * 2.4) * 7, y: y + Math.cos(i * 3.1) * 7, t: -i * 0.05 }); }
-export function fall(x, y) { boom(x, y); for (let i = 0; i < 12; i++) { const a = i * 0.5236; army.sh.push({ s: 1, x: x + Math.cos(a) * 5, y: y + Math.sin(a) * 5, vx: Math.cos(a) * 9, vy: Math.sin(a) * 9, up: 2, w: 5, life: 1.5, c: [0.55, 0.5, 0.43, 0.75], t: -0.12 }); } } // a building comes down: dust rolls out along the ground
-function smoke(r, dt) { for (const b of r.b) { const half = b.hp > 0 && b.hp < b.max / 2; if (b.hp <= 0) b.gone = (b.gone || 0) + dt; if (!half && !(b.hp <= 0 && b.gone < 6)) continue; b.puff = (b.puff ?? (b.n % 5) * 0.09) - dt; if (b.puff > 0 || army.sh.length > 170) continue; b.puff = b.hp < b.max / 4 ? 0.28 : 0.45; const a = (b.n * 5 + army.t * 3) % 6.28, hot = b.hp > 0 && b.hp < b.max / 4; army.sh.push({ s: 1, x: b.x + Math.cos(a) * 3, y: b.y + Math.sin(a) * 3, vx: 1.6, vy: 0.8, up: 9, w: 3, z: b.hp > 0 ? 8 : 3, life: 1.9, c: [0.2, 0.19, 0.19, 0.55], t: 0 }); if (hot) army.sh.push({ s: 1, x: b.x + Math.cos(a) * 3, y: b.y + Math.sin(a) * 3, vx: 0, vy: 0, up: 5, w: 2.2, z: 5, life: 0.55, c: [1, 0.5, 0.14, 0.9], t: 0 }); } }
-const near = (a, b, k) => { let d = (b - a) % 6.28319; if (d > 3.14159) d -= 6.28319; if (d < -3.14159) d += 6.28319; return a + d * k; };
-export function shot(s) { if (s.u !== undefined) army.kick.set(s.u, army.t); if (army.sh.length > 230) return; const q = { ...s, t: 0 }, m = s.n === undefined ? 0 : guns.get(`r${s.n}`); if (m) { const a = Math.atan2(s.Y - s.y, s.X - s.x), G = m.material.uniforms.gp.value; aim(`r${s.n}`, a, 1); q.x = G.x + Math.cos(a) * 9; q.y = -G.z + Math.sin(a) * 9; q.z = G.y + 1; army.sh.push({ f: 1, x: q.x, y: q.y, z: q.z, t: 0 }); } else if (s.z < 5) army.sh.push({ f: 0.45, x: s.x + (s.X - s.x) * 0.12, y: s.y + (s.Y - s.y) * 0.12, z: 2.2, t: 0 }); army.sh.push(q); }
-export function draw(r, dt) {
-  const A = army; A.t += dt; const F = A.fx.geometry.attributes, N = {}; let f = 0; turn(dt); smoke(r, dt); const ease = 1 - Math.exp(-dt * 13), swing = 1 - Math.exp(-dt * 9);
-  for (const u of r.u) { if (u.hp <= 0 && (u.dead = (u.dead || 0) + dt) > 3) continue; const X = A.unit[u.k].geometry.attributes, n = N[u.k] || 0; if (n >= X.inst.array.length / 4) continue; N[u.k] = n + 1; const rig = CREW[u.k].rig, dead = u.hp <= 0, c = rig && dead ? [0.12, 0.12, 0.12] : rgb(CREW[u.k].col).map((v) => v / 255), down = dead ? Math.min(1, u.dead * 4) * 0.99 : 0; if (u.sx === undefined) { u.sx = u.x; u.sy = u.y; u.sa = u.go ? u.a : Math.atan2(r.b[0].y - u.y, r.b[0].x - u.x); u.ph = u.id * 1.7; } const mx = (u.x - u.sx) * ease, my = (u.y - u.sy) * ease, went = dead ? 0 : Math.hypot(mx, my); if (!dead) { u.sx += mx; u.sy += my; u.sa = near(u.sa, u.a, swing); } u.ph += went * 1.15; u.wk = (u.wk || 0) * 0.8 + (dt ? (went / dt) * 0.2 : 0); // drawn smoothly between the steps of the fight; legs move only as far as they travel
-    const stand = u.wk < 2.2, kick = Math.max(0, 1 - (A.t - (A.kick.get(u.id) ?? -9)) / (rig ? 0.35 : 0.2)), ow = dead ? -(u.id % 3) : Math.max(0, 1 - (r.time - (u.ouch ?? -9)) / 0.3); X.act.array.set([dead ? 0 : kick, ow], n * 2); X.inst.array.set([u.sx, -u.sy, u.sa, rig ? (dead || stand ? 1 : 2 + (u.ph % 6.28)) : dead ? 0 : stand ? (u.go ? 0 : 0.42) : 2 * Math.PI + (u.ph % 6.28)], n * 4); X.icol.array.set([...c, (rig && dead ? 0 : r.gear * 2) + (rig ? 0 : down)], n * 4); }
-  A.sh = A.sh.filter((q) => (q.t += dt) < (q.s ? q.life : q.f ? 0.13 : q.b ? 0.9 : q.big ? 0.9 : 0.3)); for (const q of A.sh) { if (f >= NP || q.t < 0) continue; if (q.f) { F.inst.array.set([q.x, q.z, -q.y, 3.2 * q.f], f * 4); F.icol.array.set([1, 0.86, 0.45, 0.95], f * 4); } else if (q.s) { const k = q.t / q.life, g = 1 - (1 - k) * (1 - k); F.inst.array.set([q.x + q.vx * g * q.life, (q.z || 2) + q.up * q.t, -(q.y + q.vy * g * q.life), q.w * (1 + k * 1.4)], f * 4); F.icol.array.set([q.c[0], q.c[1], q.c[2], q.c[3] * Math.min(1, k * 6) * (1 - k)], f * 4); } else if (q.b) { const k = q.t / 0.9; F.inst.array.set([q.x, 5 + k * 14, -q.y, 4 + k * 7], f * 4); F.icol.array.set(k < 0.3 ? [1, 0.75, 0.3, 0.9] : [0.45, 0.43, 0.42, 0.7 * (1 - k)], f * 4); } else { const k = q.t / (q.big ? 0.9 : 0.3); F.inst.array.set([q.x + (q.X - q.x) * k, q.z + (q.Z - q.z) * k + (q.big ? Math.sin(k * 3.14) * 30 : 0), -(q.y + (q.Y - q.y) * k), q.big ? 1.6 : 0.8], f * 4); F.icol.array.set([1, 0.82, 0.35, 1], f * 4); if (q.big && k > 0.93) { q.b = 1; q.t = 0; q.x = q.X; q.y = q.Y; } } f++; }
-  for (const k in A.unit) { const m = A.unit[k]; m.geometry.instanceCount = N[k] || 0; m.geometry.attributes.inst.needsUpdate = m.geometry.attributes.icol.needsUpdate = m.geometry.attributes.act.needsUpdate = true; } A.fx.geometry.instanceCount = f; F.inst.needsUpdate = F.icol.needsUpdate = true; redraw();
-}
+// ---------- the crew in a raid: see raid-art.js ----------
+export { open, close, dust, boom, fall, shot, draw } from './raid-art.js';
