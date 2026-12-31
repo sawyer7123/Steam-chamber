@@ -387,7 +387,7 @@ function regrip() {
   const m = mid(v); Object.assign(goal, cam); place(); grip = { n: v.length, g: groundAt(m.x, m.y), span: v[1] ? Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) : 0, ang: v[1] ? Math.atan2(v[1].y - v[0].y, v[1].x - v[0].x) : 0, d: cam.d, a: cam.a };
 }
 const mid = (v) => (v[1] ? { x: (v[0].x + v[1].x) / 2, y: (v[0].y + v[1].y) / 2 } : v[0]);
-canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); if (!ptr.size) { moved = 0; downAt = performance.now(); } else moved = Math.max(moved, 7); if (!ptr.size) held = !!(hooks.grab && hooks.grab(e.clientX, e.clientY)); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button }); vel.x = vel.y = 0; regrip(); }); let held = false;
+canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); if (!ptr.size) { moved = 0; downAt = performance.now(); } else moved = Math.max(moved, 7); if (!ptr.size) held = !!(hooks.grab && hooks.grab(e.clientX, e.clientY)); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button }); vel.x = vel.y = 0; regrip(); }); let held = false; export function hold() { held = true; moved = 99; } // the finger now belongs to the game, not the map
 canvas.addEventListener('pointermove', (e) => {
   const p = ptr.get(e.pointerId); if (!p || !grip) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy); p.x = e.clientX; p.y = e.clientY; if (held && ptr.size === 1) { hooks.move(p.x, p.y); moved = 99; return; } if (moved < 7) return;
   const v = [...ptr.values()], ox = cam.x, oy = cam.y;
