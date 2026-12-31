@@ -84,3 +84,5 @@
 #sheet.full.wood{height:min(740px,94vh)}.near .crow{min-height:74px;grid-template-columns:64px 1fr auto}.near .ci .pc{width:62px}.near .cn{padding-top:1px;font-size:19px}.near .cr{padding-top:0;gap:0}.hero{min-height:0}.wood .in{padding-top:10px}.near .wp{font-size:13.5px!important;margin:4px 2px 0!important}
 .ph .hero{min-height:292px}.ph .art .f0,.ph .art .f1{top:17%}.ph .art .f2,.ph .art .f3,.ph .art .f4{top:27%}
 #sheet.endc{background:#000a;border-radius:0}.duo{height:100%;min-height:0}.near{overflow:auto;min-height:0}.strip2{flex-wrap:wrap}.ph .duo{height:auto}.ph .near{overflow:visible}
+
+.crow .hard{font-style:normal;color:#fff;background:#b3261e;border-radius:6px;padding:1px 6px;margin-left:4px;white-space:nowrap}
