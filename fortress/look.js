@@ -6,7 +6,8 @@ export const LIT = `uniform sampler2D lm, rd; uniform vec4 lmR; uniform float we
   vec3 lmAt(vec2 p){ vec2 q=(p-lmR.xy)*lmR.z, e=smoothstep(vec2(0.),vec2(.05),q)*(1.-smoothstep(vec2(.95),vec2(1.),q)); return texture2D(lm,q).rgb*2.4*e.x*e.y*lmR.w; }
   vec4 lmRaw(vec2 p){ return texture2D(lm,(p-lmR.xy)*lmR.z); }
   vec3 rdAt(vec2 p){ vec2 q=(p-lmR.xy)*lmR.z, e=step(vec2(.002),q)*step(q,vec2(.998)); vec4 t=texture2D(rd,q); return vec3(t.rg*16.-10.,e.x*e.y*step(.5,lmR.w)); }`; // rdAt: metres inside the road edge, metres inside a driveway, 1 where known
-export const lookUni = () => ({ lm: { value: null }, rd: { value: null }, lmR: { value: new THREE.Vector4(0, 0, 1 / 512, 0) }, wet: { value: 0 } });
+function grain() { const N = 256, d = new Uint8Array(N * N), t = (x) => x - Math.floor(x); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) d[y * N + x] = t(Math.sin(x * 127.1 + y * 311.7) * 43758.5453) * 255; const q = new THREE.DataTexture(d, N, N, THREE.RedFormat); q.wrapS = q.wrapT = THREE.RepeatWrapping; q.minFilter = q.magFilter = THREE.LinearFilter; q.needsUpdate = true; return q; }
+export const lookUni = () => ({ lm: { value: null }, rd: { value: null }, nz: { value: grain() }, lmR: { value: new THREE.Vector4(0, 0, 1 / 512, 0) }, wet: { value: 0 } });
 export function createLook({ uni, cam, renderer, scene, solid, SOLID, bMat, chunks, hidden }) {
   const rt = new THREE.WebGLRenderTarget(PX, PX, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); uni.lm.value = rt.texture;
   const rr = new THREE.WebGLRenderTarget(PX, PX, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); uni.rd.value = rr.texture;
