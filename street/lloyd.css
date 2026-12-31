@@ -970,3 +970,18 @@
     top: 130px;
   }
 }
+/* ways out of the map */
+.th .x2 {
+  position: static;
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.th .dl {
+  width: 58px;
+}
+.hm2 {
+  flex: none;
+  margin: 6px 11px 10px;
+  width: auto;
+}
