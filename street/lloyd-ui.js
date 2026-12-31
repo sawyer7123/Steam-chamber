@@ -31,6 +31,7 @@ const IC = {
   town: svg(
     '<path d="M4 9l10-4 12 4 10-4v26l-10 4-12-4-10 4z" fill="#8fbf5a"/><path d="M14 5v26M26 9v26" fill="none"/><path d="M4 9l10-4v26l-10 4z" fill="#ffb21a"/><path d="M26 9l10-4v26l-10 4z" fill="#e8336d"/>',
   ),
+  back: svg('<path d="M22 6L6 20l16 14v-8h13V14H22z" fill="#fff"/>'),
   win: svg('<path d="M5 30L3 12l9 7 8-13 8 13 9-7-2 18z" fill="#ffd23c"/><path d="M5 30h30v5H5z" fill="#f08a17"/>'),
   flag: (c) => svg(`<path d="M9 4v33" stroke-width="5"/><path d="M11 5q9-3 13 1t11 0v16q-7 4-11 0t-13 1z" fill="${c}"/>`),
   grip: svg(
@@ -77,6 +78,15 @@ export function init(a) {
   document.getElementById('world').after(box);
   lines = box.firstChild;
   box.addEventListener('click', click);
+  const out = () => {
+    if (!on) return;
+    shut();
+    api.save();
+    api.refresh();
+  };
+  addEventListener('popstate', out);
+  addEventListener('keydown', (e) => e.key === 'Escape' && out());
+  if (history.state?.town) history.replaceState(null, '');
 }
 const wide = () => innerWidth >= 700;
 function whole() {
@@ -108,6 +118,7 @@ export function open(at0 = 'next') {
   document.body.classList.add('intown');
   lim.max = 10500; // far enough out to see the whole town at once
   box.hidden = false;
+  if (!history.state?.town) history.pushState({ town: 1 }, ''); // the browser's or phone's own Back also leaves the map
   setPlates([]);
   whole();
   draw();
@@ -118,6 +129,7 @@ export function shut(quiet) {
   on = false;
   if (s.L) s.L.seen = s.L.h;
   box.hidden = true;
+  if (history.state?.town) history.back();
   document.body.classList.remove('intown');
   lim.max = 5600;
   uni.pick.value = -1;
@@ -334,7 +346,7 @@ export function draw() {
   }
   uni.pick.value = view && view.i !== undefined ? view.i : -1;
   box.querySelector('.tt').innerHTML =
-    `<div class=th><button class=bk data-t=back aria-label="Back to my street">${I.shop || ''}<span class=t>My street</span></button><div class=ti><b class=t>${l.half >= 0 && !l.over ? 'Hold on!' : `${n} of ${g.N} streets`}</b><small class=t>${l.over ? 'Season over' : l.half >= 0 ? `${hrs(L.OURS.hold - (l.h - l.half))} until Lloyd is yours` : `${g.need} wins Lloyd`}</small></div><div class=dl><b class=t>${l.over ? 0 : d >= 86400 ? Math.ceil(d / 86400) : Math.ceil(d / 3600)}</b><small class=t>${d >= 86400 ? 'days' : 'hours'} left</small></div></div>${bar(c, g.N, g.need)}<div class=lgd>${['You', 'Squad', ...BOSS].map((t, j) => `<span class=t>${tok(j > 1 ? j - 1 : 0, j === 1 ? 1 : 0)}${t} ${c[j]}</span>`).join('')}</div>${S.test ? '<div class=tst2><button data-t=skip data-n=6>Skip 6 hours</button><button data-t=skip data-n=24>Skip a day</button><button data-t=skip data-n=999>End the season</button></div>' : ''}`;
+    `<div class=th><button class=bk data-t=back aria-label="Back to my base">${IC.back}<span class=t>My base</span></button><div class=ti><b class=t>${l.half >= 0 && !l.over ? 'Hold on!' : `${n} of ${g.N} streets`}</b><small class=t>${l.over ? 'Season over' : l.half >= 0 ? `${hrs(L.OURS.hold - (l.h - l.half))} until Lloyd is yours` : `${g.need} wins Lloyd`}</small></div><div class=dl><b class=t>${l.over ? 0 : d >= 86400 ? Math.ceil(d / 86400) : Math.ceil(d / 3600)}</b><small class=t>${d >= 86400 ? 'days' : 'hours'} left</small></div><button class=x2 data-t=back aria-label="Close the map">X</button></div>${bar(c, g.N, g.need)}<div class=lgd>${['You', 'Squad', ...BOSS].map((t, j) => `<span class=t>${tok(j > 1 ? j - 1 : 0, j === 1 ? 1 : 0)}${t} ${c[j]}</span>`).join('')}</div>${S.test ? '<div class=tst2><button data-t=skip data-n=6>Skip 6 hours</button><button data-t=skip data-n=24>Skip a day</button><button data-t=skip data-n=999>End the season</button></div>' : ''}`;
   const P = box.querySelector('.tp'),
     sc = P.querySelector('.ts'),
     top = sc && P.dataset.k === (view ? 'v' : tab) ? sc.scrollTop : 0;
@@ -346,6 +358,7 @@ export function draw() {
     : view
       ? `<button class=x2 data-t=unview aria-label="Close">X</button><div class=ts>${view.i !== undefined ? streetPage(S, view.i) : sectorPage(S, view.k)}</div>`
       : `<div class=ts>${PAGE[tab](S)}</div><nav>${TABS.map(([q, t, ic]) => `<button class="${q === tab ? 'on' : ''}" data-t=tab data-v=${q}>${ic}<span class=t>${q === 'inf' ? n0(l.inf) : t}</span>${q === 'win' && l.over ? '<i class=dot>!</i>' : q === 'squad' && L.asks(S).some((a) => a.k === 'help') ? '<i class=dot>!</i>' : ''}</button>`).join('')}</nav>`;
+  if (wide()) P.querySelector('.ts').insertAdjacentHTML('afterend', '<button class="go hwb hm2" data-t=back>Back to my base</button>');
   P.querySelector('.ts').scrollTop = top;
   fill();
   pinUp(S);
