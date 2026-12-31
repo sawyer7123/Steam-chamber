@@ -2,6 +2,7 @@
 import { THREE } from './map.js';
 import { U, geom, SOLID, HAZE, boxes, instanced, unitFrag } from './kit3.js';
 // Shapes are made of round and tapered pieces. x is forward, y up, z to the side. Paint numbers: 0 dark, 1 clothes, 2 skin, 3 the crew's colour, 4 gun wood, 5 boots and leather, 6 vest or canvas, 7 glass, 8 bare steel, 9 light
+let lite = false; // while a light model is being made: fewer sides, and nothing too small to see from battle height
 const kit = () => {
   const o = { p: [], n: [], a: [] };
   const sub = (a, b) => a.map((v, i) => v - b[i]),
@@ -23,6 +24,12 @@ const kit = () => {
       }
   };
   o.cyl = (a, b, ra, rb, part, sw = 0, n = 8, flat = 1) => {
+    if (lite) {
+      const r = Math.max(ra, rb),
+        l = Math.hypot(...sub(a, b));
+      if (r < 0.03 || (r < 0.1 && l < 0.18)) return;
+      n = r < 0.09 ? 3 : r < 0.17 ? 4 : Math.min(n, 6);
+    }
     const d = unit(sub(b, a));
     let s = unit(X(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
     const w = X(d, s),
@@ -32,14 +39,14 @@ const kit = () => {
       },
       mid = a.map((v, h) => (v + b[h]) / 2);
     for (let k = 0; k < n; k++) o.face([q(a, ra, k), q(a, ra, k + 1), q(b, rb, k + 1), q(b, rb, k)], mid, part, sw);
-    if (ra > 0.02)
+    if (ra > 0.02 && !(lite && (ra < 0.17 || b[1] - a[1] > 0.02)))
       o.face(
         Array.from({ length: n }, (_, k) => q(a, ra, k)),
         mid,
         part,
         sw,
       );
-    if (rb > 0.02)
+    if (rb > 0.02 && !(lite && rb < 0.13))
       o.face(
         Array.from({ length: n }, (_, k) => q(b, rb, k)),
         mid,
@@ -48,6 +55,7 @@ const kit = () => {
       );
   };
   o.box = (x0, x1, y0, y1, z0, z1, part, sw = 0, tx = 0, tz = 0) => {
+    if (lite && [x1 - x0, y1 - y0, z1 - z0].sort((a, b) => a - b)[1] < 0.11) return;
     const L = [
         [x0, y0, z0],
         [x1, y0, z0],
@@ -62,7 +70,7 @@ const kit = () => {
       ],
       m = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
     o.face(U, m, part, sw);
-    o.face(L, m, part, sw);
+    if (!lite) o.face(L, m, part, sw);
     for (let k = 0; k < 4; k++) o.face([L[k], L[(k + 1) % 4], U[(k + 1) % 4], U[k]], m, part, sw);
   };
   o.wheel = (x, z, r, w, hub = 8) => {
@@ -390,23 +398,22 @@ function drone(tier) {
     }
   return t;
 }
-export const model = (kind, tier) =>
-  once(`${kind}|${tier}`, () =>
-    kind === 'drone'
-      ? drone(tier)
-      : kind === 'pirate'
-        ? quad(tier)
-        : kind === 'ice'
-          ? tier === 2
-            ? tank()
-            : truck(tier)
-          : fighter(kind, tier),
-  );
-const body = (tall, air) =>
+export const model = (kind, tier, light = false) => once(`${kind}|${tier}|${light}`, () => ((lite = light), shape(kind, tier)));
+const shape = (kind, tier) =>
+  kind === 'drone'
+    ? drone(tier)
+    : kind === 'pirate'
+      ? quad(tier)
+      : kind === 'ice'
+        ? tier === 2
+          ? tank()
+          : truck(tier)
+        : fighter(kind, tier);
+const body = (tall, air, size = tall ? 3.2 : air ? 2.3 : 1.9) =>
   new THREE.ShaderMaterial({
     uniforms: U,
     ...SOLID,
-    vertexShader: `attribute vec4 inst; attribute vec4 icol; attribute vec2 aux,act; varying vec3 n,c; void main(){ vec3 p=position; float hurt=max(act.y,0.); float tr=floor(icol.a*.5+.01), down=icol.a-tr*2.; vec3 cloth=tr<.5?icol.rgb:tr<1.5?vec3(.42,.43,.29):vec3(.29,.34,.24); ${tall ? 'float amp=floor(inst.w/10.)/16., ph=inst.w-floor(inst.w/10.)*10., mv=clamp((amp-.42)/.58,0.,1.); float hip=.9; p.x+=sin(ph)*aux.y*max(hip-p.y,0.)*.75*amp; p.y+=max(0.,cos(ph)*aux.y)*step(p.y,.55)*.2*mv; p.y+=(abs(cos(ph))*.07-.035)*mv*step(.6,p.y); p.x+=max(p.y-.9,0.)*.14*mv; float up=smoothstep(.75,1.7,p.y); p.x-=up*(act.x*.17+hurt*.3); p.y-=up*hurt*.1; float a=down*1.45; if(act.y<-1.5) p.zy=vec2(p.z*cos(a)+p.y*sin(a),-p.z*sin(a)+p.y*cos(a)); else { if(act.y<-.5) a=-a; p.xy=vec2(p.x*cos(a)-p.y*sin(a),p.x*sin(a)+p.y*cos(a)); } p.y=max(p.y,.03); p*=3.2;' : air ? 'if(aux.y>.5){ vec2 m=vec2(aux.y>2.5?.95:-.95,mod(aux.y,2.)>.5?-.95:.95); float w=inst.w*38.*(mod(aux.y,2.)>.5?1.:-1.), a=sin(w),b=cos(w); vec2 q=p.xz-m; p.xz=m+vec2(q.x*b-q.y*a,q.x*a+q.y*b); } float f=max(-act.y,0.); p.xy=vec2(p.x*cos(f*2.)+p.y*sin(f*2.),-p.x*sin(f*2.)+p.y*cos(f*2.)); p*=2.3; p.y+=13.*(1.-f*f)+sin(inst.w*2.2)*.45*(1.-f)+f*.9; p.x-=act.x*.35;' : 'p*=1.9; p.y+=p.x*(act.x*.05+hurt*.02)+sin(inst.w+p.x*.4)*.09*step(1.01,inst.w); p.x-=act.x*.55;'} float s=sin(inst.z),k=cos(inst.z); gl_Position=projectionMatrix*viewMatrix*vec4(p.x*k+p.z*s+inst.x,p.y+.15,-p.x*s+p.z*k+inst.y,1.); n=vec3(normal.x*k+normal.z*s,normal.y,-normal.x*s+normal.z*k); c=aux.x<.5?vec3(.13,.14,.17):aux.x<1.5?cloth:aux.x<2.5?vec3(.86,.64,.50):aux.x<3.5?icol.rgb:aux.x<4.5?vec3(.48,.31,.19):aux.x<5.5?vec3(.34,.24,.17):aux.x<6.5?(tr<.5?vec3(.62,.54,.40):tr<1.5?vec3(.55,.52,.38):vec3(.36,.42,.31)):aux.x<7.5?vec3(.30,.44,.54):aux.x<8.5?vec3(.52,.55,.58):aux.x<9.5?vec3(.95,.92,.82):vec3(.85,.12,.10); c=mix(c,vec3(1.,.55,.42),hurt*.45); }`,
+    vertexShader: `const float S=${size.toFixed(2)}; attribute vec4 inst; attribute vec4 icol; attribute vec2 aux,act; varying vec3 n,c; void main(){ vec3 p=position; float hurt=max(act.y,0.); float tr=floor(icol.a*.5+.01), down=icol.a-tr*2.; vec3 cloth=tr<.5?icol.rgb:tr<1.5?vec3(.42,.43,.29):vec3(.29,.34,.24); ${tall ? 'float amp=floor(inst.w/10.)/16., ph=inst.w-floor(inst.w/10.)*10., mv=clamp((amp-.42)/.58,0.,1.); float hip=.9; p.x+=sin(ph)*aux.y*max(hip-p.y,0.)*.75*amp; p.y+=max(0.,cos(ph)*aux.y)*step(p.y,.55)*.2*mv; p.y+=(abs(cos(ph))*.07-.035)*mv*step(.6,p.y); p.x+=max(p.y-.9,0.)*.14*mv; float up=smoothstep(.75,1.7,p.y); p.x-=up*(act.x*.17+hurt*.3); p.y-=up*hurt*.1; float a=down*1.45; if(act.y<-1.5) p.zy=vec2(p.z*cos(a)+p.y*sin(a),-p.z*sin(a)+p.y*cos(a)); else { if(act.y<-.5) a=-a; p.xy=vec2(p.x*cos(a)-p.y*sin(a),p.x*sin(a)+p.y*cos(a)); } p.y=max(p.y,.03); p*=S;' : air ? 'if(aux.y>.5){ vec2 m=vec2(aux.y>2.5?.95:-.95,mod(aux.y,2.)>.5?-.95:.95); float w=inst.w*38.*(mod(aux.y,2.)>.5?1.:-1.), a=sin(w),b=cos(w); vec2 q=p.xz-m; p.xz=m+vec2(q.x*b-q.y*a,q.x*a+q.y*b); } float f=max(-act.y,0.); p.xy=vec2(p.x*cos(f*2.)+p.y*sin(f*2.),-p.x*sin(f*2.)+p.y*cos(f*2.)); p*=S; p.y+=13.*(1.-f*f)+sin(inst.w*2.2)*.45*(1.-f)+f*.9; p.x-=act.x*.35;' : 'p*=S; p.y+=p.x*(act.x*.05+hurt*.02)+sin(inst.w+p.x*.4)*.09*step(1.01,inst.w); p.x-=act.x*.55;'} float s=sin(inst.z),k=cos(inst.z); gl_Position=projectionMatrix*viewMatrix*vec4(p.x*k+p.z*s+inst.x,p.y+.15,-p.x*s+p.z*k+inst.y,1.); n=vec3(normal.x*k+normal.z*s,normal.y,-normal.x*s+normal.z*k); c=aux.x<.5?vec3(.13,.14,.17):aux.x<1.5?cloth:aux.x<2.5?vec3(.86,.64,.50):aux.x<3.5?icol.rgb:aux.x<4.5?vec3(.48,.31,.19):aux.x<5.5?vec3(.34,.24,.17):aux.x<6.5?(tr<.5?vec3(.62,.54,.40):tr<1.5?vec3(.55,.52,.38):vec3(.36,.42,.31)):aux.x<7.5?vec3(.30,.44,.54):aux.x<8.5?vec3(.52,.55,.58):aux.x<9.5?vec3(.95,.92,.82):vec3(.85,.12,.10); c=mix(c,vec3(1.,.55,.42),hurt*.45); }`,
     fragmentShader: unitFrag,
   });
 const puffs = new THREE.ShaderMaterial({

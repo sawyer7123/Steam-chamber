@@ -1,4 +1,5 @@
 // Everything on a base that hurts a raider: the guns, the hidden gun and the traps. No screen in here, and no chance either: the same raid always ends the same way.
+import { DECO } from './deco.js';
 import { B, T } from './clash.js';
 const M = 8, // metres in a tile, the same as TILE in rules.js
   STEP = 0.1; // the same as STEP in rules.js
@@ -22,7 +23,7 @@ export const TRAP = {
 export const RANGE = Object.fromEntries(Object.entries(GUN).map(([k, g]) => [k, g.range]));
 const WHEELS = { ice: 1, pirate: 1 };
 export const wheels = (k) => T[k].wheels ?? WHEELS[k] ?? 0;
-export const arm = (q) => (TRAP[q.k] ? { trap: 1 } : q.k === 'hid' ? { down: 1 } : {}); // what a base building carries into a raid
+export const arm = (q) => (DECO[q.k] ? { trap: 1, deco: 1 } : TRAP[q.k] ? { trap: 1 } : q.k === 'hid' ? { down: 1 } : {}); // what a base building carries into a raid
 
 export function hurt(r, u, dmg, type, b) {
   // every hit on a fighter comes through here. Armour only helps against bullets
@@ -98,7 +99,7 @@ export function fire(r) {
     }
   for (const b of r.b) {
     if (b.trap) {
-      trap(r, b);
+      if (!b.deco) trap(r, b);
       continue;
     }
     const g = GUN[b.k];
@@ -160,7 +161,7 @@ export function trapSpots(lots, used) {
 const BAIT = ['hq', 'vault', 'cannon', 'mg', 'tank', 'tower', 'coil', 'hid', 'shop', 'pump'];
 export function setTraps(L, want, rnd) {
   // L = the buildings with their lots, want = { mine: { n, l }, spikes: { n, l } }: spikes by the guns trucks go for, mines by what everyone goes for
-  const free = L.filter((b) => b.lot < FAR && !TRAP[b.k])
+  const free = L.filter((b) => b.lot < FAR && !TRAP[b.k] && !DECO[b.k])
       .map((b, i) => ({ b, w: BAIT.indexOf(b.k) + 20 * (BAIT.indexOf(b.k) < 0) + rnd(i) * 5 }))
       .sort((p, q) => p.w - q.w)
       .map((q) => q.b),

@@ -1,5 +1,6 @@
 // Draws your base, rival bases and raids on the real Lloyd map.
 import { THREE, cam, camera, hooks, inside, redraw, scene, setOwner, setOutfits, uni, world } from './map.js';
+import { look, setMood, getMood } from './map.js';
 import { drawWalls, drawStreet } from './street-art.js';
 import { clear, houses, survey, under, war } from './lots.js';
 import { HAZE, pen, seal, mats, trim, join, U } from './kit3.js';
@@ -195,7 +196,27 @@ export function lots(i) {
   if (h) {
     for (const q of A) q.e = q === h ? -1 : cost(h, q);
     A.sort((p, q) => p.e - q.e);
-    for (const q of A) if (O.length < 40 && O.every((o) => apart(o, q))) O.push(q);
+    for (const q of A) if (O.length < 40 && O.every((o) => apart(o, q))) O.push(q); // the first 40 never change: saved games count on them
+    // then the back yards and open ground between them, nearest first, so a block really fills up
+    const t = (h.a * Math.PI) / 180,
+      C = Math.cos(t),
+      S = Math.sin(t),
+      Y = [];
+    for (let u = -13; u <= 13; u++)
+      for (let v = -13; v <= 13; v++) {
+        const x = h.x + (u * C - v * S) * 9,
+          y = h.y + (u * S + v * C) * 9,
+          g = road(x, y);
+        if (g && g.e < 14) continue;
+        const r = { x, y, a: h.a, ...LOT, e: Math.hypot(x - h.x, y - h.y) };
+        r.k = cor(r);
+        if (r.e > 120 || !cor(r, 4).every(([X, Z]) => inside(T.ring, X, -Z, 0))) continue;
+        if (r.k.some(([X, Z]) => (road(X, Z) || { e: 99 }).e < 0.6)) continue;
+        if (H.some((o) => o.area > 420 && Math.hypot(o.x - x, o.y - y) < 16 + Math.sqrt(o.area) / 2)) continue;
+        Y.push(r);
+      }
+    const Z = [...Y, ...A].sort((p, q) => p.e - q.e);
+    for (const q of Z) if (O.length < 72 && !O.includes(q) && O.every((o) => apart(o, q))) O.push(q);
   }
   memo.set(i, O);
   return O;
@@ -226,9 +247,11 @@ function bake(q) {
   if (b) return b;
   const out = pen();
   out.soft = [];
+  out.lights = [];
   const h = drawStreet(out, r, q.i, q.k, q.l, Math.abs(Math.round(r.x * 7 + r.y * 3)) % 997, rgb(COL[q.o]), q.up);
   b = seal(out, h);
   b.soft = out.soft;
+  b.lights = out.lights;
   if (out.gun) b.gun = { g: out.gun, at: out.gunAt, a: ((r.a + 90) * Math.PI) / 180 };
   if (baked.size > 300) baked.delete(baked.keys().next().value);
   baked.set(key, b);
@@ -255,7 +278,9 @@ export function walls(L) {
       const out = pen(),
         g = new THREE.Group();
       out.soft = [];
+      out.lights = [];
       const h = drawWalls(out, Q, rgb(COL[w.o]));
+      glowOf.set(g, out.lights);
       join(g, [seal(out, h)]);
       scene.add(g);
       wallG.set(id, { key, g });
@@ -268,9 +293,17 @@ export function walls(L) {
       wallG.delete(id);
       hit = true;
     }
-  if (hit) redraw();
+  if (hit) {
+    lamps();
+    redraw();
+  }
+}
+const glowOf = new Map(); // every lamp on the base, by the mesh it belongs to
+function lamps() {
+  look && look.lights([...glowOf.values()].flat());
 }
 function drop(g) {
+  glowOf.delete(g);
   scene.remove(g);
   for (const m of [...g.children]) {
     g.remove(m);
@@ -396,7 +429,13 @@ export function show(list, owners, W = []) {
     join(group, B);
     ground(B);
   }
+  glowOf.set(
+    group,
+    B.flatMap((b) => b.lights),
+  );
+  lamps();
   clear();
+  look && look.stale();
   redraw();
 }
 // ---------- guns turn and kick, so each is its own piece ----------
@@ -535,6 +574,8 @@ export function pic(kind, l, o = 0) {
   if (!world.bMat) return '';
   const key = `${kind}|${l}|${o}`;
   if (pics.has(key)) return pics.get(key);
+  const mood0 = getMood(); // building pictures are always taken by day
+  if (mood0.time !== 'day') setMood({ time: 'day', now: true });
   mats();
   const R = window.pcw.renderer,
     S = new THREE.Scene(),
@@ -565,6 +606,7 @@ export function pic(kind, l, o = 0) {
       r = { x: 0, y: 0, a: 180, ...LOT },
       out = pen();
     out.soft = [];
+    out.lights = [];
     const h = fe
         ? drawWalls(
             out,
@@ -609,6 +651,7 @@ export function pic(kind, l, o = 0) {
   R.setClearAlpha(k);
   uni.eye.value.copy(e);
   kill.forEach((q) => q.dispose());
+  if (mood0.time !== 'day') setMood({ ...mood0, now: true });
   redraw();
   const V = document.createElement('canvas');
   V.width = V.height = W2;
@@ -628,7 +671,7 @@ const soil = new THREE.ShaderMaterial({
   side: THREE.DoubleSide, // worn ground that fades into the lawn
   vertexShader:
     'attribute vec4 rgba; varying vec4 c; varying vec2 q; void main(){ c=rgba; q=position.xz; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
-  fragmentShader: `${HAZE} varying vec4 c; varying vec2 q; float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),k=fract(p); k=k*k*(3.-2.*k); return mix(mix(h(i),h(i+vec2(1,0)),k.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),k.x),k.y); } void main(){ float m=n(q*.55)*.6+n(q*1.9)*.4, a=c.a*smoothstep(0.,.35,c.a*1.25-m*.42+.12); vec3 L=amb+sunC*max(sun.y,0.); gl_FragColor=vec4(c.rgb*L*(.9+m*.2),a); }`,
+  fragmentShader: `${HAZE} varying vec4 c; varying vec2 q; float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),k=fract(p); k=k*k*(3.-2.*k); return mix(mix(h(i),h(i+vec2(1,0)),k.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),k.x),k.y); } void main(){ float m=n(q*.55)*.6+n(q*1.9)*.4, a=c.a*smoothstep(0.,.35,c.a*1.25-m*.42+.12); vec3 L=amb+sunC*max(sun.y,0.)+lmAt(q)*night*1.35; gl_FragColor=vec4(c.rgb*L*(.9+m*.2)*(1.-wet*.3),a); }`,
 });
 function groundMesh(S, order, mat) {
   const n = S.length / 6,
@@ -681,40 +724,10 @@ export function setPlates(L) {
   });
   redraw();
 }
-let flags = new Map();
-export function banners(L) {
-  // [{ id, x, y, h, n, pct }]: one small flag over each squad, moved every frame, so the same element is kept
-  const F = new Map();
-  for (const q of L) {
-    let f = flags.get(q.id);
-    if (!f) {
-      const e = document.createElement('div');
-      e.className = 'plate sqb';
-      e.innerHTML = '<b></b><i><u></u></i>';
-      e.style.visibility = 'hidden';
-      box.after(e);
-      f = { e, x: q.x, y: q.y };
-    }
-    f.x += (q.x - f.x) * 0.2;
-    f.y += (q.y - f.y) * 0.2;
-    f.h = q.h;
-    if (f.n !== q.n) f.e.firstChild.textContent = f.n = q.n;
-    const p = Math.round(q.pct * 20) * 5;
-    if (f.p !== p) f.e.lastChild.firstChild.style.width = `${(f.p = p)}%`;
-    F.set(q.id, f);
-  }
-  for (const [id, f] of flags) if (!F.has(id)) f.e.remove();
-  flags = F;
-}
 const before = hooks.drawn;
 hooks.drawn = (now) => {
   before && before(now);
   trim();
-  for (const f of flags.values()) {
-    const [x, y, ok] = at(f.x, f.y, f.h);
-    f.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
-    f.e.style.visibility = ok && cam.d < 1100 ? '' : 'hidden';
-  }
   for (const p of plates) {
     const [x, y, ok] = at(p.x, p.y, p.h || 0),
       on = ok && cam.d < (p.far || 1400) && x > -30 && x < innerWidth + 30 && y > 30 && y < innerHeight;

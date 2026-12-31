@@ -5,7 +5,10 @@ import { Site } from './base-art.js';
 import { windows } from './arch.js';
 import { Builder } from './map.js';
 import { LEVELS } from './street-levels.js';
+import { dress, yard, wallPiece, wallPost, WALLH } from './yard.js';
 import { GUNART } from './guns-art.js';
+import { DECO } from './deco.js';
+import { DECOART } from './deco-art.js';
 const WALL = 3,
   METAL = 7,
   FLAT = 2,
@@ -39,7 +42,7 @@ class Lot extends Site {
   // ---- ground: soft edged, so it fades into the lawn ----
   soft(u, v, a, b, col, alpha = 0.9, f = 1.6, wob = 0.5, sq = 5) {
     // rounded patch, half sizes a and b
-    const n = 32,
+    const n = Math.max(a, b) < 1.2 ? 10 : Math.max(a, b) < 3 ? 16 : 28, // small stains need far fewer corners
       I = [],
       O = [];
     for (let i = 0; i < n; i++) {
@@ -154,7 +157,7 @@ class Lot extends Site {
       );
     }
   }
-  back(kind = 'board') {
+  back(kind = 'link') {
     const a = this.W - 0.6,
       b = -this.F + 0.6,
       m = this.F * 0.15;
@@ -443,6 +446,7 @@ class Lot extends Site {
 const ART = {
   ...LEVELS, // every other building is in street-levels.js
   ...GUNART,
+  ...DECOART,
   cannon(P, l, W, F) {
     // seven guns: a welded pipe on farm wheels up to a twin gun on a concrete fort. The gun itself is drawn apart so it can turn and kick
     const v = 3.6,
@@ -931,6 +935,7 @@ function arm(P, t, l, W, F) {
   for (let i = 0; i <= k; i++) P.man(...S[i], k, i * 0.9);
 }
 const BARE = new Set(['rubble', 'mine', 'spikes', 'pit', 'crater', 'empty']); // nobody stands guard here
+const TOP = { hq: 6, yard: 6, barracks: 8, tower: 7, coil: 4, cannon: 7, mg: 4, hid: 3 };
 export function drawStreet(out, r, tile, t, l, seed, own, prog = null) {
   // draws a building and says how tall it stands
   const P = new Lot(out, r, tile, seed, own);
@@ -939,8 +944,14 @@ export function drawStreet(out, r, tile, t, l, seed, own, prog = null) {
   const W = P.W,
     F = P.F;
   if (l) {
+    if (!BARE.has(t) && !DECO[t]) yard(P, l, TOP[t] || 10, W, F, t);
     ART[t](P, l, W, F);
-    if (!BARE.has(t)) arm(P, t, l, W, F);
+    if (!DECO[t]) dress(P, t, l, W, F);
+    if (DECO[t] && out.lights) {
+      const m = P.p(0, 0, 0);
+      out.lights.push([m[0], m[2], t === 'light' ? 30 : 17, 0.75, 0.55, 0.32, 0.2]); // decorations get a warm pool of light instead of a fenced yard
+    }
+    if (!BARE.has(t) && !DECO[t]) arm(P, t, l, W, F);
   }
   if (prog == null) return P.top;
   if (!l) {
@@ -970,18 +981,10 @@ export function drawStreet(out, r, tile, t, l, seed, own, prog = null) {
 }
 
 // ---------- walls: free-standing pieces anywhere on the street, six looks you can tell apart from the air. Level 0 = broken ----------
-const FH = [2.7, 2.5, 3, 3.8, 3.6, 4.4],
-  POST = [
-    [150, 100, 54],
-    [142, 140, 134],
-    [214, 212, 204],
-    [70, 76, 86],
-    [255, 206, 74],
-    [74, 60, 100],
-  ];
 export function drawWalls(out, L, own) {
   // L = [{ x1, y1, x2, y2, l, c, g }]: c = which ends turn a corner (1 start, 2 end), g = it crosses a street, so it is a gate
   let top = 0;
+  const seen = new Set(); // two pieces share a corner: draw it once
   for (const w of L) {
     const l = w.l,
       len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1),
@@ -990,8 +993,7 @@ export function drawWalls(out, L, own) {
       P = new Lot(out, r, 0, seed, own),
       a = -len / 2,
       b = len / 2,
-      bx = (t0, t1, v, y0, y1, c, st = WALL, cap) => P.box(t0, -v, t1, v, y0, y1, c, st, cap),
-      tk = (t, rr, y0, y1, c, n) => P.tank(t, 0, rr, y0, y1, c, n);
+      b0 = 0;
     P.W = len / 2;
     P.F = 1;
     if (!l) {
@@ -1003,95 +1005,40 @@ export function drawWalls(out, L, own) {
       }
       continue;
     }
-    const h = FH[l - 1];
+    const h = WALLH[l - 1];
     P.mass(a, -0.5, b, 0.5, h);
     top = Math.max(top, h);
     if (w.g) gate(P, a, b, h, l, own);
-    else if (l === 1) {
-      const n = Math.max(2, Math.round(len / 1.05));
-      for (let k = 0; k < n; k++) {
-        const t = a + ((k + 0.5) * len) / n,
-          e = 0.92 + P.rnd() * 0.14,
-          c = [166, 112, 62].map((q) => q * (0.86 + P.rnd() * 0.26));
-        tk(t, 0.5, 0, h * e, c, 7);
-        tk(t, 0.3, h * e, h * e + 0.4, [214, 170, 108], 6);
-      }
-      bx(a, b, 0.62, h * 0.52, h * 0.52 + 0.34, [226, 206, 150]);
-    } else if (l === 2) {
-      const n = Math.max(2, Math.round(len / 1.5));
-      for (let k = 0; k < n; k++) {
-        const t = a + (k * len) / n,
-          v = len / n,
-          j = P.rnd(),
-          tone = (c) => c.map((q) => q * (0.88 + P.rnd() * 0.24));
-        bx(t + 0.05, t + v - 0.05, 0.72, 0, 1.15 + j * 0.3, tone([132, 130, 124]));
-        bx(t + v * 0.18, t + v * 0.92, 0.56, 1.15 + j * 0.3, h - P.rnd() * 0.5, tone([156, 153, 144]));
-      }
-    } else if (l === 3) {
-      const n = Math.max(1, Math.round(len / 4.2));
-      for (let k = 0; k < n; k++) {
-        const v = len / n,
-          t = a + k * v;
-        bx(t + 0.06, t + v - 0.06, 0.95, 0, 0.7, [176, 174, 166], STUCCO);
-        bx(t + 0.06, t + v - 0.06, 0.6, 0.7, h, [204, 202, 194], STUCCO);
-        bx(t + 0.6, t + v - 0.6, 0.64, 1.5, 2, [226, 176, 40]);
-      }
-      bx(a, b, 0.7, h, h + 0.25, [222, 220, 212]);
-    } else if (l === 4) {
-      bx(a, b, 0.55, 0, h, [92, 100, 110], METAL);
-      for (const t of [a + 0.35, 0, b - 0.35]) bx(t - 0.35, t + 0.35, 0.85, 0, h + 0.55, [66, 72, 80]);
-      bx(a, b, 0.62, h - 0.7, h - 0.35, [150, 158, 168]);
-      bx(a, b, 0.62, 0.5, 0.85, [150, 158, 168]);
-      for (let k = 0; k < len; k++) P.bar([a + k + 0.5, h, 0], [a + k + 0.5, h + 0.7, 0], 0.16, [120, 126, 134]);
-    } else if (l === 5) {
-      bx(a, b, 0.8, 0, 1, [150, 104, 28]);
-      bx(a, b, 0.6, 1, h, [246, 188, 46]);
-      bx(a, b, 0.78, h, h + 0.35, [255, 222, 112]);
-      for (const t of [a + 0.7, 0, b - 0.7]) {
-        bx(t - 0.55, t + 0.55, 1, 0, h - 0.4, [224, 160, 30]);
-        bx(t - 0.4, t + 0.4, 0.7, h + 0.35, h + 1.05, [255, 226, 126]);
-      }
-    } else {
-      bx(a, b, 0.95, 0, 1.1, [58, 50, 76]);
-      bx(a, b, 0.62, 1.1, h - 0.6, [150, 62, 214]);
-      bx(a, b, 0.7, 2.1, 2.45, [244, 150, 255], LAMP);
-      const n = Math.max(2, Math.round(len / 2.1));
-      for (let k = 0; k < n; k++) {
-        const t = a + ((k + 0.5) * len) / n;
-        tk(t, 0.75, 0, h - 0.2, [176, 72, 236], 5);
-        tk(t, 0.42, h - 0.2, h + 1.1, [226, 140, 255], 5);
-      }
+    else wallPiece(P, l, len);
+    for (const [t, on, x, y] of [
+      [a, w.c & 1, w.x1, w.y1],
+      [b, w.c & 2, w.x2, w.y2],
+    ]) {
+      const id = `${Math.round(x)},${Math.round(y)}`;
+      if ((!on && !w.g) || seen.has(id)) continue;
+      seen.add(id);
+      wallPost(P, l, t, h, w);
     }
-    for (const [t, on] of [
-      [a, w.c & 1],
-      [b, w.c & 2],
-    ])
-      if (on || w.g) {
-        const e = l === 1 ? 0.75 : 0.95;
-        P.box(t - e, -e, t + e, e, 0, h + 0.5, POST[l - 1]);
-        if (l === 1) P.box(t - 0.95, -0.95, t + 0.95, 0.95, h + 0.5, h + 0.75, [214, 170, 108]);
-        if (l > 4) P.box(t - 0.5, -0.5, t + 0.5, 0.5, h + 0.5, h + 1.3, l === 6 ? [244, 150, 255] : WARM, LAMP);
-      }
   }
   return top;
 }
 function gate(P, a, b, h, l, own) {
   // two leaves with cross braces and a stripe in the owner's colour, made of what the wall is made of
   const c = [
-      [150, 100, 54],
-      [128, 90, 54],
-      [120, 126, 130],
+      [112, 104, 92],
+      [128, 104, 72],
+      [96, 102, 108],
       [84, 92, 102],
-      [214, 158, 40],
-      [112, 52, 166],
+      [78, 86, 96],
+      [62, 68, 78],
     ][l - 1],
     t = [
-      [206, 160, 100],
-      [96, 94, 90],
-      [226, 176, 40],
-      [170, 178, 188],
-      [255, 226, 126],
-      [244, 150, 255],
+      [134, 92, 66],
+      [90, 86, 78],
+      [128, 134, 140],
+      [128, 136, 146],
+      [150, 158, 168],
+      [196, 150, 62],
     ][l - 1];
   for (const [p, q] of [
     [a + 0.7, -0.12],
@@ -1102,5 +1049,5 @@ function gate(P, a, b, h, l, own) {
     for (const y of [0.55, h - 0.75]) P.box(p, -0.34, q, 0.34, y, y + 0.32, t);
     for (const v of [-0.34, 0.34]) P.bar([p, 0.7, v], [q, h - 0.6, v], 0.26, t);
   }
-  P.box(a + 0.7, -0.3, b - 0.7, 0.3, h * 0.52, h * 0.52 + 0.3, own);
+  P.box(a + 0.7, -0.24, b - 0.7, 0.24, h * 0.86, h * 0.86 + 0.2, own);
 }

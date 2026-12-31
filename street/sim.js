@@ -7,8 +7,11 @@ export const TILE = 8, // one Clash tile in metres on our streets
   STEP = 0.1;
 const EDGE = 10, // a building's edge is this far from its middle; ranges are measured from the edge
   CELL = 3;
-export const BODY = { goon: 1.65, sparky: 1.65, wb: 1.65, rocket: 1.8, medic: 1.65, pirate: 2.6, ice: 5, drone: 2.2 }; // room each one takes up, in metres
+export const BODY = { goon: 2.7, sparky: 2.6, wb: 2, rocket: 2.4, medic: 2.2, pirate: 3.6, ice: 5, drone: 3 }; // room each one takes up, in metres
 let GROUND = null;
+// How many people stand for one squad on the screen. Total War's way: the squad's health is the total of everyone in it, so they go down one at a
+// time as it drops, and a tank is a single model. Only the look: a squad has the health, damage and camp room that one fighter has in Clash. OURS: the numbers
+export const MEN = { goon: 10, sparky: 6, ice: 1, wb: 4, pirate: 3, drone: 4, rocket: 4, medic: 4 };
 export const ground = (f) => {
   GROUND = f;
 }; // the ordinary houses of a street: { x, y, w, h, c, s } = squares of c metres, s = 1 where a house stands
@@ -97,6 +100,7 @@ const cell = (g, x, y) => {
     j = Math.floor((y - g.y) / g.c);
   return i < 0 || j < 0 || i >= g.w || j >= g.h ? -1 : j * g.w + i;
 };
+export const shutAt = (r, x, y) => solid(r.g, cell(r.g, x, y)); // a wall or a house there, for drawing
 const solid = (g, k) => k >= 0 && (g.s[k] || g.k[k]);
 function clear(g, x, y, X, Y) {
   // can you walk there in a straight line?
@@ -289,48 +293,21 @@ export const inZone = (Z, x, y) =>
     const q = Z[(i + 1) % Z.length];
     return (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]) >= 0;
   });
-// OURS (Total War's idea, Clash sends one at a time): a tap sends a squad that lines up in ranks and goes for the same target. Better gear, bigger squads
-const SQUAD = {
-  goon: [5, 8, 10],
-  sparky: [3, 5, 6],
-  ice: [1, 1, 1],
-  wb: [2, 2, 2],
-  pirate: [2, 3, 4],
-  drone: [2, 3, 3],
-  rocket: [2, 2, 2],
-  medic: [2, 2, 2],
-};
-export const squadOf = (k, gear) => SQUAD[k][Math.min(2, gear || 0)];
 export function drop(r, k, x, y, one) {
-  // one: 1 = a single fighter, 2 = a squad, nothing = the handful rivals send
+  // a tap sends one, rivals send a handful
   if (r.over || !r.left[k]) return 'None left. Pick someone else.';
   if (r.zone ? inZone(r.zone, x, y) : r.b.some((b) => b.hp > 0 && Math.hypot(b.x - x, b.y - y) < 21))
     return 'Not inside the red area. Start from outside their base.';
   if (!r.b.some((b) => Math.hypot(b.x - x, b.y - y) < 150)) return 'Too far away. Tap closer to their street.';
-  const n = Math.min(one === 2 ? squadOf(k, r.gear) : one ? 1 : CREW[k].squad, r.left[k]),
-    C = r.zone ? r.zone.reduce((c, p) => [c[0] + p[0] / r.zone.length, c[1] + p[1] / r.zone.length], [0, 0]) : [r.b[0].x, r.b[0].y],
-    H = Math.atan2(C[1] - y, C[0] - x),
-    ch = Math.cos(H),
-    sh = Math.sin(H),
-    wide = n > 6 ? 5 : n > 4 ? 3 : n,
-    room = 2 * BODY[k] + 0.7;
-  r.sq = (r.sq || 0) + 1;
+  const n = Math.min(one ? 1 : CREW[k].squad, r.left[k]);
   for (let i = 0; i < n; i++) {
-    const row = Math.floor(i / wide),
-      inRow = Math.min(wide, n - row * wide),
-      side = ((i % wide) - (inRow - 1) / 2) * room;
-    let back = row * room,
-      X,
-      Y;
-    do {
-      X = x - ch * back - sh * side;
-      Y = y - sh * back + ch * side;
-      back += 1.5;
-    } while (r.zone && back < 60 && inZone(r.zone, X, Y));
-    const h = Math.atan2(r.b[0].y - Y, r.b[0].x - X);
+    const a = i * 2.4,
+      d = i ? 5 : 0,
+      X = x + Math.cos(a) * d,
+      Y = y + Math.sin(a) * d,
+      h = Math.atan2(r.b[0].y - Y, r.b[0].x - X);
     r.u.push({
       id: r.u.length,
-      sq: r.sq,
       k,
       x: X,
       y: Y,
@@ -620,7 +597,6 @@ function land(r, q) {
 const WANT = { ice: (b) => b.range > 0, pirate: (b) => ['shop', 'pump', 'vault', 'tank'].includes(b.k) };
 const stands = (b) => b.hp > 0 && !b.trap && !b.down;
 function pick(r, u) {
-  for (const q of r.u) if (q !== u && q.sq === u.sq && q.hp > 0 && q.t && stands(q.t)) return q.t; // the squad stays on one target
   const w = WANT[u.k];
   for (const only of w ? [w, null] : [null]) {
     let m = 1e9,

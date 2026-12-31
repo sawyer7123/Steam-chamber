@@ -1,31 +1,37 @@
 // How a raid looks: the fighters, their shots, rockets, blasts, smoke and health bars. The fight itself is in sim.js; nothing here changes it.
-import { THREE, redraw, scene } from './map.js';
+import { THREE, cam, redraw, scene } from './map.js';
 import { U, geom } from './kit3.js';
 import { model, body, puffs, QUAD, instanced } from './people.js';
-import { CREW, STEP } from './rules.js';
+import { CREW, MEN, STEP, shutAt } from './rules.js';
+import { lite } from './look.js';
 import { aim, muzzle, turn } from './base.js';
-const MAX = 260,
-  NP = 420,
-  NS = 220,
-  NB = 90;
+const NP = 420,
+  NS = 420,
+  NB = 90,
+  NF = 900;
 let army = null;
+// people in a squad are drawn at about true size next to the houses, so ten of them fit where one big one stood. Metres between them: side by side, row to row
+const SIZE = { pirate: 1.35, drone: 1.6, ice: 1.9 },
+  sizeOf = (k) => SIZE[k] || 2.05,
+  GAP = { goon: [1.75, 2], sparky: [2.3, 2.2], pirate: [4, 5], drone: [4.4, 4], wb: [2, 2], rocket: [2.6, 2.4], medic: [2.2, 2.2] },
+  WIDE = { goon: 5, sparky: 3, pirate: 3, drone: 2, wb: 2, rocket: 2, medic: 2 };
 // where the end of each weapon is, in the model's own measure: forward, up, to the side, then the model's size
 const TIP = {
-  goon: [[1.12, 1.35, 0.175, 3.2]],
-  sparky: [[1.55, 1.35, 0.175, 3.2]],
-  rocket: [[1.25, 1.78, 0.27, 3.2]],
-  medic: [[0.6, 1.3, 0.1, 3.2]],
+  goon: [[1.12, 1.35, 0.175, 2.05]],
+  sparky: [[1.55, 1.35, 0.175, 2.05]],
+  rocket: [[1.25, 1.78, 0.27, 2.05]],
+  medic: [[0.6, 1.3, 0.1, 2.05]],
   pirate: [
-    [0.97, 1.45, 0.175, 1.9],
-    [1.7, 1.28, 0.34, 1.9],
-    [1.7, 1.28, 0.34, 1.9],
+    [0.97, 1.45, 0.175, 1.35],
+    [1.7, 1.28, 0.34, 1.35],
+    [1.7, 1.28, 0.34, 1.35],
   ],
   ice: [
     [0.4, 2.3, 0.17, 1.9],
     [0.4, 2.3, 0.17, 1.9],
     [4.75, 2.23, 0, 1.9],
   ],
-  drone: [[0.95, -0.38, 0, 2.3]],
+  drone: [[0.95, -0.38, 0, 1.6]],
 };
 export const FLY = 13; // how high the drones are drawn
 const streak = new THREE.ShaderMaterial({
@@ -60,9 +66,9 @@ const blob = new THREE.ShaderMaterial({
   fragmentShader:
     'varying vec2 q; varying float f; void main(){ float r=dot(q,q); if(r>1.) discard; gl_FragColor=vec4(.05,.07,.1,f*(1.-r)); }',
 });
-const FOOT = { ice: [7.6, 4.2, 0.6], pirate: [3.1, 2.1, 0.55], drone: [2.6, 2.6, 0.4] },
-  FEET = [2.3, 2, 0.5];
-export function open(tier = 0) {
+const FOOT = { ice: [7.6, 4.2, 0.6], pirate: [2.2, 1.5, 0.55], drone: [1.8, 1.8, 0.4] },
+  FEET = [1.45, 1.25, 0.5];
+export function open(tier = 0, crew = null) {
   close();
   const mk = (base, attrs, mat, o) => {
     const m = new THREE.Mesh(instanced(base, attrs), mat);
@@ -76,13 +82,13 @@ export function open(tier = 0) {
     tier,
     unit: Object.fromEntries(
       Object.keys(CREW).map((k) => {
-        const n = k === 'ice' ? 60 : MAX;
+        const n = Math.max(24, Math.min(420, ((crew && crew[k]) || 40) * MEN[k] + 8)); // room for everyone you brought
         return [
           k,
           mk(
             model(k, tier),
             { inst: f(n, 4), icol: f(n, 4), act: f(n, 2) },
-            body(!CREW[k].rig, CREW[k].rig === 3),
+            body(!CREW[k].rig, CREW[k].rig === 3, sizeOf(k)),
             k === 'drone' ? 13 : 10,
           ),
         ];
@@ -92,7 +98,7 @@ export function open(tier = 0) {
     fx: mk(QUAD, { inst: f(NP, 4), icol: f(NP, 4) }, puffs, 14),
     st: mk(QUAD, { sa: f(NS, 4), sb: f(NS, 4), sc: f(NS, 4) }, streak, 15),
     bar: mk(QUAD, { inst: f(NB, 4), fill: f(NB, 2) }, bars, 16),
-    foot: mk(QUAD, { inst: f(MAX * 2, 4), fill: f(MAX * 2, 2) }, blob, 9),
+    foot: mk(QUAD, { inst: f(NF, 4), fill: f(NF, 2) }, blob, 9),
     puff: [], // smoke, sparks, flashes
     line: [], // shots on their way
     t: 0,
@@ -101,13 +107,26 @@ export function open(tier = 0) {
     kick: new Map(),
     r: null,
   };
+  // two models of everyone: the full one up close, and a light one for the usual battle height, where nobody can tell
+  army.near = {};
+  army.far = {};
+  for (const k in army.unit) {
+    const g = (army.near[k] = army.unit[k].geometry),
+      e = (army.far[k] = new THREE.InstancedBufferGeometry()),
+      b = model(k, tier, true).attributes;
+    for (const q in g.attributes) e.setAttribute(q, b[q] || g.attributes[q]);
+  }
 }
 export function close() {
   if (!army) return;
-  const { unit, fx, st, bar, foot } = army;
+  const { unit, near, far, fx, st, bar, foot } = army;
   for (const m of [...Object.values(unit), fx, st, bar, foot]) {
     scene.remove(m);
     m.geometry.dispose();
+  }
+  for (const k in near) {
+    near[k].dispose();
+    far[k].dispose();
   }
   for (const m of Object.values(unit)) m.material.dispose();
   army = null;
@@ -183,14 +202,14 @@ const mid = (a, b, k) => {
   if (d < -3.14159) d += 6.28319;
   return a + d * k;
 };
-function tip(s, side = 1) {
+function tip(s, side = 1, man = null) {
   // the end of their gun, exactly where it is drawn
   const u = army.r && army.r.u[s.u],
     L = TIP[s.k] || TIP.goon,
     [f, h, z, m] = L[Math.min(L.length - 1, army.tier)],
-    a = u && u.sa !== undefined ? u.sa : Math.atan2(s.Y - s.y, s.X - s.x),
-    x = u && u.sx !== undefined ? u.sx : s.x,
-    y = u && u.sy !== undefined ? u.sy : s.y,
+    a = man ? man.a : u && u.sa !== undefined ? u.sa : Math.atan2(s.Y - s.y, s.X - s.x),
+    x = man ? man.x : u && u.sx !== undefined ? u.sx : s.x,
+    y = man ? man.y : u && u.sy !== undefined ? u.sy : s.y,
     c = Math.cos(a),
     n = Math.sin(a);
   return [x + (f * c + z * side * n) * m, y + (f * n - z * side * c) * m, h * m + (s.k === 'drone' ? FLY : 0.15)];
@@ -205,28 +224,38 @@ const wob = (n) => {
 };
 export function shot(s) {
   if (!army) return;
+  if (s.n !== undefined) {
+    base(s);
+    return;
+  }
+  const u = army.r && army.r.u[s.u],
+    up = u && u.men ? u.men.filter((m) => !m.dead) : [];
   if (s.heal) {
-    const p = tip(s);
+    const p = tip(s, 1, up[0]);
     if (s.X !== s.x || s.Y !== s.y) line(p, s.X, s.Y, 4, 0.3, 6, 0.55, GREEN);
     for (let i = 0; i < 2; i++)
       puff(s.X + wob(s.u + i) * 3, s.Y + wob(s.u * 3 + i) * 3, 3 + i, 0.9, 0.2, 0.7, GREEN, 0.15 + i * 0.12, 0, 0, 6);
     return;
   }
-  if (s.n !== undefined) {
-    base(s);
-    return;
-  }
-  army.kick.set(s.u, army.t);
+  // everyone still up in the squad fires, one after the other, not all on the same beat
+  const n = Math.min(up.length || 1, SALVO[s.k] || 3),
+    from = up.length ? Math.floor(army.t * 7 + s.u) % up.length : 0;
+  for (let i = 0; i < n; i++) fire(s, up[(from + i) % up.length], i * (s.k === 'sparky' ? 0.11 : 0.06), n);
+}
+const SALVO = { goon: 4, sparky: 4, pirate: 3, drone: 4, rocket: 1, ice: 1 };
+function fire(s, man, wait, many) {
+  if (man) man.kick = army.t + wait;
+  else army.kick.set(s.u, army.t);
   const g = army.tier,
-    p = tip(s),
+    p = tip(s, 1, man),
     d = Math.hypot(s.X - p[0], s.Y - p[1]),
     a = Math.atan2(s.Y - p[1], s.X - p[0]),
     c = Math.cos(a),
     n = Math.sin(a),
-    q = army.t * 7 + s.u;
+    q = army.t * 7 + s.u + wait * 31;
   const flash = (w, t = 0) => {
-    puff(p[0] + c * w * 0.3, p[1] + n * w * 0.3, p[2], w * 0.55, 0.5, 0.1, FLASH, t);
-    line(p, p[0] + c * w * 1.9, p[1] + n * w * 1.9, p[2], 0.1, w * 1.9, w * 0.5, FLASH, null, t, { still: 1 });
+    puff(p[0] + c * w * 0.3, p[1] + n * w * 0.3, p[2], w * 0.55, 0.5, 0.1, FLASH, t + wait);
+    line(p, p[0] + c * w * 1.9, p[1] + n * w * 1.9, p[2], 0.1, w * 1.9, w * 0.5, FLASH, null, t + wait, { still: 1 });
   };
   if (s.k === 'rocket') {
     flash(2.6);
@@ -239,30 +268,41 @@ export function shot(s) {
       puff(p[0], p[1], p[2], 1.8, 1.9, 0.9, GREY, 0.02, c * (4 + i * 4) + wob(q + i) * 6, n * (4 + i * 4) + wob(q + i + 9) * 6, 2);
     line(p, s.X, s.Y, s.Z, s.t || d / 110, 6, 0.75, TRACER, 'shell');
   } else if (s.k === 'goon' && g === 0) {
-    flash(2.2); // a shotgun: a spray of pellets
-    puff(p[0] + c * 2, p[1] + n * 2, p[2], 1.1, 1.6, 0.5, GREY, 0.03, c * 4, n * 4, 2);
-    for (let i = 0; i < 4; i++)
-      line(p, s.X + wob(q + i) * 6, s.Y + wob(q + i + 5) * 6, s.Z + wob(q + i + 2) * 5, d / 130, 3.4, 0.24, TRACER, i ? '' : 'spark');
+    flash(1.7); // a shotgun: a spray of pellets
+    puff(p[0] + c * 2, p[1] + n * 2, p[2], 0.9, 1.4, 0.5, GREY, 0.03 + wait, c * 4, n * 4, 2);
+    for (let i = 0; i < 2; i++)
+      line(
+        p,
+        s.X + wob(q + i) * 7,
+        s.Y + wob(q + i + 5) * 7,
+        s.Z + wob(q + i + 2) * 5,
+        d / 130,
+        3,
+        0.2,
+        TRACER,
+        i || wait ? '' : 'spark',
+        wait,
+      );
   } else {
-    const N = s.k === 'sparky' ? 1 : s.k === 'ice' ? 4 : g || s.k === 'drone' ? 3 : 1,
-      W = { sparky: [2.3, 0.34, 11], ice: [2.7, 0.44, 7], drone: [1.6, 0.28, 5] }[s.k] || [1.9, 0.3, 5];
+    const N = s.k === 'ice' ? 4 : 1,
+      W = { sparky: [1.7, 0.27, 11], ice: [2.7, 0.44, 7], drone: [1.3, 0.24, 5] }[s.k] || [1.5, 0.24, 5];
     for (let i = 0; i < N; i++) {
       const t = i * 0.085;
       flash(W[0], t);
       line(
         p,
-        s.X + wob(q + i) * (N > 1 ? 4 : 1.5),
-        s.Y + wob(q + i + 5) * (N > 1 ? 4 : 1.5),
+        s.X + wob(q + i) * (many > 1 || N > 1 ? 4 : 1.5),
+        s.Y + wob(q + i + 5) * (many > 1 || N > 1 ? 4 : 1.5),
         s.Z + wob(q + i + 2) * 3,
         d / (s.k === 'sparky' ? 230 : 150),
         W[2],
         W[1],
         TRACER,
-        'spark',
-        t,
+        wait ? '' : 'spark',
+        t + wait,
       );
     }
-    if (s.k === 'sparky') puff(p[0], p[1], p[2], 0.9, 1.8, 0.7, GREY, 0.04, c * 3, n * 3, 2);
+    if (s.k === 'sparky') puff(p[0], p[1], p[2], 0.7, 1.6, 0.7, GREY, 0.04 + wait, c * 3, n * 3, 2);
   }
 }
 function base(s) {
@@ -301,6 +341,26 @@ function landed(q) {
     puff(X, Y, Z, 0.8, 2, 0.45, DUST, 0.02, 0, 0, 4);
   }
 }
+function lineup(u) {
+  // ranks, side by side, the last row in the middle; nobody stands exactly in line
+  const n = lite.value ? Math.ceil(MEN[u.k] * 0.4) : MEN[u.k], // a slow phone draws fewer of them; the squad fights exactly the same
+    w = WIDE[u.k] || 1,
+    [gs, gf] = GAP[u.k] || [0, 0],
+    rows = Math.ceil(n / w);
+  return Array.from({ length: n }, (_, i) => {
+    const row = Math.floor(i / w),
+      m = Math.min(w, n - row * w);
+    return {
+      f: n > 1 ? ((rows - 1) / 2 - row) * gf + wob(u.id * 3 + i) * gf * 0.35 : 0,
+      s: n > 1 ? ((i % w) - (m - 1) / 2) * gs + wob(u.id * 5 + i * 2) * gs * 0.3 : 0,
+      q: 0.75 + (wob(u.id + i * 7) + 0.5) * 0.5,
+      ph: u.id * 1.7 + i * 2.3,
+      wk: 0,
+      dead: 0,
+      d: u.id + i,
+    };
+  });
+}
 export function draw(r, dt, k) {
   // k = how far we are between the last step of the fight and the next, 0 to 1: everything is drawn gliding from one to the other
   const A = army;
@@ -315,86 +375,126 @@ export function draw(r, dt, k) {
   }
   turn(dt);
   smoke(r, dt);
+  const lod = cam.d > 170 || lite.value ? A.far : A.near;
+  for (const q in A.unit) if (A.unit[q].geometry !== lod[q]) A.unit[q].geometry = lod[q];
   const N = {},
     foot = A.foot.geometry.attributes,
     bar = A.bar.geometry.attributes;
   let nf = 0,
     nb = 0;
+  const ease = Math.min(1, dt * 7);
   for (const u of r.u) {
-    const dead = u.hp <= 0;
-    if (dead && (u.bang || (u.dead = (u.dead || 0) + dt) > 3)) continue;
+    const out = u.hp <= 0;
+    if (out && (u.bang || (u.dead = (u.dead || 0) + dt) > 3)) continue;
     const rig = CREW[u.k].rig,
       X = A.unit[u.k].geometry.attributes,
-      n = N[u.k] || 0;
-    if (n >= X.inst.count) continue;
-    N[u.k] = n + 1;
-    let x = u.sx,
-      y = u.sy;
-    if (!dead || x === undefined) {
-      x = u.px + (u.x - u.px) * k;
-      y = u.py + (u.y - u.py) * k;
-      const went = u.sx === undefined ? 0 : Math.hypot(x - u.sx, y - u.sy);
-      u.sa = mid(u.pa, u.a, k);
-      u.ph = (u.ph ?? u.id * 1.7) + went * (u.k === 'pirate' ? 1 : 0.62); // legs go only as far as the ground they cover
-      const run = dt ? Math.min(1, went / dt / 7) : 0;
-      u.wk = (u.wk || 0) + (run - (u.wk || 0)) * Math.min(1, dt * 9);
-      u.sx = x;
-      u.sy = y;
-    }
-    const kick = dead ? 0 : Math.max(0, 1 - (A.t - (A.kick.get(u.id) ?? -9)) / (rig === 1 ? 0.35 : 0.2)),
-      hurt = Math.max(0, 1 - (r.time - (u.ouch ?? -9)) / 0.3),
-      down = dead ? Math.min(1, u.dead * (rig === 3 ? 2 : 4)) : 0,
       I = X.inst.array,
       C = X.icol.array,
       E = X.act.array,
-      i = n * 4,
-      c = A.col[u.k],
-      burnt = rig && dead ? 0.35 : 1;
-    I[i] = x;
-    I[i + 1] = -y;
-    I[i + 2] = u.sa;
-    I[i + 3] =
-      rig === 3
-        ? A.t * (dead ? 4 : 1) + u.id
-        : rig
-          ? dead || u.wk < 0.15
-            ? 1
-            : 2 + (u.ph % 6.283)
-          : dead
-            ? 0
-            : Math.round((0.42 + 0.58 * u.wk) * 16) * 10 + (u.ph % 6.283);
-    C[i] = c[0] * burnt;
-    C[i + 1] = c[1] * burnt;
-    C[i + 2] = c[2] * burnt;
-    C[i + 3] = (rig && dead && rig !== 3 ? 0 : r.gear * 2) + (rig ? 0 : down * 0.99);
-    E[n * 2] = kick;
-    E[n * 2 + 1] = dead ? (rig === 3 ? -down : rig ? 0 : -(u.id % 3)) : hurt;
-    if (rig && dead && rig !== 3 && !u.blown) {
-      u.blown = 1;
-      burst(x, y, 2, u.k === 'ice' ? 1.8 : 1.1);
+      c = A.col[u.k];
+    if (!out || u.sx === undefined) {
+      u.sx = u.px + (u.x - u.px) * k;
+      u.sy = u.py + (u.y - u.py) * k;
+      u.sa = mid(u.pa, u.a, k);
     }
-    if (rig === 3 && dead && down >= 1 && !u.blown) {
-      u.blown = 1;
-      burst(x, y, 0, 1);
+    const M = (u.men ||= lineup(u)),
+      cs = Math.cos(u.sa),
+      sn = Math.sin(u.sa);
+    // someone falls each time the squad has lost another share of its health
+    let up = 0;
+    for (const m of M) if (!m.dead) up++;
+    const left = out ? 0 : Math.max(1, Math.ceil((M.length * u.hp) / u.max - 1e-6));
+    for (; up > left; up--) {
+      let w = (u.id * 5 + up * 3) % up;
+      for (const m of M)
+        if (!m.dead && !w--) {
+          m.dead = 1e-4;
+          break;
+        }
     }
-    if (nf < MAX * 2) {
-      const f = FOOT[u.k] || FEET;
-      foot.inst.array[nf * 4] = x + (rig === 3 ? 2 : 0);
-      foot.inst.array[nf * 4 + 1] = -y;
-      foot.inst.array[nf * 4 + 2] = f[0];
-      foot.inst.array[nf * 4 + 3] = u.sa;
-      foot.fill.array[nf * 2] = f[1];
-      foot.fill.array[nf * 2 + 1] = f[2] * (dead ? Math.max(0, 1 - u.dead / 3) : 1);
-      nf++;
+    const hurt = Math.max(0, 1 - (r.time - (u.ouch ?? -9)) / 0.3);
+    for (const m of M) {
+      const dead = m.dead;
+      if (dead && (m.dead += dt) > 3) continue;
+      const n = N[u.k] || 0;
+      if (n >= X.inst.count) break;
+      N[u.k] = n + 1;
+      if (!dead) {
+        // everyone keeps their place in the squad, and closes in where a wall or a house is in the way
+        let f = m.f,
+          s = m.s,
+          x = u.sx + f * cs - s * sn,
+          y = u.sy + f * sn + s * cs;
+        if (M.length > 1 && !CREW[u.k].air && shutAt(r, x, y)) {
+          x = u.sx + (f * cs - s * sn) * 0.3;
+          y = u.sy + (f * sn + s * cs) * 0.3;
+        }
+        if (m.x === undefined) {
+          m.x = x;
+          m.y = y;
+        }
+        const e = M.length > 1 ? ease * m.q : 1,
+          dx = (x - m.x) * e,
+          dy = (y - m.y) * e,
+          went = Math.hypot(dx, dy);
+        m.x += dx;
+        m.y += dy;
+        const run = dt ? Math.min(1, went / dt / 6) : 0;
+        m.a =
+          M.length > 1 && run > 0.35 && !rig ? mid(m.a ?? u.sa, Math.atan2(dy, dx), ease) : mid(m.a ?? u.sa, u.sa, M.length > 1 ? ease : 1);
+        m.ph += went * (u.k === 'pirate' ? 1.4 : rig ? 0.62 : 0.97); // legs go only as far as the ground they cover
+        m.wk += (run - m.wk) * Math.min(1, dt * 9);
+      }
+      const x = m.x,
+        y = m.y,
+        gone = dead || 0,
+        late = A.t - (m.kick ?? A.kick.get(u.id) ?? -9),
+        kick = dead || late < 0 ? 0 : Math.max(0, 1 - late / (rig === 1 ? 0.35 : 0.2)),
+        down = dead ? Math.min(1, gone * (rig === 3 ? 2 : 4)) : 0,
+        i = n * 4,
+        burnt = rig && dead ? 0.35 : 1;
+      I[i] = x;
+      I[i + 1] = -y;
+      I[i + 2] = m.a;
+      I[i + 3] =
+        rig === 3
+          ? A.t * (dead ? 4 : 1) + m.ph * 0.01 + u.id + m.f
+          : rig
+            ? dead || m.wk < 0.15
+              ? 1
+              : 2 + (m.ph % 6.283)
+            : dead
+              ? 0
+              : Math.round((0.42 + 0.58 * m.wk) * 16) * 10 + (m.ph % 6.283);
+      C[i] = c[0] * burnt;
+      C[i + 1] = c[1] * burnt;
+      C[i + 2] = c[2] * burnt;
+      C[i + 3] = (rig && dead && rig !== 3 ? 0 : r.gear * 2) + (rig ? 0 : down * 0.99);
+      E[n * 2] = kick;
+      E[n * 2 + 1] = dead ? (rig === 3 ? -down : rig ? 0 : -(m.d % 3)) : hurt * m.q * 0.6;
+      if (dead && !m.blown && rig && (rig !== 3 || down >= 1)) {
+        m.blown = 1;
+        burst(x, y, rig === 3 ? 0 : 2, u.k === 'ice' ? 1.8 : 0.9);
+      }
+      if (nf < NF) {
+        const f = FOOT[u.k] || FEET;
+        foot.inst.array[nf * 4] = x + (rig === 3 ? 2 : 0);
+        foot.inst.array[nf * 4 + 1] = -y;
+        foot.inst.array[nf * 4 + 2] = f[0];
+        foot.inst.array[nf * 4 + 3] = m.a;
+        foot.fill.array[nf * 2] = f[1];
+        foot.fill.array[nf * 2 + 1] = f[2] * (dead ? Math.max(0, 1 - gone / 3) : 1);
+        nf++;
+      }
     }
-    if (!dead && u.hp < u.max && nb < NB && (rig === 1 || r.time - (u.ouch ?? -9) < 2.5)) {
+    if (!out && u.hp < u.max && nb < NB && (rig === 1 || r.time - (u.ouch ?? -9) < 2.5)) {
       const j = nb * 4;
-      bar.inst.array[j] = x;
-      bar.inst.array[j + 1] = rig === 1 ? 12 : rig === 3 ? FLY + 4 : 9;
-      bar.inst.array[j + 2] = -y;
-      bar.inst.array[j + 3] = rig === 1 ? 9 : 5;
+      bar.inst.array[j] = u.sx;
+      bar.inst.array[j + 1] = rig === 1 ? 12 : rig === 3 ? FLY + 4 : 8;
+      bar.inst.array[j + 2] = -u.sy;
+      bar.inst.array[j + 3] = rig === 1 ? 9 : 5.5;
       bar.fill.array[nb * 2] = u.hp / u.max;
-      bar.fill.array[nb * 2 + 1] = rig === 1 ? 1.5 : 1.1;
+      bar.fill.array[nb * 2 + 1] = rig === 1 ? 1.5 : 1;
       nb++;
     }
   }
@@ -486,7 +586,12 @@ export function draw(r, dt, k) {
     m.visible = n > 0;
     if (n)
       for (const a in m.geometry.attributes)
-        if (m.geometry.attributes[a].isInstancedBufferAttribute) m.geometry.attributes[a].needsUpdate = true;
+        if (m.geometry.attributes[a].isInstancedBufferAttribute) {
+          const q = m.geometry.attributes[a];
+          q.clearUpdateRanges(); // send only the part that is in use
+          q.addUpdateRange(0, n * q.itemSize);
+          q.needsUpdate = true;
+        }
   };
   for (const q in A.unit) done(A.unit[q], N[q] || 0);
   done(A.fx, f);
