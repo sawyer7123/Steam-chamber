@@ -13,6 +13,12 @@ function footprints(ring) { // every real building whose middle is inside the bl
   return out;
 }
 export function survey(i) { const t = world.turf.tiles[i]; return t ? footprints(t.ring) : []; } // every real building in a neighbourhood
+export function houses(list, C = 3) { // the houses still standing around a base, as squares nobody can walk through
+  const x0 = Math.min(...list.map((b) => b.x)) - 90, x1 = Math.max(...list.map((b) => b.x)) + 90, y0 = Math.min(...list.map((b) => b.y)) - 90, y1 = Math.max(...list.map((b) => b.y)) + 90, w = Math.ceil((x1 - x0) / C), h = Math.ceil((y1 - y0) / C), s = new Uint8Array(w * h), gone = new Set(list.flatMap((b) => (b.r ? under(b.r) : [])));
+  for (const c of chunks.values()) if (c.raw && c.x + 340 > x0 && c.x - 340 < x1 && c.y + 340 > y0 && c.y - 340 < y1) for (const raw of c.raw) { const X = raw[6][0] / 10, Y = raw[6][1] / 10; if (gone.has(raw) || X < x0 - 60 || X > x1 + 60 || Y < y0 - 60 || Y > y1 + 60) continue;
+    const P = []; for (let i = 0; i < raw[4].length; i += 2) P.push([raw[4][i] / 10, -raw[4][i + 1] / 10]); const a0 = Math.max(0, Math.floor((Math.min(...P.map((p) => p[0])) - 1 - x0) / C)), a1 = Math.min(w - 1, Math.floor((Math.max(...P.map((p) => p[0])) + 1 - x0) / C)), b0 = Math.max(0, Math.floor((Math.min(...P.map((p) => -p[1])) - 1 - y0) / C)), b1 = Math.min(h - 1, Math.floor((Math.max(...P.map((p) => -p[1])) + 1 - y0) / C));
+    for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const x = x0 + (i + 0.5) * C, y = y0 + (j + 0.5) * C; if (list.some((b) => Math.hypot(b.x - x, b.y - y) < 15)) continue; if (inside(P, x, -y, 0) || edgePts(P).some((p) => Math.hypot(p[0] - x, -p[1] - y) < 1.3)) s[j * w + i] = 1; } }
+  return { x: x0, y: y0, w, h, c: C, s }; }
 const axes = (a) => { const r = (a * Math.PI) / 180; return [Math.cos(r), Math.sin(r)]; };
 const corners = (r, g = 0) => { const [c, s] = axes(r.a), w = r.w / 2 + g, d = r.d / 2 + g; return [[-w, -d], [w, -d], [w, d], [-w, d]].map(([u, v]) => [r.x + u * c - v * s, -(r.y + u * s + v * c)]); };
 const inRect = (r, x, y, g) => { const [c, s] = axes(r.a), dx = x - r.x, dy = y - r.y; return Math.abs(dx * c + dy * s) < r.w / 2 + g && Math.abs(-dx * s + dy * c) < r.d / 2 + g; };
