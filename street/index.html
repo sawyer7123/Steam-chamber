@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#142426">
+  <title>Postal Code Wars</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="game.css">
+</head>
+<body>
+  <main id="world"><canvas id="map" aria-label="Map of Lloydminster"></canvas><div id="names"></div><div id="plates"></div></main>
+  <div id="legacy" hidden aria-hidden="true"><div id="card"><span id="c-dot"></span><span id="c-title"></span><span id="c-owner"></span><button id="c-x"></button></div><button id="b-turf"></button><button id="b-names"></button><button id="b-north"></button><nav id="go"></nav></div>
+  <div id="ui" hidden></div>
+  <div id="hint" class="t" hidden></div>
+  <section id="sheet" hidden></section>
+  <div id="toast" role="status"></div>
+  <div id="load"><b>Postal Code Wars</b><div id="l-msg">Getting Lloyd ready…</div><div class="bar"><i id="bar"></i></div></div>
+  <script>
+    try {
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
+      navigator.storage?.persist?.().catch(() => {});
+    } catch (e) { /* plays fine without it */ }
+  </script>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
