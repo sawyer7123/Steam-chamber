@@ -70,3 +70,26 @@ export function step(r) {
 export function settle(s, i, l, r) { // loot in, crew that went in is spent, a beaten house takes the street
   const P = loot(l), g = { cash: add(s, 'cash', (P.cash * r.pct) / 100), oil: add(s, 'oil', (P.oil * r.pct) / 100) }; for (const k in s.crew) s.crew[k] = r.left[k] + r.u.filter((u) => u.k === k && u.hp > 0).length; if (r.stars >= 2 && !s.took.includes(i)) { s.took.push(i); g.took = true; } s.beat[i] = Math.max(s.beat[i] || 0, r.stars); return g;
 }
+
+// ---------- rivals raiding you: the same raid the other way round, fought by your defences while you are away ----------
+const HOUR = 3600e3, AWAY = 2 * HOUR; // OURS: they wait until you have been gone two hours
+export const shieldFor = (pct) => (pct >= 90 ? 16 : pct >= 60 ? 14 : pct >= 30 ? 12 : 4) * HOUR; // 12, 14 and 16 are Clash's; the short one after a weak hit is OURS
+export function army(l, n) { // what a gang of level l brings, a different size each time
+  const max = ROOM[Math.min(5, l - 1)] * COUNT[Math.min(6, l)].yard * (0.17 + 0.3 * rnd(n, 3)) * [0.45, 1.3, 0.72, 1.05, 0.85, 0.95][Math.min(5, l - 1)], a = { goon: 0, sparky: 0, ice: 0, pirate: 0 }; let left = Math.floor(max); if (l >= 3) { a.ice = Math.floor((left * 0.35) / 5); left -= a.ice * 5; } if (l >= 4) { a.pirate = Math.floor(left * 0.2); left -= a.pirate; } if (l >= 2) { a.sparky = Math.floor(left * 0.4); left -= a.sparky; } a.goon = left; return a;
+}
+export function plan(list, crew, n) { // where and when they come in: one side of the street, in waves
+  const a = rnd(n, 5) * 6.2832, c = list.reduce((p, b) => [p[0] + b.x / list.length, p[1] + b.y / list.length], [0, 0]), out = [], left = { ...crew }; let t = 0, w = 0;
+  for (const k of ['ice', 'goon', 'sparky', 'pirate']) while (left[k] > 0) { const e = a + (((w * 7) % 5) - 2) * 0.16; let d = 10, x, y; do { d += 4; x = c[0] + Math.cos(e) * d; y = c[1] + Math.sin(e) * d; } while (d < 600 && list.some((b) => Math.hypot(b.x - x, b.y - y) < 24)); out.push({ t, k, x: Math.round(x), y: Math.round(y) }); left[k] -= CREW[k].squad; t += 0.8; w++; } return out;
+}
+export function script(r, drops) { while (r.next < drops.length && drops[r.next].t <= r.time + 1e-6) { const d = drops[r.next++]; drop(r, d.k, d.x, d.y); } }
+export function defence(list, hit) { const r = raid(list, hit.crew, hit.gear); r.next = 0; return r; }
+export function play(list, hit) { const r = defence(list, hit); while (!r.over) { script(r, hit.drops); step(r); } return r; }
+export function hitBy(s, who, list, now, n) { // one attack from start to finish; list = your standing buildings with their places
+  const l = Math.min(hq(s), 6), crew = army(l, n), hit = { at: now, i: who.i, o: who.o, l, gear: tier(l), crew, drops: plan(list, crew, n), list: list.map(({ k, l, lot, x, y }) => ({ k, l, lot, x: +x.toFixed(1), y: +y.toFixed(1) })) }, r = play(hit.list, hit);
+  for (const w of ['cash', 'oil']) { const store = r.b.filter((b) => b.k === 'hq' || b.k === (w === 'cash' ? 'vault' : 'tank')), part = store.filter((b) => b.hp <= 0).length / store.length; let lost = Math.floor(s[w] * 0.2 * part); s[w] -= lost; // a fifth of what is stored, half of what is waiting to be collected (from memory, OURS until checked)
+    r.b.forEach((b, j) => { if (b.hp <= 0 && b.k === (w === 'cash' ? 'shop' : 'pump')) { const m = s.b.find((q) => q.id === list[j].id); if (m) { const g = Math.floor(m.got * 0.5); m.got -= g; lost += g; } } }); hit[w] = lost; }
+  hit.pct = r.pct; hit.stars = r.stars; s.shield = now + shieldFor(r.pct); s.hits = [hit, ...(s.hits || [])].slice(0, 5); s.hitn = (s.hitn || 0) + 1; return hit;
+}
+export function away(s, from, now) { // when did they come, if they did? At most two attacks for one time away
+  if (!s.took.length) return []; const o = []; let t = Math.max(from + AWAY, s.shield || 0); for (let n = 0; n < 2 && t < now; n++) { const at = t + rnd((s.hitn || 0) + n, 9) * 3 * HOUR; if (at >= now) break; o.push(at); t = at + 16 * HOUR; } return o;
+}
