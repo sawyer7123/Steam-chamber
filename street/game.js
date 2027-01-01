@@ -17,6 +17,8 @@ import * as RU from './raid-ui.js';
 import * as ST from './start.js';
 import * as BU from './buddy.js';
 import * as GD from './guide.js';
+import * as AW from './away.js';
+import * as HK from './hockey.js';
 import { BAD, TOWN, TOWNS, VISIT, keep } from './towns.js';
 import { closeDesk, desk, draw as drawDesk, wait, fill, openDesk, pc, reachOf } from './desk.js';
 const $ = (id) => document.getElementById(id),
@@ -491,6 +493,7 @@ const home = () => {
 function next() {
   // one thing to do, always
   if (GD.at()) return ''; // the Fixer has it
+  if (s.off && !placing) return AW.hint(s);
   if (s.test && !placing)
     return (s.log || []).length
       ? ''
@@ -631,7 +634,7 @@ function report(h, n = 1) {
   sel = null;
   card(
     n > 1 ? 'You were raided twice' : h.live ? (h.stars ? 'They got in' : 'You held them off') : 'You were raided',
-    `<p>${h.live ? (h.stars ? `${R.BOSS[h.o - 1]} got ${['one star', 'two stars', 'all three stars'][h.stars - 1]}.` : `${R.BOSS[h.o - 1]} went home with nothing to brag about.`) : `While you were away, ${R.BOSS[h.o - 1]} came for your street.`} Everything is standing again.</p>${row(h, s.hits.indexOf(h))}${left > 0 ? `<p class=sh>${I.sh}<b>Shield on.</b> Nobody can hit you for ${time(left / 1000)}.</p>` : ''}<button class="go big" data-a=close>Okay</button>`,
+    `<p>${h.live ? (h.stars ? `${R.BOSS[h.o - 1]} got ${['one star', 'two stars', 'all three stars'][h.stars - 1]}.` : `${R.BOSS[h.o - 1]} went home with nothing to brag about.`) : (woke && h.at >= woke ? `Your away time ran out on ${AW.until(woke)}. Then ${R.BOSS[h.o - 1]} came for your street.` : `While you were out, ${R.BOSS[h.o - 1]} came for your street.`)} Everything is standing again.</p>${row(h, s.hits.indexOf(h))}${left > 0 ? `<p class=sh>${I.sh}<b>Shield on.</b> Nobody can hit you for ${time(left / 1000)}.</p>` : ''}<button class="go big" data-a=close>Okay</button>`,
   );
 }
 function replay(h, live) {
@@ -666,11 +669,14 @@ function refresh() {
   }
   phone();
   const u = desk && desk.b.end;
-  if (!desk) attacked(Date.now());
+  if (s.off && Date.now() >= s.off.to) wake();
+  const gone = !!s.off; // away: the town waits for you
+  uni.tv.value = HK.on(Date.now()) ? 1 : 0; // on a hockey night the TVs flicker in the windows
+  if (!desk && !gone) attacked(Date.now());
   const busy = s.b.filter((b) => b.end).length;
   R.tick(s, Date.now());
   if (s.b.filter((b) => b.end).length < busy) SND.ui('build');
-  const T = GD.on();
+  const T = GD.on() || gone;
   if (!T) LL.tick(s, Date.now());
   PL.ensure(s, Date.now());
   if (!T && !GD.at()) PH.news(PL.tick(s, Date.now()));
@@ -696,6 +702,16 @@ function refresh() {
   if (!desk) ring1();
   GD.tick();
 }
+let woke = 0; // when your away time ran out, if that was a while ago
+function wake() {
+  // you are back from being away, early or on time
+  const w = AW.back(s, Date.now());
+  save();
+  if (!w) return;
+  woke = w.late;
+  if (w.ms > 36e5) AW.welcome(w);
+  else toast('Welcome back. The town is moving again.');
+}
 function ring1() {
   const q = sel && D.place(s.home, sel.lot),
     T = placing && R.RANGE[placing.k] && GD.spots();
@@ -714,10 +730,13 @@ function hud() {
   if (s.home >= 0) {
     const crew = Object.values(s.crew).reduce((a, b) => a + b, 0);
     const rev = (s.hits || []).some((q) => q.stars && open().some((o) => o.i === q.i));
-    h = `<div class="tl t"><div class=lv><b>${R.hq(s)}</b></div><div class="nm ${street(s.home).length > 16 ? 'lng' : ''}">${esc(street(s.home))}<small>${ST.badge(s, s.home)}${s.took.length + 1} street${s.took.length ? 's' : ''} held</small></div></div>${s.test ? '<div class=mid><button class="pill t tst" data-a=bench>Test</button></div>' : ''}<div class=tr>${res('cash', 'linear-gradient(#8fe07a,#4fae3f)')}${res('oil', 'linear-gradient(#8a7ae0,#4b3c9e)')}<div class="res sh2"><b class=t>${s.shield > Date.now() ? time((s.shield - Date.now()) / 1000).replace(/ \d+s$/, '') : 'No shield'}</b>${I.sh}</div><button class="btn h-gear" data-a=menu aria-label="Map and settings">${PH.GEAR}</button></div>`;
+    h = `<div class="tl t"><div class=lv><b>${R.hq(s)}</b></div><div class="nm ${street(s.home).length > 16 ? 'lng' : ''}">${esc(street(s.home))}<small>${ST.badge(s, s.home)}${s.took.length + 1} street${s.took.length ? 's' : ''} held</small></div></div>${s.test ? '<div class=mid><button class="pill t tst" data-a=bench>Test</button></div>' : ''}<div class=tr>${res('cash', 'linear-gradient(#8fe07a,#4fae3f)')}${res('oil', 'linear-gradient(#8a7ae0,#4b3c9e)')}<button class="res sh2" data-a=off aria-label="Shield, and going away"><b class=t>${s.off ? `Away ${AW.chip(s)}` : s.shield > Date.now() ? time((s.shield - Date.now()) / 1000).replace(/ \d+s$/, '') : 'No shield'}</b>${I.sh}</button><button class="btn h-gear" data-a=menu aria-label="Map and settings">${PH.GEAR}</button></div>`;
     if (placing) h += '<div class=panel><button class="go grey" data-a=cancel>Cancel</button></div>';
     else {
-      h += `<div class="tab t" style="left:14px">${I.crew}${s.test ? 'Ready' : `${R.used(s)}/${R.room(s)}`}</div><button class="btn atk" data-a=raid>${I.sword}<span class=t>Battle</span>${rev ? '<i class=dot>!</i>' : ''}</button><div class="tab t" style="right:14px">${I.hammer}${R.builders(s)}/2</div><button class="btn shop" data-a=shop>${I.hammer}<span class=t>Build</span></button>${PH.button(s)}${LU.button(s, ph)}`;
+      h += s.off
+        ? `<button class="btn atk isb" data-a=isback>${I.home}<span class=t>I’m back</span></button>`
+        : `<div class="tab t" style="left:14px">${I.crew}${s.test ? 'Ready' : `${R.used(s)}/${R.room(s)}`}</div><button class="btn atk" data-a=raid>${I.sword}<span class=t>Battle</span>${rev ? '<i class=dot>!</i>' : ''}</button>${PH.button(s)}${LU.button(s, ph)}`;
+      h += `<div class="tab t" style="right:14px">${I.hammer}${R.builders(s)}/2</div><button class="btn shop" data-a=shop>${I.hammer}<span class=t>Build</span></button>`;
       if (sel) {
         const b = sel,
           r = R.row(b.k, b.l + 1);
@@ -948,7 +967,7 @@ function who(k) {
 function menu() {
   card(
     'Postal Code Wars',
-    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=school>Play the Fixer’s guide</button><button class=go data-a=home>Go to my street</button><button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=reset>Start over</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo.${TOWN.credit ? ' ' + TOWN.credit : ''}</p>`,
+    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=school>Play the Fixer’s guide</button><button class=go data-a=home>Go to my street</button><button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class=go data-a=off>${s.off ? 'I’m back' : 'I’m going away'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=reset>Start over</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo.${TOWN.credit ? ' ' + TOWN.credit : ''}</p>`,
   );
 }
 // ---------- test anything: any building, any crew, any enemy ----------
@@ -1038,6 +1057,13 @@ const face = (o) => ['#e8336d', '#3b8df0', '#9a5cf0'][o - 1],
     { n: 7, t: 'Their Boss is home', d: 'He keeps his people brave. Take him out and they lose heart.', k: '', l: 3, gd: 1, boss: 1, tip: 'Find their Boss, then send three squads at him. When he goes down, everyone else wavers.' },
     { n: 3, t: 'A whole street', d: 'A level 3 street with everything on it.', k: '', l: 3, gd: 1 },
   ];
+const gameDay = () => {
+  // the Oilers or the Flames play today: a good moment, and you can plan for it
+  const now = Date.now(),
+    g = HK.on(now),
+    n = g || HK.soon(now);
+  return n ? `<p class="gm ${g ? 'on' : ''}">${I.puck}<span><b>${n.ab ? 'The Battle of Alberta' : `${n.us} and ${n.them}`}</b>${g ? `The game is on. ${n.ab ? 'Hardly a guard is left on the street.' : 'Half the guards in town are watching.'}` : `${n.when[0].toUpperCase()}${n.when.slice(1)}. ${n.ab ? 'Hardly a guard will be left on the street.' : 'Half the guards in town will be watching.'}`}</span></p>` : '';
+};
 function targets() {
   sel = null;
   const have = Object.values(s.crew).some(Boolean),
@@ -1065,7 +1091,7 @@ function targets() {
   else if (at === 'prac')
     h = `<p class=wp>Practice is free. You are lent a crew, and nothing is won or lost.</p><div class=les>${LESSON.map(({ n, t, d, k, l }, i) => `<button class=crow data-a=lesson data-n=${i}><span class=ci>${pc(k || 'hq', l, 1)}<b>${l}</b></span><b class="cn t">${t}</b><span class=cr>${(s.lesson || []).includes(n) || (!n && s.learned) ? '<i class="t done">Done</i>' : ''}</span><small>${d}</small></button>`).join('')}</div>`;
   else
-    h = `${s.learned || GD.on() ? '' : `<button class=lead data-a=learn>${pc('cannon', 1, 1)}<span>New to this? Do a practice raid first.<small>One minute, free crew, nothing to lose. It shows you how a raid works.</small></span></button>`}<div class=duo><div class=hero>${`<button class="ib" data-a=log aria-label="Battle log">${I.log}${rev ? '<i class=dot>!</i>' : ''}</button>`}<div class=art>${pc('hq', open()[0] ? open()[0].l : 1, open()[0] ? open()[0].o : 1)}${['sparky', 'ice', 'goon', 'goon', 'goon'].map((k, i) => `<span class=f${i}>${pc('@' + k, R.gear(s))}</span>`).join('')}</div><b class="hn t">Battle</b>${have || GD.lead() ? `<button class="go red big" data-a=scout data-i=${(open()[0] || {}).i}>Find a street<small>Start with the easiest</small></button>` : '<button class="go big" data-a=army>Pick a crew first<small>They are free</small></button>'}</div><div class=near><h3>Streets next to you</h3>${open()
+    h = `${GD.on() ? '' : gameDay()}${s.learned || GD.on() ? '' : `<button class=lead data-a=learn>${pc('cannon', 1, 1)}<span>New to this? Do a practice raid first.<small>One minute, free crew, nothing to lose. It shows you how a raid works.</small></span></button>`}<div class=duo><div class=hero>${`<button class="ib" data-a=log aria-label="Battle log">${I.log}${rev ? '<i class=dot>!</i>' : ''}</button>`}<div class=art>${pc('hq', open()[0] ? open()[0].l : 1, open()[0] ? open()[0].o : 1)}${['sparky', 'ice', 'goon', 'goon', 'goon'].map((k, i) => `<span class=f${i}>${pc('@' + k, R.gear(s))}</span>`).join('')}</div><b class="hn t">Battle</b>${have || GD.lead() ? `<button class="go red big" data-a=scout data-i=${(open()[0] || {}).i}>Find a street<small>Start with the easiest</small></button>` : '<button class="go big" data-a=army>Pick a crew first<small>They are free</small></button>'}</div><div class=near><h3>Streets next to you</h3>${open()
       .map((q) => {
         const L = R.loot(q.l),
           p = 1 - ((s.paid || {})[q.i] || 0) / 100;
@@ -1086,6 +1112,7 @@ function targets() {
   );
 }
 function scout(q) {
+  if (s.off) return void AW.ask();
   if (GD.early()) return void toast('Not yet. One thing at a time.');
   if (GD.lead()) return lead();
   ready(q.l);
@@ -1274,6 +1301,7 @@ function swap(q) {
 }
 function school() {
   // the guide for somebody who already has a street: the same block with nothing on it yet. Your own game waits, and nothing of this is saved
+  if (s.off) wake();
   save();
   const o = s;
   own = o;
@@ -1819,6 +1847,7 @@ document.addEventListener('click', (ev) => {
     shut();
     if (end) home(); // the red X on a result takes you home as well
   } else if (a === 'gate') {
+    if (s.off) wake();
     shut();
     s.gate = 1;
     sel = wsel = placing = null;
@@ -1984,6 +2013,20 @@ document.addEventListener('click', (ev) => {
   } else if (a === 'menu') {
     sel = null;
     menu();
+  } else if (a === 'off') {
+    if (GD.on() || GD.at()) return void toast('Not yet. One thing at a time.');
+    sel = null;
+    AW.ask();
+    return;
+  } else if (a === 'leave') {
+    AW.go(s, +e.dataset.n, Date.now());
+    SND.ui('buy');
+    shut();
+    save();
+    home();
+  } else if (a === 'isback') {
+    shut();
+    wake();
   } else if (a === 'home') {
     shut();
     home();
@@ -2044,6 +2087,10 @@ PH.init({
   flyTo,
   ui: (n, o) => SND.ui(n, o),
 });
+AW.init({ s: () => s, card: (...a) => card(...a), face: () => PH.faceOf(4, 'calm'), street: (i) => esc(street(i)) });
+HK.cheer(TOWN.team);
+PL.hook.game = HK.on;
+PL.hook.soon = HK.soon;
 LU.init({
   s: () => s,
   save: () => save(),

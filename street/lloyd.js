@@ -292,7 +292,7 @@ export function pay(s, by = 0, k = boost(s)) {
     bonus = Math.round(sectors(s).reduce((n, q) => n + q.bonus * q.ours, 0) * k);
   return { own, bonus, all: own + bonus };
 }
-export const left = (s, now) => Math.max(0, s.L.at + OURS.days * 24 * HOUR - now) / 1000;
+export const left = (s, now) => Math.max(0, s.L.at + OURS.days * 24 * HOUR - (s.off ? Math.min(now, s.off.at) : now)) / 1000; // it stands still while you are away
 export const under = (s) => s.L.h > 72 && held(s).length < G(s).need * 0.7 * (s.L.h / (OURS.days * 24)); // well behind: the comeback bonus
 
 // ---------- what happens ----------
@@ -505,6 +505,17 @@ export function moveIn(s, g, i) {
   L.push.push({ i: j, g, to: L.h + OURS.answer });
   note(s, 'push', { i: j, by: 0, g });
   return j;
+}
+export function wake(s, ms) {
+  // you were away for this long and the town waited (away.js). Your streets kept paying, up to the day's worth that can lie there. Returns what they made
+  const L = s.L;
+  if (!L || L.over || !TOWN) return 0;
+  const was = L.bank,
+    n = pay(s, 0, plain(s)).all;
+  L.bank = Math.max(was, Math.min(OURS.bank * n, was + (n * ms) / HOUR));
+  L.at += ms;
+  L.rev++;
+  return L.bank - was;
 }
 export function tick(s, now) {
   // catches the town up, an hour at a time. True when something changed

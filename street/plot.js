@@ -142,6 +142,7 @@ const start = (s, now) => {
     nb: null,
     hp: { 5: 0, 6: 0, 7: 0 },
     evl: '',
+    gm: 0,
     cn: '',
     fo: 1 + Math.floor(hash(sd, 3) * 3),
     kf: 0,
@@ -1862,6 +1863,17 @@ const CALLS = {
       A('', (c) => (hide(c, T(c.s, 'half')), like(c, 6, 6), 'bed')),
     ],
   },
+  ev_game: {
+    o: 5,
+    w: 0,
+    ok: (c) => event(c.P) === 'game',
+    d: (c) => ({ x: other(c, 0), n: money(c, 0.08) }),
+    a: [
+      A('r', (c) => (fx(c, 'guards', c.d.x, 50), 'go')),
+      A('x', (c) => (spend(c, c.d.n), fx(c, 'show', c.d.x, 1), 'round'), { n: 'n' }),
+      A('l', (c) => (GANGS.forEach((o) => like(c, o, 6)), 'game')),
+    ],
+  },
   ev_playoff: {
     o: 5,
     w: 0,
@@ -2623,8 +2635,9 @@ function over(c, d, live) {
     else gain(c, d.m);
   }
 }
+export const hook = { game: null, soon: null }; // (at) the real Oilers or Flames game that is on, and the next one today (hockey.js)
 const EVENTS = { cold: 2, oil: 2, layoff: 1.5, playoff: 2, stop: 1.5, blackout: 1.5, hail: 1.5, border: 1.5, ex: 1.2, fog: 1.3, auction: 1.3, bingo: 1.5 },
-  CALLED = { cold: 'ev_cold', playoff: 'ev_playoff', blackout: 'ev_dark', stop: 'ev_stop', oil: 'ev_oil', hail: 'ev_hail', ex: 'ev_ex', border: 'ev_border', layoff: 'murray_hands', auction: 'auction' };
+  CALLED = { cold: 'ev_cold', playoff: 'ev_playoff', game: 'ev_game', blackout: 'ev_dark', stop: 'ev_stop', oil: 'ev_oil', hail: 'ev_hail', ex: 'ev_ex', border: 'ev_border', layoff: 'murray_hands', auction: 'auction' };
 function town(c, dt, live) {
   // something happens to the whole town every so often
   const { s, P, now } = c;
@@ -2632,6 +2645,16 @@ function town(c, dt, live) {
     P.evl = P.ev.k;
     P.ev = null;
     P.en = Math.round(now + between(P, T(s, 'between')) * 1000);
+  }
+  const g = live && hook.game && hook.game(now),
+    n = live && !g && hook.soon && hook.soon(now);
+  if (g && !(P.ev && P.ev.k === 'game')) startEvent(c, 'game', g); // a real game beats anything else that is going on
+  if (n && P.gm !== n.at) {
+    // today is a game day: you hear it once, in time to make plans
+    P.gm = n.at;
+    const w = `${one(P, W.SOON[n.ab ? 1 : 0]).replace(/\{when\}/g, n.when).replace(/\{t\}/g, n.us).replace(/\{v\}/g, n.them)}`;
+    P.f = [[Math.round((now - P.b) / 1000), 0, 'jobpart', { w }, 'ev'], ...P.f].slice(0, KEEP.f);
+    c.N.push({ o: 0, text: curl(w), k: 'ev' });
   }
   if (!P.ev && live && now >= P.en && !P.way && P.on > (s.test ? 240 : 400)) startEvent(c);
   const k = event(P),
@@ -2645,13 +2668,14 @@ function town(c, dt, live) {
       if (m !== 1 && b.l) b.got = clamp(num(b.got) + ((R.rate(b) * Math.min(dt, T(s, 'event'))) / 3600) * (m - 1), 0, R.full(b));
     }
 }
-function startEvent(c, id) {
+function startEvent(c, id, g) {
+  // g = a real hockey game: who plays, and when it is over
   const P = c.P,
     k = id || weigh(P, Object.keys(EVENTS).filter((q) => q !== P.evl), (q) => EVENTS[q]),
     x = other(c, 0);
-  P.ev = { k, x, at: c.now, to: until(c, 'event') };
-  const [, A, b] = W.EVENT[k],
-    a = one(P, list(A));
+  P.ev = { k, x, at: c.now, to: g ? g.to : until(c, 'event'), ...(g && g.ab ? { n: 1 } : {}) };
+  const [, A, b] = W.EVENT[g && g.ab ? 'battle' : k],
+    a = (g ? (t) => t.replace(/\{t\}/g, g.us).replace(/\{v\}/g, g.them) : String)(one(P, list(A)));
   P.f = [[Math.round((c.now - P.b) / 1000), 0, 'jobpart', { x, w: `${a} ${b}`.replace(/\{x\}/g, who(x)) }, 'ev'], ...P.f].slice(0, KEEP.f);
   c.N.push({ o: 0, text: fill(`${a} ${b}`, c.s, { x }), k: 'ev' });
   if (k === 'ex') GANGS.forEach((o) => like(c, o, 6));
@@ -2910,6 +2934,7 @@ function weather(P, M) {
   const k = event(P);
   if (k === 'cold') M.guards *= 0.8;
   if (k === 'playoff') M.guards *= 0.6;
+  if (k === 'game') M.guards *= P.ev.n ? 0.3 : 0.5;
   if (k === 'blackout') M.dark = Math.max(M.dark, 12);
   if (k === 'hail') M.show = true;
   if (k === 'fog') M.late = Math.max(M.late, 6);
@@ -2978,7 +3003,7 @@ function raidOn(s, P, q, now, M) {
   say('win', B.win, 9);
   say('lose', B.lose, 10);
   // the one thing to know before you go
-  const w = d ? (d.k === 'shake' ? 'prot' : 'truce') : sold ? 'sold' : L.some((f) => f.k === 'guards' && f.up) || L.some((f) => f.k === 'told') ? 'ready' : shaky && M.ally ? 'shaky' : M.boss && M.mad ? 'boss' : '';
+  const w = d ? (d.k === 'shake' ? 'prot' : 'truce') : sold ? 'sold' : L.some((f) => f.k === 'guards' && f.up) || L.some((f) => f.k === 'told') ? 'ready' : shaky && M.ally ? 'shaky' : M.boss && M.mad ? 'boss' : ev === 'game' || ev === 'playoff' ? 'game' : '';
   M.warn = w ? fill(W.WARN[w], s, { x: w === 'shaky' ? M.ally.o : o }) : null;
   if (sold) M.truce = true;
   return M;
@@ -3747,18 +3772,34 @@ export function test(s, what = 'ring', now = s.t) {
   if (a === 'day') {
     // a day goes by, for the town too
     const ms = D * 1000;
-    for (const d of P.dl) for (const k of ['at', 'to', 'bk', 'tl', 'nx', 'td']) if (d[k] > 0) d[k] -= ms;
-    for (const k of ['rat', 'bad', 'sh', 'po', 'op', 'en', 'rdy', 'ex', 'nj', 't', 'b']) if (P[k] > 0) P[k] -= ms;
-    for (const k in P.hp) if (P.hp[k] > 0) P.hp[k] -= ms;
-    for (const q of [P.ev, P.way, P.j, P.of, P.bt, P.dr, P.pr, P.jd, P.ly, P.ask]) if (q) for (const k of ['at', 'to', 'z']) if (q[k] > 0) q[k] -= ms;
-    for (const L of [P.fx, P.bd, P.q]) for (const q of L) for (const k of ['at', 'to']) if (q[k] > 0) q[k] -= ms;
-    for (const w of P.w) if (w.z) w.z -= ms;
+    shift(P, -ms);
+    for (const k of ['t', 'b']) if (P[k] > 0) P[k] -= ms;
     P.c = null;
     P.dy = [0, 0];
     if (s.L) s.L.at -= ms;
     return 'A day went by.';
   }
   return '';
+}
+
+function shift(P, ms) {
+  // everything that is running moves by this much. How long ago something happened stays as it was
+  for (const d of P.dl) for (const k of ['at', 'to', 'bk', 'tl', 'nx', 'td']) if (d[k] > 0) d[k] += ms;
+  for (const k of ['rat', 'bad', 'sh', 'po', 'op', 'en', 'rdy', 'ex', 'nj']) if (P[k] > 0) P[k] += ms;
+  for (const k in P.hp) if (P.hp[k] > 0) P.hp[k] += ms;
+  for (const q of [P.ev, P.way, P.j, P.of, P.bt, P.dr, P.pr, P.jd, P.ly, P.ask]) if (q) for (const k of ['at', 'to', 'z']) if (q[k] > 0) q[k] += ms;
+  for (const L of [P.fx, P.bd, P.q]) for (const q of L) for (const k of ['at', 'to']) if (q[k] > 0) q[k] += ms;
+  for (const w of P.w) if (w.z) w.z += ms;
+}
+export function wake(s, ms, now) {
+  // you were away for this long (away.js) and everybody waited: deals, tags, jobs and whoever was ringing pick up where they were
+  const P = ensure(s, now);
+  if (!P) return;
+  shift(P, ms);
+  if (P.c) for (const k of ['at', 'un']) P.c[k] += ms;
+  if (P.ev && P.ev.k === 'game') P.ev = null; // the NHL waits for nobody
+  P.way = null; // and whoever was on his way over has gone home
+  P.t = now;
 }
 
 // ---------- the town listens: who may move in on you, who fights whom, what the streets pay ----------
