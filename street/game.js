@@ -13,6 +13,7 @@ import * as C from './compound.js';
 import * as PL from './plot.js';
 import * as PH from './phone.js';
 import * as BD from './boards.js';
+import * as RU from './raid-ui.js';
 import { closeDesk, desk, draw as drawDesk, wait, fill, openDesk, pc, reachOf } from './desk.js';
 const $ = (id) => document.getElementById(id),
   KEY = 'pcw-street.v1',
@@ -341,7 +342,7 @@ function raise() {
   toast(n > 0 ? `${n} pieces up. They always go around your house and guns first.` : 'All your pieces are up.');
 }
 const frame = (i, L, lo, hi) => {
-  const P = L.map((b) => D.place(i, b.lot)).filter(Boolean);
+  const P = L.map((b) => (b.lot === undefined ? b : D.place(i, b.lot))).filter(Boolean);
   if (!P.length) return flyTo({ ...D.spot(i), d: hi });
   const x = P.map((q) => q.x),
     y = P.map((q) => q.y),
@@ -357,6 +358,12 @@ const frame = (i, L, lo, hi) => {
       Math.min(hi, phone() ? Math.max((b - a + 40) * 2.35, (d - c + 40) * 1.9) : Math.max((b - a + 40) * 1.15, (d - c + 50) * 1.75)),
     ),
   });
+};
+const stage = (i, L, lo) => {
+  // the whole street above your squad cards, with room in front of it to send people in
+  frame(i, L, lo, phone() ? 900 : 760);
+  const v = window.pcw.goal;
+  v.y -= v.d * (phone() ? 0.1 : 0.07);
 };
 const home = () => frame(s.home, s.b, phone() ? 330 : 240, 620),
   survey = () => {
@@ -419,12 +426,22 @@ function attacked(now) {
   save();
   if (N.length) report(N[N.length - 1], N.length);
 }
+const luck = (M) => ({ dark: M.dark, blind: M.blind, share: M.guards, late: M.late, boss: M.boss, ally: M.ally && M.ally.o ? M.ally : null }); // what your deals and quarrels do to a fight on your street
 function come(q, at, lv = 0) {
-  // one attack on your street, with everything your deals and quarrels do to it
+  // one attack on your street while you are not looking
   const M = PL.mods(s, { i: s.home, o: 0, l: R.hq(s), by: q.o }, at),
-    h = R.hitBy(s, q, mine(), at, (s.hitn || 0) + s.home, lv, mw.P, { dark: M.dark, blind: M.blind });
+    h = R.hitBy(s, q, mine(), at, (s.hitn || 0) + s.home, lv, mw.P, luck(M));
   h.M = { taunts: M.taunts };
   return [h, PL.hit(s, h, at)];
+}
+function defend(q, now, lv = 0) {
+  // they are at the gate and you are there to do something about it
+  const M = PL.mods(s, { i: s.home, o: 0, l: R.hq(s), by: q.o }, now),
+    list = mine(),
+    w = air(),
+    h = R.onYou(s, q, list, now, (s.hitn || 0) + s.home, lv, mw.P, { ...luck(M), live: 1, pow: R.powers(R.hq(s), s.test), air: w && w.a });
+  h.M = { taunts: M.taunts };
+  replay(h, { M, list, say: w && w.say });
 }
 let gate = 0;
 function atGate(now) {
@@ -440,11 +457,8 @@ function atGate(now) {
     if (!raid && !PH.isOn() && !desk && !placing) report(h);
     return;
   }
-  const [h, L] = come(whose(w.o), now);
   save();
-  replay(h);
-  raid.live = L;
-  h.seen = 1;
+  defend(whose(w.o), now);
 }
 const whose = (o) => open().find((q) => q.o === o) || rivals().find((q) => q.o === o) || { i: s.home, o };
 // ---------- what people shout across the street during a fight: one face and one line, gone after a few seconds ----------
@@ -481,54 +495,45 @@ const taunt = (at) => {
 const starsOf = (n) => `<div class=stars>${[1, 2, 3].map((k) => (k <= n ? '<b>★</b>' : '★')).join('')}</div>`,
   crewOf = (h) =>
     Object.keys(h.crew)
-      .filter((k) => h.crew[k])
+      .filter((k) => h.crew[k] && k !== 'boss')
       .map((k) => `${h.crew[k]} ${R.TOWN.lloyd[k][h.gear]}`)
       .join(', ');
 const troops = (C, l) =>
   Object.keys(C)
-    .filter((k) => C[k])
+    .filter((k) => C[k] && k !== 'boss')
     .map((k) => `<div class=por>${pc('@' + k, l)}<b class=t>x${C[k]}</b></div>`)
     .join('');
 const spoils = (c, o) => `<div class=spoil><span>${I.cash}<b class=t>${n0(c)}</b></span><span>${I.oil}<b class=t>${n0(o)}</b></span></div>`,
   ago = (t) => time((Date.now() - t) / 1000).split(' ')[0];
 function row(h, n) {
   const w = open().find((q) => q.i === h.i);
-  return `<div class=lg><div class=lt><b class=t>${R.BOSS[h.o - 1]}, level ${h.l}</b><small>${h.stars ? 'broke in' : 'was held off'} ${ago(h.at)} ago</small></div>${spoils(-h.cash || 0, -h.oil || 0)}<div class=pors>${troops(h.crew, h.gear)}</div><div class="ls ${h.stars ? 'bad' : 'good'}"><b>${h.pct}%</b>${starsOf(h.stars)}</div><div class=lb>${h.e === 3 ? `<button class=go data-a=replay data-n=${n}>Replay</button>` : ''}${w ? `<button class="go red" data-a=scout data-i=${h.i}>Revenge</button>` : ''}</div></div>`;
+  return `<div class=lg><div class=lt><b class=t>${R.BOSS[h.o - 1]}, level ${h.l}</b><small>${h.stars ? 'broke in' : 'was held off'} ${ago(h.at)} ago</small></div>${spoils(-h.cash || 0, -h.oil || 0)}<div class=pors>${troops(h.crew, h.gear)}</div><div class="ls ${h.stars ? 'bad' : 'good'}"><b>${h.pct}%</b>${starsOf(h.stars)}</div><div class=lb>${h.e === 4 ? `<button class=go data-a=replay data-n=${n}>Replay</button>` : ''}${w ? `<button class="go red" data-a=scout data-i=${h.i}>Revenge</button>` : ''}</div></div>`;
 }
 function report(h, n = 1) {
   const left = s.shield - Date.now();
   sel = null;
   card(
-    n > 1 ? 'You were raided twice' : 'You were raided',
-    `<p>${h.seen ? `${R.BOSS[h.o - 1]} ${h.stars ? 'got in' : 'did not get in'}.` : `While you were away, ${R.BOSS[h.o - 1]} came for your street.`} Everything is standing again.</p>${row(h, s.hits.indexOf(h))}${left > 0 ? `<p class=sh>${I.sh}<b>Shield on.</b> Nobody can hit you for ${time(left / 1000)}.</p>` : ''}<button class="go big" data-a=close>Okay</button>`,
+    n > 1 ? 'You were raided twice' : h.live ? (h.stars ? 'They got in' : 'You held them off') : 'You were raided',
+    `<p>${h.live ? (h.stars ? `${R.BOSS[h.o - 1]} got ${['one star', 'two stars', 'all three stars'][h.stars - 1]}.` : `${R.BOSS[h.o - 1]} went home with nothing to brag about.`) : `While you were away, ${R.BOSS[h.o - 1]} came for your street.`} Everything is standing again.</p>${row(h, s.hits.indexOf(h))}${left > 0 ? `<p class=sh>${I.sh}<b>Shield on.</b> Nobody can hit you for ${time(left / 1000)}.</p>` : ''}<button class="go big" data-a=close>Okay</button>`,
   );
 }
-function replay(h) {
+function replay(h, live) {
+  // your own street under attack: again, or for real (live = what game.js needs to settle it afterwards)
   shut();
   D.reach([]);
   sel = null;
   D.setPlates([]);
-  raid = {
-    q: { i: s.home, o: 0 },
-    h,
-    list: h.list,
-    W: h.walls || [],
-    r: R.defence(h.list, h),
-    acc: 0,
-    last: 0,
-    key: '',
-    done: false,
-    speed: 1,
-  };
-  frame(s.home, h.list, 300, 700);
-  D.open(h.gear, h.crew);
-  raid.crew = h.crew;
-  raid.gear = h.gear;
-  raid.M = h.M;
+  raid = { q: { i: s.home, o: 0 }, h, live, list: h.list, W: h.walls || [], r: R.defence(h.list, h), M: live ? live.M : h.M, went: 1, acc: 0, last: 0, done: false, speed: 1 };
+  ui.hidden = hint.hidden = true;
+  seen = '';
+  stage(s.home, h.drops.length ? [...h.list, h.drops[0]] : h.list, 300);
+  D.open(raid.r);
   quiet();
   taunt('start');
   redrawBase();
-  bar();
+  RU.open(raid);
+  step2back();
+  if (live) RU.news('They are almost here. Tap a squad, then tap where it should stand.', 'tip', 5200, 2);
   requestAnimationFrame(loop);
 }
 function refresh() {
@@ -794,7 +799,7 @@ function army() {
   const g = R.gear(s),
     T = R.T,
     n = Object.values(s.crew).some(Boolean);
-  return `<div class=cap><span class=t>${I.crew}${R.used(s)}/${R.room(s)}</span><div class=res2><i style="width:${Math.min(100, (100 * R.used(s)) / Math.max(1, R.room(s)))}%"></i></div></div><div class=strip2>${
+  return `<div class=cap><span class=t>${I.crew}${R.used(s)}/${R.room(s)}</span><small class=t>squads</small><div class=res2><i style="width:${Math.min(100, (100 * R.used(s)) / Math.max(1, R.room(s)))}%"></i></div></div><div class=strip2>${
     n
       ? Object.keys(s.crew)
           .filter((k) => s.crew[k])
@@ -804,17 +809,17 @@ function army() {
           )
           .join('')
       : `<p>${R.room(s) ? 'Empty. Tap a fighter below to add one.' : 'Build a camp and an armoury first.'}</p>`
-  }</div><p>Each one you add is a whole squad. Everyone is free and back at full strength for the next battle, even if you quit early.</p><div class="cards bigc">${Object.keys(
+  }</div><p>You lead them yourself, on top of these. Everyone is free, and back at full strength for the next battle.</p><div class="cards bigc">${Object.keys(
     R.CREW,
   )
     .map((k) => {
       const no = !s.test && T[k].need > R.bar(s);
-      return `<div class="cardb big ${no ? 'no' : ''}"><b class=nm2>${R.crewName(s, k)}</b><button class=add data-a=hire data-k=${k} aria-label="Add one">${pc('@' + k, g)}</button><button class=inf data-a=who data-k=${k} aria-label="About">i</button><small class=jb>${no ? `Needs your armoury at level ${T[k].need}.` : `<b>${R.MEN[k] > 1 ? `Squad of ${R.MEN[k]}` : 'One big unit'}</b><span>${T[k].room} room</span>`}</small>${mini(k, g)}<button class="price pb" data-a=hire data-k=${k} ${no ? 'disabled' : ''}>Add</button></div>`;
+      return `<div class="cardb big ${no ? 'no' : ''}"><b class=nm2>${R.crowdName(k, g)}</b><button class=add data-a=hire data-k=${k} aria-label="Add one">${pc('@' + k, g)}</button><button class=inf data-a=who data-k=${k} aria-label="About">i</button><small class=jb>${no ? `Needs your armoury at level ${T[k].need}.` : `<b>${job(k)}</b><span>${R.MEN[k] > 1 ? `${R.MEN[k]} in a squad` : 'One machine'}</span>`}</small>${mini(k, g)}<button class="price pb" data-a=hire data-k=${k} ${no ? 'disabled' : ''}>Add</button></div>`;
     })
     .join('')}</div><h3>How far each one shoots</h3>${reachStrip('', g)}<button class="go big" data-a=fill>Fill my camp</button>`;
 }
 function who(k) {
-  card(R.crewName(s, k), whoCard(s, k), 'full');
+  card(R.crowdName(k, R.gear(s)), whoCard(s, k), 'full');
 }
 function menu() {
   card(
@@ -823,17 +828,9 @@ function menu() {
   );
 }
 // ---------- test anything: any building, any crew, any enemy ----------
-const T0 = {
-  w: 3,
-  h: 3,
-  crew: { goon: 12, sparky: 8, ice: 2, wb: 2, pirate: 4, drone: 3, rocket: 2, medic: 1 },
-  gear: 0,
-  foe: 'cannon',
-  fl: 3,
-  al: 3,
-};
-const tb = JSON.parse(JSON.stringify(T0)),
+const tb = { foe: 'street', fl: 3, w: 3, gd: 1, boss: 0, crew: { goon: 3, sparky: 2, ice: 2, wb: 1, pirate: 1, drone: 1, rocket: 1, medic: 0 }, gear: 1, h: 3, al: 3 },
   FOE = {
+    street: 'A whole street',
     cannon: 'One cannon',
     tower: 'One lookout tower',
     coil: 'One mortar',
@@ -841,10 +838,12 @@ const tb = JSON.parse(JSON.stringify(T0)),
     hid: 'One hidden gun',
     mine: 'Buried charges',
     spikes: 'Spike pits',
-    street: 'A whole street',
-  };
+  },
+  TOP = R.SLOTS[5],
+  many = () => Object.values(tb.crew).reduce((n, v) => n + v, 0);
 const step2 = (id, v) =>
   `<span class=stp><button data-a=bb data-f=${id} data-v=-1 aria-label="Less">-</button><b>${v}</b><button data-a=bb data-f=${id} data-v=1 aria-label="More">+</button></span>`;
+const pick2 = (f, v, L) => `<span class=seg>${L.map(([k, t]) => `<button class="${k === v ? 'on' : ''}" data-a=bb data-f=${f} data-v=${k}>${t}</button>`).join('')}</span>`;
 function bench() {
   const top = (sheet.querySelector('.in') || {}).scrollTop || 0,
     fm = tb.foe === 'street' ? 6 : R.B[tb.foe].L.length;
@@ -859,35 +858,32 @@ function bench() {
       )
       .join(
         '',
-      )}</div><div class=ln><span>Their level</span>${step2('fl', tb.fl)}</div><div class=ln><span>Their walls${tb.w ? `, ${R.WNAME[tb.w - 1].toLowerCase()}` : ''}</span>${step2('w', tb.w || 'None')}</div>
-<div class=chips>${Object.keys(R.CREW)
+      )}</div><div class=ln><span>Their level</span>${step2('fl', tb.fl)}</div><div class=ln><span>Their walls${tb.w ? `, ${R.WNAME[tb.w - 1].toLowerCase()}` : ''}</span>${step2('w', tb.w || 'None')}</div><div class=ln><span>Guards on the street</span>${pick2('gd', tb.gd, [[0, 'None'], [1, 'Yes']])}</div><div class=ln><span>Their Boss</span>${pick2('boss', tb.boss, [[0, 'Away'], [1, 'Home']])}</div>
+<div class=ln><span>Your squads, and you come along</span><b class=sum>${many()}/${TOP}</b></div><div class=chips>${Object.keys(R.CREW)
       .map((k) => `<div>${pc('@' + k, tb.gear)}<span>${R.TOWN.lloyd[k][tb.gear]}</span>${step2('c-' + k, tb.crew[k])}</div>`)
       .join(
         '',
       )}</div><div class=ln><span>Gear</span><span class=seg>${R.GEAR.map((g, i) => `<button class="${i === tb.gear ? 'on' : ''}" data-a=bb data-f=gear data-v=${i}>${g.split(' ')[0]}</button>`).join('')}</span></div><button class="go red big" data-a=bb data-f=go>Start the fight</button></div>
 <div class=bx><h3>Your base</h3><p>Tap any building, then Info, to set it to any level. Or fill the whole street at once.</p><div class=ln><span>House level</span>${step2('h', tb.h)}</div><button class="go big" data-a=bb data-f=fill>Build a full level ${tb.h} street</button></div>
-<div class=bx><h3>Get attacked</h3><div class=ln><span>Attacker level</span>${step2('al', tb.al)}</div><button class="go red big" data-a=bb data-f=come>Send them at me</button></div><button class="go grey" data-a=test>Back to my real game</button>`,
+<div class=bx><h3>Get attacked</h3><p>Your guards, your guns and you against a gang. You give the orders.</p><div class=ln><span>Attacker level</span>${step2('al', tb.al)}</div><button class="go red big" data-a=bb data-f=come>Send them at me</button></div><button class="go grey" data-a=test>Back to my real game</button>`,
   );
   sheet.querySelector('.in').scrollTop = top;
 }
 function benchTap({ f, v }) {
   const lim2 = (n, a, b) => Math.max(a, Math.min(b, n));
   if (f === 'foe') tb.foe = v;
-  else if (f === 'gear') tb.gear = +v;
+  else if (f === 'gear' || f === 'gd' || f === 'boss') tb[f] = +v;
   else if (f === 'fl') tb.fl = lim2(tb.fl + +v, 1, tb.foe === 'street' ? 6 : R.B[tb.foe].L.length);
   else if (f === 'w') tb.w = lim2(tb.w + +v, 0, 6);
   else if (f === 'h') tb.h = lim2(tb.h + +v, 1, 6);
   else if (f === 'al') tb.al = lim2(tb.al + +v, 1, 6);
   else if (f.startsWith('c-')) {
-    const k = f.slice(2),
-      n = R.CREW[k].squad;
-    tb.crew[k] = lim2(tb.crew[k] + n * +v, 0, k === 'ice' ? 30 : 100);
+    const k = f.slice(2);
+    if (+v > 0 && many() >= TOP) return toast(`${TOP} squads is the most a camp holds. Take one out first.`);
+    tb.crew[k] = lim2(tb.crew[k] + +v, 0, TOP);
   } else if (f === 'go') {
-    if (!Object.values(tb.crew).some(Boolean)) {
-      toast('Add some crew first.');
-      return;
-    }
-    practice({ k: tb.foe === 'street' ? '' : tb.foe, l: tb.fl, crew: { ...tb.crew }, gear: tb.gear, w: tb.w });
+    if (!many()) return toast('Add a squad first.');
+    practice({ k: tb.foe === 'street' ? '' : tb.foe, l: tb.fl, crew: { ...tb.crew }, gear: tb.gear, w: tb.w, gd: tb.gd, boss: tb.boss });
     return;
   } else if (f === 'fill') {
     R.filled(s, tb.h, closest());
@@ -900,22 +896,23 @@ function benchTap({ f, v }) {
   } else if (f === 'come') {
     const w = open();
     if (!w.length || !s.b.some((b) => b.l)) return;
-    const [h, L] = come(w[(s.hitn || 0) % Math.min(3, w.length)], Date.now(), tb.al);
-    replay(h);
-    PH.news(L);
     save();
+    defend(w[(s.hitn || 0) % Math.min(3, w.length)], Date.now(), tb.al);
     return;
   }
   bench();
 }
 const face = (o) => ['#e8336d', '#3b8df0', '#9a5cf0'][o - 1],
+  // n = what is ticked off in your save, so the order can change
   LESSON = [
-    ['How a raid works', 'One cannon. It stops at every step and tells you what to do.', 'cannon', 1, 1],
-    ['Break a wall', 'A cannon behind a wall. Send Blasters to blow a hole, then pour everyone in.', 'cannon', 3],
-    ['Beat a mortar', 'It hits a whole crowd at once, but not anyone right beside it. Spread out, then rush it.', 'coil', 1],
-    ['A whole street', 'A level 3 street with everything on it.', '', 3],
-    ['Get past a machine gun', 'It mows down a crowd, but its bullets bounce off a truck. Send the trucks in first.', 'mg', 1],
-    ['Watch your step', 'There are charges under the ground you cannot see. Send one person ahead to set them off.', 'mine', 2],
+    { n: 0, t: 'How a raid works', d: 'One cannon. It stops at every step and tells you what to do.', k: 'cannon', l: 1, guide: 1, gear: 0, crew: { goon: 2, sparky: 1, ice: 1 } },
+    { n: 6, t: 'Take command', d: 'Two squads stand guard here. Tell yours who to fight.', k: '', l: 2, gd: 1, tip: 'They have guards. Send a few squads in, tap one, then tap the guards. Two against one, from two sides, makes them run.' },
+    { n: 1, t: 'Break a wall', d: 'A cannon behind a wall. Blow a hole in it, then pour everyone in.', k: 'cannon', l: 3, gear: 0, crew: { goon: 3, sparky: 1, ice: 1, wb: 2 }, tip: 'Send your Blasters to the wall right behind the truck. Everyone else goes through the hole.' },
+    { n: 2, t: 'Beat a mortar', d: 'It hits a whole crowd at once, but not anyone right beside it.', k: 'coil', l: 1, tip: 'Spread out, then rush it. Right beside the mortar it cannot touch you.' },
+    { n: 4, t: 'Get past a machine gun', d: 'It mows down a crowd, but its bullets bounce off a truck.', k: 'mg', l: 1, tip: 'Trucks first. Once it shoots at them, send the crowd.' },
+    { n: 5, t: 'Watch your step', d: 'There are charges under the ground you cannot see.', k: 'mine', l: 2, tip: 'Send one squad ahead to set them off. The rest follows a few seconds later.' },
+    { n: 7, t: 'Their Boss is home', d: 'He keeps his people brave. Take him out and they lose heart.', k: '', l: 3, gd: 1, boss: 1, tip: 'Find their Boss, then send three squads at him. When he goes down, everyone else wavers.' },
+    { n: 3, t: 'A whole street', d: 'A level 3 street with everything on it.', k: '', l: 3, gd: 1 },
   ];
 function targets() {
   sel = null;
@@ -941,7 +938,7 @@ function targets() {
   }
   let h;
   if (at === 'prac')
-    h = `<p class=wp>Practice is free. You are lent a crew, and nothing is won or lost.</p><div class=les>${LESSON.map(([n, d, k, l], i) => `<button class=crow data-a=lesson data-n=${i}><span class=ci>${pc(k || 'hq', l, 1)}<b>${l}</b></span><b class="cn t">${n}</b><span class=cr>${(s.lesson || []).includes(i) || (!i && s.learned) ? '<i class="t done">Done</i>' : ''}</span><small>${d}</small></button>`).join('')}</div>`;
+    h = `<p class=wp>Practice is free. You are lent a crew, and nothing is won or lost.</p><div class=les>${LESSON.map(({ n, t, d, k, l }, i) => `<button class=crow data-a=lesson data-n=${i}><span class=ci>${pc(k || 'hq', l, 1)}<b>${l}</b></span><b class="cn t">${t}</b><span class=cr>${(s.lesson || []).includes(n) || (!n && s.learned) ? '<i class="t done">Done</i>' : ''}</span><small>${d}</small></button>`).join('')}</div>`;
   else
     h = `${s.learned ? '' : `<button class=lead data-a=learn>${pc('cannon', 1, 1)}<span>New to this? Do a practice raid first.<small>One minute, free crew, nothing to lose. It shows you how a raid works.</small></span></button>`}<div class=duo><div class=hero>${`<button class="ib" data-a=log aria-label="Battle log">${I.log}${rev ? '<i class=dot>!</i>' : ''}</button>`}<div class=art>${pc('hq', open()[0] ? open()[0].l : 1, open()[0] ? open()[0].o : 1)}${['sparky', 'ice', 'goon', 'goon', 'goon'].map((k, i) => `<span class=f${i}>${pc('@' + k, R.gear(s))}</span>`).join('')}</div><b class="hn t">Battle</b>${have ? `<button class="go red big" data-a=scout data-i=${(open()[0] || {}).i}>Find a street<small>Start with the easiest</small></button>` : '<button class="go big" data-a=army>Pick a crew first<small>They are free</small></button>'}</div><div class=near><h3>Streets next to you</h3>${open()
       .map((q) => {
@@ -993,6 +990,7 @@ const deskApi = {
   },
   practice: (k, l) => practice({ k, l }),
 };
+const clear = (L) => [...L].sort((a, b) => D.clutter(a.i) - D.clutter(b.i))[0]; // the street where you see most of a fight
 function practice(o) {
   // a free fight: your crew, your cash and your streets are not touched
   const wide = (i) => {
@@ -1001,7 +999,7 @@ function practice(o) {
         y = P.map((p) => p.y);
       return Math.max(...x) - Math.min(...x) + (Math.max(...y) - Math.min(...y)) * 0.8;
     },
-    q = o.k ? [...rivals()].sort((a, b) => wide(a.i) - wide(b.i))[0] : open()[0] || rivals()[0],
+    q = o.k ? [...rivals()].map((q) => [wide(q.i) + D.clutter(q.i) / 300, q]).sort((a, b) => a[0] - b[0])[0][1] : clear(open()) || rivals()[0],
     f = o.k ? null : foe({ ...q, l: o.l }),
     L = o.k ? placed(q.i, R.lone(o.k, o.l)) : f.L,
     h = L[0].l,
@@ -1011,51 +1009,163 @@ function practice(o) {
     : f && o.w === undefined
       ? f.W
       : C.layout(L, Math.max(R.WALLS[h - 1], R.WALLS[o.k ? 1 : 2]), D.around(L), D.onRoad).P.map((p) => ({ ...p, l: w }));
-  fight({ i: q.i, o: q.o, l: h }, { ...o, L, W, crew: o.crew || R.squad(h), gear: o.gear ?? R.tier(h) });
+  fight({ i: q.i, o: q.o, l: h }, { ...o, L, W, crew: o.crew || (o.k ? R.squad(h) : R.fullCrew(h)), gear: o.gear ?? R.tier(h) });
 }
+const air = () => {
+  // what the weather over town does to a fight, as long as you play under the real sky
+  const e = sky === 'clock' && W.effects();
+  return e && e.word ? { a: [e.speed, e.heavy, e.range, e.lob], say: e.word } : null;
+};
 function fight(q, free) {
   shut();
   sel = null;
-  const crew = free ? free.crew : s.crew,
-    gear = free ? free.gear : s.test ? Math.max(R.gear(s), R.tier(q.l)) : R.gear(s),
-    { L: list, W } = free || foe(q);
+  const l = Math.min(6, q.l || 1),
+    crew = { ...(free ? free.crew : s.crew), boss: 1 }, // you always come along
+    gear = free ? free.gear : s.test ? Math.max(R.gear(s), R.tier(l)) : R.gear(s),
+    { L: list, W: walls } = free || foe(q),
+    M = free ? null : PL.mods(s, q, Date.now()),
+    w = free ? null : air();
   raid = {
     q,
     list,
-    W,
+    W: walls,
     free,
     crew,
     gear,
-    r: R.raid(list, crew, gear, W),
-    pick: crew.goon ? 'goon' : R.LINE.find((k) => crew[k]),
+    M,
+    r: R.raid(list, crew, gear, walls, {
+      w: free ? R.WORTH[l - 1] : R.worth(s, l),
+      by: 0,
+      o: q.o,
+      guards: R.guards(list, l, { i: q.i, share: M ? M.guards : 1, boss: free ? free.boss : M.boss }).filter((g) => !free || free.gd || g.k === 'boss'),
+      gd: R.tier(l),
+      late: M ? M.late : 0,
+      mad: M && M.mad,
+      pow: [R.powers(free ? 1 : R.hq(s), s.test && !(free && free.guide)), { rally: 1 }],
+      me: 0,
+      air: w && w.a,
+    }),
+    more: !free && open().length > 1,
+    go: begin,
+    speed: 1,
     acc: 0,
     last: 0,
-    key: '',
     done: false,
   };
   quiet();
-  if (!free) {
-    raid.M = PL.mods(s, q, Date.now());
-    R.lightsOut(raid.r, raid.M.dark, raid.M.blind);
-    if (raid.M.warn) yell(4, raid.M.warn, 7000);
+  if (M) {
+    R.lightsOut(raid.r, M.dark, M.blind);
+    if (M.warn) yell(4, M.warn, 7000);
   }
   D.glow([]);
+  ui.hidden = hint.hidden = true;
+  seen = '';
   juicy();
-  frame(q.i, list, (phone() ? 270 : 210) * (free && free.guide ? 1.3 : 1), 760);
-  {
-    const v = window.pcw.goal;
-    v.y -= v.d * (phone() ? 0.05 : 0.07);
-  }
-  D.open(gear, crew);
+  stage(q.i, list, (phone() ? 270 : 210) * (free && free.guide ? 1.3 : 1));
+  D.open(raid.r);
   D.zone(raid.r.zone);
   redrawBase();
-  if (free && free.guide) {
-    raid.g = 0;
-    coach();
-  }
-  bar();
+  if (free && free.guide) raid.g = 0;
+  RU.open(raid);
+  step2back();
+  if (free && free.tip) RU.news(free.tip, 'tip', 7000, 2);
+  else if (w) RU.news(w.say, 'tip', 4500, 2);
   requestAnimationFrame(loop);
 }
+function begin() {
+  // the first squad is on the ground: that is when a promise is broken and a favour is used up
+  raid.went = 1;
+  if (!raid.M) return;
+  PH.news(PL.began(s, raid.q, Date.now()));
+  quiet();
+  taunt('start');
+  if (raid.M.ally) friends(raid.M.ally);
+  if (raid.M.dark || raid.M.blind) taunt('dark');
+}
+function friends(A) {
+  // squads that came along with you: they start from the far side of the street
+  const { r, q } = raid,
+    o = A.o || A.by || 5,
+    [x, y] = r.mid,
+    u = r.u.find((v) => !v.side),
+    a = u ? Math.atan2(y - u.y, x - u.x) : 0;
+  R.pals(o, Math.min(6, q.l || 1), A.n).forEach((k, i) => {
+    const e = a + (i - (A.n - 1) / 2) * 0.3;
+    let d = 20;
+    while (d < 600 && R.inZone(r.zone, x + Math.cos(e) * d, y + Math.sin(e) * d)) d += 3;
+    R.drop(r, k, x + Math.cos(e) * (d + 3), y + Math.sin(e) * (d + 3), o);
+  });
+  if (A.turn) raid.al = { o, t: A.turn };
+}
+function leave() {
+  // everything about the battle comes off the map
+  raid = null;
+  if (history.state && history.state.raid) history.back();
+  quiet();
+  RU.close();
+  D.close();
+  D.setPlates([]);
+  D.reach([]);
+  D.zone();
+  hooks.jolt = 0;
+}
+function stop(key) {
+  // the red button, the phone's own Back, or Escape. Returns 1 when that brought you back to your street
+  const { r, h, free: f, live } = raid;
+  if (raid.done) return 0;
+  if (h && live && key && !raid.sure) {
+    raid.sure = 1;
+    RU.news(`${key} again to leave the rest to them.`, '', 4000, 5);
+    setTimeout(() => raid && (raid.sure = 0), 4000);
+    return 0;
+  }
+  if (h) {
+    // leave it to them: the rest of the fight is worked out at once
+    while (live && !r.over) {
+      R.script(r, h);
+      R.step(r);
+    }
+    finish();
+    return 0;
+  }
+  if (raid.went) {
+    if (!f && !raid.sure) {
+      raid.sure = 1;
+      RU.news(`${key || 'Tap End battle'} again to stop here. You keep your stars and what you took.`, '', 4000, 5);
+      setTimeout(() => raid && (raid.sure = 0), 4000);
+      return 0;
+    }
+    r.over = true;
+    return 0;
+  }
+  leave();
+  if (f && f.guide) s.learned = 1;
+  home();
+  return 1;
+}
+// The phone's own Back has to mean the same as the red button, or it would throw you out of the game in the middle of a fight
+let stepping = 0;
+function step2back() {
+  if (stepping) stepping = clearTimeout(stepping);
+  stepping = setTimeout(() => {
+    stepping = 0;
+    if (!raid || raid.done) return;
+    if (!(history.state && history.state.raid)) history.pushState({ raid: 1 }, '');
+    raid.back = 1;
+  }, 450); // the town map needs a moment to take its own step back first. Until then a step back is not about this fight
+}
+addEventListener('popstate', () => {
+  if (!raid || raid.done || !raid.back || (history.state && history.state.raid)) return;
+  raid.back = 0;
+  if (stop('Go back') === 1) (save(), refresh());
+  else step2back();
+});
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !raid || raid.done) return;
+  if (RU.letgo()) return; // first it lets go of whoever you had picked
+  if (stop('Press Escape') === 1) (save(), refresh());
+});
+if (history.state && history.state.raid) history.replaceState(null, ''); // the page was loaded again in the middle of one
 const standing = () => ({ id: 'raid', o: raid.h ? 0 : raid.q.o, P: raid.W.map((p, i) => (raid.r.w[i].hp > 0 ? p : { ...p, l: 0 })) });
 function juicy() {
   // bonus lots a rival is using, shown before you go in
@@ -1117,280 +1227,58 @@ function redrawBase() {
     O,
     [{ id: 'me', o: 0, P: mw.P }, standing()],
   );
-  rings(raid.g !== undefined ? r.b : raid.look && raid.look.hp > 0 ? [raid.look] : []);
-}
-const strip = () => {
-  const { r, crew: C, gear } = raid,
-    L = R.LINE.filter((k) => C[k]);
-  return `<div id=raidbar class="${phone() && L.length > 4 ? 'many' : ''}">${L.map((k) => `<button class="tr0 ${k === raid.pick && r.left[k] ? 'on' : ''}" data-a=pick data-k=${k} ${r.left[k] && !raid.h && (raid.g === undefined || k === raid.pick) ? '' : 'disabled'}><b class=t>x${r.left[k]}</b>${pc('@' + k, gear)}<em class=t>${R.MEN[k] > 1 ? `${R.MEN[k]} each` : 'Single'}</em><span class=t>${R.TOWN.lloyd[k][gear]}</span></button>`).join('')}${phone() ? '' : '<i class=slot></i>'.repeat(Math.max(0, 8 - L.length))}</div>`;
-};
-function bar(msg) {
-  // laid out like Clash's battle screen: them top left, the clock top middle, damage bottom right, your crew along the bottom
-  const { r, q, h: H, free } = raid,
-    went = r.u.length > 0,
-    o = H ? H.o : q.o,
-    p = H || free ? 1 : 1 - Math.max(r.pct, (s.paid || {})[q.i] || 0) / 100,
-    L = R.loot(q.l || 1),
-    ex = H
-      ? { cash: 0, oil: 0 }
-      : R.extras(
-          q.l || 1,
-          r.b.map((b) => (b.hp > 0 ? b : {})),
-          free ? [] : (s.paidx || {})[q.i],
-        ),
-    dmg = `<div class=dmg><small class=t>Overall damage</small><div>${starsOf(r.stars)}<b class=t>${r.pct}%</b></div></div>`;
-  const h = `<div class="foeb t"><small>${H ? 'Attacker' : 'Defender'}</small><b>${R.BOSS[o - 1]}${q.l ? `, level ${q.l}` : ''}</b>${H ? `<span>Your street, ${esc(street(s.home))}</span>` : free ? '<span>Practice, nothing counts</span>' : `<span>${esc(street(q.i))}</span><small>Loot you can take</small><em>${I.cash}${n0(L.cash * p + ex.cash)}</em><em>${I.oil}${n0(L.oil * p + ex.oil)}</em>`}</div><div class="clk t"><small>${went || H ? 'Battle ends in' : 'Send someone in to start'}</small>${time(R.TIME - r.time)}</div>${dmg}<button class="go endb" data-a=quit>${H ? 'Return home' : went ? 'End battle' : 'Leave'}</button>${H ? `<button class="go nxt" data-a=fast>${raid.speed > 1 ? '4x' : '1x'}<small>speed</small></button>` : !went && !free && open().length > 1 ? '<button class="go red nxt" data-a=nextb>Next<small>street</small></button>' : ''}${strip()}`;
-  if (h !== seen) ui.innerHTML = seen = h;
-  ui.hidden = false;
-  fill();
-  const t =
-    msg ||
-    (H
-      ? ''
-      : raid.g !== undefined || went
-        ? ''
-        : `Tap outside the line to send ${R.MEN[raid.pick] > 1 ? `a squad of ${R.MEN[raid.pick]}` : 'one'} ${R.TOWN.lloyd[raid.pick][raid.gear]}. Hold to keep sending. Tap their guns to see how far they shoot.`);
-  hint.hidden = !t;
-  hint.textContent = t;
 }
 let last = null;
-// ---------- the practice raid: it stops at each step and says what to do and why ----------
-const GUIDE = [
-  {
-    say: 'This is practice, so nothing counts. That gun is a cannon. It shoots anyone inside the red circle, one at a time.',
-    next: 1,
-    face: ['cannon', 1, 1],
-  },
-  {
-    say: 'Nobody can start inside the white line. Send your Farm Truck in from outside. It can take a beating, so the cannon wastes its shots on it. Tap the marker.',
-    drop: 'ice',
-  },
-  { till: (r) => r.shots.some((q) => q.n !== undefined) && r.time > 3 },
-  { say: 'See the cannon turn? It is busy with the truck. Now send in your neighbours. They hit whatever is closest.', drop: 'goon' },
-  { say: 'Deer Hunters shoot from farther away, but go down easily. Send them in behind the crowd.', drop: 'sparky' },
-  { till: (r) => r.b[1].hp <= 0 },
-  { say: 'The cannon is down, so nothing can hurt you now. Quad Scouts are fast and go straight for the cash. Send them.', drop: 'pirate' },
-  { till: (r) => r.pct >= 50 },
-  {
-    say: (r) =>
-      r.stars > 1
-        ? 'Half the base is down, that is one star. Their house is down too, that is the second. Two stars and you take the street. Wreck everything for the third.'
-        : 'Half the base is down. That is one star. Their house is the second star, and wrecking everything is the third. Two stars and you take the street.',
-    next: 1,
-    face: ['hq', 1, 1],
-  },
-  { till: () => false },
-];
-function coach() {
-  rings(raid.r.b);
-  const G = GUIDE[raid.g],
-    e = $('coach');
-  raid.pause = !G.till;
-  e.hidden = !!G.till;
-  if (G.till) {
-    bar();
-    return;
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+function stepped(r) {
+  // what one step of the fight changed on the map. true = something fell
+  SND.battle(r);
+  for (const q of r.shots) D.shot(q);
+  for (const e of r.ev) D.ev(e, r);
+  RU.stepped();
+  for (const b of r.sprung || [])
+    if (b.k === 'mine' && !b.lit) {
+      D.fall(b.x, b.y);
+      D.boom(b.x, b.y);
+    } else D.dust(b.x, b.y);
+  for (const b of r.boom) D.boom(b.x, b.y);
+  for (const b of r.broke) D.dust(b.x, b.y);
+  for (const b of r.fell) D.fall(b.x, b.y);
+  if (raid.M) {
+    // what gets shouted
+    if (r.pct >= 50) taunt('half');
+    if (!raid.h && r.b[0].hp <= 0) taunt('house');
+    if (r.ev.some((e) => e.k === 'boss' && r.u[e.u].o)) taunt('boss');
   }
-  if (G.drop) raid.pick = G.drop;
-  const f = G.face || [`@${G.drop}`, 0, 0];
-  e.innerHTML = `${pc(...f)}<div><p>${G.say.call ? G.say(raid.r) : G.say}</p>${G.next ? '<button class=go data-a=gnext>Got it</button>' : ''}</div>`;
-  fill();
-  bar();
-  if (G.drop) {
-    const m = mark();
-    D.setPlates([
-      { x: m.x, y: m.y, h: 0, far: 9000, cls: 'mk', html: '<div class="t">Tap here</div><div class=ping></div>', on: () => send(m.x, m.y) },
-    ]);
-  } else D.setPlates([]);
+  if (raid.al && r.time >= raid.al.t && !r.over) {
+    taunt('turn');
+    R.turn(r, raid.al.o);
+    raid.al = null;
+  }
+  return !!((r.sprung && r.sprung.length) || r.boom.length || r.broke.length || r.fell.length);
 }
-function mark() {
-  const r = raid.r,
-    c = r.b[1],
-    far = raid.pick === 'sparky' ? 12 : 3;
-  let m = null,
-    w = 1e9;
-  for (let d = 20; d < 260; d += 3)
-    for (let i = 0; i < 48; i++) {
-      const a = (i / 48) * 6.2832,
-        x = c.x + Math.cos(a) * d,
-        y = c.y + Math.sin(a) * d;
-      if (R.inZone(r.zone, x, y) || R.inZone(r.zone, x - Math.cos(a) * far, y - Math.sin(a) * far)) continue;
-      const [px, py] = D.at(x, y),
-        off = px < 60 || px > innerWidth - 60 || py < innerHeight * 0.3 || py > innerHeight - 200 ? 500 : 0,
-        e = d + Math.sin(a) * 14 + off;
-      if (e < w) {
-        w = e;
-        m = { x, y };
-      }
-    }
-  return m;
-} // the clearest spot outside the line, near the cannon
-const GUNSAY = {
-  cannon: 'One heavy shell at a time.',
-  tower: 'Long reach, but bullets bounce off trucks.',
-  coil: 'It hits a whole group, but not inside the blue circle.',
-  mg: 'Mows people down. Send trucks.',
-  hid: 'Heavy shells, up close.',
-};
-function friends(A) {
-  // squads that came along: they start from the far side of the street
-  const { r, q } = raid,
-    Z = r.zone,
-    c = [0, 1].map((k) => Z.reduce((n, p) => n + p[k], 0) / Z.length),
-    u = r.u[0],
-    a = Math.atan2(c[1] - u.y, c[0] - u.x),
-    W = [3.3, 4.3, 8.8, 8.9, 13.5, 12.5][Math.min(6, q.l || 1) - 1],
-    kinds = [...Array(Math.round(W * 0.55)).fill('goon'), ...Array(Math.round(W * 0.25)).fill('sparky'), ...(W > 7 ? ['ice'] : [])];
-  raid.al = new Set();
-  for (let n = 0; n < A.n; n++)
-    kinds.forEach((k, i) => {
-      const e = a + (n - (A.n - 1) / 2) * 0.35 + ((i % 5) - 2) * 0.04;
-      let d = 20 + Math.floor(i / 5) * 3;
-      while (d < 600 && R.inZone(Z, c[0] + Math.cos(e) * d, c[1] + Math.sin(e) * d)) d += 3;
-      r.left[k] = (r.left[k] || 0) + 1;
-      if (R.drop(r, k, c[0] + Math.cos(e) * d, c[1] + Math.sin(e) * d, 1)) r.left[k]--;
-      else raid.al.add(r.u.length - 1);
-    });
-}
-let hot = 0;
-function send(x, y, pour) {
-  const { r } = raid,
-    k = raid.pick;
-  if (raid.done || r.over) return;
-  const on = r.b.find((b) => b.hp > 0 && !b.trap && !b.down && Math.hypot(b.x - x, b.y - y) < 15);
-  if (on && !pour && raid.g === undefined) {
-    raid.look = on;
-    rings([on]);
-    bar(
-      `${R.NAME[on.k]}, level ${on.l}. ${R.RANGE[on.k] ? `${GUNSAY[on.k]} It hits for ${on.dps} a second inside the red circle.` : R.SAY[on.k].split('.')[0] + '.'}`,
-    );
-    raid.msg = performance.now() + 2600;
-    return;
-  }
-  const e = R.drop(r, k, x, y, raid.g === undefined);
-  raid.msg = e ? performance.now() + 1600 : 0;
-  if (e && r.left[k]) {
-    D.zone(r.zone, 1);
-    clearTimeout(hot);
-    hot = setTimeout(() => raid && D.zone(raid.r.zone), 700);
-  }
-  if (!e && raid.look) {
-    raid.look = null;
-    rings([]);
-  }
-  if (!r.left[k] && !pour) raid.pick = Object.keys(r.left).find((q) => r.left[q]) || k;
-  if (raid.g !== undefined && !e) {
-    while (r.left[k]) R.drop(r, k, x, y);
-    raid.g++;
-    coach();
-    return;
-  }
-  bar(e);
-}
-let down = null;
-const canvas = $('map'),
-  stop = () => {
-    if (down) {
-      clearTimeout(down.t);
-      clearInterval(down.i);
-      const p = down.i;
-      down = null;
-      if (p && raid && !raid.h) {
-        if (!raid.r.left[raid.pick]) raid.pick = Object.keys(raid.r.left).find((q) => raid.r.left[q]) || raid.pick;
-        bar();
-      }
-    }
-  }; // hold a finger down and they keep coming
-canvas.addEventListener('pointerdown', (e) => {
-  stop();
-  if (!raid || raid.h || raid.g !== undefined || !e.isPrimary || e.button) return;
-  down = {
-    x: e.clientX,
-    y: e.clientY,
-    X: e.clientX,
-    Y: e.clientY,
-    t: setTimeout(() => {
-      if (!down || !raid) return;
-      hold();
-      const go = () => {
-        const g = down && raid && groundAt(down.x, down.y);
-        if (g) send(g.x, g.y, 1);
-      };
-      go();
-      down.i = setInterval(go, 160);
-    }, 260),
-  };
-});
-canvas.addEventListener('pointermove', (e) => {
-  if (!down || !e.isPrimary) return;
-  down.x = e.clientX;
-  down.y = e.clientY;
-  if (!down.i && Math.hypot(e.clientX - down.X, e.clientY - down.Y) > 8) stop();
-});
-hooks.move = () => {};
-for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, stop);
 function loop(now) {
   if (!raid) return;
   const { r } = raid,
-    dt = Math.min(0.1, (now - (raid.last || now)) / 1000);
+    dt = Math.min(0.1, (now - (raid.last || now)) / 1000),
+    t = raid.pause || raid.stop ? 0 : dt * RU.pace(dt); // slower while you decide, faster when you ask for it
   raid.last = now;
-  if (raid.M && !raid.h && !raid.went && r.u.length) {
-    // the first squad is on the ground: that is when a promise is broken and a favour is used up
-    raid.went = 1;
-    PH.news(PL.began(s, raid.q, Date.now()));
-    quiet();
-    taunt('start');
-    if (raid.M.ally) friends(raid.M.ally);
-    if (raid.M.dark || raid.M.blind) taunt('dark');
-  }
-  if (raid.M && r.pct >= 50) taunt('half');
-  if (raid.M && !raid.h && r.b[0].hp <= 0) taunt('house');
-  if (raid.al && raid.M.ally.turn && r.time > raid.M.ally.turn && !r.over) {
-    taunt('turn');
-    for (const u of r.u) if (raid.al.has(u.id) && u.hp > 0) ((u.hp = 0), (u.bang = 1));
-    raid.al = null;
-  }
-  if ((raid.h || r.u.length) && !r.over && !raid.pause) {
-    raid.acc += dt * (raid.speed || 1);
-    let fell = false;
-    while (raid.acc >= R.STEP && !raid.pause) {
+  if (raid.went && !r.over && t) {
+    raid.acc += t;
+    let fell = false,
+      n = 0;
+    while (raid.acc >= R.STEP && !raid.pause && !r.over) {
       raid.acc -= R.STEP;
-      if (raid.h) R.script(r, raid.h.drops);
+      if (raid.h) R.script(r, raid.h);
       R.step(r);
-      SND.battle(r);
-      for (const q of r.shots) D.shot(q);
-      if (raid.g !== undefined && GUIDE[raid.g].till && GUIDE[raid.g].till(r)) {
-        raid.g++;
-        coach();
-      }
-      for (const b of r.sprung || []) {
-        if (b.k === 'mine' && !b.lit) {
-          D.fall(b.x, b.y);
-          D.boom(b.x, b.y);
-        } else D.dust(b.x, b.y);
-        fell = true;
-      }
-      for (const b of r.boom) {
-        D.boom(b.x, b.y);
-        fell = true;
-      }
-      for (const b of r.broke) {
-        D.dust(b.x, b.y);
-        fell = true;
-      }
-      for (const b of r.fell) {
-        D.fall(b.x, b.y);
-        fell = true;
-      }
+      fell = stepped(r) || fell;
+      n++;
     }
     if (fell) redrawBase();
-    const k = `${Math.ceil(r.time)}|${r.pct}|${r.stars}`;
-    if (k !== raid.key) {
-      raid.key = k;
-      if (!raid.msg || now > raid.msg) bar();
-    }
-    if (!raid.pause)
+    const first = raid.live && raid.h.drops[0];
+    if (n && !raid.pause)
       D.setPlates([
+        ...(first && r.time < first.t + 1.5 ? [{ x: first.x, y: first.y, h: 0, far: 9000, cls: 'mk foe', html: `<div class="t">${R.BOSS[raid.h.o - 1]} comes from here</div><div class=ping></div>` }] : []),
         ...r.b
           .filter((b) => b.hp > 0 && b.hp < b.max)
           .map((b) => ({
@@ -1401,10 +1289,18 @@ function loop(now) {
           })),
       ]);
   }
-  D.draw(r, dt, Math.min(1, raid.acc / R.STEP));
+  hooks.jolt = still.matches ? 0 : D.kick();
+  try {
+    D.draw(r, t, Math.min(1, raid.acc / R.STEP));
+    RU.frame(now);
+  } catch (e) {
+    // a mistake in a drawing must never freeze a fight
+    if (!raid.oops) console.error(e);
+    raid.oops = 1;
+  }
   if (r.over && !raid.done) {
     raid.done = true;
-    setTimeout(finish, 1200);
+    setTimeout(finish, 1500);
   }
   requestAnimationFrame(loop);
 }
@@ -1418,53 +1314,79 @@ const BEAT = {
   hid: 'It hides until someone gets close. Send one small squad ahead to bring it up, then swarm it.',
   mine: 'You cannot see it coming. Send one small squad ahead to set it off before the crowd gets there.',
   spikes: 'It only catches wheels. Send people ahead of your trucks, or come in from another side.',
+  '@goon': 'Shoot them from far off with rifles, or drop the plane on them while they stand together.',
+  '@sparky': 'They go down fast when somebody gets close. Send quads round the side.',
+  '@ice': 'Bullets bounce off it. Rockets go right through, and so does the plane.',
+  '@rocket': 'Get to them first. Quads and rifles make short work of them.',
+  '@pirate': 'They go for your rifles. Keep a crowd right beside them.',
+  '@drone': 'Rifles, shotguns and you yourself can shoot up. Trucks and rockets cannot.',
+  '@wb': 'They only want your walls, and whoever stands next to one when it goes up is in trouble. Shoot them while they run.',
+  '@medic': 'Take the medics out first, or the rest keeps getting up again.',
+  '@boss': 'Send three squads at him at once. When he goes down, his whole gang loses heart.',
 };
 const part = (t, h, c = '') => `<section class="eb ${c}"><h3 class=t>${t}</h3>${h}</section>`,
   line2 = (w, v, x = '') => `<div class="er ${x}"><span>${w}</span>${v}</div>`,
   sum = (c, o) => `<b class=t>${n0(c)}${I.cash}</b><b class=t>${n0(o)}${I.oil}</b>`;
-function result(r, C, gear, win, X) {
-  // Clash's result screen first (stars on a ribbon, damage, loot, bonus), then what changed, how the crew did, what stopped you and one next step
-  for (let i = 1; i <= r.stars; i++) setTimeout(() => SND.ui('star', i), 300 * i);
+const there = (u) => u.hp > 0 && u.st !== 'gone' && u.st !== 'run',
+  men = (L, f) => L.reduce((n, u) => n + f(u), 0),
+  top = (L) => L.filter((u) => u.did).sort((a, b) => b.did - a.did)[0],
+  named = (u, us) => (u.side === undefined ? `${us ? 'Your' : 'Their'} level ${u.l} ${R.NAME[u.k].toLowerCase()}` : u.k === 'boss' ? (u.o ? R.BOSS[u.o - 1] : 'You') : `${us ? 'Your' : 'Their'} ${RU.crowd(u.k, u.g)}`),
+  shown = (u) => (u.side === undefined ? pc(u.k, u.l, 0) : pc('@' + u.k, u.k === 'boss' ? u.o : u.g)),
+  downs = (u) => (u.kills ? `${u.kills} squad${u.kills > 1 ? 's' : ''}` : '');
+function result(r, side, win, X) {
+  // Clash's result screen first (stars on a ribbon, damage, loot, bonus), then what changed, how every squad did, what stopped you and one next step.
+  // side 1 = it was your own street
   const W = r.b.filter((b) => !b.trap),
     f = W.filter((b) => b.hp <= 0).length,
     home = r.b[0].hp <= 0,
-    st = (on, t, s) => `<div class="${on ? 'yes' : ''}"><i>${on ? '★' : '☆'}</i><span>${t}<small>${on ? 'Done' : s}</small></span></div>`,
-    half = Math.ceil(W.length / 2);
-  const why = `<div class=ew>${st(r.pct >= 50, 'Half the base', `${half - f} more to wreck`)}${st(home, 'Their house', `${Math.ceil((100 * r.b[0].hp) / r.b[0].max)}% left standing`)}${st(r.pct === 100, 'Everything', `${W.length - f} still standing`)}</div>`;
-  const K = Object.keys(C).filter((k) => C[k]),
-    sent = (k) => C[k] - r.left[k],
-    alive = (k) => r.u.filter((u) => u.k === k && u.hp > 0).length,
-    all = K.reduce((n, k) => n + sent(k), 0),
-    back = K.reduce((n, k) => n + alive(k), 0),
-    D0 = Object.entries(r.did).sort((a, b) => b[1] - a[1]),
-    tot = D0.reduce((n, q) => n + q[1], 0);
+    left = `${Math.ceil((100 * r.b[0].hp) / r.b[0].max)}% left standing`,
+    st = (on, t, a, b) => `<div class="${on === !side ? 'yes' : on ? 'bad' : ''}"><i>${on ? '★' : '☆'}</i><span>${t}<small>${on ? a : b}</small></span></div>`;
+  if (!side) for (let i = 1; i <= r.stars; i++) setTimeout(() => SND.ui('star', i), 300 * i);
+  const why = side
+    ? `<div class=ew>${st(r.pct >= 50, 'Half your base', 'They got it', `${W.length - f} of ${W.length} still up`)}${st(home, 'Your house', 'They got it', left)}${st(r.pct === 100, 'Everything', 'They got it', 'Not even close')}</div>`
+    : `<div class=ew>${st(r.pct >= 50, 'Half the base', 'Done', `${Math.ceil(W.length / 2) - f} more to wreck`)}${st(home, 'Their house', 'Done', left)}${st(r.pct === 100, 'Everything', 'Done', `${W.length - f} still standing`)}</div>`;
+  const U = r.u.filter((u) => u.side === side && !u.o),
+    off = U.filter((u) => u.hp > 0 && !there(u)).length,
+    best = top(U);
   const crew = part(
-    'Your crew',
-    `<div class=e3><span><b class=t>${all}</b>squads went in</span><span><b class="t good">${back}</b>still standing</span><span><b class="t bad">${all - back}</b>knocked out</span></div><p class=allb>Your whole crew is back and ready for the next battle.</p><div class=pors>${K.filter(
-      sent,
-    )
-      .map(
-        (k) =>
-          `<div class="por two" title="${R.TOWN.lloyd[k][gear]}">${pc('@' + k, gear)}<b class=t>x${sent(k)}</b><u class="t ${alive(k) ? '' : 'none'}">${alive(k)} up</u></div>`,
-      )
-      .join(
-        '',
-      )}</div>${tot ? `<p><b>${R.TOWN.lloyd[D0[0][0]][gear]}</b> did the most: ${Math.round((100 * D0[0][1]) / tot)}% of the damage.</p>` : ''}`,
+    side ? 'Your guards' : 'Your crew',
+    `<div class=e3><span><b class=t>${men(U, (u) => R.MEN[u.k])}</b>${side ? 'stood guard' : 'went in'}</span><span><b class="t good">${men(U.filter(there), R.heads)}</b>still standing</span><span><b class="t bad">${off}</b>squad${off === 1 ? '' : 's'} ran off</span></div><div class="pors sqs">${U.map(
+      (u) => `<div class="por ${there(u) ? 'up' : u.hp > 0 ? 'ran' : 'out'}">${pc('@' + u.k, u.k === 'boss' ? 0 : u.g)}${u === best ? '<i class=t>★</i>' : ''}<b class=t>${u.hp <= 0 ? '' : R.MEN[u.k] > 1 ? `${R.heads(u)}/${R.MEN[u.k]}` : `${Math.ceil((100 * u.hp) / u.max)}%`}</b><u class=t>${there(u) ? 'Up' : u.hp > 0 ? 'Ran' : 'Out'}</u></div>`,
+    ).join('')}</div>${best ? `<p><b>${named(best, 1)}</b> did the most${downs(best) ? ` and took out ${downs(best)}` : ''}.</p>` : ''}<p class=allb>Everyone is back and ready for the next battle.</p>`,
   );
-  const G = r.b.filter((b) => b.kills).sort((a, b) => b.kills - a.kills)[0],
-    stop = G
-      ? part(
-          r.stars > 2 ? 'What hurt you most' : 'What stopped you',
-          `<div class=es>${pc(G.k, G.l, 1)}<p><b>Their level ${G.l} ${R.NAME[G.k].toLowerCase()}</b> took out ${G.kills} of your crew. ${BEAT[G.k] || ''}</p></div>`,
-        )
-      : r.time >= R.TIME && r.pct < 100
-        ? part('What stopped you', '<p>The clock. Send more people sooner, from more than one side.</p>')
-        : '';
+  const worst = top([...(side ? [] : r.b), ...r.u.filter((u) => u.side !== side)]),
+    tip = (G, t, x, us) => part(t, `<div class=es>${us ? shown(G) : G.side === undefined ? pc(G.k, G.l, 1) : shown(G)}<p><b>${named(G, us)}</b> ${x}</p></div>`),
+    was = (G) => (G.side === undefined || G.k === 'boss' || G.k === 'ice' ? 'was' : 'were'),
+    gun = side ? top(r.b) : null;
+  const stop = worst
+    ? tip(worst, side ? 'What hurt you most' : r.stars > 2 ? 'What hurt you most' : 'What stopped you', `${was(worst)} your biggest problem${downs(worst) ? ` and took out ${downs(worst)}` : ''}. ${BEAT[worst.side === undefined ? worst.k : '@' + worst.k] || ''}`, 0)
+    : !side && r.time >= R.TIME && r.pct < 100
+      ? part('What stopped you', '<p>The clock. Send more people sooner, from more than one side.</p>')
+      : '';
+  const guns = gun ? tip(gun, 'Your best gun', downs(gun) ? `stopped ${downs(gun)}.` : 'did the most of them all.', 1) : '';
   card(
     '',
-    `<div class=rib><svg width=0 height=0 style="position:absolute"><linearGradient id=sg x1=0 y1=0 x2=0.6 y2=1><stop offset=0 stop-color="#fff"/><stop offset=.55 stop-color="#d5dbe6"/><stop offset=1 stop-color="#98a2b4"/></linearGradient></svg><div class=trio>${star(r.stars > 0, 0, 0.25)}${star(r.stars > 1, 1, 0.55)}${star(r.stars > 2, 0, 0.85)}<div class="tot t"><small>Total damage</small>${r.pct}%</div></div><svg class=rb viewBox="0 0 400 110"><path d="M4 22L70 34V104L4 92 26 58z M396 22L330 34V104L396 92 374 58z" fill="var(--r2)" stroke="#17110b" stroke-width="4" stroke-linejoin="round"/><path d="M44 18Q200 66 356 18V78Q200 124 44 78z" fill="var(--r1)" stroke="#17110b" stroke-width="4" stroke-linejoin="round"/><path d="M50 27Q200 74 350 27" stroke="#fff" stroke-width="4" fill="none" opacity=".45"/></svg><b class="vic t">${win}</b></div>${X.word || ''}${why}<div class=eg>${X.got}${crew}${X.change || ''}${stop}</div>${X.extra || ''}<div class=ef><p class=nx><b>Next:</b> ${X.next}</p><div class=btns>${X.btns}</div></div>`,
-    `endc ${r.stars ? 'won' : 'lost'}`,
+    `<div class=rib><svg width=0 height=0 style="position:absolute"><linearGradient id=sg x1=0 y1=0 x2=0.6 y2=1><stop offset=0 stop-color="#fff"/><stop offset=.55 stop-color="#d5dbe6"/><stop offset=1 stop-color="#98a2b4"/></linearGradient></svg><div class=trio>${star(r.stars > 0, 0, 0.25)}${star(r.stars > 1, 1, 0.55)}${star(r.stars > 2, 0, 0.85)}<div class="tot t"><small>${side ? 'Damage done' : 'Total damage'}</small>${r.pct}%</div></div><svg class=rb viewBox="0 0 400 110"><path d="M4 22L70 34V104L4 92 26 58z M396 22L330 34V104L396 92 374 58z" fill="var(--r2)" stroke="#17110b" stroke-width="4" stroke-linejoin="round"/><path d="M44 18Q200 66 356 18V78Q200 124 44 78z" fill="var(--r1)" stroke="#17110b" stroke-width="4" stroke-linejoin="round"/><path d="M50 27Q200 74 350 27" stroke="#fff" stroke-width="4" fill="none" opacity=".45"/></svg><b class="vic t">${win}</b></div>${X.word || ''}${why}<div class=eg>${X.got}${crew}${X.change || ''}${guns}${stop}</div>${X.extra || ''}<div class=ef><p class=nx><b>Next:</b> ${X.next}</p><div class=btns>${X.btns}</div></div>`,
+    `endc ${r.stars ? (side ? 'lost' : 'won') : side ? 'won' : 'lost'}`,
   );
+}
+const lastWord = (T, at, o, mad) => {
+  // what their Boss has to say about it
+  const y = (T || []).find((q) => q.at === at);
+  return y ? `<div class=eq style="--c:${face(o)}"><img src="${PH.faceOf(o, mad ? 'mad' : 'glad')}" alt=""><p>${esc(y.text)}</p></div>` : '';
+};
+function gateCard(r, h) {
+  // how your own street came out of it
+  const ok = !h.stars,
+    safe = s.shield - Date.now(),
+    back = open().some((q) => q.i === h.i);
+  result(r, 1, ok ? 'You held them' : 'They got in', {
+    got: part('What they took', h.cash + h.oil > 0 ? `${line2('Gone', sum(h.cash, h.oil), 'all')}<p>Everything is standing again.</p>` : '<p>Nothing at all. They went home with empty trucks.</p>'),
+    word: lastWord(h.M && h.M.taunts, ok ? 'win' : 'lose', h.o, ok),
+    extra: safe > 0 ? `<p class="sh shx">${I.sh}<b>Shield on.</b> Nobody can hit you for ${time(safe / 1000)}.</p>` : '',
+    next: back ? `Pay ${R.BOSS[h.o - 1]} a visit at ${esc(street(h.i))}.` : ok ? 'Make your guns a level stronger before the next one.' : 'Put a gun next to your house, and send your squads to meet them.',
+    btns: `${back ? `<button class="go red" data-a=scout data-i=${h.i}>Get even</button>` : ''}<button class="go grey" data-a=replay data-n=0>Watch it again</button><button class=go data-a=home>Return home</button>`,
+  });
 }
 const prize = (t, g, note) =>
   part(
@@ -1482,19 +1404,17 @@ const better = (r) =>
 function finish() {
   if (!raid) return;
   const { h, free: F, r, q, crew: C, gear, M, live } = raid;
-  raid = null;
-  quiet();
-  D.close();
-  D.setPlates([]);
-  D.reach([]);
-  D.zone();
-  $('coach').hidden = true;
+  leave();
   if (h) {
     home();
-    if (live) PH.news(live);
+    if (live) {
+      R.settleHit(s, h, r, live.list, Date.now());
+      SND.scene(h.stars ? 'lose' : 'win');
+      PH.news(PL.hit(s, h, Date.now()));
+      save();
+    }
     refresh();
-    if (live) report(h);
-    else if (s.test) bench();
+    if (live) gateCard(r, h);
     else {
       at = 'log';
       lg = 'def';
@@ -1507,14 +1427,14 @@ function finish() {
     note = r.stars ? (r.pct < 70 ? 'The win bonus is full from 70% damage.' : '') : 'One star or more pays a win bonus on top.';
   if (F) {
     if (F.guide && r.stars) s.learned = 1;
-    if (F.les !== undefined && r.stars) s.lesson = [...new Set([...(s.lesson || []), F.les])];
+    if (F.n !== undefined && r.stars) s.lesson = [...new Set([...(s.lesson || []), F.n])];
     save();
     refresh();
     last = F;
-    result(r, C, gear, win, {
+    result(r, 0, win, {
       got: prize('You would have won', R.spoil(q.l || 1, r), 'This was practice, so nothing was won or lost.'),
       extra: F.guide
-        ? `<div class=rules><div>${pc('@ice', 0)}<span>Tough first, so the guns shoot at them.</span></div><div>${pc('@goon', 0)}<span>Then the crowd, right behind.</span></div><div>${pc('@sparky', 0)}<span>Rifles last, from farther back.</span></div><div>${pc('@pirate', 0)}<span>Quads grab the cash once the guns are down.</span></div></div>`
+        ? `<div class=rules><div>${pc('@ice', 0)}<span>Tough first, so the guns shoot at them.</span></div><div>${pc('@goon', 0)}<span>Then the crowd, right behind.</span></div><div>${pc('@sparky', 0)}<span>Rifles last, from farther back.</span></div><div>${pc('@boss', 0)}<span>Tap a squad any time to tell it what to do.</span></div></div>`
         : '',
       next:
         r.stars > 1
@@ -1527,7 +1447,6 @@ function finish() {
   const g = R.settle(s, q.i, q.l, r),
     T = LL.after(s, q.i, r.stars); // what it did for the town
   PH.news(PL.after(s, q, { ...PL.facts(r), cash: g.cash + g.bcash, oil: g.oil + g.boil }, Date.now()));
-  const last1 = ((M && M.taunts) || []).find((y) => y.at === (r.stars ? 'win' : 'lose'));
   s.log = [
     {
       i: q.i,
@@ -1559,10 +1478,10 @@ function finish() {
       g.took ? 'Street taken' : 'The neighbourhood',
       `<p>${g.took ? `<b>${esc(street(q.i))} is yours now.</b>` : s.took.includes(q.i) ? `<b>${esc(street(q.i))}</b> is already yours.` : `<b>${esc(street(q.i))}</b> is still ${R.BOSS[q.o - 1]}'s. Two stars take it.`}</p><div class=res2><i style="width:${(100 * held) / all}%"></i></div><p>You hold ${held} of the ${all} streets around you.</p>`,
     );
-  result(r, C, gear, win, {
+  result(r, 0, win, {
     got: prize(r.stars ? 'You won' : 'You got away with', g, full),
     change,
-    word: last1 ? `<div class=eq style="--c:${face(q.o)}"><img src="${PH.faceOf(q.o, r.stars ? 'mad' : 'glad')}" alt=""><p>${esc(last1.text)}</p></div>` : '',
+    word: lastWord(M && M.taunts, r.stars ? 'win' : 'lose', q.o, r.stars),
     next: g.took
       ? to
         ? `Attack ${esc(street(to.i))}, level ${to.l}.`
@@ -1576,13 +1495,12 @@ function finish() {
 hooks.tap = (px, py) => {
   if (!raid && !placing && !LU.isOn() && PH.tapMap(px, py)) return true;
   if (!s) return true;
-  const g = groundAt(px, py);
-  if (!g) return true;
-  if (raid && raid.h) return true;
   if (raid) {
-    if (raid.g === undefined || GUIDE[raid.g].drop) send(g.x, g.y);
+    RU.tap(px, py);
     return true;
   }
+  const g = groundAt(px, py);
+  if (!g) return true;
   if (LU.isOn()) {
     LU.tap(g);
     return true;
@@ -1714,21 +1632,7 @@ document.addEventListener('click', (ev) => {
     s.own = 1;
     if (!R.room(s) || (!s.test && !R.bar(s))) toast('Build a camp and an armoury first.');
     else {
-      const ok = (q) => s.test || R.T[q].need <= R.bar(s),
-        m = R.room(s);
-      if (!Object.values(s.crew).some(Boolean)) {
-        for (const [q, p] of [
-          ['ice', 0.25],
-          ['wb', 0.08],
-          ['sparky', 0.17],
-          ['pirate', 0.08],
-          ['drone', 0.1],
-          ['rocket', 0.13],
-          ['medic', 0.06],
-        ])
-          if (ok(q)) for (let i = 0; i < Math.floor((m * p) / R.T[q].room); i++) R.hire(s, q);
-      }
-      while (!R.hire(s, 'goon'));
+      R.fillCamp(s);
       targets();
     }
   } else if (a === 'gohq') {
@@ -1769,26 +1673,19 @@ document.addEventListener('click', (ev) => {
     if (!sheet.hidden) wallCard();
     return;
   } else if (a === 'lesson') {
-    const n = +e.dataset.n,
-      [, , k2, l2, g2] = LESSON[n];
-    practice(
-      g2
-        ? { k: 'cannon', l: 1, guide: 1, gear: 0, crew: { goon: 10, sparky: 5, ice: 1, pirate: 5 } }
-        : { k: k2, l: l2, les: n, ...(n === 1 ? { crew: { goon: 12, sparky: 5, ice: 1, wb: 3, pirate: 0 }, gear: 0 } : {}) },
-    );
+    practice(LESSON[+e.dataset.n]);
     return;
   } else if (a === 'info') {
     openDesk(sel, deskApi);
     sel = null;
   } else if (a === 'learn') {
-    practice({ k: 'cannon', l: 1, guide: 1, gear: 0, crew: { goon: 10, sparky: 5, ice: 1, pirate: 5 } });
+    practice(LESSON[0]);
     return;
   } else if (a === 'again') {
     practice(last);
     return;
   } else if (a === 'gnext') {
-    raid.g++;
-    coach();
+    RU.forward();
     return;
   } else if (a === 'bench') {
     sel = null;
@@ -1811,10 +1708,8 @@ document.addEventListener('click', (ev) => {
   } else if (a === 'nextb') {
     const L = open(),
       i = L.findIndex((o) => o.i === raid.q.i);
-    raid = null;
-    D.close();
-    D.setPlates([]);
-    fight(L[(i + 1) % L.length]);
+    leave();
+    scout(L[(i + 1) % L.length]);
     return;
   } else if (a === 'scout') {
     if (q) scout(q);
@@ -1822,43 +1717,14 @@ document.addEventListener('click', (ev) => {
   } else if (a === 'fight') {
     fight(q);
     return;
-  } else if (a === 'pick') {
-    raid.pick = k;
-    bar();
-    return;
   } else if (a === 'replay') {
     replay(s.hits[+e.dataset.n]);
     return;
   } else if (a === 'fast') {
-    raid.speed = raid.speed > 1 ? 1 : 4;
-    bar();
+    raid.speed = raid.speed > (raid.h && !raid.live ? 2 : 1) ? 1 : raid.speed * 2; // a replay goes up to four times as fast
     return;
   } else if (a === 'quit') {
-    if (raid.done) return;
-    if (raid.h) {
-      finish();
-      return;
-    }
-    if (raid.r.u.length) {
-      if (!raid.free && !raid.sure) {
-        raid.sure = 1;
-        bar(`Tap End battle again to stop here. You keep your stars and what you took, and your whole crew comes back.`);
-        raid.msg = performance.now() + 4000;
-        setTimeout(() => raid && (raid.sure = 0), 4000);
-        return;
-      }
-      raid.r.over = true;
-    } else {
-      const f = raid.free;
-      raid = null;
-      D.close();
-      D.setPlates([]);
-      D.reach([]);
-      D.zone();
-      $('coach').hidden = true;
-      if (f && f.guide) s.learned = 1;
-      home();
-    }
+    if (stop() !== 1) return;
   } else if (a === 'town') {
     shut();
     sel = null;
@@ -1879,6 +1745,7 @@ document.addEventListener('click', (ev) => {
       if (o) {
         s = C.migrate({ ...o, test: false });
         for (const k in R.CREW) s.crew[k] ??= 0;
+        R.shrink(s);
         localStorage.removeItem(KEY + '.real');
       } else s.test = false;
       R.tick(s, Date.now());
@@ -1918,6 +1785,7 @@ document.addEventListener('click', (ev) => {
   if (!raid) refresh();
 });
 R.ground(D.around);
+RU.init({ s: () => s, street: (i) => street(i) });
 PH.init({
   s: () => s,
   save: () => save(),
@@ -1988,6 +1856,7 @@ const boot = () => {
     s.shield = 0;
   }
   for (const k of s.q.splice(0)) s.crew[k]++;
+  R.shrink(s); // a crowd from before the strong squads
   ready(((s.home >= 0 && open()[0]) || { l: 1 }).l);
   while (R.used(s) > R.room(s) && Object.keys(s.crew).some((k) => s.crew[k]))
     for (const k in s.crew) if (s.crew[k] && R.used(s) > R.room(s)) s.crew[k]--;
@@ -2027,7 +1896,7 @@ boot();
 addEventListener('pagehide', () => s && !raid && save());
 addEventListener('resize', () => {
   seen = '';
-  raid ? bar() : refresh();
+  if (!raid) refresh();
 });
 window.game = {
   closest,
@@ -2039,26 +1908,7 @@ window.game = {
   },
   R,
   D,
+  RU,
   rivals: () => rivals(),
   at: D.at,
 };
-// the raid bar redraws every second, which can eat a tap, so in a raid buttons act on touch and the click that follows is ignored
-let mute = 0;
-ui.addEventListener('pointerdown', (ev) => {
-  const e = raid && ev.target.closest('[data-a]');
-  if (e && !e.disabled) {
-    mute = performance.now() + 500;
-    seen = '';
-    e.click();
-  }
-});
-addEventListener(
-  'click',
-  (ev) => {
-    if (ev.isTrusted && performance.now() < mute) {
-      ev.stopImmediatePropagation();
-      ev.preventDefault();
-    }
-  },
-  true,
-);

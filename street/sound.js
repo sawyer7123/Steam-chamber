@@ -1310,6 +1310,21 @@ const BANK = {
   },
   // ---------- the screens ----------
   tap: { d: 0.12, n: 3, at: -25, hp: 220, make: (k, v) => { k.knock(0.001, { hz: [760, 820, 710][v], q: 0.7, lv: 1, tau: 0.0012 }); k.drum(0.001, { hz: [520, 300, 0.012], lv: 0.5, up: 0.001, tau: 0.007 }); } }, // prettier-ignore
+  order: {
+    d: 0.45,
+    n: 3,
+    at: -24,
+    hp: 240,
+    make(k, v) {
+      // somebody keys a radio: a click, a scrap of static, two short notes, and off again
+      const to = k.space('room', 0.2);
+      k.knock(0.002, { hz: 1500, q: 0.7, lv: 0.6, tau: 0.0015, to });
+      k.burst(0.01, { type: 'bandpass', f: [2100, 1700, 0.1], q: 1.1, lv: 0.45, up: 0.006, tau: 0.05, to });
+      k.ring(0.03, { hz: [620, 660, 590][v], parts: [[1, 1, 0.05], [2, 0.25, 0.03]], lv: 0.4, up: 0.004, to }); // prettier-ignore
+      k.ring(0.115, { hz: [830, 880, 790][v], parts: [[1, 1, 0.06], [2, 0.25, 0.03]], lv: 0.42, up: 0.004, to }); // prettier-ignore
+      k.knock(0.2, { hz: 1200, q: 0.7, lv: 0.5, tau: 0.0015, to });
+    },
+  },
   open: {
     d: 0.4,
     n: 1,
@@ -2795,7 +2810,7 @@ const SCREENS = ['tap', 'open', 'shut', 'no', 'buy', 'coin', 'build', 'star', 't
     'shotgun', 'shotguns', 'rifle', 'rifles', 'cannon', 'heavy', 'mgun', 'boomS', 'boomM', 'tower', 'tube', 'whistle', 'logs', 'rock', 'steel', 'fallwood', 'fallsteel', 'fallglass',
     'drone', 'heart', 'walk', 'shout', 'boots', 'alarm', 'auto', 'autos', 'win', 'lose', 'horn', 'sniper', 'snipers', 'tank', 'launch', 'zap', 'boomL', 'diesel', 'quads', 'props', 'tracks',
     'murmur', 'rattle', 'roar', 'fold', 'flee', 'boss', 'bossdown', 'gallop', 'horns', 'war', 'steelg', 'twang', 'duster', 'jets', 'crate', 'groan', 'steady', 'lost', 'ping', 'zing', 'pit',
-    'arm', 'rise', 'patch', 'flank', 'upagain', 'dark', 'light', 'turncoat',
+    'arm', 'rise', 'patch', 'flank', 'upagain', 'dark', 'light', 'turncoat', 'order',
   ]; // prettier-ignore. What is not in these lists (rain, a blizzard, the train, the birds) is made when it is first wanted
 const settle = (p) => p && p.catch && p.catch(() => {});
 function fade(to, s) {

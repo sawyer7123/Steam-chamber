@@ -2,11 +2,10 @@
 import { cam, flyTo, hooks, inside, lim, redraw, setOutfits, setOwner, uni, world } from './map.js';
 import * as L from './lloyd.js';
 import { BOSS, hq } from './rules.js';
-import { COL, at, setPlates, spot } from './base.js';
+import { COL, MATE, at, setPlates, spot } from './base.js';
 import { I } from './icons.js';
 import { fill, pc } from './desk.js';
-const MATE = '#a9d63a',
-  num = (h) => parseInt(h.slice(1), 16),
+const num = (h) => parseInt(h.slice(1), 16),
   n0 = (v) => Math.floor(v).toLocaleString('en-CA'),
   esc = (t) => String(t).replace(/[<>&]/g, '');
 setOutfits([...COL, MATE].map((c) => ({ name: '', color: num(c) }))); // your squad gets a colour of its own next to yours

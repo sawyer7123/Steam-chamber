@@ -1,8 +1,8 @@
 // The rules, with no screen in them. Numbers come from clash.js; the few marked OURS are not in that data.
 import { B, COUNT, T } from './clash.js';
 import { DECO } from './deco.js';
-import { FAR, GUN, RANGE, TRAP, arm, fire, guard, setTraps, spotOf, topAt, trapSpots, versus, wheels } from './guns.js';
-export { B, COUNT, T, DECO, FAR, GUN, RANGE, TRAP, guard, spotOf, trapSpots, versus, wheels };
+import { FAR, GUN, RANGE, TRAP, crowd, guard, setTraps, spotOf, topAt, trapSpots, versus, wheels } from './guns.js';
+export { B, COUNT, T, DECO, FAR, GUN, RANGE, TRAP, crowd, guard, spotOf, trapSpots, versus, wheels };
 export const NAME = {
   hq: 'Your house',
   shop: 'Corner store',
@@ -27,7 +27,7 @@ export const SAY = {
   pump: 'Pumps oil all the time, even when you are away. Tap it to collect.',
   vault: 'Lets you hold more cash.',
   tank: 'Lets you hold more oil.',
-  yard: 'Where your crew hangs out. More room means a bigger crew.',
+  yard: 'Where your squads hang out. Your best camp says how many you can take, and every camp makes them all stronger. One squad from each camp guards your street.',
   barracks: 'Arms your neighbours. A new fighter at every level from 2 to 8, and better gear at levels 5 and 7.',
   cannon: 'Fires heavy shells at one raider at a time. Armour does not help them. It cannot aim up.',
   tower: 'Shoots farther than anyone, at people, trucks and anything that flies. Weak against armour.',
@@ -70,26 +70,43 @@ export const TOWN = {
     medic: ['First Aider', 'Field Medic', 'Combat Medic'],
   },
 };
+// what you call them when there is more than one
+const MANY = {
+  'Deer Hunter': 'Deer Hunters',
+  Marksman: 'Marksmen',
+  Sniper: 'Snipers',
+  'Stump Blaster': 'Stump Blasters',
+  'Seismic Blaster': 'Seismic Blasters',
+  'Combat Engineer': 'Combat Engineers',
+  'Quad Scout': 'Quad Scouts',
+  'Armed Quad': 'Armed Quads',
+  'Strike Quad': 'Strike Quads',
+  'Spray Drone': 'Spray Drones',
+  'Armed Drone': 'Armed Drones',
+  'Strike Drone': 'Strike Drones',
+  'Pipe Launcher': 'Pipe Launchers',
+  'First Aider': 'First Aiders',
+  'Field Medic': 'Field Medics',
+  'Combat Medic': 'Combat Medics',
+};
+export const crowdName = (k, g) => (k === 'boss' ? 'You' : MANY[TOWN.lloyd[k][g]] || TOWN.lloyd[k][g]);
 export const CREW = {
   goon: {
     say: 'Neighbours with shotguns. They have to get close, but you can bring a lot of them.',
     cost: 25,
     secs: 20,
-    squad: 5,
     col: '#e23d3d',
   },
   sparky: {
     say: 'Shoots a rifle from far behind everyone else, right over walls. They have very little health, so keep them back.',
     cost: 50,
     secs: 25,
-    squad: 5,
     col: '#ff9a2e',
   },
   ice: {
     say: 'Slow and tough. Bullets bounce off it, but shells do not. Goes for the guns first, so send it in front.',
     cost: 250,
     secs: 120,
-    squad: 1,
     col: '#a8563c',
     rig: 1,
   },
@@ -97,14 +114,12 @@ export const CREW = {
     say: 'Carries a powder keg to the nearest wall and blows a hole in it for everyone else. One use each. If there is no wall, any building will do.',
     cost: 100,
     secs: 60,
-    squad: 2,
     col: '#b6e01a',
   },
   pirate: {
     say: 'The fastest you have, and paper thin. Goes straight for the cash and oil and hits it twice as hard.',
     cost: 25,
     secs: 30,
-    squad: 5,
     col: '#3fae5a',
     rig: 2,
   },
@@ -112,7 +127,6 @@ export const CREW = {
     say: 'Flies over walls and houses. Cannons and mortars cannot touch it, but anything that shoots bullets can.',
     cost: 100,
     secs: 45,
-    squad: 3,
     col: '#25b7c9',
     rig: 3,
   },
@@ -120,14 +134,12 @@ export const CREW = {
     say: 'Heavy damage, and the blast hurts everything close to it. Fragile and slow, so keep them behind the trucks.',
     cost: 300,
     secs: 90,
-    squad: 2,
     col: '#8d5be0',
   },
   medic: {
     say: 'Never shoots. Stays behind the crew and patches up everyone close by. Cannot fix drones.',
     cost: 300,
     secs: 120,
-    squad: 1,
     col: '#e9e4d8',
   },
 };
@@ -157,10 +169,10 @@ const UP = {
     [29, 25],
   ],
   pirate: [
-    [25, 11],
-    [30, 14],
-    [36, 19],
-  ],
+    [38, 13],
+    [45, 17],
+    [54, 23],
+  ], // OURS: people on machines. Clash's Goblin has 25, 30, 36 health and does 11, 14, 19
   drone: [
     [36, 11],
     [42, 13],
@@ -175,7 +187,12 @@ const UP = {
     [60, 9],
     [75, 12],
     [95, 15],
-  ], // healing a second. OURS: Clash's Healer (500 health, heals 36, 48, 60, takes 14 room) cut down to somebody on foot
+  ],
+  boss: [
+    [110, 14],
+    [135, 18],
+    [165, 23],
+  ], // the medic's second number is healing a second. OURS: Clash's Healer (500 health, heals 36, 48, 60, takes 14 room) cut down to somebody on foot
 }; // health and damage a second at each, from the wiki
 export const HP = (k, g) => UP[k][g][0],
   HIT = (k, g) => UP[k][g][1];
@@ -209,6 +226,7 @@ export const fresh = (at) => ({
   step: 0,
   id: 1,
   test: false,
+  crewv: 2,
 });
 export const plus = (b) => 1 + (b.bo ? b.bo.v / 100 : 0), // a building on a bonus lot (compound.js): makes more, holds more or shoots farther
   reach = (b) => (RANGE[b.k] || 0) * plus(b);
@@ -217,25 +235,43 @@ export const hq = (s) => (s.b.find((b) => b.k === 'hq') || { l: 1 }).l;
 export const cap = (s, w) =>
   HOME[hqi(s)] +
   s.b.filter((b) => b.k === (w === 'cash' ? 'vault' : 'tank')).reduce((n, b) => n + Math.round((HOLD[b.l - 1] || 0) * plus(b)), 0);
-const camps = (s) => s.b.filter((b) => b.k === 'yard').reduce((n, b) => n + (ROOM[b.l - 1] || 0), 0);
-export const room = (s) => (s.test ? Math.max(camps(s), COUNT[6].yard * ROOM[5]) : camps(s)); // testing: room for the biggest crew there is, camp or no camp
-export const fullCrew = (l) => {
-  const m = COUNT[Math.min(6, l)].yard * ROOM[Math.min(5, l - 1)],
-    n = (p, k, low = 0) => Math.max(low, Math.floor((m * p) / T[k].room)),
-    a = {
-      goon: 0,
-      sparky: n(0.17, 'sparky'),
-      ice: n(0.24, 'ice', 1),
-      wb: l > 1 ? n(0.08, 'wb', 1) : 0,
-      pirate: n(0.08, 'pirate'),
-      drone: n(0.1, 'drone', 1),
-      rocket: n(0.13, 'rocket', l > 1 ? 1 : 0),
-      medic: n(0.06, 'medic', l > 1 ? 1 : 0),
-    };
-  a.goon = m - Object.keys(a).reduce((q, k) => q + a[k] * T[k].room, 0);
-  return a;
-}; // OURS: a full mixed crew for a street of this level
-export const used = (s) => Object.keys(s.crew).reduce((n, k) => n + s.crew[k] * T[k].room, 0) + s.q.reduce((n, k) => n + T[k].room, 0);
+// ---------- the crew. OURS, and the biggest step away from Clash: instead of a crowd of single fighters you take a handful of strong squads you can steer.
+// Your best camp says how many. All your camps' places together (Clash's numbers) say how strong each one is, so an army is worth exactly what it is in Clash
+export const SLOTS = [6, 7, 8, 9, 10, 11],
+  WORTH = SLOTS.map((n, i) => (COUNT[i + 1].yard * ROOM[i]) / n); // places a squad stands for at each house level: about 3, 4, 9, 9, 13, 14
+const camps = (s) => s.b.filter((b) => b.k === 'yard').reduce((n, b) => n + (ROOM[b.l - 1] || 0), 0),
+  best = (s) => Math.min(6, Math.max(0, ...s.b.filter((b) => b.k === 'yard').map((b) => b.l)));
+export const room = (s) => (s.test ? SLOTS[5] : best(s) ? SLOTS[best(s) - 1] : 0), // how many squads you can take. Testing: as many as there are
+  worth = (s, l = 1) => Math.max(best(s) ? camps(s) / SLOTS[best(s) - 1] : 0, s.test ? WORTH[Math.min(6, l) - 1] : 0); // how strong each one is. Testing: never weaker than the street you go for
+const MIX = ['goon', 'ice', 'sparky', 'goon', 'pirate', 'goon', 'wb', 'rocket', 'medic', 'sparky', 'ice'];
+const tally = (L) => L.reduce((a, k) => ((a[k] = (a[k] || 0) + 1), a), none());
+export const fullCrew = (l) => tally(MIX.slice(0, SLOTS[Math.min(6, l) - 1])); // OURS: a good mixed crew for a street of this level
+export function shrink(s) {
+  // a save from before the strong squads: the same mix, in as many squads as fit now
+  if (s.crewv === 2) return;
+  s.crewv = 2;
+  const R = room(s),
+    K = Object.keys(CREW).filter((k) => s.crew[k] > 0),
+    all = K.reduce((n, k) => n + s.crew[k] * T[k].room, 0);
+  if (!all || !R) return void (s.crew = none());
+  const part = K.map((k) => ({ k, n: (s.crew[k] * T[k].room * R) / all }));
+  s.crew = none();
+  for (const p of part) s.crew[p.k] = Math.floor(p.n);
+  part.sort((a, b) => (b.n % 1) - (a.n % 1));
+  for (let i = 0; used(s) < R; i++) s.crew[part[i % part.length].k]++;
+}
+export function fillCamp(s) {
+  // a good mix out of what your armoury allows, next to what you picked yourself
+  const want = {};
+  for (let i = 0; used(s) < room(s) && i < 99; i++) {
+    const k = MIX[i % MIX.length];
+    if (!s.test && T[k].need > bar(s)) continue;
+    want[k] = (want[k] || 0) + 1;
+    if (s.crew[k] < want[k]) s.crew[k]++;
+  }
+}
+export const powers = (h, test) => ({ strike: 0, patch: 0, rally: 0, ...Object.fromEntries(['strike', 'patch', 'rally'].map((k) => [k, test ? 3 : h >= 5 ? 3 : h >= 3 ? 2 : 1])) }); // OURS: how often you can use each in one fight, by house level
+export const used = (s) => Object.keys(s.crew).reduce((n, k) => n + s.crew[k], 0) + s.q.length;
 export const bar = (s) => Math.max(0, ...s.b.filter((b) => b.k === 'barracks').map((b) => b.l));
 export const rate = (b) => (b.l ? Math.round(RATE[b.l - 1] * plus(b)) : 0);
 export const full = (b) => (b.l ? Math.round(FILL[b.l - 1] * plus(b)) : 0); // then it waits for you
@@ -322,8 +358,8 @@ export function hire(s, k, n = 1) {
     return '';
   }
   if (!s.test && T[k].need > bar(s)) return `Needs your armoury at level ${T[k].need}.`;
-  if (used(s) + T[k].room > room(s)) return 'Your camp is full. Take someone out, or upgrade the camp.';
-  s.crew[k] += Math.min(n, Math.floor((room(s) - used(s)) / T[k].room));
+  if (used(s) >= room(s)) return s.test ? 'That is as many squads as the biggest camp holds. Take one out first.' : 'Your camp is full. Take a squad out, or upgrade the camp.';
+  s.crew[k] += Math.min(n, room(s) - used(s));
   return '';
 }
 export const needHouse = (s, k) => {
@@ -336,7 +372,9 @@ const rnd = (i, n) => {
   const v = Math.sin(i * 127.1 + n * 311.7) * 43758.5;
   return v - Math.floor(v);
 };
-export const BOSS = ['Dozer', 'Nikki', 'Duke'];
+export const BOSS = ['Dozer', 'Nikki', 'Duke'],
+  COL = ['#ffb21a', '#e8336d', '#3b8df0', '#9a5cf0'], // whose it is: you, then the three of them
+  MATE = '#a9d63a'; // the people of your own squad
 export function rival(i, l) {
   // the same street always has the same base
   const L = [{ k: 'hq', l }],
@@ -392,15 +430,7 @@ export function lone(k, l) {
     { k: 'vault', l: top('vault') },
   ].map((b, n) => ({ ...b, lot: n }));
 }
-export const squad = (l) => {
-  const m = ROOM[Math.min(5, l - 1)],
-    a = { ice: Math.max(1, Math.floor((m * 0.3) / 5)) };
-  a.sparky = Math.round((m * 0.2) / 5) * 5;
-  a.pirate = 5;
-  a.wb = l > 1 ? 2 : 0;
-  a.goon = Math.floor((m - a.ice * 5 - a.sparky - 5 - a.wb * 2) / 1);
-  return { goon: a.goon, sparky: a.sparky, ice: a.ice, wb: a.wb, pirate: a.pirate };
-}; // OURS: a mixed crew that fits one camp
+export const squad = (l) => tally(l > 1 ? ['goon', 'goon', 'sparky', 'ice', 'wb'] : ['goon', 'goon', 'sparky', 'ice']); // OURS: a few squads to practise with
 const FIRST = (k) => (RANGE[k] ? 2 : k === 'vault' || k === 'tank' ? 1 : DECO[k] ? -2 : k === 'hut' ? -1 : 0); // guns next to the house, then what is worth stealing
 export function fillUp(s, h, near) {
   // test mode: add whatever a house of level h still allows, each at its best level, on the free lots, nearest first (near = lot numbers in that order)
@@ -428,7 +458,7 @@ export function filled(s, h, near) {
 
 // ---------- the raid itself is in sim.js ----------
 export * from './sim.js';
-import { raid, drop, step, zone, inZone } from './sim.js';
+import { raid, drop, step, zone, inZone, order, cast, turn } from './sim.js';
 
 // ---------- what a raid pays ----------
 const share = (p) => (p <= 0 ? 0 : Math.min(1, p <= 50 ? p * 0.016 : 0.8 + (p - 50) * 0.01)); // Clash: the win bonus is 80% at half the base and all of it from 70%
@@ -471,55 +501,57 @@ export function settle(s, i, l, r) {
 const HOUR = 3600e3,
   AWAY = 2 * HOUR; // OURS: they wait until you have been gone two hours
 export const SHIELD = 8 * HOUR; // Clash: eight hours, if they got at least 30% of what they could take
-export function army(l, n) {
-  // what a gang of level l brings, a different size each time
-  const max =
-      ROOM[Math.min(5, l - 1)] *
-      COUNT[Math.min(6, l)].yard *
-      (0.35 + 0.61 * rnd(n, 3)) *
-      [0.45, 1.3, 0.72, 1.05, 0.85, 0.95][Math.min(5, l - 1)],
-    a = none();
-  let left = Math.floor(max);
-  if (l >= 3) {
-    a.wb = Math.min(4, Math.round((left * 0.1) / 2));
-    left -= a.wb * 2;
-    a.ice = Math.floor((left * 0.35) / 5);
-    left -= a.ice * 5;
-  }
-  if (l >= 4) {
-    a.drone = Math.floor((left * 0.15) / T.drone.room);
-    left -= a.drone * T.drone.room;
-    a.pirate = Math.floor(left * 0.15);
-    left -= a.pirate;
-  }
-  if (l >= 5) {
-    a.rocket = Math.floor((left * 0.25) / T.rocket.room);
-    left -= a.rocket * T.rocket.room;
-  }
-  if (l >= 6) {
-    a.medic = Math.min(3, Math.floor((left * 0.1) / T.medic.room));
-    left -= a.medic * T.medic.room;
-  }
-  if (l >= 2) {
-    a.sparky = Math.floor(left * 0.4);
-    left -= a.sparky;
-  }
-  a.goon = left;
-  return a;
+// ---------- who stands guard. OURS: in Clash the camps do not defend ----------
+const POST = [['goon'], ['goon', 'sparky'], ['goon', 'sparky', 'goon'], ['goon', 'pirate', 'sparky'], ['goon', 'sparky', 'rocket', 'goon'], ['ice', 'goon', 'sparky', 'rocket']],
+  KEEN = 0.75, // a guard squad is this strong next to one of an attacker's
+  HOMELY = 1.25; // your own people a bit more than that, all together
+export function guards(list, l, x = {}) {
+  // a squad by every camp, and from house 2 one by the house. On your own street they stand in smaller squads, so you have something to command.
+  // x: share = how many of them are there (0.25 to 1.5), kinds = who, i = street number, boss = the Boss is home, home = it is your street
+  const at = list.map((b, n) => (b.k === 'yard' ? n : -1)).filter((n) => n >= 0),
+    K = x.kinds && x.kinds.length ? x.kinds : POST[Math.min(6, l) - 1],
+    w = (x.w || WORTH[Math.min(6, l) - 1]) * KEEN;
+  if (l > 1) at.push(0);
+  const share = x.share ?? 1,
+    all = at.length * share * (x.home ? HOMELY : 1),
+    n = at.length ? Math.max(1, Math.round((x.home ? Math.min(7, at.length * 2 - (l > 1 ? 1 : 0)) : at.length) * share)) : 0,
+    o = [];
+  for (let j = 0; j < n; j++) o.push({ k: K[(j + (x.i || 0)) % K.length], n: at[j % at.length], w: (w * all) / n });
+  if (x.boss) o.push({ k: 'boss', n: 0, w: x.w || WORTH[Math.min(6, l) - 1] });
+  return o;
 }
-export const LINE = ['ice', 'wb', 'goon', 'drone', 'rocket', 'medic', 'sparky', 'pirate']; // the order they go in: tough ones first, rifles last
+const HOMEKIND = ['goon', 'ice', 'sparky', 'rocket', 'pirate', 'drone', 'medic']; // whoever is in your crew also guards your street
+export const homeGuard = (s) => HOMEKIND.filter((k) => s.crew[k] > 0 || (k === 'goon' && !used(s)));
+
+// ---------- what a gang brings ----------
+const TASTE = [[], ['goon', 'ice', 'goon', 'wb', 'pirate', 'goon', 'ice', 'sparky', 'rocket', 'goon', 'medic'], ['sparky', 'pirate', 'drone', 'goon', 'sparky', 'wb', 'drone', 'pirate', 'sparky', 'rocket', 'goon'], ['goon', 'sparky', 'rocket', 'goon', 'wb', 'medic', 'ice', 'sparky', 'goon', 'rocket', 'goon']]; // Dozer likes it big, Nikki likes it fast, Duke pays for the good stuff
+const FROM = { goon: 1, sparky: 1, pirate: 2, ice: 2, wb: 2, drone: 4, rocket: 5, medic: 5 }; // from what level on
+export function army(l, n, o = 0) {
+  // what a gang of level l brings, a different size each time
+  const m = Math.max(3, Math.round(SLOTS[Math.min(6, l) - 1] * (0.62 + 0.38 * rnd(n, 3)))),
+    L = (TASTE[o] && TASTE[o].length ? TASTE[o] : MIX).filter((k) => FROM[k] <= l);
+  return tally(Array.from({ length: m }, (_, i) => L[i % L.length]));
+}
+export const pals = (o, l, n) => {
+  // OURS: n squads of somebody who fights beside you. Each gang sends its own kind of people, your own friends send a bit of everything
+  const L = (TASTE[o] && TASTE[o].length ? TASTE[o] : MIX).filter((k) => FROM[k] <= l && k !== 'wb' && k !== 'medic');
+  return Array.from({ length: n }, (_, i) => L[i % L.length]);
+};
+export const LINE = ['ice', 'goon', 'wb', 'boss', 'rocket', 'medic', 'sparky', 'drone', 'pirate']; // the order they go in: tough ones first, rifles behind them
 export function plan(list, crew, n) {
-  // where and when they come in: one side of the street, in waves
+  // where and when they come in: most of them on one side of the street in waves, the fast ones from another side a little later
   const Z = zone(list),
     a = rnd(n, 5) * 6.2832,
+    b = a + (rnd(n, 6) < 0.5 ? 1 : -1) * (1.3 + rnd(n, 7)),
     c = list.reduce((p, b) => [p[0] + b.x / list.length, p[1] + b.y / list.length], [0, 0]),
     out = [],
     left = { ...crew };
-  let t = 0,
+  let t = 0.5,
     w = 0;
   for (const k of LINE)
     while (left[k] > 0) {
-      const e = a + (((w * 7) % 5) - 2) * 0.16;
+      const late = k === 'pirate' || k === 'drone',
+        e = (late ? b : a) + (((w * 7) % 5) - 2) * 0.13;
       let d = 10,
         x,
         y;
@@ -528,24 +560,33 @@ export function plan(list, crew, n) {
         x = c[0] + Math.cos(e) * d;
         y = c[1] + Math.sin(e) * d;
       } while (d < 600 && inZone(Z, x, y));
-      out.push({ t, k, x: Math.round(x), y: Math.round(y) });
-      left[k] -= CREW[k].squad;
-      t += 0.8;
+      out.push({ t: Math.round((late ? t + 6 : t) * 10) / 10, k, x: Math.round(x), y: Math.round(y) });
+      left[k]--;
+      t += k === 'ice' ? 1.6 : 1;
       w++;
     }
-  return out;
+  return out.sort((p, q) => p.t - q.t);
 }
-export function script(r, drops) {
-  while (r.next < drops.length && drops[r.next].t <= r.time + 1e-6) {
-    const d = drops[r.next++];
-    drop(r, d.k, d.x, d.y);
+export function script(r, hit) {
+  // what was decided beforehand, or what you did last time, at the moment it happened
+  for (; r.next < hit.drops.length && hit.drops[r.next].t <= r.time + 1e-6; r.next++) {
+    const d = hit.drops[r.next];
+    drop(r, d.k, d.x, d.y, d.o);
+  }
+  for (const c = hit.cmd || []; r.nc < c.length && c[r.nc][0] <= r.n; r.nc++) {
+    const [, k, ...a] = c[r.nc];
+    if (k === 'o') order(r, a[0], a[1]);
+    else if (k === 'c') cast(r, a[0], a[1], a[2], a[3], 1);
+  }
+  if (hit.turn && !r.turned && r.time >= hit.turn[0]) {
+    r.turned = 1;
+    turn(r, hit.turn[1]);
   }
 }
 export function defence(list, hit) {
-  const r = raid(list, hit.crew, hit.gear, hit.walls);
+  const r = raid(list, hit.crew, hit.gear, hit.walls, { w: hit.w, by: hit.o, o: 0, gd: hit.gd, guards: hit.guards, late: hit.late, pow: [{ rally: hit.crew.boss ? 1 : 0 }, hit.pow || { rally: 1 }], me: hit.live ? 0 : undefined, air: hit.air });
   lightsOut(r, hit.dark, hit.blind);
-  if (!hit.z) r.zone = null;
-  r.next = 0;
+  r.next = r.nc = 0;
   return r;
 }
 export function lightsOut(r, secs = 0, blind = 0) {
@@ -556,31 +597,47 @@ export function lightsOut(r, secs = 0, blind = 0) {
 export function play(list, hit) {
   const r = defence(list, hit);
   while (!r.over) {
-    script(r, hit.drops);
+    script(r, hit);
     step(r);
   }
   return r;
 }
-export function hitBy(s, who, list, now, n, lv, walls = [], x = {}) {
-  // one attack from start to finish; list = your standing buildings with their places
+export function onYou(s, who, list, now, n, lv, walls = [], x = {}) {
+  // a gang is at the gate: what they bring and what you have, before anybody moves. list = your standing buildings with their places
   const l = lv || Math.min(hq(s), 6),
-    crew = army(l, n),
-    hit = {
-      z: 1,
-      e: 3,
-      at: now,
-      i: who.i,
-      o: who.o,
-      l,
-      gear: tier(l),
-      crew,
-      ...(x.dark ? { dark: x.dark } : {}),
-      ...(x.blind ? { blind: x.blind } : {}),
-      drops: plan(list, crew, n),
-      walls: walls.map(({ x1, y1, x2, y2, l, c, g }) => ({ x1, y1, x2, y2, l, c, ...(g ? { g } : {}) })),
-      list: list.map(({ k, l, lot, x, y, a, bo }) => ({ k, l, lot, a, ...(bo ? { bo } : {}), x: +x.toFixed(1), y: +y.toFixed(1) })),
-    },
-    r = play(hit.list, hit);
+    crew = { ...army(l, n, who.o), ...(x.boss ? { boss: 1 } : {}) },
+    h = Math.min(6, hq(s)),
+    w = Math.max(worth(s), s.test ? WORTH[h - 1] : 0),
+    post = [0, ...list.map((b, i) => (b.k === 'yard' ? i : -1)).filter((i) => i > 0)],
+    G = guards(list, h, { share: x.share, kinds: homeGuard(s), boss: 1, w, home: 1 });
+  if (x.ally) pals(x.ally.o, h, x.ally.n).forEach((k, i) => G.push({ k, n: post[i % post.length], w, o: x.ally.o })); // somebody who has your back sent people to your gate
+  return {
+    z: 1,
+    e: 4,
+    at: now,
+    i: who.i,
+    o: who.o,
+    l,
+    gear: tier(l),
+    crew,
+    w: +(WORTH[l - 1] * PUSH[l - 1]).toFixed(2),
+    gd: Math.max(gear(s), s.test ? tier(h) : 0),
+    guards: G.map((g) => ({ ...g, w: +g.w.toFixed(2) })),
+    ...(x.live ? { live: 1 } : {}), // you were there and gave the orders
+    ...(x.pow ? { pow: x.pow } : {}),
+    ...(x.air ? { air: x.air } : {}),
+    ...(x.dark ? { dark: x.dark } : {}),
+    ...(x.blind ? { blind: x.blind } : {}),
+    ...(x.late ? { late: x.late } : {}),
+    drops: plan(list, crew, n).map((d) => (x.live ? { ...d, t: d.t + HEADS } : d)),
+    walls: walls.map(({ x1, y1, x2, y2, l, c, g }) => ({ x1, y1, x2, y2, l, c, ...(g ? { g } : {}) })),
+    list: list.map(({ k, l, lot, x, y, a, bo }) => ({ k, l, lot, a, ...(bo ? { bo } : {}), x: +x.toFixed(1), y: +y.toFixed(1) })),
+  };
+}
+const HEADS = 5; // OURS: seconds you get to put your people where you want them, when you are there yourself
+const PUSH = [0.8, 1.3, 1.25, 1.35, 1.12, 1.2]; // OURS: how strong their squads are next to yours at the same level. You have a whole street of guns on your side
+export function settleHit(s, hit, r, list, now) {
+  // what they got away with. list = the same buildings with their ids, as in onYou
   let could = 0;
   for (const w of ['cash', 'oil']) {
     const store = r.b.filter((b) => b.k === 'hq' || b.k === (w === 'cash' ? 'vault' : 'tank')),
@@ -607,6 +664,11 @@ export function hitBy(s, who, list, now, n, lv, walls = [], x = {}) {
   s.hits = [hit, ...(s.hits || [])].slice(0, 5);
   s.hitn = (s.hitn || 0) + 1;
   return hit;
+}
+export function hitBy(s, who, list, now, n, lv, walls = [], x = {}) {
+  // one attack from start to finish, while nobody is watching
+  const hit = onYou(s, who, list, now, n, lv, walls, x);
+  return settleHit(s, hit, play(hit.list, hit), list, now);
 }
 export function away(s, from, now) {
   // when did they come, if they did? At most two attacks for one time away

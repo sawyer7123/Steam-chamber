@@ -166,6 +166,8 @@ export const reachOf = (k, l, q, c = [255, 225, 110]) => {
   if (g) return [at(g.range * R.plus(q)), ...(g.min ? [at(g.min, [120, 220, 255])] : [])];
   return t ? [at(t.near), ...(t.splash ? [at(t.splash[Math.max(1, l) - 1], [255, 120, 60])] : [])] : [];
 };
+const levelOf = (k, l) => Math.min(6, Math.max(1, R.row(k, l)[4])), // the house level a gun of this level belongs to
+  bite = (l) => Math.round(Math.min(75, (100 * R.TRAP.spikes.takes[l - 1]) / R.WORTH[levelOf('spikes', l) - 1]));
 function stats(k, l) {
   const r = R.row(k, l),
     bo = desk && desk.b.k === k ? desk.b.bo : null, // on a bonus lot the bars show what it really gives
@@ -173,17 +175,13 @@ function stats(k, l) {
   if (r[3]) o.push([R.TRAP[k] ? 'Damage to everyone near it' : 'Damage a second', r[3], '#ef6a12']);
   if (r[2]) o.push(['Health', r[2], '#d2382e']);
   if (k === 'mine') o.push(['Blast reaches', R.TRAP.mine.splash[l - 1], '#3b8df0', ' tiles']);
-  if (k === 'spikes')
-    o.push(
-      ['Can swallow', Math.floor(R.TRAP.spikes.takes[l - 1] / R.T.ice.room), '#ef6a12', ' trucks'],
-      ['Or', Math.floor(R.TRAP.spikes.takes[l - 1] / R.T.pirate.room), '#3b8df0', ' quads'],
-    );
+  if (k === 'spikes') o.push(['Damage to a truck or quads', bite(l), '#ef6a12', '%']);
   if (R.RANGE[k]) o.push(['Range', Math.round(R.reach({ k, bo })), '#3b8df0', ' tiles']);
   if (k === 'shop' || k === 'pump')
     o.push([`${k === 'shop' ? 'Cash' : 'Oil'} an hour`, R.rate({ l, bo }), '#e8a917'], ['Holds', R.full({ l, bo }), '#8a7ae0']);
   if (k === 'vault' || k === 'tank')
     o.push([`Extra ${k === 'vault' ? 'cash' : 'oil'} you can keep`, Math.round(R.HOLD[l - 1] * R.plus({ bo })), '#e8a917']);
-  if (k === 'yard') o.push(['Room for crew', R.ROOM[l - 1], '#e8a917']);
+  if (k === 'yard') o.push(['Squads you can take', R.SLOTS[l - 1], '#e8a917'], ['Strength for your squads', R.ROOM[l - 1], '#d9402c']);
   return o;
 }
 const TYPE = {
@@ -199,29 +197,28 @@ function fights(k, l, now) {
     G = R.tier(r[4]),
     [good, bad] = R.versus(k),
     who = (L, c) =>
-      `<div class="gvs ${c}">${L.map(([q, w]) => `<div>${pc('@' + q, G, 1)}<span><b>${R.TOWN.lloyd[q][G]}</b><small>${w}</small></span></div>`).join('')}</div>`,
+      `<div class="gvs ${c}">${L.map(([q, w]) => `<div>${pc('@' + q, G, 1)}<span><b>${R.crowdName(q, G)}</b><small>${w}</small></span></div>`).join('')}</div>`,
     card = (q) => {
       const T = R.T[q],
-        hit = r[3] * (g ? g.gap : 1) * (g && g.type === 'bullet' ? 1 - (T.armour || 0) : 1),
-        n = Math.ceil(R.HP(q, G) / hit),
+        w = R.WORTH[levelOf(k, l) - 1], // one squad of a street of that level
+        hp = (R.HP(q, G) * w) / T.room,
+        hit = r[3] * (g ? g.gap : 1) * (g && g.type === 'bullet' ? 1 - (T.armour || 0) : 1) * ((g || t).type === 'blast' ? R.crowd({ k: q, w }) : 1),
         no = T.air && !(g && g.air),
         say = no
           ? 'Cannot hit it'
           : k === 'spikes'
             ? R.wheels(q)
-              ? 'Wrecked'
+              ? `Loses ${bite(l)}%`
               : 'Walks past'
             : t
-              ? n > 1
-                ? `Loses ${Math.round((100 * hit) / R.HP(q, G))}%`
+              ? hit < hp
+                ? `Loses ${Math.round((100 * hit) / hp)}%`
                 : 'One blast'
-              : k === 'mg'
-                ? `${+Math.max(0.2, n * g.gap).toFixed(1)} s`
-                : `${n} shot${n > 1 ? 's' : ''}`;
-      return `<div class="${no ? 'no' : ''}">${pc('@' + q, G, 1)}<b>${say}</b><small>${R.TOWN.lloyd[q][G]}</small></div>`;
+              : `${Math.max(1, Math.round(Math.ceil(hp / hit) * g.gap))} s`;
+      return `<div class="${no ? 'no' : ''}">${pc('@' + q, G, 1)}<b>${say}</b><small>${R.crowdName(q, G)}</small></div>`;
     },
     fact = (a, b) => `<div><small>${a}</small>${b}</div>`;
-  return `<h3>Good against</h3>${who(good, 'up')}<h3>Watch out for</h3>${who(bad, 'dn')}<h3>${t ? 'What it does to each raider' : l === now ? 'How long each raider lasts' : `How long each raider lasts at level ${l}`}</h3><div class=foes>${[
+  return `<h3>Good against</h3>${who(good, 'up')}<h3>Watch out for</h3>${who(bad, 'dn')}<h3>${t ? 'What it does to a squad' : `How long a squad lasts${l === now ? '' : ` against level ${l}`}`}</h3><div class=foes>${[
     'goon',
     'sparky',
     'ice',

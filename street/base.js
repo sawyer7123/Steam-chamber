@@ -4,9 +4,9 @@ import { look, setMood, getMood } from './map.js';
 import { drawWalls, drawStreet } from './street-art.js';
 import { clear, houses, survey, under, war } from './lots.js';
 import { HAZE, pen, seal, mats, trim, join, U } from './kit3.js';
-import { model, body, instanced } from './people.js';
-import { CREW, MEN, TRAP, spotOf } from './rules.js';
-export const COL = ['#ffb21a', '#e8336d', '#3b8df0', '#9a5cf0'];
+import { model, body, instanced, LOOK } from './people.js';
+import { COL, MATE, TRAP, spotOf } from './rules.js';
+export { COL, MATE };
 const num = (h) => parseInt(h.slice(1), 16),
   rgb = (h) => [num(h) >> 16, (num(h) >> 8) & 255, num(h) & 255];
 setOutfits(COL.map((c) => ({ name: '', color: num(c) })));
@@ -221,6 +221,11 @@ export function lots(i) {
   memo.set(i, O);
   return O;
 }
+export const clutter = (i) => {
+  // how much on a street would hide a fight: the stacks and tanks of a plant first of all, then warehouses. A street with homes on it is what a base should stand in
+  const L = survey(i);
+  return L.reduce((n, b) => n + (/^(tank|unit|stack|rack)$/.test(b.kind) ? 3000 : b.area > 420 ? b.area : 0), 0) + (L.filter((b) => b.kind === 'house').length < 20 ? 18000 : 0);
+};
 export const place = (i, lot) => spotOf(lots(i), lot); // where a building stands. Traps have their own small spots beside the lots
 const stand = new Map();
 export function around(all) {
@@ -566,6 +571,48 @@ const YARD = [
   [-1, -1, -1, 1],
   [-1, 1, 1, 1],
 ].map((q) => ({ x1: q[0] * 4.4, y1: q[1] * 4.4, x2: q[2] * 4.4, y2: q[3] * 4.4, c: 3 }));
+// who stands where on a card: forward, to the left. Close together, like a group photo
+const PHOTO = {
+  goon: [[0.95, 0.12], [-0.1, 1.05], [-0.25, -0.95], [-1.3, 0.5], [-1.4, -0.45]],
+  sparky: [[0.8, 0.1], [-0.5, 1.15], [-0.8, -1]],
+  wb: [[0.7, -0.05], [-0.7, 1.15], [-0.9, -1.1]],
+  rocket: [[0.8, 0], [-1, 1.35], [-1.1, -1.25]],
+  medic: [[0.8, 0], [-0.8, 1.05], [-0.9, -1]],
+  pirate: [[1.2, 0], [-1.2, 1.55], [-1.7, -1.5]],
+  drone: [[1, 0.1], [-1.1, 1.6], [-1.5, -1.5]],
+  ice: [[0, 0]],
+  boss: [[0, 0]],
+};
+// how far off the camera is, how high it looks, how steeply down, which way they turn, and how far to the side it looks
+const SHOT = { goon: [5.6, 1.5, 0.1], sparky: [5.7, 1.5, 0.12], wb: [6, 1.45, 0.14], rocket: [6.2, 1.6, 0.1, -0.3, -0.14], medic: [5.7, 1.5, 0.12], ice: [13.6, 1.5, 0.34], pirate: [9, 1.15, 0.28], drone: [8, 0.05, 0.12] },
+  PORTRAIT = [[5.5, 1.52, 0.06, 0], [6.9, 1.5, 0.06, 0.34, 0.16], [5.6, 1.62, 0.06, 0], [5.6, 1.62, 0.06, 0.1]];
+function posed(S, C, k, l, o) {
+  // the front of a squad, or a Boss, in their owner's colour, close enough to fill a card
+  const boss = k === 'boss',
+    G = PHOTO[k],
+    [how] = LOOK[k],
+    [d, h, up, turned = 0, side = 0] = boss ? PORTRAIT[o] : k === 'ice' && l > 1 ? [15, 1.6, 0.34] : SHOT[k],
+    c = o ? rgb(COL[o]).map((v) => v / 255) : [1, 0.72, 0.13],
+    M = body(how, 1, { pivot: l > 1 ? -0.5 : -1.8 }),
+    a = -1.12 + turned,
+    at = G.map(([f, s]) => [f * Math.cos(a) - s * Math.sin(a), -(f * Math.sin(a) + s * Math.cos(a))]),
+    who = Object.keys(PHOTO).indexOf(k) * 0.113 + 0.02, // not the same face on every card
+    m = new THREE.Mesh(
+      instanced(model(boss ? `boss${o}` : k, l), {
+        inst: [at.flatMap(([x, z], i) => [x, z, a + (i ? (i % 2 ? 0.16 : -0.2) : 0), i * 2]), 4],
+        icol: [at.flatMap(() => [...c, 0]), 4],
+        act: [at.flatMap(() => [0, 0, 0.16, 0]), 4],
+        pose: [at.flatMap((_, i) => [0, 0, i ? (i % 2 ? -0.35 : 0.4) : how === 'roll' ? 0.35 : 0.1, 0]), 4],
+        more: [at.flatMap((_, i) => [(i * 0.317 + who) % 1, 0]), 2],
+      }),
+      M,
+    );
+  m.frustumCulled = false;
+  S.add(m);
+  C.position.set(d * 0.3 + side, h + d * up, d * 0.95);
+  C.lookAt(side, h, 0);
+  return [m.geometry, M];
+}
 const pics = new Map(),
   W2 = 224;
 let target = null;
@@ -582,38 +629,8 @@ export function pic(kind, l, o = 0) {
     C = new THREE.PerspectiveCamera(24, 1, 1, 400);
   let kill = [];
   if (kind.startsWith('@')) {
-    // the whole squad in its ranks, so the card shows what one drop really is
-    const men = MEN[kind.slice(1)],
-      rig = CREW[kind.slice(1)].rig,
-      wide = men > 6 ? 4 : men > 3 ? 3 : men > 1 ? 2 : 1,
-      gx = rig === 3 ? 5.4 : rig ? 5 : 3.3,
-      gz = rig ? 5 : 3.4,
-      G = Array.from({ length: men }, (_, i) => {
-        const row = Math.floor(i / wide),
-          m = Math.min(wide, men - row * wide),
-          s = ((i % wide) - (m - 1) / 2) * gx,
-          f = (Math.ceil(men / wide) / 2 - 0.5 - row) * gz;
-        return [s * 0.93 + f * 0.37, -s * 0.37 + f * 0.93];
-      }),
-      far = [1, 1, 1.55, 1.75, 1.75][men > 1 ? wide : 1],
-      base = model(kind.slice(1), l),
-      M = body(!rig, rig === 3),
-      c = rgb(CREW[kind.slice(1)].col).map((v) => v / 255),
-      m = new THREE.Mesh(
-        instanced(base, {
-          inst: [new Float32Array(G.flatMap(([x, z]) => [x, z, -0.9, 0])), 4],
-          icol: [new Float32Array(G.flatMap(() => [...c, l * 2])), 4],
-          act: [new Float32Array(G.length * 2), 2],
-        }),
-        M,
-      );
-    m.frustumCulled = false;
-    S.add(m);
-    kill = [m.geometry, M];
-    const d = (rig === 1 ? 33 : rig === 3 ? 17 : rig ? 15 : 18.5) * far,
-      h = rig === 1 ? 2.8 : rig === 3 ? 13 : rig ? 2.2 : 3.6;
-    C.position.set(d * 0.35, h + d * (men > 1 ? 0.48 : 0.32), d * 0.88);
-    C.lookAt(0.3, h, 0);
+    // the whole squad in its ranks, in its owner's colour, close enough to fill a card
+    kill = posed(S, C, kind.slice(1), l, o);
   } else {
     const fe = kind === 'fence',
       r = { x: 0, y: 0, a: 180, ...LOT },
@@ -745,9 +762,15 @@ hooks.drawn = (now) => {
     const [x, y, ok] = at(p.x, p.y, p.h || 0),
       on = ok && cam.d < (p.far || 1400) && x > -30 && x < innerWidth + 30 && y > 30 && y < innerHeight;
     p.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
+    if (on && /^mk/.test(p.cls || '')) {
+      // a marker's words stay on the screen, also when the spot itself is right at the edge
+      const t = p.e.firstElementChild,
+        w = (p.w ||= t.offsetWidth / 2 + 8);
+      t.style.transform = `translateX(${(Math.max(w, Math.min(innerWidth - w, x)) - x).toFixed(1)}px)`;
+    }
     p.e.style.visibility = on ? '' : 'hidden';
   }
 };
 
 // ---------- the crew in a raid: see raid-art.js ----------
-export { open, close, dust, boom, fall, shot, draw } from './raid-art.js';
+export { open, close, dust, boom, fall, shot, draw, marks, ev, kick, who } from './raid-art.js';

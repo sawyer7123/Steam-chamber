@@ -1,0 +1,663 @@
+/* The battle screen: who you are up against, the clock, one line of news, your powers and a card for every squad */
+#war {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+#war button {
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+/* time slows down while you decide: the edges of the screen say so */
+#war::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 70px 14px #ffcf4a73;
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+#war.slow::before {
+  opacity: 1;
+}
+.whead {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: calc(10px + env(safe-area-inset-top));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.wfoe {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  min-width: 0;
+}
+.wfoe img {
+  width: 62px;
+  height: 62px;
+  flex: none;
+  border-radius: 15px;
+  border: 3px solid var(--c);
+  background: #14161c;
+  box-shadow:
+    0 0 0 2.5px #17110b,
+    0 5px 0 2px #0005;
+}
+.wfoe small {
+  display: block;
+  font-size: 14px;
+  line-height: 15px;
+  color: #ffe9a8;
+}
+.wfoe b {
+  display: block;
+  font-weight: 400;
+  font-size: 23px;
+  line-height: 25px;
+}
+.wfoe span {
+  display: block;
+  font-size: 14.5px;
+  line-height: 17px;
+}
+.def .wfoe small {
+  color: #ff9c8c;
+}
+.wtime {
+  text-align: right;
+  flex: none;
+}
+.wtime > b {
+  display: block;
+  font-weight: 400;
+  font-size: 34px;
+  line-height: 33px;
+  font-variant-numeric: tabular-nums;
+}
+.wst {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  font-size: 25px;
+  line-height: 27px;
+}
+.wst i {
+  font-style: normal;
+  color: #10161c;
+  -webkit-text-stroke: 1px #ffffff50;
+  text-shadow: none;
+}
+.wst i.on {
+  color: #ffd23f;
+  -webkit-text-stroke: 0;
+  text-shadow:
+    0 2px 0 #1d1408,
+    0 -1px 0 #1d1408,
+    2px 0 0 #1d1408,
+    -2px 0 0 #1d1408;
+  animation: won 0.45s cubic-bezier(0.2, 1.8, 0.5, 1);
+}
+.def .wst i.on {
+  color: #ff6a55;
+}
+@keyframes won {
+  from {
+    transform: scale(2.4);
+  }
+}
+.wst b {
+  font-weight: 400;
+  margin-left: 8px;
+  min-width: 48px;
+}
+.wloot {
+  position: absolute;
+  left: 16px;
+  top: calc(84px + env(safe-area-inset-top));
+  display: flex;
+  gap: 8px;
+}
+.wloot em {
+  font-style: normal;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px 2px 5px;
+  border-radius: 10px;
+  background: #0a1420a8;
+  font-size: 17px;
+  line-height: 24px;
+}
+.wloot svg {
+  width: 23px;
+  height: 23px;
+}
+.wbot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.watch .wbot {
+  bottom: calc(14px + env(safe-area-inset-bottom));
+}
+.wsay {
+  max-width: min(680px, calc(100vw - 20px));
+  padding: 7px 15px 8px;
+  border-radius: 13px;
+  background: #0b1118d9;
+  border: 2px solid #0006;
+  font-size: 17px;
+  line-height: 1.22;
+  text-align: center;
+  text-wrap: balance;
+}
+.wsay.good {
+  background: #1f6a26e6;
+}
+.wsay.bad {
+  background: #8f241ce8;
+}
+.wrow {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 14px;
+}
+.wleft,
+.wright {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+.wleft .go {
+  margin: 0;
+  min-height: 48px;
+  padding: 6px 14px;
+  font-size: 18px;
+  line-height: 1;
+  border-width: 3px;
+}
+.wend {
+  background: linear-gradient(#ff6a5c, #c81f1a) !important;
+}
+.watch .wend,
+.def .wend {
+  background: linear-gradient(#a8ea62, #4fa526) !important;
+}
+.wfast small {
+  display: block;
+  font-size: 12px;
+  line-height: 12px;
+}
+.pw {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  padding: 0;
+  border: 3px solid #17110b;
+  border-radius: 15px;
+  background: linear-gradient(#ffe48a, #ec9a1f);
+  box-shadow:
+    inset 0 0 0 2px #fff7,
+    0 4px 0 #0005;
+}
+.pw.patch {
+  background: linear-gradient(#a7f0bd, #2fa663);
+}
+.pw.rally {
+  background: linear-gradient(#ffb0a0, #d9402c);
+}
+.pw.all {
+  background: linear-gradient(#a8d6ff, #2f78cf);
+}
+.pw svg {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  width: 46px;
+  height: 46px;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 2px 0 #0004);
+}
+.pw small {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  font-size: 13px;
+  line-height: 15px;
+  text-align: center;
+  text-shadow:
+    0 1.5px 0 #1d1408,
+    0 -1px 0 #1d1408,
+    1.5px 0 0 #1d1408,
+    -1.5px 0 0 #1d1408;
+}
+.pw > i {
+  position: absolute;
+  right: -5px;
+  top: -9px;
+  min-width: 25px;
+  height: 25px;
+  border-radius: 13px;
+  border: 2.5px solid #17110b;
+  background: #fff;
+  color: #17110b;
+  text-shadow: none;
+  font-style: normal;
+  font-size: 16px;
+  line-height: 20px;
+  text-align: center;
+}
+.pw.off {
+  filter: grayscale(0.9) brightness(0.72);
+}
+.pw.on {
+  transform: translateY(-5px) scale(1.06);
+  box-shadow:
+    0 0 0 3px #fff,
+    0 7px 14px #000a;
+}
+.pw.ping,
+.pw.here,
+.sq.here {
+  animation: ping2 0.8s infinite alternate ease-in-out;
+}
+@keyframes ping2 {
+  to {
+    box-shadow:
+      0 0 0 5px #fff,
+      0 0 26px 8px #ffd23f;
+  }
+}
+.wcards {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 96px));
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 12px calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(#0a1420c8, #0a1420ee);
+  border-top: 3px solid #ffffff40;
+}
+.sq {
+  position: relative;
+  height: 104px;
+  padding: 0;
+  overflow: hidden;
+  border: 3px solid #17110b;
+  border-radius: 12px;
+  background: linear-gradient(#3b4b5c, #1c2732);
+  transition: transform 0.12s;
+}
+.sq.wait {
+  background: linear-gradient(#6db6f7, #2468b8);
+}
+.sq .pc {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: calc(100% - 11px);
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+.sq > b {
+  position: absolute;
+  left: 5px;
+  top: 2px;
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 20px;
+}
+.sq > u {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 24px;
+  height: 24px;
+}
+.sq > u svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* health, and under it their nerve */
+.sq > i {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  border-radius: 3px;
+  background: #0b0f14;
+  overflow: hidden;
+}
+.sq > .hb {
+  bottom: 7px;
+  height: 7px;
+}
+.sq > .nb {
+  bottom: 2px;
+  height: 4px;
+}
+.sq > i i {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  transition: transform 0.15s linear;
+  background: #5ecb3f;
+}
+.sq > .nb i {
+  background: #dfeaf5;
+}
+.sq.wait > i {
+  display: none;
+}
+.sq.wait .pc {
+  height: 100%;
+}
+.sq.on {
+  transform: translateY(-8px);
+  border-color: #17110b;
+  box-shadow:
+    0 0 0 3px #ffd23f,
+    0 8px 14px #000a;
+}
+.sq.wait.on {
+  box-shadow:
+    0 0 0 3px #fff,
+    0 8px 14px #000a;
+}
+.sq.ouch::after,
+.sq.hot::after,
+.sq.run::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  box-shadow: inset 0 0 16px 5px #ff3a2a;
+}
+.sq.hot::after {
+  box-shadow: inset 0 0 16px 4px #ffb21a;
+}
+.sq.run .pc {
+  opacity: 0.55;
+}
+.sq.run::after {
+  box-shadow: inset 0 0 0 3px #fff;
+  animation: blink 0.5s infinite alternate;
+}
+@keyframes blink {
+  to {
+    opacity: 0.15;
+  }
+}
+.sq.out {
+  background: #20252b;
+}
+.sq.out .pc {
+  filter: grayscale(1) brightness(0.55);
+}
+.sq.out > u {
+  left: 50%;
+  top: 42%;
+  right: auto;
+  width: 46px;
+  height: 46px;
+  transform: translate(-50%, -50%);
+  opacity: 0.9;
+}
+.sq.out > i {
+  display: none;
+}
+/* a phone: everything a size smaller, squads in two rows */
+.ph .whead {
+  left: 9px;
+  right: 9px;
+  top: calc(8px + env(safe-area-inset-top));
+}
+.ph .wfoe {
+  gap: 9px;
+}
+.ph .wfoe img {
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  border-width: 2.5px;
+}
+.ph .wfoe small {
+  font-size: 12.5px;
+  line-height: 13px;
+}
+.ph .wfoe b {
+  font-size: 18.5px;
+  line-height: 20px;
+}
+.ph .wfoe span {
+  font-size: 13px;
+  line-height: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 46vw;
+}
+.ph .wtime > b {
+  font-size: 28px;
+  line-height: 27px;
+}
+.ph .wst {
+  font-size: 20px;
+  line-height: 23px;
+}
+.ph .wst b {
+  min-width: 40px;
+  margin-left: 6px;
+}
+.ph .wloot {
+  left: 9px;
+  top: calc(66px + env(safe-area-inset-top));
+}
+.ph .wloot em {
+  font-size: 15px;
+  line-height: 21px;
+}
+.ph .wloot svg {
+  width: 19px;
+  height: 19px;
+}
+.ph .wbot {
+  gap: 6px;
+}
+.ph .wsay {
+  font-size: 15px;
+  padding: 6px 12px 7px;
+  border-radius: 11px;
+}
+.ph .wrow {
+  padding: 0 7px;
+}
+.ph .wleft,
+.ph .wright {
+  gap: 6px;
+}
+.ph .wleft .go {
+  font-size: 15px;
+  padding: 5px 9px;
+  min-height: 46px;
+  max-width: 78px;
+  border-radius: 12px;
+}
+.ph .wleft .wnext {
+  max-width: 84px;
+}
+.ph .pw {
+  width: 56px;
+  height: 58px;
+  border-width: 2.5px;
+  border-radius: 12px;
+}
+.ph .pw svg {
+  width: 35px;
+  height: 35px;
+  top: 3px;
+}
+.ph .pw small {
+  font-size: 11px;
+  line-height: 13px;
+  bottom: 3px;
+}
+.ph .pw > i {
+  min-width: 21px;
+  height: 21px;
+  font-size: 13.5px;
+  line-height: 16.5px;
+  right: -4px;
+  top: -8px;
+}
+.ph .wcards {
+  grid-template-columns: repeat(var(--n), minmax(0, 76px));
+  gap: 5px;
+  padding: 9px 6px calc(7px + env(safe-area-inset-bottom));
+}
+.ph .sq {
+  height: 84px;
+  border-width: 2.5px;
+  border-radius: 10px;
+}
+.ph .two .sq,
+.ph #war.two .sq {
+  height: 64px;
+}
+.ph .sq > b {
+  left: 4px;
+  top: 1px;
+  font-size: 15px;
+  line-height: 17px;
+}
+.ph .sq > u {
+  width: 19px;
+  height: 19px;
+  right: 2px;
+  top: 2px;
+}
+.ph .sq.out > u {
+  width: 32px;
+  height: 32px;
+}
+.ph .sq > .hb {
+  bottom: 6px;
+  height: 6px;
+}
+.ph .sq > .nb {
+  height: 3px;
+}
+.ph .sq.on {
+  transform: translateY(-5px);
+}
+/* the practice guide sits under the top line, and points at what to touch */
+#coach {
+  z-index: 7;
+}
+.ph #coach {
+  top: calc(72px + env(safe-area-inset-top));
+}
+#war.taught .wloot {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  #war * {
+    animation: none !important;
+  }
+}
+/* after the fight: one card for every squad */
+.sqs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 7px;
+  margin: 8px 0;
+}
+.sqs .por {
+  position: relative;
+  width: auto;
+  height: 82px;
+  overflow: hidden;
+}
+.sqs .por .pc {
+  height: 58px;
+}
+.sqs .por > b {
+  font-size: 15px;
+  left: 4px;
+  top: 1px;
+}
+.sqs .por > u {
+  color: #fff;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 23px;
+  font-size: 14px;
+  line-height: 23px;
+  text-align: center;
+  text-decoration: none;
+  background: #2f8f3a;
+}
+.sqs .ran > u {
+  background: #b98a1c;
+}
+.sqs .out > u {
+  background: #a5271f;
+}
+.sqs .out .pc {
+  filter: grayscale(1) brightness(0.7);
+}
+.sqs .ran .pc {
+  opacity: 0.7;
+}
+.sqs .por > i {
+  position: absolute;
+  right: 2px;
+  top: -1px;
+  font-style: normal;
+  font-size: 19px;
+  color: #ffd23f;
+}
+.ln .sum {
+  font-size: 19px;
+}
+/* where they come from, when it is your street */
+.mk.foe {
+  color: #ffb3a6;
+}
+.mk.foe .ping {
+  border-color: #ff5a46;
+  background: #ff5a4655;
+}
+.ew .bad {
+  border-color: #c0473a;
+}
+.ew .bad i,
+.ew .bad small {
+  color: #ff9d8c;
+}
+.shx {
+  color: #fff;
+  text-align: center;
+  margin: 8px 0;
+}
+.shx svg {
+  width: 26px;
+  height: 26px;
+  vertical-align: middle;
+  margin-right: 6px;
+}
