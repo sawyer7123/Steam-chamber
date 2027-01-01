@@ -51,6 +51,12 @@
   font: inherit;
   line-height: 1;
 }
+.er .stars b {
+  /* not one of the amounts at the end of a line */
+  display: inline;
+  min-width: 0;
+  font-size: inherit;
+}
 .er .stars.bst {
   color: #ffffff3d;
   text-shadow: none;

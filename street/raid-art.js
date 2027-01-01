@@ -1496,7 +1496,7 @@ export function draw(r, dt, k) {
   }
   const now = r.time - STEP * (1 - k); // the moment you are looking at
   turn(dt);
-  BIG.value = clip(1 + (cam.d - 140) / 240, 1, 2.1);
+  BIG.value = clip(1 + (cam.d * clip(700 / Math.max(1, world.size.h), 1, 1.5) - 140) / 240, 1, 2.1); // and on the low screen of a phone held sideways
   VBIG.value = 1 + (BIG.value - 1) / 2;
   view.size.value.set(world.size.w, world.size.h);
   view.px.value = (2 * cam.d * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, world.size.h);

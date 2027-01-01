@@ -258,8 +258,15 @@ const deeper = (v, same) => {
   way = 'in';
   draw(1);
 };
-const up = () => (history.state && history.state.phone ? history.back() : close());
+let backAt = 0; // when Back was last asked for: it takes the browser a moment, and a second tap meanwhile would go back out of the game
+const up = () => {
+  if (!(history.state && history.state.phone)) return close();
+  if (performance.now() - backAt < 500) return;
+  backAt = performance.now();
+  history.back();
+};
 function back(e) {
+  backAt = 0;
   if (leaving && performance.now() - leaving < 700) {
     leaving = 0;
     return;

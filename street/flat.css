@@ -1,0 +1,665 @@
+/* A phone held sideways, which is how Clash is held: 519 px high at the most. This file is loaded last and only says what is different from every other screen. --sl and --sr keep clear of a notch (game.css) */
+@media (max-height: 519px) and (orientation: landscape) {
+  /* ---------- your street ---------- */
+  #hint {
+    top: 64px;
+    max-width: min(460px, calc(100vw - 404px - var(--sl) - var(--sr)));
+    padding: 6px 13px;
+    font-size: 15.5px;
+  }
+  /* somebody calls while you look at a building: between the two top corners */
+  body:not(.ph, .inphone):has(#ui .panel) #ring {
+    left: calc(50vw - min(200px, 50vw - 180px));
+    top: 62px;
+    bottom: auto;
+    width: min(400px, calc(100vw - 360px));
+  }
+  #toast {
+    bottom: 196px;
+    padding: 7px 14px;
+    font-size: 16px;
+  }
+  body:has(#desk:not([hidden])) #sky {
+    display: none;
+  }
+
+  /* the Fixer's box while the building list is open: below your money */
+  body.dock:not(.ph) #fixer {
+    top: 132px;
+  }
+
+  /* ---------- windows: nearly the whole height, and a low title ---------- */
+  #sheet {
+    max-height: 97vh;
+    border-width: 4px;
+    border-radius: 17px;
+  }
+  #sheet:not(.endc) header {
+    display: grid;
+    align-items: center;
+    min-height: 49px;
+    padding: 0 60px;
+    border-bottom-width: 3px;
+  }
+  #sheet header h2 {
+    font-size: 22px;
+    line-height: 1.1;
+  }
+  #sheet:not(.endc) .x {
+    top: 3px;
+    right: 7px;
+  }
+  #sheet.full,
+  #sheet.full.wood {
+    width: min(980px, calc(100vw - 16px - 2 * max(var(--sl), var(--sr))));
+    height: 97vh;
+  }
+  /* the tabs say what the title says, so they take its place */
+  #sheet.full:has(.in > .tabs) h2 {
+    display: none;
+  }
+  #sheet.full .in > .tabs {
+    position: absolute;
+    z-index: 1;
+    left: 9px;
+    right: 62px;
+    top: 4px;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  #sheet.full .in > .tabs button {
+    min-height: 45px;
+    margin: 0;
+    padding: 3px 6px 2px;
+    border-width: 3px 3px 0;
+    font-size: 17px;
+  }
+  #sheet.full .in > .tabs svg {
+    width: 26px;
+    height: 26px;
+  }
+  #sheet.wood .in {
+    padding: 8px 11px;
+  }
+  /* a list of buttons stands in two rows beside each other */
+  #sheet .in:has(> .go ~ .go ~ .go) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 10px;
+    align-content: start;
+  }
+  #sheet .in:has(> .go ~ .go ~ .go) > * {
+    grid-column: 1 / -1;
+    margin: 0 !important;
+  }
+  #sheet .in:has(> .go ~ .go ~ .go) > .go {
+    grid-column: auto;
+  }
+  .strip2 {
+    min-height: 66px;
+    padding: 5px 7px;
+  }
+  .strip2 .por {
+    width: 58px;
+    height: 60px;
+  }
+  .cardb.big .pc {
+    height: 92px;
+  }
+  .hero {
+    padding: 9px;
+  }
+  .hn {
+    margin-bottom: 1px;
+    font-size: 27px;
+  }
+  .ib {
+    left: 8px;
+    top: 8px;
+    width: 52px;
+    height: 46px;
+  }
+  .ib svg {
+    width: 31px;
+    height: 31px;
+  }
+  #sheet.wood h3 {
+    padding: 3px;
+    font-size: 16px;
+  }
+  .foot {
+    gap: 9px;
+    margin-top: 6px;
+    padding: 3px 11px 3px 4px;
+    font-size: 17px;
+  }
+  .foot .go {
+    min-height: 44px;
+    padding: 3px 12px;
+    font-size: 17px;
+  }
+  .foot .por {
+    width: 42px;
+    height: 44px;
+  }
+
+  /* ---------- the building list at the side ---------- */
+  #sheet.dock {
+    width: calc(var(--dock) + var(--sr));
+    border-radius: 0;
+    border-width: 0 0 0 4px;
+  }
+  #sheet.dock header {
+    padding-right: calc(60px + var(--sr));
+  }
+  #sheet.dock .x {
+    right: calc(7px + var(--sr));
+  }
+  #sheet.dock .scr {
+    padding-right: calc(10px + var(--sr));
+  }
+  body {
+    --dock: min(470px, 57vw);
+  }
+  .dock #ui {
+    right: calc(var(--dock) + var(--sr));
+  }
+  .dock .tl {
+    display: none;
+  }
+  .dock .tabs {
+    padding-right: calc(3px + var(--sr));
+    border-top-width: 3px;
+  }
+  .dock .tabs button {
+    gap: 1px;
+    margin: 0 0 4px;
+    padding: 4px 1px 5px;
+    border-width: 0 3px 3px;
+    font-size: 13px;
+  }
+  .dock .tabs .on {
+    margin-top: -3px;
+    padding-top: 7px;
+  }
+  .dock .tabs svg {
+    width: 26px;
+    height: 26px;
+  }
+  .dock .tabs span {
+    padding: 1px 5px;
+    white-space: nowrap;
+  }
+
+  /* ---------- one building up close ---------- */
+  .dp {
+    top: 58px;
+    bottom: 8px;
+    width: var(--dp);
+    border-width: 4px;
+    border-radius: 17px;
+  }
+  body {
+    --dp: min(480px, 60vw);
+  }
+  .arr.r {
+    right: calc(var(--dp) + 26px);
+  }
+  .strip {
+    padding: 8px 9px 7px;
+  }
+  .x.dx {
+    top: 5px;
+    right: 10px;
+  }
+
+  /* ---------- the town map: the panel down the left side, the bar over the rest ---------- */
+  body {
+    --tp: min(340px, 43vw);
+  }
+  .tp,
+  .tp.big,
+  .tp.fit {
+    left: calc(8px + var(--sl));
+    top: 8px;
+    bottom: 8px;
+    width: var(--tp);
+    height: auto;
+    max-height: none;
+    border-radius: 16px;
+  }
+  .tp.fit {
+    bottom: auto;
+    max-height: calc(100vh - 16px);
+  }
+  .ts {
+    padding: 8px 10px;
+  }
+  .tp nav button {
+    height: 46px;
+    font-size: 13px;
+  }
+  .tp nav svg {
+    width: 23px;
+    height: 23px;
+  }
+  .tp .hm2 {
+    display: none; /* the bar has the same button */
+  }
+  .tp .go {
+    min-width: 0;
+    padding: 7px 11px;
+    font-size: 16.5px;
+  }
+  .ti b {
+    font-size: 20px;
+    white-space: nowrap;
+  }
+  .tt {
+    left: calc(16px + var(--sl) + var(--tp));
+    right: calc(8px + var(--sr));
+    width: auto;
+    padding: 4px 8px 5px;
+    transform: none;
+    border-radius: 0 0 14px 14px;
+  }
+  .tt > .tbar {
+    height: 15px;
+    margin: 4px 0 3px;
+  }
+  .lgd {
+    flex-wrap: nowrap;
+    font-size: 12px;
+  }
+  .tst2 {
+    position: fixed;
+    left: auto;
+    right: calc(8px + var(--sr));
+    top: auto;
+    bottom: 8px;
+    flex-direction: column;
+    gap: 4px;
+    transform: none;
+  }
+  .tst2 button {
+    white-space: nowrap;
+  }
+
+  /* ---------- how it went: the stars at the left, what you got at the right ---------- */
+  #sheet.endc {
+    width: min(900px, calc(100vw - 16px - 2 * max(var(--sl), var(--sr))));
+    max-height: 100vh;
+    border-radius: 0;
+  }
+  #sheet.endc .in {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 0.76fr) minmax(0, 1fr);
+    gap: 0 14px;
+    align-items: stretch;
+    height: 100vh;
+    padding: 6px 8px 0;
+    overflow: hidden;
+  }
+  .endl,
+  .endr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  .endr {
+    display: block;
+    padding-right: 50px;
+  }
+  #sheet.endc .rib {
+    width: min(240px, 100%);
+  }
+  .eq {
+    margin: 2px 0 6px;
+    padding: 4px 10px 4px 5px;
+  }
+  .eq img {
+    width: 42px;
+    height: 42px;
+  }
+  .ew {
+    gap: 5px;
+    margin: 0;
+  }
+  .ew div {
+    gap: 4px;
+    padding: 4px 6px;
+    font-size: 13.5px;
+    line-height: 15px;
+  }
+  .ew i {
+    font-size: 21px;
+  }
+  .ew small {
+    font-size: 11px;
+  }
+  #sheet.endc .eg {
+    grid-template-columns: 1fr;
+    gap: 7px;
+    padding-bottom: 8px;
+  }
+  #sheet.endc .ef {
+    grid-column: 1 / -1;
+    margin-top: 0;
+    padding-bottom: 7px;
+  }
+  .endc .trio svg {
+    width: 60px;
+    height: 60px;
+  }
+  .endc .trio .mid3 {
+    width: 90px;
+    height: 90px;
+    margin: 0 -8px 14px;
+  }
+  .endc .trio {
+    margin-bottom: -33px;
+  }
+  .endc .tot {
+    top: 27px;
+    font-size: 18px;
+    line-height: 17px;
+  }
+  .endc .vic {
+    bottom: 9px;
+    font-size: 28px;
+  }
+
+  /* ---------- a battle: who you fight and the clock in the top corners, one row of squads along the bottom, your powers by your right thumb, and the middle of the screen free ---------- */
+  #war .whead {
+    left: calc(10px + var(--sl));
+    right: calc(10px + var(--sr));
+    top: calc(7px + env(safe-area-inset-top));
+  }
+  #war .wfoe {
+    gap: 8px;
+  }
+  #war .wfoe img {
+    width: 48px;
+    height: 48px;
+    border-width: 2.5px;
+    border-radius: 12px;
+  }
+  #war .wfoe small {
+    font-size: 12px;
+    line-height: 12px;
+  }
+  #war .wfoe b {
+    font-size: 17px;
+    line-height: 19px;
+    white-space: nowrap;
+  }
+  #war .wfoe span {
+    max-width: 150px;
+    overflow: hidden;
+    font-size: 12.5px;
+    line-height: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #war .wtime > b {
+    font-size: 27px;
+    line-height: 26px;
+  }
+  #war .wst {
+    font-size: 20px;
+    line-height: 22px;
+  }
+  #war .wst b {
+    min-width: 42px;
+    margin-left: 5px;
+  }
+  #war .wloot {
+    left: calc(10px + var(--sl));
+    top: calc(63px + env(safe-area-inset-top));
+    gap: 6px;
+  }
+  #war .wloot em {
+    padding: 1px 8px 1px 4px;
+    font-size: 15px;
+    line-height: 21px;
+  }
+  #war .wloot svg {
+    width: 19px;
+    height: 19px;
+  }
+  /* what happens, between the two corners at the top */
+  #war .wsay {
+    position: fixed;
+    left: calc(236px + var(--sl));
+    right: calc(138px + var(--sr));
+    top: calc(8px + env(safe-area-inset-top));
+    width: fit-content;
+    max-width: 390px;
+    margin: 0 auto;
+    padding: 5px 12px 6px;
+    border-radius: 11px;
+    font-size: 15px;
+  }
+  #war.taught .wsay {
+    top: auto;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+  #war .wbot {
+    left: calc(8px + var(--sl));
+    right: calc(8px + var(--sr));
+    bottom: calc(7px + env(safe-area-inset-bottom));
+    grid-template: 'left pow' auto 'cards pow' auto / minmax(0, 1fr) auto;
+    align-items: end;
+    justify-items: stretch;
+    gap: 7px 10px;
+  }
+  #war .wrow {
+    display: contents;
+  }
+  #war .wleft {
+    grid-area: left;
+    justify-self: start;
+    gap: 7px;
+  }
+  #war .wleft .go {
+    min-height: 44px;
+    max-width: none;
+    padding: 5px 13px;
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  #war .wfast small {
+    font-size: 11px;
+    line-height: 11px;
+  }
+  #war .wright {
+    grid-area: pow;
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 11px 8px;
+  }
+  #war .pw {
+    width: 57px;
+    height: 57px;
+    border-width: 2.5px;
+    border-radius: 12px;
+  }
+  #war .pw svg {
+    top: 3px;
+    width: 35px;
+    height: 35px;
+  }
+  #war .pw small {
+    bottom: 3px;
+    font-size: 11px;
+    line-height: 13px;
+  }
+  #war .pw > i {
+    right: -4px;
+    top: -8px;
+    min-width: 21px;
+    height: 21px;
+    font-size: 13.5px;
+    line-height: 16.5px;
+  }
+  #war .wcards {
+    grid-area: cards;
+    grid-template-columns: repeat(var(--n), minmax(0, 66px));
+    justify-content: start;
+    gap: 5px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  #war .sq {
+    height: 66px;
+    border-width: 2.5px;
+    border-radius: 10px;
+    box-shadow: 0 2px 7px #0009;
+  }
+  #war .sq > b {
+    left: 4px;
+    top: 1px;
+    font-size: 15px;
+    line-height: 17px;
+  }
+  #war .sq > u {
+    right: 2px;
+    top: 2px;
+    width: 18px;
+    height: 18px;
+  }
+  #war .sq.out > u {
+    left: 50%;
+    top: 42%;
+    right: auto;
+    width: 30px;
+    height: 30px;
+  }
+  #war .sq > .hb {
+    bottom: 6px;
+    height: 6px;
+  }
+  #war .sq > .nb {
+    height: 3px;
+  }
+  #war .sq.on {
+    transform: translateY(-5px);
+    box-shadow:
+      0 0 0 3px #ffd23f,
+      0 8px 14px #000a;
+  }
+  #war .sq.wait.on {
+    box-shadow:
+      0 0 0 3px #fff,
+      0 8px 14px #000a;
+  }
+  /* the lesson box sits there too, its button beside the words */
+  #coach {
+    left: calc(228px + var(--sl));
+    right: calc(132px + var(--sr));
+    top: calc(6px + env(safe-area-inset-top));
+    width: auto;
+    max-width: 560px;
+    margin: 0 auto;
+    gap: 10px;
+    padding: 6px 10px;
+    border-width: 3px;
+    border-radius: 14px;
+    transform: none;
+  }
+  #coach.fx {
+    gap: 16px;
+  }
+  #coach .cp {
+    width: 54px;
+  }
+  #coach .pc {
+    width: 100%;
+    border-width: 2.5px;
+  }
+  #coach .cp img:not(.pc) {
+    width: 30px;
+    height: 30px;
+  }
+  #coach > div {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+    align-items: center;
+  }
+  #coach .fx-h {
+    grid-column: 1 / -1;
+    font-size: 15px;
+  }
+  #coach p {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  #coach .go {
+    min-height: 44px;
+    margin: 0;
+    padding: 6px 14px;
+    font-size: 17px;
+  }
+}
+@media (max-height: 519px) and (orientation: landscape) and (min-width: 761px) {
+  /* there is room for his box between the two top corners, so the street stays free */
+  body:not(.dock) #fixer:not(.low) {
+    left: calc(50vw + 17px);
+    top: 9px;
+    width: min(560px, calc(100vw - 424px - var(--sl) - var(--sr)));
+  }
+}
+@media (max-height: 519px) and (orientation: landscape) and (max-width: 760px) {
+  /* the smallest phones */
+  body:has(#ui .panel) :is(.h-btn, .twn) {
+    display: none;
+  }
+  /* a call fits between the phone and the Build button, and your phone already shows who it is */
+  body:not(.ph, .inphone) #ring {
+    left: calc(224px + var(--sl));
+    width: calc(100vw - 360px - var(--sl) - var(--sr));
+  }
+  .ew small {
+    display: none;
+  }
+  body:not(.ph, .inphone) #ring.call .h-rf,
+  body:has(#ring.call:not([hidden])) .twn {
+    display: none;
+  }
+  /* the smallest phones, sideways */
+  #war .wfoe span {
+    max-width: 118px;
+  }
+  #war .wsay,
+  #coach {
+    left: calc(194px + var(--sl));
+    right: calc(127px + var(--sr));
+  }
+  #war .wright {
+    column-gap: 6px;
+  }
+}
+@media (max-height: 349px) and (orientation: landscape) {
+  /* a browser that keeps its own bars on a phone held sideways leaves about 300 px: the two small buttons go to the left of your money, where the corners below cannot reach them */
+  .tr .btn.h-gear {
+    position: absolute;
+    right: calc(100% + 12px);
+    top: -3px;
+  }
+  #sky {
+    left: auto;
+    right: calc(246px + var(--sr));
+    top: calc(11px + env(safe-area-inset-top));
+  }
+  body.dock #sky {
+    display: none;
+  }
+}

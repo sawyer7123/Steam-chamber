@@ -38,7 +38,7 @@ let s,
   seen = '',
   drawnKey = '';
 const phone = () => {
-  const p = innerWidth < 700;
+  const p = innerWidth < 700 && !RU.flat(); // held sideways, even a small one has the width for the other layout
   document.body.classList.toggle('ph', p);
   return p;
 };
@@ -440,16 +440,20 @@ const towers = (i, d) => {
     b = (Math.min(...y) + Math.max(...y)) / 2;
   sink(a, b, Math.max(70, Math.min(210, Math.max(...L.map((q) => Math.hypot(q.x - a, q.y - b))))), d);
 };
-const stage = (i, L, lo) => {
+const stage = (i, L, lo, told) => {
   // the whole street above your squad cards, with room in front of it to send people in
+  if (RU.flat()) {
+    // and between the two rows of a phone held sideways: the white line, and a strip of street in front of it
+    const Z = raid.h ? L.map((b) => (b.lot === undefined ? b : D.place(i, b.lot))).filter(Boolean) : raid.r.zone.map(([x, y]) => ({ x, y }));
+    return fit([...Z.map((q) => ({ x: q.x - 14, y: q.y - 24 })), ...Z.map((q) => ({ x: q.x + 14, y: q.y - 6 }))], told ? 132 : 66, innerHeight - 84, lo * 0.8, 660); // told = somebody explains it in a box at the top
+  }
   frame(i, L, lo, phone() ? 900 : 760);
   const v = window.pcw.goal;
   v.y -= v.d * (phone() ? 0.1 : 0.07);
 };
-const fit = (L, top, low, lo, hi) => {
-  // the camera that puts all of these lots between two rows of the screen, clear of whatever lies over the map. It looks down at 45 degrees (map.js, place)
-  const P = L.map((b) => D.place(s.home, b.lot)).filter(Boolean),
-    x = P.map((q) => q.x),
+const fit = (P, top, low, lo, hi) => {
+  // the camera that puts all of these places between two rows of the screen, clear of whatever lies over the map. It looks down at 45 degrees (map.js, place)
+  const x = P.map((q) => q.x),
     y = P.map((q) => q.y),
     a = Math.min(...x),
     b = Math.max(...x),
@@ -466,14 +470,19 @@ const fit = (L, top, low, lo, hi) => {
     far = Math.max(lo, Math.min(hi, Math.max((d - c) / (u - v), (b - a) / 2 / wide)));
   flyTo({ x: (a + b) / 2, y: (c + d - (u + v) * far) / 2, d: far });
 };
-const home = () => (towers(s.home), frame(s.home, s.b, phone() ? 330 : 240, 620)),
+const home = () => {
+    towers(s.home);
+    if (GD.on() && RU.flat()) return fit(s.b.map((b) => D.place(s.home, b.lot)).filter(Boolean), innerWidth > 760 ? 218 : 226, innerHeight - 54, 240, 620); // his box hangs over the top half of a phone held sideways
+    frame(s.home, s.b, phone() ? 330 : 240, 620);
+  },
   survey = () => {
     // step back far enough to see every bonus lot while you place something
     const T = GD.spots();
     if (T) {
       const flat = !phone() && innerHeight < 520, // a phone on its side: little room under his box
-        L = T.map(({ n }) => ({ lot: n }));
-      return fit(flat ? [s.b[0], ...L] : [...s.b, ...L], phone() ? 304 : flat ? 214 : 240, innerHeight - (phone() ? 150 : flat ? 116 : 142), phone() ? 330 : 240, phone() ? 1050 : flat ? 520 : 660);
+        L = T.map(({ n }) => ({ lot: n })),
+        P = (flat ? [s.b[0], ...L] : [...s.b, ...L]).map((b) => D.place(s.home, b.lot)).filter(Boolean);
+      return fit(P, phone() ? 304 : flat ? (innerWidth > 760 ? 160 : 214) : 240, innerHeight - (phone() ? 150 : flat ? 116 : 142), phone() ? 330 : 240, phone() ? 1050 : flat ? 520 : 660);
     }
     frame(s.home, [...s.b, ...Object.keys(bon(s.home)).map((lot) => ({ lot }))], phone() ? 420 : 300, phone() ? 1050 : 660);
     if (phone()) window.pcw.goal.y += 14;
@@ -1199,7 +1208,7 @@ function fight(q, free, easy) {
   ui.hidden = hint.hidden = true;
   seen = '';
   juicy();
-  stage(q.i, list, (phone() ? 270 : 210) * (set && set.guide ? 1.3 : 1));
+  stage(q.i, list, (phone() ? 270 : 210) * (set && set.guide ? 1.3 : 1), set && set.guide);
   D.open(raid.r);
   if (free && free.tape) raid.went = 1;
   else D.zone(raid.r.zone);
@@ -1586,7 +1595,7 @@ function result(r, side, win, X) {
   const guns = gun ? tip(gun, 'Your best gun', downs(gun) ? `stopped ${downs(gun)}.` : 'did the most of them all.', 1) : '';
   card(
     '',
-    `<div class=rib><svg width=0 height=0 style="position:absolute"><linearGradient id=sg x1=0 y1=0 x2=0.6 y2=1><stop offset=0 stop-color="#fff"/><stop offset=.55 stop-color="#d5dbe6"/><stop offset=1 stop-color="#98a2b4"/></linearGradient></svg><div class=trio>${star(r.stars > 0, 0, 0.25)}${star(r.stars > 1, 1, 0.55)}${star(r.stars > 2, 0, 0.85)}<div class="tot t"><small>${side ? 'Damage done' : 'Total damage'}</small>${r.pct}%</div></div><svg class=rb viewBox="0 0 400 110"><path d="M4 22L70 34V104L4 92 26 58z M396 22L330 34V104L396 92 374 58z" fill="var(--r2)" stroke="#17110b" stroke-width="4" stroke-linejoin="round"/><path d="M44 18Q200 66 356 18V78Q200 124 44 78z" fill="var(--r1)" stroke="#17110b" stroke-width="4" stroke-linejoin="round"/><path d="M50 27Q200 74 350 27" stroke="#fff" stroke-width="4" fill="none" opacity=".45"/></svg><b class="vic t">${win}</b></div>${X.word || ''}${why}<div class=eg>${X.got}${crew}${X.change || ''}${guns}${stop}</div>${X.extra || ''}<div class=ef>${X.next ? `<p class=nx><b>Next:</b> ${X.next}</p>` : ''}<div class=btns>${X.btns}</div></div>`,
+    `<div class=endl><div class=rib><svg width=0 height=0 style="position:absolute"><linearGradient id=sg x1=0 y1=0 x2=0.6 y2=1><stop offset=0 stop-color="#fff"/><stop offset=.55 stop-color="#d5dbe6"/><stop offset=1 stop-color="#98a2b4"/></linearGradient></svg><div class=trio>${star(r.stars > 0, 0, 0.25)}${star(r.stars > 1, 1, 0.55)}${star(r.stars > 2, 0, 0.85)}<div class="tot t"><small>${side ? 'Damage done' : 'Total damage'}</small>${r.pct}%</div></div><svg class=rb viewBox="0 0 400 110"><path d="M4 22L70 34V104L4 92 26 58z M396 22L330 34V104L396 92 374 58z" fill="var(--r2)" stroke="#17110b" stroke-width="4" stroke-linejoin="round"/><path d="M44 18Q200 66 356 18V78Q200 124 44 78z" fill="var(--r1)" stroke="#17110b" stroke-width="4" stroke-linejoin="round"/><path d="M50 27Q200 74 350 27" stroke="#fff" stroke-width="4" fill="none" opacity=".45"/></svg><b class="vic t">${win}</b></div>${X.word || ''}${why}</div><div class=endr><div class=eg>${X.got}${crew}${X.change || ''}${guns}${stop}</div>${X.extra || ''}</div><div class=ef>${X.next ? `<p class=nx><b>Next:</b> ${X.next}</p>` : ''}<div class=btns>${X.btns}</div></div>`,
     `endc ${r.stars ? (side ? 'lost' : 'won') : side ? 'won' : 'lost'}`,
   );
 }
