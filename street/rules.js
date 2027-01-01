@@ -80,10 +80,27 @@ export const TOWN = {
     rocket: ['Pipe Launcher', 'Rocket Crew', 'Missile Team'],
     medic: ['Site Medic', 'Field Medic', 'Combat Medic'],
   },
+  calgary: {
+    goon: ['White Hat', 'Home Guard', 'Infantry'], // the white hat is what Calgary hands its guests; people.js puts one on them
+    sparky: ['Elk Hunter', 'Marksman', 'Sniper'],
+    ice: ['Ranch Truck', 'Armoured Truck', 'Tank'],
+    wb: ['Avalanche Tech', 'Tunnel Blaster', 'Combat Engineer'],
+    pirate: ['Foothills Scout', 'Armed Quad', 'Strike Quad'],
+    drone: ['Film Drone', 'Armed Drone', 'Strike Drone'],
+    rocket: ['Pipe Launcher', 'Rocket Crew', 'Missile Team'],
+    medic: ['Ski Patroller', 'Field Medic', 'Combat Medic'],
+  },
 };
 export const NAMES = TOWN[HERE] || TOWN.lloyd; // what your crew is called here
 // what you call them when there is more than one
 const MANY = {
+  'White Hat': 'White Hats',
+  'Elk Hunter': 'Elk Hunters',
+  'Avalanche Tech': 'Avalanche Techs',
+  'Tunnel Blaster': 'Tunnel Blasters',
+  'Foothills Scout': 'Foothills Scouts',
+  'Film Drone': 'Film Drones',
+  'Ski Patroller': 'Ski Patrollers',
   'Moose Hunter': 'Moose Hunters',
   'Muskeg Blaster': 'Muskeg Blasters',
   'Mine Blaster': 'Mine Blasters',

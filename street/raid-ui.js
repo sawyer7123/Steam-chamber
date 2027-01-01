@@ -754,13 +754,13 @@ function event(e) {
 // ---------- the practice raid: it stops at every step and says what to do and why ----------
 export const GUIDE = [
   { say: 'This is practice, so nothing counts. That gun is a cannon. It shoots whoever is closest inside the red circle.', ok: 1, face: ['cannon', 1, 1], ring: 1 },
-  { say: 'Nobody can start inside the white line. Tap the marker to send in your Farm Truck. It can take a beating, so it goes first.', drop: 'ice', ring: 1 },
+  { say: `Nobody can start inside the white line. Tap the marker to send in your ${R.NAMES.ice[0]}. It can take a beating, so it goes first.`, drop: 'ice', ring: 1 },
   { till: (r) => r.shots.some((q) => q.n !== undefined) && r.time > 3 },
-  { say: 'See the cannon turn? It is busy with the truck. Now send in the Block Watch, ten neighbours with shotguns.', drop: 'goon' },
-  { say: 'Deer Hunters shoot from far away but go down easily, so they go in last.', drop: 'sparky' },
+  { say: `See the cannon turn? It is busy with the truck. Now send in the ${R.crowdName('goon', 0)}, ten neighbours with shotguns.`, drop: 'goon' },
+  { say: `${R.crowdName('sparky', 0)} shoot from far away but go down easily, so they go in last.`, drop: 'sparky' },
   { say: 'Now go in yourself. Your people keep their nerve when you are close, and they lose heart when you go down.', drop: 'boss' },
   { till: (r, B) => r.time > (B.mark ||= r.time + 1.2) },
-  { say: 'They all fight on their own. When you know better, step in. Tap your Deer Hunters.', sel: 'sparky' },
+  { say: `They all fight on their own. When you know better, step in. Tap your ${R.crowdName('sparky', 0)}.`, sel: 'sparky' },
   { say: 'Time slows down while you decide. Tap the cannon, and they go for it.', hit: 1, face: ['cannon', 1, 1] },
   { till: (r) => r.b[1].hp <= 0 || r.time > 60 },
   { say: 'You have three tricks as well: a plane, first aid, and your horn, which turns people round when they run. Tap the plane.', aim: 'strike', face: [] },

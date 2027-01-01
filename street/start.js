@@ -1,9 +1,10 @@
 // Where you start: type your postal code and your base goes up on your real block (start.js). What you type never leaves the phone.
 // codes.json (tools/codes.py) knows every postal code in town from Statistics Canada's address register: where it is, its street and its house numbers.
+// In a city (city.js) it knows the whole city, and a street far from the middle of this map opens the map again around that street.
 import { cam, flyTo, inside, world } from './map.js';
 import * as D from './base.js';
 import { AREA, PROV } from './areas.js';
-import { TOWN, TOWNS, carried, file, go, id, townOf } from './towns.js';
+import { TOWN, TOWNS, carried, data, go, id, townOf } from './towns.js';
 
 let H = null, // what the game lets us do
   C = null, // the town's codes
@@ -16,18 +17,21 @@ let H = null, // what the game lets us do
   box = null;
 const by = new Map(), // 'T9V2C9' -> its places
   rows = [], // every place
+  here = [], // the ones on this map
   tag = []; // the code each block goes by
+let city = null;
 const esc = (t) => String(t).replace(/[<>&"]/g, ''),
   nice = (c) => (c && c.length > 3 ? `${c.slice(0, 3)} ${c.slice(3)}` : c || '');
-export const loaded = fetch(file('codes.json'))
-  .then((r) => (r.ok ? r.json() : null))
-  .then((d) => {
-    if (!d) return;
+const far = (q) => !!city && (q.i < 0 || Math.max(Math.abs(q.x), Math.abs(q.y)) > city.REACH); // too close to the edge of this map for a base
+export const loaded = Promise.all([data('codes'), TOWN.city ? import('./city.js') : null])
+  .then(([d, c]) => {
+    city = c;
     C = d;
     for (const a in d.f)
       for (const [c, x, y, i, n, lo, hi] of d.f[a]) {
         const q = { code: a + c, x, y, i, st: d.st[n], lo, hi };
         rows.push(q);
+        if (i >= 0) here.push(q);
         if (!by.has(q.code)) by.set(q.code, []);
         by.get(q.code).push(q);
       }
@@ -85,7 +89,7 @@ export function best(x, y, i) {
 function near(x, y, n = 8) {
   // the closest places to a spot, one for each block face
   const L = [];
-  for (const q of [...rows].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))) {
+  for (const q of [...here].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))) {
     if (L.every((o) => Math.hypot(o.x - q.x, o.y - q.y) > 45)) L.push(q);
     if (L.length >= n) break;
   }
@@ -124,8 +128,7 @@ export function streets(t) {
   for (const q of fit(w)) {
     const P = rows.filter((r) => r.st === q.n);
     if (!P.length) continue;
-    const wide = Math.max(...P.map((p) => p.x)) - Math.min(...P.map((p) => p.x)) > Math.max(...P.map((p) => p.y)) - Math.min(...P.map((p) => p.y)),
-      L = P.sort((a, b) => (wide ? a.x - b.x : b.y - a.y)).filter((p, n, A) => !n || Math.hypot(p.x - A[n - 1].x, p.y - A[n - 1].y) > 45);
+    const L = along(P);
     O.push({ n: q.n, sub: L.length > 1 ? `${L.length} blocks` : nice(L[0].code), L });
     if (O.length >= 7) break;
   }
@@ -215,6 +218,7 @@ function side(a) {
   const L = rows.filter((q) => q.code.startsWith(a));
   if (!L.length) return;
   const mid = (k) => L.map((q) => q[k]).sort((p, q) => p - q)[L.length >> 1];
+  if (city && Math.max(Math.abs(mid('x')), Math.abs(mid('y'))) > 4200) return; // on the far side of the city: you get there once we know your street
   flyTo({ x: mid('x'), y: mid('y'), d: 2400 });
 }
 function find() {
@@ -241,7 +245,7 @@ function signs() {
   if (mode !== 'map') return;
   const r = Math.min(900, cam.d * 0.42),
     L = [];
-  for (const q of [...rows].sort((a, b) => Math.hypot(a.x - cam.x, a.y - cam.y) - Math.hypot(b.x - cam.x, b.y - cam.y))) {
+  for (const q of [...here].sort((a, b) => Math.hypot(a.x - cam.x, a.y - cam.y) - Math.hypot(b.x - cam.x, b.y - cam.y))) {
     if (Math.hypot(q.x - cam.x, q.y - cam.y) > r || L.length > 15) break;
     if (L.every((o) => Math.hypot(o.x - q.x, o.y - q.y) > cam.d * (o.st === q.st ? 0.34 : 0.09))) L.push(q);
   }
@@ -260,10 +264,27 @@ function turn(to) {
   const e = box.querySelector('input');
   if (e && matchMedia('(pointer: fine)').matches) e.focus(); // a phone opens its keyboard only when you tap, so leave that to you
 }
+const along = (L) => {
+  // every block of one street, from one end to the other
+  const X = L.map((p) => p.x),
+    Y = L.map((p) => p.y),
+    wide = Math.max(...X) - Math.min(...X) > Math.max(...Y) - Math.min(...Y);
+  return [...L].sort((a, b) => (wide ? a.x - b.x : b.y - a.y)).filter((p, n, A) => !n || Math.hypot(p.x - A[n - 1].x, p.y - A[n - 1].y) > 45);
+};
 function show(L, n) {
   // stand on a block and ask
   list = L;
   at = (n + L.length) % L.length;
+  if (far(list[at])) {
+    const q = list[at],
+      was = mode;
+    box.innerHTML = `<div class="gc top"><b class=t>Heading over to ${esc(q.st)}</b><p>One moment, the map opens again around it.</p></div>`;
+    return void city.there(q).then((ok) => {
+      if (ok && city.hop(q)) return;
+      H.toast('No signal. That part of the city is not on your phone yet.');
+      turn(was === 'spot' ? 'code' : was);
+    });
+  }
   let g = { ...list[at], moved: false },
     o = best(g.x, g.y, g.i);
   if (o.d > 1e8) {
@@ -294,6 +315,7 @@ export function tap(g) {
   const i = world.turf.tiles.findIndex((t) => inside(t.ring, g.x, -g.y, 0)),
     L = near(g.x, g.y, 1)[0];
   if (i < 0 && !L) return;
+  if (city && Math.max(Math.abs(g.x), Math.abs(g.y)) > city.REACH && L) return show([L], 0); // near the edge of this map: move the map there first
   const close = L && Math.hypot(L.x - g.x, L.y - g.y) < 140,
     tile = i < 0 ? L.i : i;
   if (best(g.x, g.y, tile).d > 1e8) return H.toast('Not enough houses there for a base. Try the next street over.');
@@ -358,10 +380,23 @@ export function open(again = false) {
   list = [];
   const c = carried();
   turn('code');
-  if (c) {
-    typed = c;
-    loaded.then(() => mode && find());
-  }
+  loaded.then(() => {
+    const p = city && city.landed(); // the street you picked before this map opened around it
+    if (!mode) return;
+    if (p) {
+      const S = along(rows.filter((q) => q.st === p.st)),
+        n = S.reduce((b, q, k) => (Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(S[b].x - p.x, S[b].y - p.y) ? k : b), 0),
+        own = { code: p.code, x: p.x, y: p.y, st: p.st, i: (near(p.x, p.y, 1)[0] || {}).i ?? -1 },
+        q = rows.find((r) => r.code === p.code && Math.hypot(r.x - p.x, r.y - p.y) < 3) || own;
+      if (S.length && Math.hypot(S[n].x - q.x, S[n].y - q.y) < 60) S[n] = q;
+      else S.splice(n, 0, q);
+      if (!far(q)) return show(S, n);
+    }
+    if (c) {
+      typed = c;
+      find();
+    }
+  });
 }
 export const close = () => mode && shut();
 export const escape = () => mode && (back(), true);

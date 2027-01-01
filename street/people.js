@@ -1,6 +1,7 @@
 // Little people, trucks and drones: their shapes, and how they bend. Who stands where is decided in raid-art.js.
 import { THREE } from './map.js';
 import { U, geom, SOLID, HAZE, instanced } from './kit3.js';
+import { id as HERE } from './towns.js';
 // Shapes are made of round and tapered pieces. x is forward, y up, z to the right-hand side.
 // Every piece has a paint and a bone. Bones: 0 body, 1 and -1 legs, 2 and -2 arms, 3 head, 4 weapon, 5 coat tails, 6 what turns on top of a vehicle.
 // A paint is [red, green, blue, kind]: kind 0 as it is, 1 the owner's colour times the first number, 0.5 skin (everyone gets their own tone).
@@ -206,6 +207,24 @@ const cap = (t, paint, badge = WHITE) => {
   t.box(0.14, 0.48, 1.98, 2.035, -0.17, 0.17, paint, 0.02, 0.03);
   if (badge) t.box(0.205, 0.24, 2.03, 2.14, -0.075, 0.075, badge);
 };
+// a cowboy hat: brim turned up at the sides, a tall pinched crown. R is how wide the brim is
+const stetson = (t, felt, band, R = 0.64, under = felt) => {
+  t.on(3);
+  const n = lite ? 8 : 16,
+    rim = (k, r) => {
+      const a = (k / n) * 6.2832,
+        s = Math.sin(a);
+      return [Math.cos(a) * r * 1.12, 2.04 + s * s * 0.14 * (r / 0.6) - Math.cos(a) * 0.03, s * r * 0.92];
+    };
+  for (let k = 0; k < n; k++) {
+    const Q = [rim(k, 0.22), rim(k + 1, 0.22), rim(k + 1, R), rim(k, R)];
+    t.face(Q, [0, 0, 0], felt);
+    if (!lite) t.face(Q.map((q) => [q[0], q[1] - 0.025, q[2]]), [0, 9, 0], under);
+  }
+  t.cyl([0, 2.03, 0], [0, 2.1, 0], 0.245, 0.24, band, 12);
+  t.cyl([0, 2.1, 0], [0.01, 2.32, 0], 0.24, 0.2, felt, 12);
+  t.cyl([0.01, 2.32, 0], [0.02, 2.37, 0], 0.2, 0.1, felt, 12, 1.2);
+};
 // the white cross on green, on the back of a pack, front of a case, top of a helmet
 const aid = (t, x, y, z, s, flat) => {
   if (flat) {
@@ -240,7 +259,7 @@ function fighter(kind, tier, t = kit(tier)) {
   if (kind === 'goon') {
     rifle(t, { wood: tier ? null : WOOD, mag: tier, scope: tier > 1 });
     head(t, SKIN, tier ? null : HAIR);
-    if (!tier) cap(t, OWN(0.95));
+    if (!tier) HERE === 'calgary' ? stetson(t, [0.97, 0.96, 0.93, 0], OWN(0.95), 0.54, [0.74, 0.72, 0.68, 0]) : cap(t, OWN(0.95)); // Calgary's white hat, with the street's colour round it
     else helmet(t, OWN(tier > 1 ? 0.72 : 0.85), INK);
     if (tier > 1) t.on(3).box(0.19, 0.3, 2.06, 2.16, -0.15, 0.15, GLASS);
   } else if (kind === 'sparky') {
@@ -448,21 +467,7 @@ const BOSSES = [
     head(t, FACE, SILVER);
     t.cyl([0.2, 1.845, -0.005], [0.17, 1.76, -0.16], 0.05, 0.025, SILVER, 6);
     t.cyl([0.2, 1.845, 0.005], [0.17, 1.76, 0.16], 0.05, 0.025, SILVER, 6);
-    // the hat: brim turned up at the sides, a tall pinched crown
-    const n = lite ? 8 : 16,
-      rim = (k, r) => {
-        const a = (k / n) * 6.2832,
-          s = Math.sin(a);
-        return [Math.cos(a) * r * 1.12, 2.04 + s * s * 0.14 * (r / 0.6) - Math.cos(a) * 0.03, s * r * 0.92];
-      };
-    for (let k = 0; k < n; k++) {
-      const Q = [rim(k, 0.22), rim(k + 1, 0.22), rim(k + 1, 0.64), rim(k, 0.64)];
-      t.face(Q, [0, 0, 0], CREAM);
-      if (!lite) t.face(Q.map((q) => [q[0], q[1] - 0.025, q[2]]), [0, 9, 0], [0.7, 0.62, 0.5, 0]);
-    }
-    t.cyl([0, 2.03, 0], [0, 2.1, 0], 0.245, 0.24, LEATHER, 12);
-    t.cyl([0, 2.1, 0], [0.01, 2.32, 0], 0.24, 0.2, CREAM, 12);
-    t.cyl([0.01, 2.32, 0], [0.02, 2.37, 0], 0.2, 0.1, CREAM, 12, 1.2);
+    stetson(t, CREAM, LEATHER, 0.64, [0.7, 0.62, 0.5, 0]);
   },
 ];
 function guard(tier, t = kit(tier)) {

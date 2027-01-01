@@ -19,6 +19,10 @@ const HERE =
       bins: ['Salt silos', 'Three steel bins from the old salt plant at Waterways.'],
       stakes: ['Haul truck', 'A 400-ton mine truck, parked for good. The tires are twice as tall as you.'],
     },
+    calgary: {
+      bins: ['Brewery tanks', 'Three steel tanks from the old brewery in Inglewood.'],
+      stakes: ['The big white hat', 'Calgary gives its guests a white hat. Yours is the size of a garage.'],
+    },
   }[id] || {};
 for (const k in HERE) DECO[k].splice(0, 2, ...HERE[k]);
 const HUTS = [2, 2, 3, 4, 5, 5];

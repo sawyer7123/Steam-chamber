@@ -12,7 +12,7 @@ const PLAIN = 3,
   ],
   dim = (c, k) => c.map((v) => Math.min(255, v * k));
 // a small workbench standing at (x, y) and turned to a (radians, from east): u ahead, v up, w to the right
-class Bench {
+export class Bench {
   constructor(buf, x, y, a = 0) {
     Object.assign(this, { b: buf, x, z: -y, c: Math.cos(a), s: Math.sin(a) });
   }

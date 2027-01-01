@@ -31,6 +31,36 @@ const SWAP = {
     ['Big farm auction south of town. Three tractors, one tank, no questions.', 'They are auctioning off a whole work camp. Three hundred beds, one tank, no questions.'],
     ['out on the grid road. Somebody scratched his ear and now he owns a combine.', 'down Highway 881. Somebody scratched his ear and now he owns forty bunk beds.'],
     ['Fog so thick that', 'Ice fog so thick that'],
+    ['grid road', 'lease road'],
+  ],
+  calgary: [
+    ['Check stops on 44 Street and 50 Avenue', 'Check stops on Macleod Trail and 16 Avenue'],
+    ["Lost a load on 50 Avenue. Half your gravel's in Alberta now. Over.", "Lost a load on the Deerfoot. Half your gravel's in Airdrie now. Over."],
+    ["Truck radio only gets one station and it's farm prices. Canola's up. Over.", "Truck radio only gets one station and it's the Deerfoot report. It's bad. Over."],
+    ['44 Street', 'Macleod Trail'],
+    ['50 Avenue', '16 Avenue'],
+    ['Highway 16', 'Glenmore Trail'],
+    ['out of Lloyd', 'out of Calgary'],
+    ['Somebody hit the border marker again', 'Somebody hit the big blue ring again'],
+    ["Power was out on the Saskatchewan side. I have an alibi. It's on the Alberta side.", "Power was out in the northeast. I have an alibi. It's in the southwest."],
+    ['Crossed the border eleven times today. Nobody asked me anything.', 'Crossed the Bow eleven times today. Nobody waved once.'],
+    ["He'd sell the border to both sides", "He'd sell you the Peace Bridge twice"],
+    ['Kitscoty', 'Bragg Creek'],
+    ['stuck in Vermilion', 'stuck in Strathmore'],
+    ['free truck in Wainwright', 'free truck in High River'],
+    ['Forty guys got sent home from the upgrader', 'Forty guys got sent home from the arena job'],
+    ['Upgrader cut a shift', 'The arena job cut a shift'],
+    ["Upgrader's hiring for nights", "The arena job's hiring for nights"],
+    ['Layoffs at the upgrader', 'Layoffs downtown'],
+    ['The upgrader cut a whole shift', 'One tower downtown let nine floors go'],
+    ['has reached the upgrader', 'has reached the airport'],
+    ['at the Ex grounds', 'at the Stampede grounds'],
+    ['The Ex is in town', 'Stampede week'],
+    ['The Ex is on', 'Stampede is on'],
+    ['You skipped the Ex for THIS?', 'You skipped Stampede for THIS?'],
+    ['Farm auction out on the grid road', 'Farm auction out past Springbank'],
+    ['Take the grid roads', 'Take the back alleys'],
+    ['grid road', 'range road'],
   ],
 };
 const MORE = {
@@ -53,6 +83,28 @@ const MORE = {
         yard: "+{x}'s got nine buses idling in the yard and four hundred guys asking when breakfast is.",
         seen: '{x} watched you wave nine buses in with a flashlight. {He} waved back.',
         back: '+Four hundred guys got a bed and a hot supper. Somebody’s mother phoned from Corner Brook to say thanks.',
+      },
+    ];
+  },
+  calgary() {
+    Object.assign(BONUS.rail, { name: 'By the C-Train', say: 'The platform empties out right at your door.' });
+    Object.assign(BONUS.hut, { name: 'Old warehouse', say: 'A big dry building that is already standing.' });
+    // Lloyd has its border. Calgary gets film crews, who like to end the world downtown
+    W.EVENT.border = ['Movie in town', ['A film crew turned 8 Avenue into the end of the world. Half of it was like that already.', "They're shooting a zombie movie downtown. Two of the zombies are just guys on their way to work."], 'Film crews pay cash for everything. Your stores make half again as much.'];
+    W.MEM.marker = 'You sent forty zombies through my yard';
+    for (const o of [W.TAUNT.ev, W.ROAST.ev]) if (o && o.border) o.border = ['A zombie ate his lunch on my step. Very polite.', 'I had forty zombies in the yard and you pick ME?'];
+    W.CALL.ev_border = [
+      "There's a film crew by {home}. They want it to look like the end of the world. I told them to leave it how it is. They pay cash for coffee. My back hurts.",
+      [
+        ['Open late', 'Your stores make double for {half}'],
+        ["Send the zombies to {x}'s yard", '{He} gets the noise. Might see you'],
+        ['Feed the whole crew', 'The town remembers that. +2 favours'],
+      ],
+      {
+        open: "+There's a lineup around the block and it's all zombies. One of them bought nine coffees and tipped.",
+        yard: "+{x} woke up to forty zombies in the yard asking where the bathroom is.",
+        seen: '{x} watched you wave forty zombies in with a flashlight. {He} waved back.',
+        back: '+You fed a hundred and ten people and a horse. Your street is in the movie now. It blows up in the first five minutes.',
       },
     ];
   },

@@ -5,18 +5,13 @@ import { BOSS, hq } from './rules.js';
 import { COL, MATE, at, setPlates, spot } from './base.js';
 import { I } from './icons.js';
 import { fill, pc } from './desk.js';
-import { TOWN as HERE, file } from './towns.js';
+import { TOWN as HERE, data } from './towns.js';
 const num = (h) => parseInt(h.slice(1), 16),
   n0 = (v) => Math.floor(v).toLocaleString('en-CA'),
   esc = (t) => String(t).replace(/[<>&]/g, '');
 setOutfits([...COL, MATE].map((c) => ({ name: '', color: num(c) }))); // your squad gets a colour of its own next to yours
 let town = null;
-const load = () =>
-  fetch(file('town.json'))
-    .then((q) => q.json())
-    .then((d) => (town = d))
-    .catch(() => setTimeout(load, 500));
-load();
+data('town').then((d) => (town = d)); // in a city: a function that picks the 86 streets around your home
 export const ready = () => {
   if (town && world.turf && !L.hasTown()) L.setTown(world.turf.tiles, town);
   return L.hasTown();
