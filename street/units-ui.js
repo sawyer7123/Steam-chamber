@@ -165,7 +165,7 @@ export function whoCard(s, k) {
     .filter((l) => l === 2 || R.KITS[l + 1] > T.need)
     .map(
       (l) =>
-        `<div class="${l === g ? 'on' : ''}">${pc('@' + k, l)}<b>${R.TOWN.lloyd[k][l]}</b><small>Armoury level ${Math.max(R.KITS[l], T.need)}<br>${n(R.HP(k, l))} health, ${k === 'medic' ? `heals ${n(R.HIT(k, l))}` : k === 'wb' ? `${n(R.HIT(k, l) * 40)} to a wall` : `${n(R.HIT(k, l))} damage`}</small></div>`,
+        `<div class="${l === g ? 'on' : ''}">${pc('@' + k, l)}<b>${R.NAMES[k][l]}</b><small>Armoury level ${Math.max(R.KITS[l], T.need)}<br>${n(R.HP(k, l))} health, ${k === 'medic' ? `heals ${n(R.HIT(k, l))}` : k === 'wb' ? `${n(R.HIT(k, l) * 40)} to a wall` : `${n(R.HIT(k, l))} damage`}</small></div>`,
     )
     .join('')}</div><button class="go big" data-a=army>Back to my army</button>`;
 }

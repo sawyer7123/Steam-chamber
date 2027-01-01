@@ -1,6 +1,7 @@
 // The rules, with no screen in them. Numbers come from clash.js; the few marked OURS are not in that data.
 import { B, COUNT, T } from './clash.js';
 import { DECO } from './deco.js';
+import { id as HERE } from './towns.js';
 import { FAR, GUN, RANGE, TRAP, crowd, guard, setTraps, spotOf, topAt, trapSpots, versus, wheels } from './guns.js';
 export { B, COUNT, T, DECO, FAR, GUN, RANGE, TRAP, crowd, guard, spotOf, trapSpots, versus, wheels };
 export const NAME = {
@@ -69,9 +70,26 @@ export const TOWN = {
     rocket: ['Pipe Launcher', 'Rocket Crew', 'Missile Team'],
     medic: ['First Aider', 'Field Medic', 'Combat Medic'],
   },
+  fortmac: {
+    goon: ['Camp Watch', 'Site Security', 'Infantry'],
+    sparky: ['Moose Hunter', 'Marksman', 'Sniper'],
+    ice: ['Site Truck', 'Armoured Truck', 'Tank'],
+    wb: ['Muskeg Blaster', 'Mine Blaster', 'Combat Engineer'],
+    pirate: ['Trapline Scout', 'Armed Quad', 'Strike Quad'],
+    drone: ['Survey Drone', 'Armed Drone', 'Strike Drone'],
+    rocket: ['Pipe Launcher', 'Rocket Crew', 'Missile Team'],
+    medic: ['Site Medic', 'Field Medic', 'Combat Medic'],
+  },
 };
+export const NAMES = TOWN[HERE] || TOWN.lloyd; // what your crew is called here
 // what you call them when there is more than one
 const MANY = {
+  'Moose Hunter': 'Moose Hunters',
+  'Muskeg Blaster': 'Muskeg Blasters',
+  'Mine Blaster': 'Mine Blasters',
+  'Trapline Scout': 'Trapline Scouts',
+  'Survey Drone': 'Survey Drones',
+  'Site Medic': 'Site Medics',
   'Deer Hunter': 'Deer Hunters',
   Marksman: 'Marksmen',
   Sniper: 'Snipers',
@@ -89,7 +107,7 @@ const MANY = {
   'Field Medic': 'Field Medics',
   'Combat Medic': 'Combat Medics',
 };
-export const crowdName = (k, g) => (k === 'boss' ? 'You' : MANY[TOWN.lloyd[k][g]] || TOWN.lloyd[k][g]);
+export const crowdName = (k, g) => (k === 'boss' ? 'You' : MANY[NAMES[k][g]] || NAMES[k][g]);
 export const CREW = {
   goon: {
     say: 'Neighbours with shotguns. They have to get close, but you can bring a lot of them.',
@@ -197,7 +215,7 @@ const UP = {
 export const HP = (k, g) => UP[k][g][0],
   HIT = (k, g) => UP[k][g][1];
 export const gear = (s) => kit(bar(s)),
-  crewName = (s, k) => TOWN.lloyd[k][gear(s)];
+  crewName = (s, k) => NAMES[k][gear(s)];
 export const RATE = [200, 400, 600, 800, 1000, 1300, 1600, 1900, 2200, 2800],
   HOLD = [1500, 3000, 6000, 12000, 25000, 45000, 100000, 225000, 450000, 850000],
   ROOM = [20, 30, 35, 40, 45, 50]; // all checked on the Clash wiki, Dec 31

@@ -260,9 +260,9 @@ function gives(k, l) {
       }
   }
   if (k === 'barracks') {
-    for (const q in R.CREW) if (R.T[q].need === l) o.push([pc('@' + q, R.kit(l)), R.TOWN.lloyd[q][R.kit(l)]]);
+    for (const q in R.CREW) if (R.T[q].need === l) o.push([pc('@' + q, R.kit(l)), R.NAMES[q][R.kit(l)]]);
     if (l > 1 && R.kit(l) !== R.kit(l - 1))
-      for (const q in R.CREW) if (R.T[q].need < l) o.push([pc('@' + q, R.kit(l)), R.TOWN.lloyd[q][R.kit(l)]]);
+      for (const q in R.CREW) if (R.T[q].need < l) o.push([pc('@' + q, R.kit(l)), R.NAMES[q][R.kit(l)]]);
   }
   return o;
 }

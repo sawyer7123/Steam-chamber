@@ -10,6 +10,10 @@
   background: radial-gradient(120% 90% at 50% 30%, #0a131ce0, #0a131cb0 55%, #0a131c70);
   pointer-events: auto;
 }
+.gatef #names,
+.gatef #plates {
+  visibility: hidden;
+}
 .gt {
   position: absolute;
   left: 50%;

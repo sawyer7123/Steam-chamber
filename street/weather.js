@@ -1,10 +1,11 @@
 // The real weather over town, right now, from Open-Meteo: free, no key. We send the town's own coordinates and nothing else, never where a player is.
 // It works with no signal: the last answer counts for 12 hours, after that we guess from the month, the hour and the town.
 // Three parts: read() says what it is like out there, effects() says what that does to a fight, and show() lets it snow, rain and blow over the map.
-const KEY = 'pcw-weather',
+import { TOWN as HERE } from './towns.js';
+const KEY = HERE.dir ? `pcw-weather.${HERE.dir.split('/')[1]}` : 'pcw-weather', // every town has its own sky
   EVERY = 20 * 60e3, // ask at most this often, also when the last try failed
   KEEP = 12 * 3600e3, // an answer older than this is no use any more
-  TOWN = [53.28, -110]; // Lloydminster
+  TOWN = HERE.at;
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v),
   ease = (v, a, b) => {
     const t = clamp((v - a) / (b - a));
@@ -101,8 +102,8 @@ async function ask() {
 }
 
 // ---------- no answer: what would be believable here, this month, at this hour ----------
-// the middle of each month in Lloydminster: [average °C, how far day and night are apart]
-const YEAR = [[-14.5, 9], [-12, 10], [-5.5, 10], [4, 12], [10.5, 13], [15, 12], [17.5, 12], [16.5, 12.5], [10.5, 12], [4, 10.5], [-5.5, 8.5], [-12.5, 8.5]]; // prettier-ignore
+// the middle of each month in Lloydminster: [average °C, how far day and night are apart]; other towns bring their own
+const YEAR = HERE.year || [[-14.5, 9], [-12, 10], [-5.5, 10], [4, 12], [10.5, 13], [15, 12], [17.5, 12], [16.5, 12.5], [10.5, 12], [4, 10.5], [-5.5, 8.5], [-12.5, 8.5]]; // prettier-ignore
 const dice = (n) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
@@ -116,7 +117,7 @@ function guess(ms) {
     a = YEAR[(Math.floor(m) + 12) % 12],
     b = YEAR[(Math.floor(m) + 13) % 12],
     f = m - Math.floor(m),
-    avg = a[0] + (b[0] - a[0]) * f + (53.3 - far) * 0.85,
+    avg = a[0] + (b[0] - a[0]) * f + (HERE.year ? 0 : (53.3 - far) * 0.85),
     turn = Math.floor(ms / 216e5) + Math.round(lat * 7 + lon * 3),
     [x, y, z] = [dice(turn), dice(turn + 0.37), dice(turn + 0.71)],
     day = dice(Math.floor(ms / 864e5) + 0.13) - 0.5,

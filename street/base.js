@@ -6,7 +6,7 @@ import { clear, houses, survey, under, war } from './lots.js';
 import { HAZE, pen, seal, mats, trim, join, U } from './kit3.js';
 import { model, body, instanced, LOOK } from './people.js';
 import { COL, MATE, TRAP, spotOf } from './rules.js';
-import { file } from './towns.js';
+import { TOWN, file } from './towns.js';
 export { COL, MATE };
 const num = (h) => parseInt(h.slice(1), 16),
   rgb = (h) => [num(h) >> 16, (num(h) >> 8) & 255, num(h) & 255];
@@ -374,7 +374,7 @@ export function glow(L) {
   redraw();
 }
 export const onRoad = (x, y) => (road(x, y) || { e: 99 }).e < 0.3;
-const BORDER = 56; // the border markers stand here on the map, and the border runs straight north and south
+const BORDER = TOWN.border ?? 1e6; // the border markers stand here on the Lloyd map, and the border runs straight north and south
 export const facts = (i) => {
   const H = survey(i).filter((b) => b.area > 60 && (b.kind === 'metal' || b.kind === 'shed'));
   return (q) => around1(q, H);

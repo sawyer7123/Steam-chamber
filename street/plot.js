@@ -13,6 +13,7 @@
 import * as R from './rules.js';
 import * as LL from './lloyd.js';
 import * as W from './plot-words.js';
+import './local.js'; // other towns' own words, before anything reads them
 
 const H = 3600,
   D = 86400;

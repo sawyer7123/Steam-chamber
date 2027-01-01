@@ -15,7 +15,7 @@ import * as PH from './phone.js';
 import * as BD from './boards.js';
 import * as RU from './raid-ui.js';
 import * as ST from './start.js';
-import { TOWN } from './towns.js';
+import { TOWN, keep } from './towns.js';
 import { closeDesk, desk, draw as drawDesk, wait, fill, openDesk, pc, reachOf } from './desk.js';
 const $ = (id) => document.getElementById(id),
   KEY = TOWN.save,
@@ -497,7 +497,7 @@ const starsOf = (n) => `<div class=stars>${[1, 2, 3].map((k) => (k <= n ? '<b>�
   crewOf = (h) =>
     Object.keys(h.crew)
       .filter((k) => h.crew[k] && k !== 'boss')
-      .map((k) => `${h.crew[k]} ${R.TOWN.lloyd[k][h.gear]}`)
+      .map((k) => `${h.crew[k]} ${R.NAMES[k][h.gear]}`)
       .join(', ');
 const troops = (C, l) =>
   Object.keys(C)
@@ -826,7 +826,7 @@ function who(k) {
 function menu() {
   card(
     'Postal Code Wars',
-    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=learn>How raids work</button><button class=go data-a=home>Go to my street</button><button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=reset>Start over</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo.</p>`,
+    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=learn>How raids work</button><button class=go data-a=home>Go to my street</button><button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=reset>Start over</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo.</p>`,
   );
 }
 // ---------- test anything: any building, any crew, any enemy ----------
@@ -862,7 +862,7 @@ function bench() {
         '',
       )}</div><div class=ln><span>Their level</span>${step2('fl', tb.fl)}</div><div class=ln><span>Their walls${tb.w ? `, ${R.WNAME[tb.w - 1].toLowerCase()}` : ''}</span>${step2('w', tb.w || 'None')}</div><div class=ln><span>Guards on the street</span>${pick2('gd', tb.gd, [[0, 'None'], [1, 'Yes']])}</div><div class=ln><span>Their Boss</span>${pick2('boss', tb.boss, [[0, 'Away'], [1, 'Home']])}</div>
 <div class=ln><span>Your squads, and you come along</span><b class=sum>${many()}/${TOP}</b></div><div class=chips>${Object.keys(R.CREW)
-      .map((k) => `<div>${pc('@' + k, tb.gear)}<span>${R.TOWN.lloyd[k][tb.gear]}</span>${step2('c-' + k, tb.crew[k])}</div>`)
+      .map((k) => `<div>${pc('@' + k, tb.gear)}<span>${R.NAMES[k][tb.gear]}</span>${step2('c-' + k, tb.crew[k])}</div>`)
       .join(
         '',
       )}</div><div class=ln><span>Gear</span><span class=seg>${R.GEAR.map((g, i) => `<button class="${i === tb.gear ? 'on' : ''}" data-a=bb data-f=gear data-v=${i}>${g.split(' ')[0]}</button>`).join('')}</span></div><button class="go red big" data-a=bb data-f=go>Start the fight</button></div>
@@ -1163,6 +1163,13 @@ addEventListener('popstate', () => {
   else step2back();
 });
 addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !raid && s && !LU.isOn() && !PH.isOn() && !ST.isOn()) {
+    // on a computer Escape shuts whatever is open, one thing at a time
+    const x = document.querySelector('[data-a=cancel]') || (!sheet.hidden && sheet.querySelector('[data-a=close]'));
+    if (x) x.click();
+    else if (sel || wsel) ((sel = wsel = null), refresh());
+    return;
+  }
   if (e.key !== 'Escape' || !raid || raid.done) return;
   if (RU.letgo()) return; // first it lets go of whoever you had picked
   if (stop('Press Escape') === 1) (save(), refresh());
@@ -1817,7 +1824,7 @@ skyBtn.onclick = () => {
   if (sky === 'clock') toast(`${W.read().word}.`);
 };
 document.body.append(skyBtn);
-W.init({ at: [53.28, -110], mood: () => sky === 'clock' && skyNow() });
+W.init({ at: TOWN.at, mood: () => sky === 'clock' && skyNow() });
 window.airE = W.show({ THREE, scene, cam, uni, lite, on: () => sky === 'clock', flash: (near) => SND.ui('thunder', near) });
 SND.init({
   where: (x, y) => {
@@ -1851,7 +1858,7 @@ function seat() {
 }
 const gate0 = () => {
   // a new game starts with your postal code, over the middle of town
-  flyTo({ x: -1054, y: -600, d: 1900 });
+  flyTo({ x: TOWN.over[0], y: TOWN.over[1], d: TOWN.over[2] });
   ST.open();
 };
 ST.init({
@@ -1915,6 +1922,7 @@ const boot = () => {
     }
   C.migrate(s);
   phone();
+  keep();
   if (s.home >= 0) {
     D.anchor(s.home, s.at);
     seat();
