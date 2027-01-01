@@ -5,7 +5,7 @@ import { drawWalls, drawStreet } from './street-art.js';
 import { clear, houses, survey, under, war } from './lots.js';
 import { HAZE, pen, seal, mats, trim, join, U } from './kit3.js';
 import { model, body, instanced } from './people.js';
-import { CREW, TRAP, spotOf } from './rules.js';
+import { CREW, MEN, TRAP, spotOf } from './rules.js';
 export const COL = ['#ffb21a', '#e8336d', '#3b8df0', '#9a5cf0'];
 const num = (h) => parseInt(h.slice(1), 16),
   rgb = (h) => [num(h) >> 16, (num(h) >> 8) & 255, num(h) & 255];
@@ -582,24 +582,37 @@ export function pic(kind, l, o = 0) {
     C = new THREE.PerspectiveCamera(24, 1, 1, 400);
   let kill = [];
   if (kind.startsWith('@')) {
-    const rig = CREW[kind.slice(1)].rig,
+    // the whole squad in its ranks, so the card shows what one drop really is
+    const men = MEN[kind.slice(1)],
+      rig = CREW[kind.slice(1)].rig,
+      wide = men > 6 ? 4 : men > 3 ? 3 : men > 1 ? 2 : 1,
+      gx = rig === 3 ? 5.4 : rig ? 5 : 3.3,
+      gz = rig ? 5 : 3.4,
+      G = Array.from({ length: men }, (_, i) => {
+        const row = Math.floor(i / wide),
+          m = Math.min(wide, men - row * wide),
+          s = ((i % wide) - (m - 1) / 2) * gx,
+          f = (Math.ceil(men / wide) / 2 - 0.5 - row) * gz;
+        return [s * 0.93 + f * 0.37, -s * 0.37 + f * 0.93];
+      }),
+      far = [1, 1, 1.55, 1.75, 1.75][men > 1 ? wide : 1],
       base = model(kind.slice(1), l),
       M = body(!rig, rig === 3),
       c = rgb(CREW[kind.slice(1)].col).map((v) => v / 255),
       m = new THREE.Mesh(
         instanced(base, {
-          inst: [new Float32Array([0, 0, -0.9, 0]), 4],
-          icol: [new Float32Array([...c, l * 2]), 4],
-          act: [new Float32Array(2), 2],
+          inst: [new Float32Array(G.flatMap(([x, z]) => [x, z, -0.9, 0])), 4],
+          icol: [new Float32Array(G.flatMap(() => [...c, l * 2])), 4],
+          act: [new Float32Array(G.length * 2), 2],
         }),
         M,
       );
     m.frustumCulled = false;
     S.add(m);
     kill = [m.geometry, M];
-    const d = rig === 1 ? 33 : rig === 3 ? 17 : rig ? 15 : 18.5,
+    const d = (rig === 1 ? 33 : rig === 3 ? 17 : rig ? 15 : 18.5) * far,
       h = rig === 1 ? 2.8 : rig === 3 ? 13 : rig ? 2.2 : 3.6;
-    C.position.set(d * 0.35, h + d * 0.32, d * 0.88);
+    C.position.set(d * 0.35, h + d * (men > 1 ? 0.48 : 0.32), d * 0.88);
     C.lookAt(0.3, h, 0);
   } else {
     const fe = kind === 'fence',

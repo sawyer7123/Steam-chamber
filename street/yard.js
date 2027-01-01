@@ -25,8 +25,10 @@ function rim(P, a, b, f, col, al) { // worn earth fading into the lawn, only rou
   for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; put(c[i], al); put(g[i], 0); put(g[j], 0); put(c[i], al); put(g[j], 0); put(c[j], al); }
 }
 function flood(P, u, v, h, s) { P.box(u - 0.35, v - 0.35, u + 0.35, v + 0.35, 0, 0.7, CON); P.bar([u, 0, v], [u, h, v], 0.26, DARK); P.bar([u - 0.9, h, v], [u + 0.9, h, v], 0.2, DARK); for (const e of [-0.62, 0.62]) P.box(u + e - 0.46, v - 0.1, u + e + 0.46, v + 0.42, h, h + 0.75, FLOOD, LAMP, DARK); const a = P.p(u + s * 4.6, 0, v + 4.8), b = P.p(u, 0, v); P.out.lights.push([a[0], a[2], 14, 0.80, 0.77, 0.68, 0.9, h + 0.35, b[0] - a[0], b[2] - a[2], 9]); }
-function gun(P, u, v, y, a, z = 1) { const X = (f, s) => [u + Math.sin(a) * f * z + Math.cos(a) * s * z, v + Math.cos(a) * f * z - Math.sin(a) * s * z]; P.tank(u, v, 1.05 * z, y, y + 0.35 * z, BLK, 6); P.tank(u, v, 0.86 * z, y + 0.35 * z, y + 1.25 * z, STEEL, 7); for (const s of [-0.28, 0.28]) { const p = X(0.5, s), q = X(2.5, s), t = X(2.75, s); P.bar([p[0], y + 0.85 * z, p[1]], [q[0], y + 1.12 * z, q[1]], 0.24 * z, DARK); P.bar([q[0], y + 1.12 * z, q[1]], [t[0], y + 1.15 * z, t[1]], 0.36 * z, BLK); } const h = X(-0.3, 0); P.box(h[0] - 0.3 * z, h[1] - 0.3 * z, h[0] + 0.3 * z, h[1] + 0.3 * z, y + 1.25 * z, y + 1.5 * z, DARK); }
-export const WALLH = [1.7, 2.1, 2.7, 3.0, 3.3, 3.8]; // six walls you can tell apart: scrap steel, earth baskets, concrete, concrete with wire, plated with lamps, armoured with corner guns
+function lamp(P, u, v, y, z = 1) { // corner searchlight: squat plinth, fork, a drum with a lens at both ends, so it reads as a lamp from inside the base too. Nothing up here ever shoots, so it must not look like a gun
+  P.tank(u, v, 0.95 * z, y, y + 0.3 * z, BLK, 6); for (const s of [-1, 1]) P.box(u + s * 0.78 * z - 0.08, v - 0.2 * z, u + s * 0.78 * z + 0.08, v + 0.2 * z, y + 0.3 * z, y + 1.3 * z, DARK);
+  P.box(u - 0.68 * z, v - 0.45 * z, u + 0.68 * z, v + 0.55 * z, y + 0.45 * z, y + 1.75 * z, STEEL, METAL); P.box(u - 0.58 * z, v - 0.55 * z, u + 0.58 * z, v + 0.65 * z, y + 0.53 * z, y + 1.66 * z, FLOOD, LAMP, FLOOD); }
+export const WALLH = [1.7, 2.1, 2.7, 3.0, 3.3, 3.8]; // six walls you can tell apart: scrap steel, earth baskets, concrete, concrete with wire, plated with lamps, armoured with corner searchlights
 const flat = (P, u, _, h, fn) => { const cast = P.out.shadow; P.out.shadow = () => {}; fn(); P.out.shadow = cast; const [a, b, c, d] = u; P.out.shadow([[a, c], [b, c], [b, d], [a, d]].map(([x, z]) => { const q = P.p(x, 0, z); return [q[0], q[2]]; }), h); }; // one shadow for the whole thing
 export const wallPiece = (P, l, len) => flat(P, [-len / 2, len / 2, -0.45, 0.45], 0, WALLH[l - 1], () => piece(P, l, len));
 export const wallPost = (P, l, t, h, w) => { const s = l < 3 ? 0.5 : w.g ? 0.7 : 1.3; flat(P, [t - s, t + s, -s, s], 0, h + 0.8, () => post(P, l, t, h, w)); };
@@ -42,13 +44,13 @@ function piece(P, l, len) { // one straight piece along u, centred on the lot
     if (l >= 5) { bx(a, b, 0.5, h - 0.75, h - 0.3, l === 6 ? STEEL : [104, 112, 120], METAL); for (const t of [a + 0.4, 0]) bx(t - 0.3, t + 0.3, 0.66, 0, h + 0.18, l === 6 ? DARK : STEEL); stripes(0.58, 0.9, l === 6 ? 0.56 : 0.44); }
     if (l === 6) { bx(a, b, 0.62, 0.9, 1.7, [70, 76, 84], METAL); for (let i = 0; i < 4; i++) bx(a + ((i + 0.5) * len) / 4 - 0.12, a + ((i + 0.5) * len) / 4 + 0.12, 0.68, 1.15, 1.42, BRASS); } }
 }
-function post(P, l, t, h, w) { // where walls meet, and either side of a gate. Guns from level 4 are for show
+function post(P, l, t, h, w) { // where walls meet, and either side of a gate. Searchlights from level 4
   const s = l < 3 ? 0.7 : w.g ? 0.62 : l < 5 ? 1.2 : 1.4, H = h + (l < 3 ? 0.3 : 0.5), c = l < 3 ? DARK : l < 5 ? k(CON, 0.96) : l === 5 ? [120, 124, 128] : [84, 90, 98];
   if (l < 3) { P.box(t - 0.45, -0.45, t + 0.45, 0.45, 0, H, c); return; }
   P.box(t - s - 0.2, -s - 0.2, t + s + 0.2, s + 0.2, 0, 0.6, k(c, 0.8), STUCCO); P.box(t - s, -s, t + s, s, 0.6, H, c, STUCCO); P.box(t - s - 0.15, -s - 0.15, t + s + 0.15, s + 0.15, H, H + 0.25, k(c, 1.14));
   if (!w.g) { const z = (2 * s) / 5; P.box(t - s - 0.03, -s - 0.03, t + s + 0.03, s + 0.03, 0.7, 1.15, YEL); for (const g of [-s + z, -s + 3 * z]) { P.box(t + g, -s - 0.05, t + g + z, s + 0.05, 0.7, 1.15, BLK); P.box(t - s - 0.05, g, t + s + 0.05, g + z, 0.7, 1.15, BLK); } }
   if (w.o === 0 && !w.g) return; // inside corners stay plain
-  if (w.g || l < 4) P.box(t - 0.3, -0.3, t + 0.3, 0.3, H + 0.25, H + 0.6, [255, 190, 96], LAMP); else gun(P, t, 0, H + 0.25, Math.PI, l === 6 ? 1.45 : l === 5 ? 1.3 : 1.2);
+  if (w.g || l < 4) P.box(t - 0.3, -0.3, t + 0.3, 0.3, H + 0.25, H + 0.6, [255, 190, 96], LAMP); else lamp(P, t, 0, H + 0.25, l === 6 ? 1.45 : l === 5 ? 1.3 : 1.2);
   if (l >= 5 && !w.g) { const p = P.p(t, 0, 0); P.out.lights.push([p[0], p[2], 8, 0.6, 0.42, 0.18, 0.4]); }
 }
 

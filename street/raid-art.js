@@ -4,10 +4,11 @@ import { U, geom } from './kit3.js';
 import { model, body, puffs, QUAD, instanced } from './people.js';
 import { CREW, MEN, STEP, shutAt } from './rules.js';
 import { lite } from './look.js';
+import { BIG, VBIG } from './people.js';
 import { aim, muzzle, turn } from './base.js';
 const NP = 420,
   NS = 420,
-  NB = 90,
+  NB = 160,
   NF = 900;
 let army = null;
 // people in a squad are drawn at about true size next to the houses, so ten of them fit where one big one stood. Metres between them: side by side, row to row
@@ -66,6 +67,18 @@ const blob = new THREE.ShaderMaterial({
   fragmentShader:
     'varying vec2 q; varying float f; void main(){ float r=dot(q,q); if(r>1.) discard; gl_FragColor=vec4(.05,.07,.1,f*(1.-r)); }',
 });
+// the ground a squad stands on, outlined, so you can tell one unit from the next in a crowd
+const plate = new THREE.ShaderMaterial({
+  uniforms: U,
+  transparent: true,
+  depthWrite: false,
+  depthTest: false,
+  side: THREE.DoubleSide,
+  vertexShader:
+    'attribute vec4 inst; attribute vec2 fill; varying vec2 q,z; void main(){ q=position.xy*2.; z=vec2(inst.z,fill.x); float s=sin(inst.w),k=cos(inst.w); vec2 p=position.xy*z; gl_Position=projectionMatrix*viewMatrix*vec4(p.x*k-p.y*s+inst.x,.1,-(p.x*s+p.y*k)+inst.y,1.); }',
+  fragmentShader:
+    'varying vec2 q,z; void main(){ vec2 d=(1.-abs(q))*z*.5; float e=min(d.x,d.y); float a=e<.55?.8:.2; gl_FragColor=vec4(.45,.9,1.,a); }',
+});
 const FOOT = { ice: [7.6, 4.2, 0.6], pirate: [2.2, 1.5, 0.55], drone: [1.8, 1.8, 0.4] },
   FEET = [1.45, 1.25, 0.5];
 export function open(tier = 0, crew = null) {
@@ -88,7 +101,7 @@ export function open(tier = 0, crew = null) {
           mk(
             model(k, tier),
             { inst: f(n, 4), icol: f(n, 4), act: f(n, 2) },
-            body(!CREW[k].rig, CREW[k].rig === 3, sizeOf(k)),
+            body(!CREW[k].rig, CREW[k].rig === 3, sizeOf(k), CREW[k].rig ? VBIG : BIG),
             k === 'drone' ? 13 : 10,
           ),
         ];
@@ -98,6 +111,7 @@ export function open(tier = 0, crew = null) {
     fx: mk(QUAD, { inst: f(NP, 4), icol: f(NP, 4) }, puffs, 14),
     st: mk(QUAD, { sa: f(NS, 4), sb: f(NS, 4), sc: f(NS, 4) }, streak, 15),
     bar: mk(QUAD, { inst: f(NB, 4), fill: f(NB, 2) }, bars, 16),
+    plate: mk(QUAD, { inst: f(NB, 4), fill: f(NB, 2) }, plate, 8),
     foot: mk(QUAD, { inst: f(NF, 4), fill: f(NF, 2) }, blob, 9),
     puff: [], // smoke, sparks, flashes
     line: [], // shots on their way
@@ -119,8 +133,8 @@ export function open(tier = 0, crew = null) {
 }
 export function close() {
   if (!army) return;
-  const { unit, near, far, fx, st, bar, foot } = army;
-  for (const m of [...Object.values(unit), fx, st, bar, foot]) {
+  const { unit, near, far, fx, st, bar, foot, plate: pl } = army;
+  for (const m of [...Object.values(unit), fx, st, bar, foot, pl]) {
     scene.remove(m);
     m.geometry.dispose();
   }
@@ -206,7 +220,8 @@ function tip(s, side = 1, man = null) {
   // the end of their gun, exactly where it is drawn
   const u = army.r && army.r.u[s.u],
     L = TIP[s.k] || TIP.goon,
-    [f, h, z, m] = L[Math.min(L.length - 1, army.tier)],
+    [f, h, z, m0] = L[Math.min(L.length - 1, army.tier)],
+    m = m0 * (CREW[s.k]?.rig ? VBIG : BIG).value,
     a = man ? man.a : u && u.sa !== undefined ? u.sa : Math.atan2(s.Y - s.y, s.X - s.x),
     x = man ? man.x : u && u.sx !== undefined ? u.sx : s.x,
     y = man ? man.y : u && u.sy !== undefined ? u.sy : s.y,
@@ -343,7 +358,7 @@ function landed(q) {
 }
 function lineup(u) {
   // ranks, side by side, the last row in the middle; nobody stands exactly in line
-  const n = lite.value ? Math.ceil(MEN[u.k] * 0.4) : MEN[u.k], // a slow phone draws fewer of them; the squad fights exactly the same
+  const n = MEN[u.k], // always everyone, on slow machines too: a squad that shows four of its ten reads as the wrong game
     w = WIDE[u.k] || 1,
     [gs, gf] = GAP[u.k] || [0, 0],
     rows = Math.ceil(n / w);
@@ -351,9 +366,9 @@ function lineup(u) {
     const row = Math.floor(i / w),
       m = Math.min(w, n - row * w);
     return {
-      f: n > 1 ? ((rows - 1) / 2 - row) * gf + wob(u.id * 3 + i) * gf * 0.35 : 0,
-      s: n > 1 ? ((i % w) - (m - 1) / 2) * gs + wob(u.id * 5 + i * 2) * gs * 0.3 : 0,
-      q: 0.75 + (wob(u.id + i * 7) + 0.5) * 0.5,
+      f: n > 1 ? ((rows - 1) / 2 - row) * gf + wob(u.id * 3 + i) * gf * 0.12 : 0,
+      s: n > 1 ? ((i % w) - (m - 1) / 2) * gs + wob(u.id * 5 + i * 2) * gs * 0.12 : 0,
+      q: 0.85 + (wob(u.id + i * 7) + 0.5) * 0.25,
       ph: u.id * 1.7 + i * 2.3,
       wk: 0,
       dead: 0,
@@ -375,18 +390,24 @@ export function draw(r, dt, k) {
   }
   turn(dt);
   smoke(r, dt);
+  BIG.value = Math.min(2.1, Math.max(1, 1 + (cam.d - 140) / 240));
+  VBIG.value = 1 + (BIG.value - 1) / 2;
   const lod = cam.d > 170 || lite.value ? A.far : A.near;
   for (const q in A.unit) if (A.unit[q].geometry !== lod[q]) A.unit[q].geometry = lod[q];
   const N = {},
     foot = A.foot.geometry.attributes,
     bar = A.bar.geometry.attributes;
-  let nf = 0,
+  const ground = A.plate.geometry.attributes,
+    crowd = r.u.filter((u) => u.hp > 0).length > 24;
+  let np = 0,
+    nf = 0,
     nb = 0;
   const ease = Math.min(1, dt * 7);
   for (const u of r.u) {
     const out = u.hp <= 0;
     if (out && (u.bang || (u.dead = (u.dead || 0) + dt) > 3)) continue;
     const rig = CREW[u.k].rig,
+      big = (rig ? VBIG : BIG).value,
       X = A.unit[u.k].geometry.attributes,
       I = X.inst.array,
       C = X.icol.array,
@@ -421,8 +442,8 @@ export function draw(r, dt, k) {
       N[u.k] = n + 1;
       if (!dead) {
         // everyone keeps their place in the squad, and closes in where a wall or a house is in the way
-        let f = m.f,
-          s = m.s,
+        let f = m.f * big,
+          s = m.s * big,
           x = u.sx + f * cs - s * sn,
           y = u.sy + f * sn + s * cs;
         if (M.length > 1 && !CREW[u.k].air && shutAt(r, x, y)) {
@@ -440,8 +461,7 @@ export function draw(r, dt, k) {
         m.x += dx;
         m.y += dy;
         const run = dt ? Math.min(1, went / dt / 6) : 0;
-        m.a =
-          M.length > 1 && run > 0.35 && !rig ? mid(m.a ?? u.sa, Math.atan2(dy, dx), ease) : mid(m.a ?? u.sa, u.sa, M.length > 1 ? ease : 1);
+        m.a = mid(m.a ?? u.sa, u.sa, M.length > 1 ? ease : 1); // they march and fire as one block, all facing the same way
         m.ph += went * (u.k === 'pirate' ? 1.4 : rig ? 0.62 : 0.97); // legs go only as far as the ground they cover
         m.wk += (run - m.wk) * Math.min(1, dt * 9);
       }
@@ -480,21 +500,29 @@ export function draw(r, dt, k) {
         const f = FOOT[u.k] || FEET;
         foot.inst.array[nf * 4] = x + (rig === 3 ? 2 : 0);
         foot.inst.array[nf * 4 + 1] = -y;
-        foot.inst.array[nf * 4 + 2] = f[0];
+        foot.inst.array[nf * 4 + 2] = f[0] * big;
         foot.inst.array[nf * 4 + 3] = m.a;
-        foot.fill.array[nf * 2] = f[1];
+        foot.fill.array[nf * 2] = f[1] * big;
         foot.fill.array[nf * 2 + 1] = f[2] * (dead ? Math.max(0, 1 - gone / 3) : 1);
         nf++;
       }
     }
-    if (!out && u.hp < u.max && nb < NB && (rig === 1 || r.time - (u.ouch ?? -9) < 2.5)) {
+    if (!out && M.length > 1 && rig !== 3 && np < NB) {
+      const w = Math.min(WIDE[u.k] || 1, M.length),
+        [gs, gf] = GAP[u.k];
+      ground.inst.array.set([u.sx, -u.sy, (Math.ceil(M.length / w) * gf + 1) * big, u.sa], np * 4);
+      ground.fill.array[np * 2] = (w * gs + 1) * big;
+      np++;
+    }
+    if (!out && nb < NB && (!crowd || u.hp < u.max)) {
+      // one bar over every squad: this is one unit, and that is its health
       const j = nb * 4;
       bar.inst.array[j] = u.sx;
-      bar.inst.array[j + 1] = rig === 1 ? 12 : rig === 3 ? FLY + 4 : 8;
+      bar.inst.array[j + 1] = (rig === 1 ? 10 : rig === 3 ? FLY + 4 : 6.4) * (rig === 3 ? 1 : big);
       bar.inst.array[j + 2] = -u.sy;
-      bar.inst.array[j + 3] = rig === 1 ? 9 : 5.5;
+      bar.inst.array[j + 3] = (rig === 1 ? 8 : 6) * big;
       bar.fill.array[nb * 2] = u.hp / u.max;
-      bar.fill.array[nb * 2 + 1] = rig === 1 ? 1.5 : 1;
+      bar.fill.array[nb * 2 + 1] = 0.9 * big;
       nb++;
     }
   }
@@ -596,6 +624,7 @@ export function draw(r, dt, k) {
   for (const q in A.unit) done(A.unit[q], N[q] || 0);
   done(A.fx, f);
   done(A.st, ns);
+  done(A.plate, np);
   done(A.bar, nb);
   done(A.foot, nf);
   redraw();
