@@ -263,6 +263,13 @@ body:not(.ph) #fixer.low {
     transform: translateY(-11px);
   }
 }
+.mk.lo > :first-child {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 40px);
+  translate: -50% 0;
+  white-space: nowrap;
+}
 .ping.ok {
   border-color: #b6f27c;
   background: #7ed34a66;

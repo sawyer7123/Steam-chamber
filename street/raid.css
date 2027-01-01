@@ -523,6 +523,22 @@
   right: -4px;
   top: -8px;
 }
+@media (max-width: 389px) {
+  /* narrow phones: all six buttons still fit beside each other */
+  .ph .wrow {
+    padding: 0 5px;
+  }
+  .ph .wleft,
+  .ph .wright {
+    gap: 4px;
+  }
+  .ph .wleft .go {
+    padding: 5px 7px;
+  }
+  .ph .pw {
+    width: 50px;
+  }
+}
 .ph .wcards {
   grid-template-columns: repeat(var(--n), minmax(0, 76px));
   gap: 5px;

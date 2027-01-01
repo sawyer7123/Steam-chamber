@@ -768,13 +768,21 @@ export function setPlates(L) {
 }
 const before = hooks.drawn;
 let bars = [], // where the buttons and the counters stand, looked up twice a second
-  barred = 0;
+  barred = 0,
+  kept = '';
 hooks.drawn = (now) => {
   before && before(now);
   trim();
-  if (plates.length && now - barred > 500) {
+  if (now - barred > 500) {
     barred = now;
-    bars = [...document.querySelectorAll('#ui:not([hidden]) :is(.tl, .tr, .mid, .btn, .tab), #sky:not([hidden])')].map((e) => e.getBoundingClientRect());
+    bars = [...document.querySelectorAll('#ui:not([hidden]) :is(.tl, .tr, .mid, .btn, .tab), #sky:not([hidden]), #fixer:not([hidden])')].map((e) => e.getBoundingClientRect());
+    const k = bars.map((b) => `${b.left | 0},${b.top | 0},${b.right | 0},${b.bottom | 0}`).join(';');
+    if (k !== kept) {
+      // the names of well-known buildings keep clear of them too (map.js, layoutLabels)
+      kept = k;
+      hooks.zones = bars.map((b) => [b.left, b.top, b.right, b.bottom]);
+      redraw();
+    }
   }
   for (const p of plates) {
     const [x, y, ok] = at(p.x, p.y, p.h || 0),

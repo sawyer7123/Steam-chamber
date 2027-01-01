@@ -262,7 +262,8 @@ function plates(now) {
   }
   const T = placing && GD.spots();
   if (T) {
-    // somebody new gets one or two places to choose from, not the whole block
+    // somebody new gets one or two places to choose from, not the whole block. Two that are close together keep their words apart: one above, one below
+    const low = T.some((o) => o.gold) && Math.min(...T.map(({ n }) => D.place(s.home, n).y));
     D.setPlates(
       T.map(({ n, gold }, i) => {
         const q = D.place(s.home, n);
@@ -271,7 +272,7 @@ function plates(now) {
           y: q.y,
           h: 0,
           far: 9000,
-          cls: 'mk',
+          cls: q.y === low ? 'mk lo' : 'mk',
           html: gold
             ? `<div class="bon t fit" style="--c:${C.BONUS[gold.t].col}">${I[BI[gold.t]]}<b>${gain(gold)}</b><small>${C.BONUS[gold.t].name}</small></div><div class=ping></div>`
             : `<div class=t>${i ? '' : T.some((o) => o.gold) ? 'Close to home' : 'Tap here'}</div><div class="ping ok"></div>`,
@@ -469,7 +470,7 @@ const home = () => (towers(s.home), frame(s.home, s.b, phone() ? 330 : 240, 620)
   survey = () => {
     // step back far enough to see every bonus lot while you place something
     const T = GD.spots();
-    if (T) return fit([...s.b, ...T.map(({ n }) => ({ lot: n }))], phone() ? 304 : 240, innerHeight - (phone() ? 122 : 116), phone() ? 330 : 240, phone() ? 1050 : 660);
+    if (T) return fit([...s.b, ...T.map(({ n }) => ({ lot: n }))], phone() ? 304 : 240, innerHeight - (phone() ? 150 : 142), phone() ? 330 : 240, phone() ? 1050 : 660);
     frame(s.home, [...s.b, ...Object.keys(bon(s.home)).map((lot) => ({ lot }))], phone() ? 420 : 300, phone() ? 1050 : 660);
     if (phone()) window.pcw.goal.y += 14;
   };
@@ -1105,17 +1106,30 @@ const deskApi = {
   practice: (k, l) => practice({ k, l }),
 };
 const clear = (L) => [...L].sort((a, b) => D.clutter(a.i) - D.clutter(b.i))[0]; // the street where you see most of a fight
+const nook = (i) => {
+    // where on a street four lots lie closest together: [how far apart, the lots from there outward]
+    const P = D.lots(i).slice(0, 24);
+    let o = [1e9, []];
+    P.forEach((p, n) => {
+      const L = P.map((q, m) => [Math.hypot(q.x - p.x, q.y - p.y), m]).sort((a, b) => a[0] - b[0]),
+        v = L[Math.min(3, L.length - 1)][0] + n / 2;
+      if (v < o[0]) o = [v, L.map((q) => q[1])];
+    });
+    return o;
+  },
+  lesson = (i, L) => {
+    // the few buildings of a lesson stand side by side, so nobody spends it walking. A trap stays with its building
+    const N = nook(i)[1];
+    return placed(
+      i,
+      L.map((b) => ({ ...b, lot: b.lot < R.FAR ? (N[b.lot] ?? b.lot) : R.FAR + (N[(b.lot - R.FAR) >> 1] ?? 0) * 2 + ((b.lot - R.FAR) & 1) })),
+    );
+  };
 function practice(o) {
   // a free fight: your crew, your cash and your streets are not touched
-  const wide = (i) => {
-      const P = D.lots(i).slice(0, 4),
-        x = P.map((p) => p.x),
-        y = P.map((p) => p.y);
-      return Math.max(...x) - Math.min(...x) + (Math.max(...y) - Math.min(...y)) * 0.8;
-    },
-    q = o.k ? [...rivals()].map((q) => [wide(q.i) + D.clutter(q.i) / 300, q]).sort((a, b) => a[0] - b[0])[0][1] : clear(open()) || rivals()[0],
+  const q = o.k ? [...rivals()].map((q) => [nook(q.i)[0] * 2 + D.clutter(q.i) / 300, q]).sort((a, b) => a[0] - b[0])[0][1] : clear(open()) || rivals()[0],
     f = o.k ? null : foe({ ...q, l: o.l }),
-    L = o.k ? placed(q.i, R.lone(o.k, o.l)) : f.L,
+    L = o.k ? lesson(q.i, R.lone(o.k, o.l)) : f.L,
     h = L[0].l,
     w = o.w ?? (o.guide ? 0 : R.WTOP[h - 1]);
   const W = !w
@@ -1201,7 +1215,7 @@ function lead() {
   // your first raid. It is real, but for now there is only a house with one cannon on that street
   const q = prey();
   if (!q) return practice(LESSON[0]);
-  fight({ i: q.i, o: q.o, l: 1 }, null, { ...LESSON[0], L: placed(q.i, R.lone('cannon', 1)), W: [] });
+  fight({ i: q.i, o: q.o, l: 1 }, null, { ...LESSON[0], L: lesson(q.i, R.lone('cannon', 1)), W: [] });
 }
 function gangOn(i, list, walls) {
   // the first visit you get: one squad of Dozer's that your one cannon can just handle, on any block. They come from where you can see them, and it is neither over at once
@@ -2303,7 +2317,13 @@ window.game = {
   D,
   RU,
   rivals: () => rivals(),
+  foe: (q) => foe(q),
   at: D.at,
+  tryLead: () => {
+    // for the checks: the raid he walks you through, before and after its buildings moved together
+    const q = prey();
+    return { i: q.i, crew: LESSON[0].crew, L: lesson(q.i, R.lone('cannon', 1)), was: placed(q.i, R.lone('cannon', 1)) };
+  },
   tryGang: (i) => {
     // for the checks: the Fixer's first lesson on any block
     const near = D.lots(i).map((q, n) => [Math.hypot(q.x - D.lots(i)[0].x, q.y - D.lots(i)[0].y), n]).sort((a, b) => a[0] - b[0]),
