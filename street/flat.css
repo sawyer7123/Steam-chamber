@@ -668,3 +668,28 @@
     display: none;
   }
 }
+@media (max-height: 519px) and (orientation: landscape) {
+  /* going away: everything fits without scrolling */
+  #sheet.aw .awl {
+    gap: 5px;
+    margin: 8px 0 10px;
+  }
+  #sheet.aw .awl svg {
+    width: 28px;
+    height: 28px;
+  }
+  .awd {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .awd .go,
+  .awd .go:nth-child(n + 4) {
+    grid-column: auto;
+  }
+  #sheet .gm {
+    margin-bottom: 8px;
+    padding: 1px 12px;
+  }
+  body:not(.ph) #sheet .gm + .duo {
+    height: calc(100% - 54px);
+  }
+}

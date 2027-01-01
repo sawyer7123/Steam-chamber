@@ -1727,6 +1727,19 @@ export const CALL = {
       game: '+Overtime. You hugged Dozer. You hugged a guy you think is Short Larry. He came up to your shoulder. He was sitting.',
     },
   ],
+  ev_game: [
+    "Puck's down. {x}'s guards are all in my canteen, yelling at my TV. It's a nineteen-inch. They've been at it since the anthem.",
+    [
+      ['Go now', '{x} has half the guards at home'],
+      ['Another round for them', '{n}. They talk. You learn the traps'],
+      ['Watch the game', 'Everybody likes you more for it'],
+    ],
+    {
+      go: "“Go, go,” says Tanya. “There's a period and a half left and I just put the wings on.”",
+      round: '+They told me everything. One of them drew it in ketchup. I took a picture, then he dipped a fry in it.',
+      game: '+You yelled at the ref with eleven people who would normally rob you. Nobody robbed anybody till the final horn.',
+    },
+  ],
   ev_dark: [
     "That wasn't me. I know how that sounds. The whole town's dark and it WASN'T me and nobody believes me.",
     [
@@ -2646,6 +2659,9 @@ export const EVENT = {
   cold: ['Minus 41', ['It is minus 41. Nothing starts. Even the crows are walking.', 'Minus 41. The only thing running in this town is noses.', "Minus 41. A guy threw his coffee in the air and it never came down."], 'Everybody has fewer guards out.'],
   oil: ['Oil price jumps', ['Oil jumped overnight. Every guy with a pumpjack bought a boat.', "Oil went up like crazy. There are nine new trucks at the rink and they're all white."], 'Your pumpjacks make double.'],
   layoff: ['Layoffs at the upgrader', ['Layoffs at the upgrader. The Timmies is full and nobody is ordering.', 'The upgrader cut a whole shift. Every garage in town is suddenly very clean.'], 'Your stores make less. Squads are cheap to hire.'],
+  // real ones, when the Oilers or the Flames are playing (hockey.js). {t} is your team, {v} the other one
+  game: ['Game night', ["The {t} and the {v} just dropped the puck. If you need a cop, a doctor or a guard, try the second intermission.", "The {t} are on. Every TV in town is on too, and so is every microwave.", "{t} and {v}. Somebody put the game on the big screen at the car lot. Nobody's buying a car."], 'Half the guards in town are watching.'],
+  battle: ['The Battle of Alberta', ["Oilers and Flames. Weddings in this province have ended over less.", "The Battle of Alberta is on. Two guys in different jerseys are sharing one garbage can fire and not one word."], 'There is hardly a guard left on the street.'],
   playoff: ['Playoff night', ['It is game seven. If you need a cop, a doctor or a guard, try again after overtime.', 'Playoff night. You could drive off with town hall and nobody would look up.'], 'Half the guards in town are watching the game.'],
   stop: ['Check stops', ['Check stops on 44 Street and 50 Avenue. Everybody is suddenly a very good driver.', 'Check stops everywhere. One guy turned around so fast his hat is still on the road.'], 'Nobody can raid your base.'],
   blackout: ['Blackout', ['The whole town is dark. Nikki says it was squirrels.', 'Blackout. You can hear the whole town looking for the same flashlight.'], 'All guns start dark, yours too.'],
@@ -2656,6 +2672,12 @@ export const EVENT = {
   auction: ['Farm auction', ['Big farm auction south of town. Three tractors, one tank, no questions.', 'Farm auction out on the grid road. Somebody scratched his ear and now he owns a combine.'], 'Streets are cheap to buy and squads are cheap to hire.'],
   bingo: ['Bingo night', ["It is bingo night and the jackpot's a truck. {x}'s whole crew is there.", "Bingo night. {x}'s whole crew has ink on their fingers and nobody's watching the gate."], '{x} has hardly any guards home.'],
 };
+
+// on the day of a real game, before the puck drops: an ordinary one, and Oilers against Flames
+export const SOON = [
+  ["{t} and {v}, {when}. Half the guards in town will be watching.", "{when}: {t} and {v}. Half the guards in town already asked for the night off.", "{t} and {v}, {when}. If you were waiting for a good moment, that's the one."],
+  ["Oilers and Flames, {when}. There won't be a guard left on the street, and there won't be a friendship left either.", "The Battle of Alberta, {when}. Hide your jersey or wear it loud. Nobody will be guarding anything."],
+];
 
 // ---------- jobs: the title, what the Fixer says (in the call and on the note) ----------
 export const JOB = {
@@ -2875,6 +2897,7 @@ export const TAUNT = {
   // when something is going on in town, anybody can say these
   ev: {
     cold: ["It's minus 41. Why are you like this?", 'My eyelashes froze shut. Hit me later.', 'Nothing starts. Not even my guards.'],
+    game: ['You came during the GAME?', "I have money on this one. Make it quick.", 'Somebody tell me the score. Anybody.'],
     playoff: ['You came during the GAME?', "It's two-two! It's TWO-TWO!", 'Fine. But somebody tell me the score.'],
     fog: ["Who's there? No, really. Who's there?", "I can hear you. I can't see my own feet."],
     hail: ["Mind the hail. I can't pay for another roof.", 'The hail was here first. Get in line.'],
@@ -2894,6 +2917,7 @@ export const WARN = {
   shaky: '{x} said yes very fast. Maybe too fast.',
   boss: '{x} is here in person, and in a mood.',
   ready: '{x} knows you are coming.',
+  game: "The game is on. Half of {x}'s guards are in front of a TV.",
 };
 // what the town calls you, and what it gets you
 export const REP = {

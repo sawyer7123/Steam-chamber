@@ -5,6 +5,7 @@ export const TOWNS = {
     name: 'Lloydminster',
     short: 'Lloyd',
     dir: '',
+    team: 'E', // who the town cheers for: E Oilers, C Flames (hockey.js)
     save: 'pcw-street.v1',
     at: [53.28, -110], // for the weather and the sun
     areas: { T9V: 'Lloydminster, Alberta side', S9V: 'Lloydminster, Saskatchewan side' },
@@ -20,6 +21,7 @@ export const TOWNS = {
     name: 'Fort McMurray',
     short: 'Fort Mac',
     dir: 'towns/fortmac/',
+    team: 'E',
     save: 'pcw-fortmac.v1',
     at: [56.73, -111.38],
     areas: { T9H: 'Fort McMurray, downtown side', T9J: 'Fort McMurray, hilltop', T9K: 'Fort McMurray, Timberlea side' },
@@ -36,6 +38,7 @@ export const TOWNS = {
     name: 'Calgary',
     short: 'Calgary',
     dir: 'towns/calgary/',
+    team: 'C',
     save: 'pcw-calgary.v1',
     at: [51.05, -114.07],
     areas: {
@@ -58,6 +61,7 @@ export const TOWNS = {
     name: 'Edmonton',
     short: 'Edmonton',
     dir: 'towns/edmonton/',
+    team: 'E',
     save: 'pcw-edmonton.v1',
     at: [53.545, -113.49],
     areas: {

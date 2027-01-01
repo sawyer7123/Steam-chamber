@@ -53,7 +53,8 @@ const uni = {
   duck: { value: new THREE.Vector4(0, 0, 1, 0) }, // x, z, how far around, how deep: where high-rises sink into the street (sink)
   sun: { value: SUN }, haze: { value: HAZE }, hazeK: { value: 0 }, eye: { value: camera.position },
   amb: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, sky: { value: new THREE.Color() }, night: { value: 0 }, snow: { value: 0 }, thick: { value: 0 }, gr: { value: new THREE.Vector2(1.14, 0.3) },
-  owners: { value: null }, tint: { value: 1 }, time: { value: 0 }, pick: { value: -1 }, goal: { value: -1 }, wide: { value: 0 }, flash: { value: 0 }, war: { value: 0 }, ...lookUni(),
+  owners: { value: null }, tint: { value: 1 }, time: { value: 0 }, tv: { value: 0 }, // tv: 1 when the hockey game is on
+  pick: { value: -1 }, goal: { value: -1 }, wide: { value: 0 }, flash: { value: 0 }, war: { value: 0 }, ...lookUni(),
 };
 // ---------- light, time of day and snow ----------
 // amb = light in the shade, sunC = what the sun adds, sky = what glass and water reflect, gr = saturation and contrast
@@ -213,13 +214,13 @@ const bVert = `attribute vec3 color; attribute vec4 aux; varying vec3 vC,vN,vP; 
   gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 // aux: u (m along the wall), v (m up), style, tile.  style 0 roof shingle, 1 metal roof, 2 flat roof, 3 plain, 4 house wall, 5 shop wall, 6 apartment wall, 7 metal wall,
 // 8 window pane (u = seed), 9 sign or lamp (own colour, glows at night), 10 painted trim, 11 brick or stone, 12 stucco or plain siding (no shader windows)
-const bFrag = `uniform vec3 sun; uniform float tint,wide,war; varying vec3 vC,vN,vP; varying vec4 vA,vO; ${HAZE_GLSL} ${NOISE_GLSL}
+const bFrag = `uniform vec3 sun; uniform float tint,wide,war,tv,time; varying vec3 vC,vN,vP; varying vec4 vA,vO; ${HAZE_GLSL} ${NOISE_GLSL}
   float win(float u,float v,float pitch,float w,float floorH,float lo,float hi,float aa){ float x=abs(fract(u/pitch)-.5)*pitch; float y=mod(v,floorH);
     return (1.-smoothstep(w-aa,w+aa,x))*smoothstep(lo-aa,lo+aa,y)*(1.-smoothstep(hi-aa,hi+aa,y)); }
   vec3 lampTone(float r){ return r<.55?vec3(1.,.80,.50):r<.8?vec3(1.,.70,.38):r<.93?vec3(1.,.90,.72):vec3(.72,.84,1.); }
   // glass: day = sky and dark room by angle, some curtains; night = lit or not by its own seed
-  void glass(inout vec3 c,inout vec3 glow,float w,float seed,float part,float fres){ float r=h(vec2(seed*91.7,seed*13.1+2.)), q=h(vec2(seed*37.3+5.,seed*7.7)); vec3 g=mix(vec3(.13,.16,.20),sky*.78,clamp(.20+fres*.55+q*.22,0.,.85)); g=mix(g,vec3(.62,.58,.50),step(.82,q)*.5);
-    c=mix(c,g,w); glow+=lampTone(q)*vec3(1.30,.86,.62)*w*step(r,part+.34*lmR.w)*(.80+.45*h(vec2(seed*3.,9.)))*night; c*=1.-w*night*.35; }
+  void glass(inout vec3 c,inout vec3 glow,float w,float seed,float part,float fres){ seed=floor(seed*256.+.5)/256.; float r=h(vec2(seed*91.7,seed*13.1+2.)), q=h(vec2(seed*37.3+5.,seed*7.7)); vec3 g=mix(vec3(.13,.16,.20),sky*.78,clamp(.20+fres*.55+q*.22,0.,.85)); g=mix(g,vec3(.62,.58,.50),step(.82,q)*.5);
+    c=mix(c,g,w); vec3 lit=mix(lampTone(q)*vec3(1.30,.86,.62),vec3(.50,.74,1.40)*(.78+.34*sin(time*(3.1+4.*q)+seed*90.)*sin(time*1.7+seed*31.)),tv*step(.46,h(vec2(seed*5.3+1.,2.)))); glow+=lit*w*step(r,part+.34*lmR.w+.20*tv)*(.80+.45*h(vec2(seed*3.,9.)))*night; c*=1.-w*night*.35; }
   void main(){ vec3 N=normalize(vN), V=normalize(eye-vP); if(dot(N,V)<0.&&abs(N.y)<.3) N=-N; float s=vA.z,d=distance(vP,eye),near=(1.-smoothstep(250.,900.,d)),aa=clamp(d*.00045,.03,.5); vec3 c=vC, glow=vec3(0.);
     float up=step(.3,N.y), fres=pow(1.-max(dot(N,V),0.),2.), dirt=n(vP.xz*.35)+nd(vP.xz*1.3)*.5-.75, spec=0.;
     float foot=1.-(1.-up)*.37*exp(-max(vP.y,0.)*.76), tid=mod(vA.w,97.)*.13;
