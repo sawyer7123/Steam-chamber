@@ -14,6 +14,11 @@
     bottom: auto;
     width: min(400px, calc(100vw - 360px));
   }
+  .nm.lng {
+    max-width: 146px;
+    font-size: 14.5px;
+    text-wrap: balance;
+  }
   #toast {
     bottom: 196px;
     padding: 7px 14px;
