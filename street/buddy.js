@@ -254,9 +254,8 @@ const arena = (crew) =>
     guards: R.guards(V.L, V.lv, { boss: 1 }),
     pow: [R.powers(V.lv), { rally: 1 }],
   });
-function check() {
+function check(q = VISIT.res) {
   // fight it out once without showing it: does it end here the way the link says? If not, it was played with other rules, and then there is nothing to watch
-  const q = VISIT.res;
   if (VISIT.rules !== R.RULES || !q.tape) return false;
   const r = arena(q.crew || R.fullCrew(V.lv)),
     g = r.u.length;
@@ -395,4 +394,4 @@ export function click(a, e) {
     tell();
   } else if (a === 'bud-back') home();
 }
-export const peek = () => ({ at, V, last, seen });
+export const peek = () => ({ at, V, last, seen, check });

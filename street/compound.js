@@ -30,7 +30,7 @@ const far = (f, w, h) => {
     k = 0;
     for (let i = 0; i < n; i++) {
       while (z[k + 1] < i) k++;
-      g[o + i * st] = (i - v[k]) ** 2 + q[v[k]];
+      g[o + i * st] = (i - v[k]) * (i - v[k]) + q[v[k]];
     }
   };
   const g = Float64Array.from(f, (v) => (v ? 1e7 : 0));

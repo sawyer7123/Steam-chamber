@@ -90,7 +90,7 @@ export const book = () => {
 };
 const came = typeof location === 'undefined' ? null : read(location.hash);
 export const VISIT = came && !came.bad ? came : null, // what the link brought
-  BAD = (came && came.bad) || ''; // why it can't be read
+  BAD = came ? came.bad || '' : typeof location !== 'undefined' && location.hash.startsWith('#b=') ? 'cut' : ''; // why it can't be read
 if (VISIT) {
   const q = book();
   VISIT.mine = same(q.my && q.my.base, VISIT.base) || (!!VISIT.res && !!q.me && q.me === VISIT.res.of && q.me !== VISIT.me); // it is your own street in there
@@ -122,6 +122,31 @@ if (typeof document !== 'undefined') {
   }
   if (e && VISIT) e.textContent = VISIT.mine ? (VISIT.res ? `${VISIT.me} was on your street…` : 'Walking up to your own street…') : `Heading over to ${(VISIT.res ? VISIT.res.of : VISIT.me) || 'your buddy'}’s street…`;
   else if (e && id !== 'lloyd') e.textContent = to ? `Heading over to ${to}…` : `Getting ${TOWN.short} ready…`;
+}
+export function stuck() {
+  // the map would not load, most likely because there is no signal. That is never a dead end: try again, or go where a base of yours is kept on this phone
+  const e = document.getElementById('l-msg'),
+    box = document.createElement('div'),
+    add = (t, f, c = '') => box.append(Object.assign(document.createElement('button'), { className: `go ${c}`, textContent: t, onclick: f })),
+    mine = Object.keys(TOWNS).filter((k) => {
+      try {
+        return localStorage.getItem(TOWNS[k].save);
+      } catch {
+        return false;
+      }
+    });
+  if (!e || document.querySelector('.lgo')) return;
+  e.textContent = 'The map did not load. Check your signal.';
+  box.className = 'lgo';
+  add('Try again', () => location.reload());
+  if (VISIT)
+    add(mine.length ? 'Back to my street' : 'Start a street of my own', () => {
+      history.replaceState(null, '', location.pathname + location.search);
+      location.reload();
+    }, 'grey');
+  else for (const k of mine) if (k !== id) add(`My base in ${TOWNS[k].short}`, () => go(k), 'grey');
+  document.querySelector('#load .bar').hidden = true;
+  e.after(box);
 }
 export const townOf = (area) => Object.keys(TOWNS).find((k) => TOWNS[k].areas[area]);
 export function go(to, code = '') {

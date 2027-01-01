@@ -1625,7 +1625,9 @@ document.addEventListener('click', (ev) => {
   const q = e.dataset.i && s.home >= 0 && (rivals().find((o) => o.i === +e.dataset.i) || (s.L && LL.target(s, +e.dataset.i)));
   if (a !== 'close' && !a.startsWith('w')) wsel = null;
   if (a === 'close') {
+    const end = sheet.classList.contains('endc');
     shut();
+    if (end) home(); // the red X on a result takes you home as well
   } else if (a === 'gate') {
     shut();
     s.gate = 1;

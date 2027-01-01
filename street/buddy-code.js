@@ -174,9 +174,9 @@ export function pack(q) {
 export function unpack(t) {
   // gives what was packed, or { bad: 'cut' | 'new' | 'old' }
   if (typeof t !== 'string' || t.length < 12 || t.length > MAXLEN || /[^A-Za-z0-9_-]/.test(t)) return { bad: 'cut' };
-  const B = bytes(t.slice(0, -1));
-  if (B[0] > VERSION) return { bad: 'new' };
+  const B = bytes(t.slice(0, -1)); // the version, two bytes to check the rest with, the rest and a z: that never changes, so a phone with an old game can still say what is wrong
   if (!t.endsWith('z') || check(B.slice(3)) !== ((B[1] << 8) | B[2])) return { bad: 'cut' };
+  if (B[0] > VERSION) return { bad: 'new' };
   try {
     return all(stream(B.slice(3)));
   } catch {

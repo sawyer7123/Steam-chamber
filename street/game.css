@@ -383,6 +383,13 @@ button {
   white-space: nowrap;
   padding: 0;
 }
+.plate {
+  transition: opacity 0.16s;
+}
+.plate.under {
+  opacity: 0;
+  pointer-events: none;
+}
 button.plate {
   pointer-events: auto;
 }
@@ -511,6 +518,11 @@ button.plate {
   color: #fff;
   font-size: 20px;
 }
+.x::after {
+  content: '';
+  position: absolute;
+  inset: -9px; /* easier to hit with a thumb */
+}
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -593,6 +605,22 @@ button.plate {
   gap: 12px;
   font-size: 32px;
   z-index: 9;
+}
+#l-msg {
+  max-width: 88vw;
+  text-align: center;
+}
+#load .lgo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 19px;
+}
+#load .lgo .go {
+  padding: 10px 20px;
+  min-height: 50px;
 }
 #load .bar {
   width: 220px;
@@ -2491,7 +2519,15 @@ button.plate {
   max-height: 98vh;
 }
 #sheet.endc header {
+  display: contents;
+}
+#sheet.endc header h2 {
   display: none;
+}
+#sheet.endc .x {
+  z-index: 4;
+  top: 6px;
+  right: 2px;
 }
 #sheet.endc .in {
   padding: 0 10px 6px;

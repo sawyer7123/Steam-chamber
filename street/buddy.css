@@ -308,8 +308,8 @@
   text-decoration: underline;
   background: none;
   border: 0;
-  padding: 10px 2px;
-  margin: -10px 0;
+  padding: 14px 4px;
+  margin: -14px -2px;
 }
 .bud .go svg {
   width: 30px;

@@ -767,9 +767,15 @@ export function setPlates(L) {
   redraw();
 }
 const before = hooks.drawn;
+let bars = [], // where the buttons and the counters stand, looked up twice a second
+  barred = 0;
 hooks.drawn = (now) => {
   before && before(now);
   trim();
+  if (plates.length && now - barred > 500) {
+    barred = now;
+    bars = [...document.querySelectorAll('#ui:not([hidden]) :is(.tl, .tr, .mid, .btn, .tab), #sky:not([hidden])')].map((e) => e.getBoundingClientRect());
+  }
   for (const p of plates) {
     const [x, y, ok] = at(p.x, p.y, p.h || 0),
       on = ok && cam.d < (p.far || 1400) && x > -30 && x < innerWidth + 30 && y > 30 && y < innerHeight;
@@ -781,6 +787,13 @@ hooks.drawn = (now) => {
       t.style.transform = `translateX(${(Math.max(w, Math.min(innerWidth - w, x)) - x).toFixed(1)}px)`;
     }
     p.e.style.visibility = on ? '' : 'hidden';
+    if (on && !/^mk/.test(p.cls || '')) {
+      // a name over a street steps aside for your name, your money and the buttons
+      const w = (p.w ||= p.e.offsetWidth) / 2 - 5,
+        h = (p.hi ||= p.e.offsetHeight),
+        under = bars.some((q) => x - w < q.right && x + w > q.left && y - h + 5 < q.bottom && y - 5 > q.top);
+      if (under !== !!p.under) p.e.classList.toggle('under', (p.under = under));
+    }
   }
 };
 
