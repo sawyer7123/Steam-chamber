@@ -5,7 +5,7 @@ import { Site } from './base-art.js';
 import { windows } from './arch.js';
 import { Builder } from './map.js';
 import { LEVELS } from './street-levels.js';
-import { dress, yard, wallPiece, wallPost, WALLH } from './yard.js';
+import { dress, yard, wallPiece, wallPost, WALLH, ring } from './yard.js';
 import { GUNART } from './guns-art.js';
 import { DECO } from './deco.js';
 import { DECOART } from './deco-art.js';
@@ -162,7 +162,8 @@ class Lot extends Site {
       b = -this.F + 0.6,
       m = this.F * 0.15;
     if (kind === 'link') {
-      this.fence(-a, b, a, this.F - 1.2, 3.4);
+      if (this.f >= 0.24) ring(this, a, b, 3.4, this.F - 1.2);
+      else this.fence(-a, b, a, this.F - 1.2, 3.4);
       return;
     }
     this.board(-a, b, a, b);
@@ -1010,6 +1011,10 @@ export function drawWalls(out, L, own) {
     top = Math.max(top, h);
     if (w.g) gate(P, a, b, h, l, own);
     else wallPiece(P, l, len);
+    if (l > 2 && out.lights && (L.indexOf(w) & 1) === 0) {
+      const m = P.p(0, 0, 0);
+      out.lights.push([m[0], m[2], 8.5, 0.36, 0.32, 0.25, 0]); // the concrete catches the light of the yards behind it
+    }
     for (const [t, on, x, y] of [
       [a, w.c & 1, w.x1, w.y1],
       [b, w.c & 2, w.x2, w.y2],
