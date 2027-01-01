@@ -1,5 +1,5 @@
 // Every line anybody says in "trust nobody". Words only: what the lines do is in plot.js.
-// {home} your street  {st} a street  {x} {y} other gangs  {n} {m} money  {k} a count  {for} {half} how long  {w} something the call fills in
+// {home} your street  {code} your postal code, or your street when we never asked  {st} a street  {x} {y} other gangs  {n} {m} money  {k} a count  {for} {half} how long  {w} something the call fills in
 // A reply that starts with + is said with a smile, one that starts with - is said angry. Straight quotes in here turn into curly ones on the screen.
 
 // ---------- who they are ----------
@@ -2796,7 +2796,7 @@ export const TAUNT = {
     win: ["Good one. I'm gonna lie down.", 'I was tired.', "Don't tell Mom.", 'Keep the shed. You earned the shed.', "My back's out. It's been out since May.", 'You got lucky. Like five times.', "I let you. Ask Kyle. Don't ask Kyle."],
     lose: ["That's it? Go home. Drink water.", "Nice try. Truck's that way.", 'You forgot a guy. Two guys.', 'I put my good boots on for THAT?', 'Come back with more guys. And lunch.', "I didn't even finish my coffee. Kyle did."],
     dark: ['Who turned the lights off? KYLE?', "I can't see. Doesn't matter. Swinging.", 'Ow. That was my own truck.', 'Say something so I know where you are.'],
-    defend: ["Knock knock!", 'I brought the loader!', 'Nice fence. Was.', "I'll be quick. I'm double-parked.", "Where's the vault? Just point.", 'Kyle, get the door. Get ALL the doors.'],
+    defend: ["Knock knock!", '{code}! Kyle, this is it. I think this is it.', "I typed {code} in the GPS. It said turn back. Ha!", 'I brought the loader!', 'Nice fence. Was.', "I'll be quick. I'm double-parked.", "Where's the vault? Just point.", 'Kyle, get the door. Get ALL the doors.'],
     beat: ["I'll fix that step. Later.", 'Good fence. Bad everything else.', "Tell Murray it wasn't the gate.", 'You had leftovers. HAD.', 'I wiped my feet. On the couch.'],
   },
   2: {
@@ -2811,7 +2811,7 @@ export const TAUNT = {
     lose: ['Aw. Drive safe!', 'Same time tomorrow?', "You left a glove. It's mine now.", 'That was adorable. Do it again.', 'Need a ride home? I have your truck.', "I didn't even put my chips down."],
     dark: ["Hey! That's MY move!", 'Lights out? I INVENTED lights out.', "Joke's on you. I LIVE like this.", 'Nobody step on the cat. Any of the cats.'],
     beat: ['Love what you had here.', "I'll lock up. Ha! With what?", 'Same time next week? Leave the key.', "I took the remote. You'll notice at nine.", 'Lovely visit. The host was very slow.'],
-    defend: ['Is anybody home? I hope so!', 'I like what you did with the gate.', 'Nobody move. Except the vault.', "Don't get up. I know where it is.", 'Surprise! Well. For you.', "I'd say sorry, but I've been planning this."],
+    defend: ['Is anybody home? I hope so!', '{code}. I wrote it on my hand.', "{code}! It's cuter than the picture.", 'I like what you did with the gate.', 'Nobody move. Except the vault.', "Don't get up. I know where it is.", 'Surprise! Well. For you.', "I'd say sorry, but I've been planning this."],
   },
   3: {
     start: ["Good evening. You're on my property.", "I'd hoped to do this by mail.", 'Do come in. Everyone will be charged.', 'You might have called ahead.', 'I see you brought the whole family.', "There's a fee for parking there.", 'Ah. I had you down for Thursday.', "Mind the step. You'll be paying for it.", 'Visiting hours are over.'],
@@ -2825,7 +2825,7 @@ export const TAUNT = {
     lose: ['Thank you for your visit.', 'The exit is also a door.', "You've lost your deposit, I'm afraid.", "We'll mail you your boots.", 'Do try again. I charge by the visit.', "I didn't have to stand up."],
     dark: ['I PAY that power bill.', 'Somebody fetch a candle. A cheap one.', 'I can count in the dark, you know.', "Whoever did that owes me a fuse."],
     beat: ["I'll see myself out. With this.", 'A pleasure doing business in your house.', "You'll find a receipt where the vault was.", "I've left the lights on. You'll get the bill.", 'You should lock that. What is left of it.'],
-    defend: ["I'm here about the property.", 'Lovely place. I\'ll take it.', 'We can do this the quick way.', "Don't mind us. We're measuring.", "I've brought the papers and some large men.", "Please don't get up. Really. Don't."],
+    defend: ["I'm here about the property.", '{code}. A pleasant little corner of my town.', "I've had my mail sent to {code}. As of tonight.", 'Lovely place. I\'ll take it.', 'We can do this the quick way.', "Don't mind us. We're measuring.", "I've brought the papers and some large men.", "Please don't get up. Really. Don't."],
   },
   // somebody fighting beside you: when they mean it, when they don't, and when they turn. 0 = people the Fixer sent, he is on the phone about it
   ally: {

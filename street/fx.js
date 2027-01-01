@@ -1,6 +1,7 @@
 // Life on the map: traffic on the real streets, steam and flares at the plants, lamps at night.
 // Three or four draw calls in all. Everything here follows uni.night / uni.snow, so map.js setMood() drives it.
 import * as THREE from './three.module.min.js';
+import { file } from './towns.js';
 
 const CARS = 36, still = matchMedia('(prefers-reduced-motion: reduce)');
 const PAINT = [[232, 232, 230], [226, 227, 228], [196, 199, 202], [150, 154, 158], [86, 90, 95], [58, 62, 68], [50, 54, 60], [128, 34, 32], [44, 70, 112], [110, 90, 66]];
@@ -97,7 +98,7 @@ export function createFx({ scene, uni, cam, solid, SOLID, haze, carVert, carFrag
   return {
     async load() {
       makeCars(); makePlumes();
-      const [r, l] = await Promise.all(['roads.json', 'lamps.json'].map((f) => fetch(f).then((q) => (q.ok ? q.json() : null)).catch(() => null)));
+      const [r, l] = await Promise.all(['roads.json', 'lamps.json'].map((f) => fetch(file(f)).then((q) => (q.ok ? q.json() : null)).catch(() => null)));
       if (l) makeLamps(l.d); if (r) { net = readNet(r); for (const c of cars) spawn(c, true); write(); }
     },
     busy: () => !still.matches && !document.hidden && ((net && cam.d < 1900) || plumesNear()),

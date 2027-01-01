@@ -623,7 +623,18 @@ export function near(s) {
   NM.set(L, { key, v });
   return v;
 }
-export const street = (s, i) => (s.L && TOWN && G(s).name[i]) || '';
+export function street(s, i) {
+  if (!s.L || !TOWN) return '';
+  const g = G(s),
+    n = g.name[i];
+  if (i === s.home) return s.st || n || '';
+  if (!n || n !== s.st) return n || '';
+  // another part of your own street: the next name on its list, or which way it lies from you
+  const o = (TILES[i].st || []).find((q) => q !== n && !Object.values(g.name).includes(q)),
+    dx = TILES[i].c[0] - TILES[s.home].c[0],
+    dy = TILES[i].c[1] - TILES[s.home].c[1];
+  return o || `${n}, ${Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'east' : 'west') : dy > 0 ? 'north' : 'south'} end`;
+}
 export function after(s, i, stars) {
   // call right after settle(): what this raid did for the town, as short facts for the end screen
   if (!s.L || !s.L.own[i] || s.L.over) {

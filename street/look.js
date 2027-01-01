@@ -1,6 +1,7 @@
 // The steel fortress look: one light picture of the streets around you. Street lamps, floodlights, porch light and camp fires are painted
 // into it once, and the ground, houses, trees, cars and base all read their light from it, so everything sits in the same light.
 import * as THREE from './three.module.min.js';
+import { file } from './towns.js';
 const PX = 1024, MAX = 1400;
 // The light version: same colours and lamps, without the fine grain, cracks and streaks. A device that can't keep up switches itself over and remembers it for a week.
 // ?look=light or ?look=full in the address picks one by hand.
@@ -32,7 +33,7 @@ export function createLook({ uni, cam, renderer, scene, solid, SOLID, bMat, chun
     fragmentShader: 'varying vec2 p; varying vec4 s; varying vec2 w; void main(){ vec2 d=s.zw-s.xy,a=p-s.xy; float t=dot(a,d)/max(dot(d,d),.01); float q; if(w.y<.5) q=w.x-length(a-d*clamp(t,0.,1.)); else { float l=length(d); float x=abs(dot(a,vec2(-d.y,d.x)/l)), y=max(-t,t-1.)*l; q=-max(x-w.x,y); } float v=clamp((q+10.)/16.,0.,1.); gl_FragColor=w.y<.5?vec4(v,0.,0.,1.):vec4(0.,v,0.,1.); }' });
   const RMAX = 1600, ab = new Float32Array(RMAX * 4), wk = new Float32Array(RMAX * 2), rg = new THREE.InstancedBufferGeometry(); rg.index = q.index; rg.setAttribute('position', q.attributes.position); rg.setAttribute('ab', new THREE.InstancedBufferAttribute(ab, 4).setUsage(THREE.DynamicDrawUsage)); rg.setAttribute('wk', new THREE.InstancedBufferAttribute(wk, 2).setUsage(THREE.DynamicDrawUsage)); { const m2 = new THREE.Mesh(rg, RM); m2.frustumCulled = false; S2.add(m2); }
   let roads = []; const HALF = { 1: 4, 2: 5.5, 3: 5.5, 4: 8, 5: 11 };
-  fetch('roads.json').then((r) => r.json()).then((d) => { const N = d.n; for (const [a, b, c, mid] of d.e) { const L = [N[a * 2], N[a * 2 + 1], ...mid, N[b * 2], N[b * 2 + 1]].map((v, i) => (i % 2 ? -v : v) / 5); for (let i = 0; i + 3 < L.length; i += 2) roads.push([L[i], L[i + 1], L[i + 2], L[i + 3], HALF[c] || 5, c]); } stale = true; });
+  fetch(file('roads.json')).then((r) => r.json()).then((d) => { const N = d.n; for (const [a, b, c, mid] of d.e) { const L = [N[a * 2], N[a * 2 + 1], ...mid, N[b * 2], N[b * 2 + 1]].map((v, i) => (i % 2 ? -v : v) / 5); for (let i = 0; i + 3 < L.length; i += 2) roads.push([L[i], L[i + 1], L[i + 2], L[i + 3], HALF[c] || 5, c]); } stale = true; });
   function streets(homes) {
     let n = 0; const put = (a, b, c, d, w, k) => { if (n >= RMAX) return; ab.set([a, b, c, d], n * 4); wk.set([w, k], n * 2); n++; }, L = roads.filter((s) => near((s[0] + s[2]) / 2, (s[1] + s[3]) / 2, Math.hypot(s[0] - s[2], s[1] - s[3]) / 2 + 12)); for (const s of L) put(s[0], s[1], s[2], s[3], s[4], 0);
     for (const [x, z, r] of homes) { let m = 1e9, o = null; for (const s of L) { if (s[5] > 3) continue; const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))), X = s[0] + dx * t, Z = s[1] + dz * t, e = Math.hypot(X - x, Z - z) - s[4]; if (e < m) { m = e; o = [X, Z]; } } if (!o || m > 34 || m < 2) continue; const l = Math.hypot(o[0] - x, o[1] - z), ux = (o[0] - x) / l, uz = (o[1] - z) / l, sd = (Math.sin(x * 3.1 + z * 1.7) > 0 ? 1 : -1) * r * 0.42; put(x - uz * sd, z + ux * sd, o[0] - uz * sd, o[1] + ux * sd, 1.7, 1); }
@@ -68,7 +69,7 @@ export function createLook({ uni, cam, renderer, scene, solid, SOLID, bMat, chun
       vertexShader: 'attribute vec4 c4; uniform float px,night; uniform vec3 eye; varying vec3 c; void main(){ c=c4.rgb*night; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); gl_Position.z-=.02*gl_Position.w*0.05; gl_PointSize=clamp(px*c4.w*1.87/distance(position,eye),2.,120.); }',
       fragmentShader: 'varying vec3 c; void main(){ float r=length(gl_PointCoord-.5)*2.; float g=pow(max(0.,1.-r),2.6)*.62+exp(-r*r*90.)*1.1; gl_FragColor=vec4(c*g+vec3(.6)*exp(-r*r*130.),0.); }' })); halo.renderOrder = 12; halo.frustumCulled = false; scene.add(halo);
   }
-  fetch('lamps.json').then((r) => r.json()).then((d) => { const v = new DataView(Uint8Array.from(atob(d.d), (c) => c.charCodeAt(0)).buffer); for (let i = 0; i < v.byteLength; i += 6) { const k = v.getUint8(i + 5); if (k < 2) lamps.push({ x: v.getInt16(i, true) / 5, z: -v.getInt16(i + 2, true) / 5, h: v.getUint8(i + 4) / 2, k }); } stale = true; });
+  fetch(file('lamps.json')).then((r) => r.json()).then((d) => { const v = new DataView(Uint8Array.from(atob(d.d), (c) => c.charCodeAt(0)).buffer); for (let i = 0; i < v.byteLength; i += 6) { const k = v.getUint8(i + 5); if (k < 2) lamps.push({ x: v.getInt16(i, true) / 5, z: -v.getInt16(i + 2, true) / 5, h: v.getUint8(i + 4) / 2, k }); } stale = true; });
   return {
     lights(L) { base = L; stale = true; }, stale() { stale = true; }, get count() { return g.instanceCount; },
     step() { const on = cam.d < 1500; uni.lmR.value.w = Math.min(1, Math.max(0, (1500 - cam.d) / 400)); if (halo) { halo.visible = on && uni.night.value > 0.02; halo.material.uniforms.px.value = renderer.domElement.height / 1; } if (posts) posts.visible = cam.d < 1100; if (!on) return;

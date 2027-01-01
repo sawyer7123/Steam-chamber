@@ -1,0 +1,418 @@
+/* Where you start: your postal code on a plate, then your real block (start.js) */
+#gate {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+#gate.code,
+#gate.street {
+  background: radial-gradient(120% 90% at 50% 30%, #0a131ce0, #0a131cb0 55%, #0a131c70);
+  pointer-events: auto;
+}
+.gt {
+  position: absolute;
+  left: 50%;
+  top: max(8vh, 66px);
+  transform: translateX(-50%);
+  width: min(430px, 92vw);
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.gt h1 {
+  font-weight: 400;
+  font-size: clamp(34px, 10.4vw, 48px);
+  line-height: 1;
+  color: #ffcf45;
+  margin-bottom: 2.5vh;
+}
+.gt h2 {
+  font-weight: 400;
+  font-size: clamp(22px, 6.4vw, 28px);
+  line-height: 1.1;
+}
+#gate .x {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  width: 46px;
+  height: 46px;
+  pointer-events: auto;
+}
+/* the plate */
+.lp {
+  --k: #b3202a;
+  position: relative;
+  display: grid;
+  width: min(340px, 88vw);
+  padding: 9px 12px 8px;
+  border-radius: 14px;
+  background:
+    linear-gradient(#fff0 46%, #0001 50%, #fff0 54%),
+    linear-gradient(#fdfdfb, #dfe3e4);
+  border: 4px solid #11161b;
+  box-shadow:
+    inset 0 0 0 3px #fff,
+    inset 0 0 0 5px var(--k),
+    0 9px 0 #0006,
+    0 16px 26px #0008;
+  margin: 4px 0 6px;
+  cursor: text;
+}
+.lp.sk {
+  --k: #1d7a3a;
+}
+.lp.ot {
+  --k: #2456a6;
+}
+.lp u {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #8b949b 55%, #4a525a);
+  box-shadow: 0 1px 1px #0007;
+}
+.lp u:nth-of-type(1) {
+  left: 13px;
+  top: 12px;
+}
+.lp u:nth-of-type(2) {
+  right: 13px;
+  top: 12px;
+}
+.lp u:nth-of-type(3) {
+  left: 13px;
+  bottom: 12px;
+}
+.lp u:nth-of-type(4) {
+  right: 13px;
+  bottom: 12px;
+}
+.lp small,
+.lp em {
+  font-style: normal;
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--k);
+}
+.lp em {
+  font-size: 12px;
+}
+.lp input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: inherit;
+  font-size: clamp(50px, 16.4vw, 64px);
+  line-height: 1.05;
+  height: 1.12em;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--k);
+  caret-color: #11161b;
+  text-shadow:
+    0 2px 0 #fff,
+    0 -1px 0 #0003;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.lp input::placeholder {
+  color: #c3cacd;
+  opacity: 1;
+  text-shadow: none;
+}
+.lp:focus-within {
+  box-shadow:
+    inset 0 0 0 3px #fff,
+    inset 0 0 0 5px var(--k),
+    0 0 0 4px #ffcf45,
+    0 9px 0 4px #0006,
+    0 16px 26px #0008;
+}
+.lp.bad {
+  animation: lpbad 0.34s;
+}
+@keyframes lpbad {
+  20%,
+  60% {
+    transform: translateX(-9px);
+  }
+  40%,
+  80% {
+    transform: translateX(9px);
+  }
+}
+.gs {
+  min-height: 22px;
+  font-size: 18px;
+  line-height: 1.2;
+}
+.gs.yes {
+  color: #b9f27c;
+}
+.gs.no {
+  color: #ffcf45;
+}
+#gate .go {
+  width: min(340px, 88vw);
+  margin: 2px 0 0;
+  pointer-events: auto;
+}
+#gate .go.off {
+  filter: saturate(0.25) brightness(0.8);
+}
+.lk {
+  min-height: 46px;
+  padding: 6px 16px;
+  background: none;
+  border: 0;
+  font-size: 18px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+  pointer-events: auto;
+}
+.gp {
+  font-size: 14px;
+  line-height: 1.25;
+  color: #cfd8dc;
+}
+/* your street by name */
+#g-st {
+  width: min(360px, 92vw);
+  height: 56px;
+  padding: 0 14px;
+  border: 4px solid #11161b;
+  border-radius: 14px;
+  outline: 0;
+  background: #fdfdfb;
+  box-shadow: 0 5px 0 #0006;
+  font: inherit;
+  font-size: 20px;
+  color: #11161b;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#g-st:focus {
+  border-color: #ffcf45;
+}
+#g-st::placeholder {
+  color: #8d979c;
+  opacity: 1;
+}
+.rs {
+  display: grid;
+  gap: 7px;
+  width: min(360px, 92vw);
+}
+.rs button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  padding: 4px 14px;
+  border: 3px solid #11161b;
+  border-radius: 12px;
+  background: linear-gradient(#4a5864, #333e48);
+  box-shadow:
+    inset 0 2px 0 #fff3,
+    0 3px 0 #0006;
+  text-align: left;
+  pointer-events: auto;
+}
+.rs b {
+  font-weight: 400;
+  font-size: 19px;
+}
+.rs small {
+  font-size: 15px;
+  color: #ffe071;
+}
+.rs p {
+  font-size: 17px;
+}
+/* standing on a block */
+.gc {
+  position: absolute;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(460px, 95vw);
+  padding: 13px 14px 11px;
+  border: 4px solid #11161b;
+  border-radius: 20px;
+  background: linear-gradient(#45525d, #2b343c);
+  box-shadow:
+    inset 0 3px 0 #fff3,
+    0 8px 24px #000a;
+  text-align: center;
+  pointer-events: auto;
+}
+.gc.top {
+  top: 14px;
+  bottom: auto;
+}
+#gate .gc .x {
+  right: 9px;
+  top: 8px;
+}
+.gc b {
+  font-weight: 400;
+  font-size: 23px;
+  line-height: 1.1;
+}
+.gc.top b {
+  display: block;
+  padding: 0 46px;
+}
+.gc p {
+  font-size: 16px;
+  line-height: 1.25;
+  margin: 7px 4px 11px;
+  color: #e9eff1;
+}
+.gc small {
+  display: block;
+  margin-top: 9px;
+  font-size: 14px;
+  color: #ffe071;
+}
+.gn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+  min-height: 40px;
+  padding: 0 50px;
+}
+.lpm {
+  --k: #b3202a;
+  display: inline-block;
+  padding: 2px 9px 3px;
+  border-radius: 7px;
+  background: linear-gradient(#fdfdfb, #dfe3e4);
+  border: 2px solid #11161b;
+  box-shadow: inset 0 0 0 2px var(--k);
+  color: var(--k);
+  font-size: 18px;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.lpm:empty {
+  display: none;
+}
+.lpm.sk {
+  --k: #1d7a3a;
+}
+.gb {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+#gate .gb .go {
+  flex: 1;
+  width: auto;
+  margin: 0;
+}
+.ar {
+  width: 54px;
+  min-height: 52px;
+  border: 4px solid #17110b;
+  border-radius: 14px;
+  background: linear-gradient(#7fd6ff, #2580d8);
+  box-shadow:
+    inset 0 3px 0 #fff7,
+    0 4px 0 #0005;
+  display: grid;
+  place-items: center;
+}
+.ar svg {
+  width: 26px;
+  height: 26px;
+}
+.ar.nx svg {
+  transform: scaleX(-1);
+}
+.pin {
+  position: relative;
+  padding: 5px 12px 6px;
+  border: 3px solid #17110b;
+  border-radius: 10px;
+  background: linear-gradient(#ffd75a, #ef9a1c);
+  font-size: 19px;
+  letter-spacing: 0.03em;
+  margin-bottom: 12px;
+  animation: pinin 0.35s ease-out;
+}
+.pin:after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -14px;
+  transform: translateX(-50%);
+  border: 10px solid #0000;
+  border-top-color: #17110b;
+  border-bottom-width: 0;
+}
+.stn {
+  font-size: 15px;
+  color: #fff3c9;
+}
+@keyframes pinin {
+  from {
+    translate: 0 -60px;
+    opacity: 0;
+  }
+}
+/* nothing else on the screen meanwhile */
+.gate #ui,
+.gate #hint,
+.gate #sky,
+.gate #phone,
+.gate .h-btn {
+  display: none !important;
+}
+@media (max-height: 620px) {
+  .gt {
+    top: 10px;
+    gap: 6px;
+  }
+  .gt h1 {
+    display: none;
+  }
+}
+/* a postal code as a little plate: in the corner of the screen, and wherever a street is named */
+.pcd {
+  --k: #b3202a;
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px 1px;
+  border-radius: 5px;
+  background: #fdfdfb;
+  box-shadow: inset 0 0 0 1.5px var(--k);
+  color: var(--k);
+  font-family: L, sans-serif;
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  text-shadow: none;
+  white-space: nowrap;
+}
+.pcd.sk {
+  --k: #1d7a3a;
+}
+.sp h2 .pcd {
+  margin: 0 0 0 8px;
+  font-size: 15px;
+  vertical-align: 3px;
+}
