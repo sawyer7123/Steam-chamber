@@ -543,9 +543,15 @@ export function script(r, drops) {
 }
 export function defence(list, hit) {
   const r = raid(list, hit.crew, hit.gear, hit.walls);
+  lightsOut(r, hit.dark, hit.blind);
   if (!hit.z) r.zone = null;
   r.next = 0;
   return r;
+}
+export function lightsOut(r, secs = 0, blind = 0) {
+  // sabotage: every gun without power for the first seconds, and some of them for the whole fight, the nearest to the house first
+  let n = blind;
+  for (const b of r.b) if (GUN[b.k]) b.dark = n-- > 0 ? 1e9 : secs;
 }
 export function play(list, hit) {
   const r = defence(list, hit);
@@ -555,7 +561,7 @@ export function play(list, hit) {
   }
   return r;
 }
-export function hitBy(s, who, list, now, n, lv, walls = []) {
+export function hitBy(s, who, list, now, n, lv, walls = [], x = {}) {
   // one attack from start to finish; list = your standing buildings with their places
   const l = lv || Math.min(hq(s), 6),
     crew = army(l, n),
@@ -568,6 +574,8 @@ export function hitBy(s, who, list, now, n, lv, walls = []) {
       l,
       gear: tier(l),
       crew,
+      ...(x.dark ? { dark: x.dark } : {}),
+      ...(x.blind ? { blind: x.blind } : {}),
       drops: plan(list, crew, n),
       walls: walls.map(({ x1, y1, x2, y2, l, c, g }) => ({ x1, y1, x2, y2, l, c, ...(g ? { g } : {}) })),
       list: list.map(({ k, l, lot, x, y, a, bo }) => ({ k, l, lot, a, ...(bo ? { bo } : {}), x: +x.toFixed(1), y: +y.toFixed(1) })),

@@ -103,7 +103,7 @@ export function fire(r) {
       continue;
     }
     const g = GUN[b.k];
-    if (!g || b.hp <= 0) continue;
+    if (!g || b.hp <= 0 || b.dark > r.time) continue; // dark: somebody cut its power
     if (b.down) {
       if (gone * 2 <= all && !r.u.some((u) => u.hp > 0 && gap(u, b) < g.wake * M)) continue; // Clash: up when someone is close, or when 51% of the base is gone
       b.down = 0;

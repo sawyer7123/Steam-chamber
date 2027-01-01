@@ -49,7 +49,7 @@ const camera = new THREE.PerspectiveCamera(30, 1, 5, 20000);
 
 const uni = {
   sun: { value: SUN }, haze: { value: HAZE }, hazeK: { value: 0 }, eye: { value: camera.position },
-  amb: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, sky: { value: new THREE.Color() }, night: { value: 0 }, snow: { value: 0 }, gr: { value: new THREE.Vector2(1.14, 0.3) },
+  amb: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, sky: { value: new THREE.Color() }, night: { value: 0 }, snow: { value: 0 }, thick: { value: 0 }, gr: { value: new THREE.Vector2(1.14, 0.3) },
   owners: { value: null }, tint: { value: 1 }, time: { value: 0 }, pick: { value: -1 }, goal: { value: -1 }, wide: { value: 0 }, flash: { value: 0 }, war: { value: 0 }, ...lookUni(),
 };
 // ---------- light, time of day and snow ----------
@@ -83,9 +83,9 @@ function moodStep(dt) { // eased fade, about a second and a half
 }
 // every surface ends with air(): saturation, a soft contrast curve, then distance haze
 const HAZE_GLSL = `
-  uniform vec3 haze, eye, amb, sunC, sky; uniform float hazeK, night, snow; uniform vec2 gr; ${LIT}
+  uniform vec3 haze, eye, amb, sunC, sky; uniform float hazeK, night, snow, thick; uniform vec2 gr; ${LIT}
   vec3 grade(vec3 c){ float l=dot(c,vec3(.3,.59,.11)); c=max(mix(vec3(l),c,gr.x),0.); vec3 q=min(c,1.); return mix(c,q*q*(3.-2.*q),gr.y); }
-  vec3 air(vec3 c, vec3 p){ c=grade(c); float d=distance(p,eye); float f=1.-exp(-pow(d*hazeK,1.9)); return mix(c,haze,f*.46); }`;
+  vec3 air(vec3 c, vec3 p){ c=grade(c); float d=distance(p,eye); float f=1.-exp(-pow(d*hazeK,1.9)); return mix(c,haze,f*(.46+.5*thick)); }`;
 const NOISE_GLSL = `
   float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
   uniform sampler2D nz; float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return texture2D(nz,(i+f+.5)/256.).r; } 
