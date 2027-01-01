@@ -193,7 +193,7 @@ const all = settled.then(async () => {
   );
   return build(D);
 });
-const SIGHTS = { calgary: () => import('./marks-calgary.js') };
+const SIGHTS = { calgary: () => import('./marks-calgary.js'), edmonton: () => import('./marks-edmonton.js') };
 async function build(D) {
   const M = SIGHTS[id] ? (await SIGHTS[id]()).sights(mid, S * (N + 0.5)) : null; // the landmarks that stand on this map
   const tiles = [],
@@ -298,6 +298,7 @@ async function build(D) {
     }
     await rest();
   }
+  for (const [x, y] of M?.glow || []) lamps.push({ x, z: -y, h: 8, k: 2 });
   const near = [];
   for (let i = 0; i < (2 * N + 1) * 4; i++) for (let j = 0; j < (2 * N + 1) * 4; j++) near.push(`${i}_${j}`);
   return { near, turf: { tiles, sections }, buildings: { kinds: KIND, buildings }, scatter: { trees, cars, tone: TONE }, roads: { n: nodes, e: edges }, lamps: { list: lamps }, place: { core: core(), bridges: [], pins: M?.pins || [], marks: M?.marks() || [] }, town: (home) => campaign(tiles, sections, home), at };

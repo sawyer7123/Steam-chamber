@@ -24,5 +24,6 @@ export function roofOf(k, x, y, h = 5) {
     const s = Math.round((r2 - 0.5) * 26);
     return h > 26 ? TOWER_ROOF.map((v) => v + s) : [150 + s, 140 + s, 130 + s];
   }
+  if (k === 7) return r1 < 0.66 ? [226, 226, 218] : r1 < 0.84 ? [196, 204, 208] : [204, 192, 166]; // tanks: white, bare steel, sand
   return [150, 150, 146];
 }

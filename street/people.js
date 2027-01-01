@@ -207,6 +207,15 @@ const cap = (t, paint, badge = WHITE) => {
   t.box(0.14, 0.48, 1.98, 2.035, -0.17, 0.17, paint, 0.02, 0.03);
   if (badge) t.box(0.205, 0.24, 2.03, 2.14, -0.075, 0.075, badge);
 };
+// a knitted toque: a thick rim, a stripe, and the pompom
+const toque = (t, paint) => {
+  t.on(3);
+  t.cyl([0, 1.96, 0], [0, 2.08, 0], 0.25, 0.25, [0.95, 0.94, 0.9, 0], 10);
+  t.cyl([0, 2.08, 0], [0, 2.2, 0], 0.235, 0.215, paint, 10);
+  t.cyl([0, 2.2, 0], [-0.01, 2.31, 0], 0.215, 0.1, paint, 10);
+  t.cyl([-0.01, 2.3, 0], [-0.01, 2.36, 0], 0.06, 0.095, [0.97, 0.96, 0.93, 0], 7);
+  t.cyl([-0.01, 2.36, 0], [-0.01, 2.43, 0], 0.095, 0.03, [0.97, 0.96, 0.93, 0], 7);
+};
 // a cowboy hat: brim turned up at the sides, a tall pinched crown. R is how wide the brim is
 const stetson = (t, felt, band, R = 0.64, under = felt) => {
   t.on(3);
@@ -259,7 +268,7 @@ function fighter(kind, tier, t = kit(tier)) {
   if (kind === 'goon') {
     rifle(t, { wood: tier ? null : WOOD, mag: tier, scope: tier > 1 });
     head(t, SKIN, tier ? null : HAIR);
-    if (!tier) HERE === 'calgary' ? stetson(t, [0.97, 0.96, 0.93, 0], OWN(0.95), 0.54, [0.74, 0.72, 0.68, 0]) : cap(t, OWN(0.95)); // Calgary's white hat, with the street's colour round it
+    if (!tier) HERE === 'calgary' ? stetson(t, [0.97, 0.96, 0.93, 0], OWN(0.95), 0.54, [0.74, 0.72, 0.68, 0]) : HERE === 'edmonton' ? toque(t, OWN(0.95)) : cap(t, OWN(0.95)); // Calgary's white hat, with the street's colour round it; Edmonton's toque
     else helmet(t, OWN(tier > 1 ? 0.72 : 0.85), INK);
     if (tier > 1) t.on(3).box(0.19, 0.3, 2.06, 2.16, -0.15, 0.15, GLASS);
   } else if (kind === 'sparky') {

@@ -90,10 +90,27 @@ export const TOWN = {
     rocket: ['Pipe Launcher', 'Rocket Crew', 'Missile Team'],
     medic: ['Ski Patroller', 'Field Medic', 'Combat Medic'],
   },
+  edmonton: {
+    goon: ['League Watch', 'Home Guard', 'Infantry'], // every neighbourhood in Edmonton has a community league, with a hall and a rink; people.js gives them a toque
+    sparky: ['Goose Hunter', 'Marksman', 'Sniper'],
+    ice: ['Plow Truck', 'Armoured Truck', 'Tank'],
+    wb: ['Coal Blaster', 'Tunnel Blaster', 'Combat Engineer'], // the river valley is full of old coal mines
+    pirate: ['Valley Scout', 'Armed Quad', 'Strike Quad'],
+    drone: ['Mosquito Drone', 'Armed Drone', 'Strike Drone'],
+    rocket: ['Pipe Launcher', 'Rocket Crew', 'Missile Team'],
+    medic: ['Med Student', 'Field Medic', 'Combat Medic'],
+  },
 };
 export const NAMES = TOWN[HERE] || TOWN.lloyd; // what your crew is called here
 // what you call them when there is more than one
 const MANY = {
+  'League Watch': 'League Watch',
+  'Goose Hunter': 'Goose Hunters',
+  'Plow Truck': 'Plow Trucks',
+  'Coal Blaster': 'Coal Blasters',
+  'Valley Scout': 'Valley Scouts',
+  'Mosquito Drone': 'Mosquito Drones',
+  'Med Student': 'Med Students',
   'White Hat': 'White Hats',
   'Elk Hunter': 'Elk Hunters',
   'Avalanche Tech': 'Avalanche Techs',

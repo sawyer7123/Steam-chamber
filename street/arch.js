@@ -99,7 +99,7 @@ export function plan(kinds, b) {
     const list = z === 2 ? NEW : OLD; wall = id === 'church' ? WHITE : list[Math.floor(rand(cx + 1.7, cz + 9.1) * list.length)]; st = kind === 'apt' ? 6 : 4; if (kind === 'mobile') over = 0.2;
   } else if (kind === 'metal' || kind === 'shed') { wall = SHED[Math.floor(r1 * SHED.length)]; st = kind === 'shed' ? 3 : 7; if (kind === 'metal') { over = 0.15; slope = 0.12; id = area > 900 ? 'warehouse' : area > 260 ? 'steelshop' : 'smallshop'; } else { if (z < 2 && r2 < 0.6) wall = OLD[Math.floor(r1 * OLD.length)]; over = 0.3; id = area > 62 ? 'triplegarage' : area > 40 ? 'doublegarage' : area > 19 ? 'garage' : 'gardenshed'; } }
   else if (kind === 'unit' || kind === 'rack') { wall = roof.map((v) => v * 0.92); st = 3; }
-  else if (kind === 'tank' || kind === 'stack' || kind === 'bin') { wall = roof.map((v) => Math.min(235, v * 1.02 + 12)); st = 3; if (kind === 'tank') id = area > 60 ? 'bigtank' : 'tank'; }
+  else if (kind === 'tank' || kind === 'stack' || kind === 'bin') { if (kind === 'tank' && b[9] != null) roof = roofOf(7, cx, -cz, h); wall = roof.map((v) => Math.min(235, v * 1.02 + 12)); st = 3; if (kind === 'tank') id = area > 60 ? 'bigtank' : 'tank'; }
   else {
     wall = SHOP[Math.floor(r1 * SHOP.length)]; st = area > 3500 ? 3 : 5; const core = CORE ? CORE.some((e) => Math.hypot(cx - e[0], -cz - e[1]) < e[2]) : Math.abs(cx) < 420 && -cz > 180 && -cz < 800;
     id = use === 'hall' || use === 'post' ? use : use === 'school' || use === 'hospital' ? 'school' : use === 'motel' ? 'motel' : use === 'auto' || use === 'fire' ? 'autoshop' : use === 'gas' || use === 'corner' ? 'cornerstore' : use === 'office' || use === 'civic' || use === 'bank' ? 'office' : use === 'condo' ? 'condo'
@@ -166,11 +166,12 @@ function cap(P, y, col, st) { for (const f of THREE.ShapeUtils.triangulateShape(
 
 // ---------- parts shared by both levels ----------
 function hvac(S, near) {
-  const { P, cx, cz, area, h, roof, ang } = S, a = (-ang * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a), n = Math.min(34, Math.floor(area / 210)), light = (roof[0] + roof[1] + roof[2]) / 3;
+  const { P, cx, cz, area, h, roof, ang } = S, a = (-ang * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a), n = Math.min(360, Math.min(34, Math.floor(area / 210)) + Math.max(0, Math.floor((area - 9000) / 400))), light = (roof[0] + roof[1] + roof[2]) / 3;
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of P) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
   for (let k = 0; k < n; k++) {
     const x = x0 + (x1 - x0) * rand(cx + k * 7.1, cz), z = z0 + (z1 - z0) * rand(cz + k * 3.7, cx); if (!inside(P, x, z, 2.2)) continue;
-    const w = 1 + rand(k, cx) * 0.9, d = 0.8 + rand(cz, k) * 0.6, t = h + 1 + rand(k, cz) * 0.7, g = light > 170 ? [176, 178, 178] : [150, 152, 152];
+    const big = k > 33; if (big && k % 6 === 0) { boxAt(x, z, 5.4, 1.5, ca, sa, h, h + 0.8, [196, 198, 194], TRIM, [96, 128, 148], FLAT); continue; } // a mall needs more up there, and bigger: machines and strips of skylight
+    const w = (1 + rand(k, cx) * 0.9) * (big ? 1.9 : 1), d = (0.8 + rand(cz, k) * 0.6) * (big ? 1.5 : 1), t = h + (1 + rand(k, cz) * 0.7) * (big ? 1.5 : 1), g = light > 170 ? [176, 178, 178] : [150, 152, 152];
     boxAt(x, z, w, d, ca, sa, h, t, g, PLAIN, g, FLAT); if (near) { boxAt(x, z, w * 0.5, d * 0.62, ca, sa, t, t + 0.12, DARK, TRIM, DARK); if (k % 3 === 0) boxAt(x + ca * (w + 1.5), z + sa * (w + 1.5), 0.28, 0.28, ca, sa, h, h + 0.8, GREY, TRIM); }
   }
 }
@@ -210,7 +211,13 @@ function slopedIn(S, near) { // footprints that are not right-angled: slope the 
   cap(Q, h + rise, roof, st); if (near) for (let i = 0; i < P.length; i++) { const F = new Face(P[i], P[(i + 1) % P.length]); if (F.L > 0.5) F.plate(0, F.L, h - 0.26, h + 0.02, 0.03, WHITE); }
 }
 function rackLegs(S) { const { P, h } = S; for (let i = 0; i < P.length; i++) { const F = new Face(P[i], P[(i + 1) % P.length]); for (let d = 3; d < F.L - 1; d += 9) F.plate(d - 0.35, d + 0.35, 0, h - 2, 0, [120, 122, 122], PLAIN); } }
-function tankTop(S) { const { P, cx, cz, area, h, roof, kind } = S, top = h + (kind === 'bin' ? Math.sqrt(area) * 0.24 : Math.min(1.4, Math.sqrt(area) * 0.04)); for (let i = 0; i < P.length; i++) { const q = P[(i + 1) % P.length]; B.tri([P[i][0], h, P[i][1]], [q[0], h, q[1]], [cx, top, cz], roof, FLAT, tile, [P[i], q, [cx, cz]]); } return top; }
+function floating(S) { // the biggest ones have no lid: the roof floats on the oil and goes up and down inside
+  const { P, cx, cz, h, wall, r1, r3 } = S, n = P.length, y = h - Math.min(4.6, h * 0.42) * (0.35 + r1 * 0.65), Q = P.map((p) => [cx + (p[0] - cx) * 0.975, cz + (p[1] - cz) * 0.975]), lid = r3 < 0.55 ? [158, 142, 124] : r3 < 0.8 ? [172, 170, 162] : [134, 110, 90];
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; quad([P[i][0], h, P[i][1]], [P[j][0], h, P[j][1]], [Q[j][0], h, Q[j][1]], [Q[i][0], h, Q[i][1]], [236, 236, 230], TRIM, UV0); quad([Q[j][0], y, Q[j][1]], [Q[i][0], y, Q[i][1]], [Q[i][0], h, Q[i][1]], [Q[j][0], h, Q[j][1]], dim(wall, 0.72), PLAIN, [[0, 0], [3, 0], [3, 2], [0, 2]]); }
+  cap(Q, y, lid, FLAT); const a = r1 * 6.28, e = Math.sqrt(S.area / Math.PI) * 0.93, px = cx + Math.cos(a) * e, pz = cz + Math.sin(a) * e, nx = -Math.sin(a) * 0.5, nz = Math.cos(a) * 0.5; // the rolling ladder down to it
+  quad([px + nx, h, pz + nz], [px - nx, h, pz - nz], [cx - nx, y + 0.3, cz - nz], [cx + nx, y + 0.3, cz + nz], [206, 204, 194], TRIM, UV0); quad([px - nx, h, pz - nz], [px + nx, h, pz + nz], [cx + nx, y + 0.3, cz + nz], [cx - nx, y + 0.3, cz - nz], [206, 204, 194], TRIM, UV0); return h;
+}
+function tankTop(S) { if (S.id === 'bigtank' && S.b[9] != null && S.area > 640 && S.r2 < 0.8) return floating(S); const { P, cx, cz, area, h, roof, kind } = S, top = h + (kind === 'bin' ? Math.sqrt(area) * 0.24 : Math.min(1.4, Math.sqrt(area) * 0.04)); for (let i = 0; i < P.length; i++) { const q = P[(i + 1) % P.length]; B.tri([P[i][0], h, P[i][1]], [q[0], h, q[1]], [cx, top, cz], roof, FLAT, tile, [P[i], q, [cx, cz]]); } return top; }
 const POSTTOWER = { x: 79.6, z: -528.8, r: 2.25 };
 function clock(near) { // post office tower: brick shaft, stone belt, dome (photo: "Lloydminster Post Office, 50 Ave. & 50 St.")
   const { x, z, r } = POSTTOWER, br = [146, 84, 64], stone = [214, 204, 182], ring = (R, y, n = 8) => Array.from({ length: n }, (_, i) => { const a = ((i + 0.5) / n) * Math.PI * 2; return [x + Math.cos(a) * R, y, z + Math.sin(a) * R]; });
