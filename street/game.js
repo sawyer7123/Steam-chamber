@@ -726,7 +726,7 @@ function army() {
   )
     .map((k) => {
       const no = !s.test && T[k].need > R.bar(s);
-      return `<div class="cardb big ${no ? 'no' : ''}"><b class=nm2>${R.crewName(s, k)}</b><button class=add data-a=hire data-k=${k} aria-label="Add one">${pc('@' + k, g)}</button><button class=inf data-a=who data-k=${k} aria-label="About">i</button><small class=jb>${no ? `Needs your armoury at level ${T[k].need}.` : `<b>${job(k)}</b><span>${T[k].room} room</span>`}</small>${mini(k, g)}<button class="price pb" data-a=hire data-k=${k} ${no ? 'disabled' : ''}>Add</button></div>`;
+      return `<div class="cardb big ${no ? 'no' : ''}"><b class=nm2>${R.crewName(s, k)}</b><button class=add data-a=hire data-k=${k} aria-label="Add one">${pc('@' + k, g)}</button><button class=inf data-a=who data-k=${k} aria-label="About">i</button><small class=jb>${no ? `Needs your armoury at level ${T[k].need}.` : `<b>${R.MEN[k] > 1 ? `Squad of ${R.MEN[k]}` : 'One big unit'}</b><span>${T[k].room} room</span>`}</small>${mini(k, g)}<button class="price pb" data-a=hire data-k=${k} ${no ? 'disabled' : ''}>Add</button></div>`;
     })
     .join('')}</div><h3>How far each one shoots</h3>${reachStrip('', g)}<button class="go big" data-a=fill>Fill my camp</button>`;
 }
@@ -1031,7 +1031,7 @@ function redrawBase() {
 const strip = () => {
   const { r, crew: C, gear } = raid,
     L = R.LINE.filter((k) => C[k]);
-  return `<div id=raidbar class="${phone() && L.length > 4 ? 'many' : ''}">${L.map((k) => `<button class="tr0 ${k === raid.pick && r.left[k] ? 'on' : ''}" data-a=pick data-k=${k} ${r.left[k] && !raid.h && (raid.g === undefined || k === raid.pick) ? '' : 'disabled'}><b class=t>x${r.left[k]}</b>${pc('@' + k, gear)}<span class=t>${R.TOWN.lloyd[k][gear]}</span></button>`).join('')}${phone() ? '' : '<i class=slot></i>'.repeat(Math.max(0, 8 - L.length))}</div>`;
+  return `<div id=raidbar class="${phone() && L.length > 4 ? 'many' : ''}">${L.map((k) => `<button class="tr0 ${k === raid.pick && r.left[k] ? 'on' : ''}" data-a=pick data-k=${k} ${r.left[k] && !raid.h && (raid.g === undefined || k === raid.pick) ? '' : 'disabled'}><b class=t>x${r.left[k]}</b>${pc('@' + k, gear)}<em class=t>${R.MEN[k] > 1 ? `${R.MEN[k]} each` : 'Single'}</em><span class=t>${R.TOWN.lloyd[k][gear]}</span></button>`).join('')}${phone() ? '' : '<i class=slot></i>'.repeat(Math.max(0, 8 - L.length))}</div>`;
 };
 function bar(msg) {
   // laid out like Clash's battle screen: them top left, the clock top middle, damage bottom right, your crew along the bottom

@@ -7,7 +7,7 @@ export const TILE = 8, // one Clash tile in metres on our streets
   STEP = 0.1;
 const EDGE = 10, // a building's edge is this far from its middle; ranges are measured from the edge
   CELL = 3;
-export const BODY = { goon: 2.7, sparky: 2.6, wb: 2, rocket: 2.4, medic: 2.2, pirate: 3.6, ice: 5, drone: 3 }; // room each one takes up, in metres
+export const BODY = { goon: 4.6, sparky: 4.2, wb: 2.6, rocket: 3.4, medic: 3, pirate: 4.4, ice: 5, drone: 3 }; // room each one takes up, in metres
 let GROUND = null;
 // How many people stand for one squad on the screen. Total War's way: the squad's health is the total of everyone in it, so they go down one at a
 // time as it drops, and a tank is a single model. Only the look: a squad has the health, damage and camp room that one fighter has in Clash. OURS: the numbers

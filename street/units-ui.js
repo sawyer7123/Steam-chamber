@@ -145,7 +145,7 @@ export function whoCard(s, k) {
     .map(([n, v, w, c]) => `<div class=st><span>${n}</span><b>${v}</b><div><i style="width:${w}%;background:${c}"></i></div></div>`)
     .join(
       '',
-    )}</div></div><p>${R.CREW[k].say}</p><div class="facts u8f"><div>${pc(gp, gp[0] === '@' ? g : 3, gp[0] === '@' ? 0 : 1)}<span><small>Goes for</small>${goes}</span></div><div><b class="t rm">${T.room}</b><span><small>Takes up</small>${T.room} room in your camp</span></div></div>
+    )}</div></div><p><b>${R.MEN[k] > 1 ? `One unit is ${R.MEN[k]} of them, sharing this health. They fall one by one as it runs down.` : 'One big unit on its own.'}</b> ${R.CREW[k].say}</p><div class="facts u8f"><div>${pc(gp, gp[0] === '@' ? g : 3, gp[0] === '@' ? 0 : 1)}<span><small>Goes for</small>${goes}</span></div><div><b class="t rm">${T.room}</b><span><small>Takes up</small>${T.room} room in your camp</span></div></div>
 <h3 class=okh>${k === 'medic' ? 'Best next to' : 'Strong against'}</h3><div class="foes three vs">${vs(GOOD[k], g, 'ok')}</div><h3 class=noh>Weak against</h3><div class="foes three vs">${vs(BAD[k], g, 'bad')}</div>
 <h3>How far each one shoots</h3>${reachStrip(k, g)}<p class=key2>In tiles. A lookout tower reaches ${R.RANGE.tower} and a cannon ${R.RANGE.cannon}, measured from the middle of the gun.</p>
 <h3>Better gear as your armoury grows</h3><div class="foes three">${[0, 1, 2]

@@ -79,7 +79,7 @@ export const CREW = {
     col: '#e23d3d',
   },
   sparky: {
-    say: 'Shoots a rifle from far behind everyone else, right over walls. One hit and they are down.',
+    say: 'Shoots a rifle from far behind everyone else, right over walls. They have very little health, so keep them back.',
     cost: 50,
     secs: 25,
     squad: 5,

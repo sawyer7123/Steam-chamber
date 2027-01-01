@@ -3549,3 +3549,8 @@ button.plate {
 /* night, day or real time */
 #sky { position: fixed; z-index: 6; left: calc(14px + env(safe-area-inset-left)); top: calc(124px + env(safe-area-inset-top)); min-width: 64px; min-height: 44px; padding: 0 12px; border: 2px solid #11181b; border-radius: 10px; background: #26343a; color: #ffe2a0; font: 15px L, system-ui, sans-serif; }
 body:has(#sheet:not([hidden]):not(.dock)) #sky { display: none; }
+
+.tr0 em { position: absolute; z-index: 1; left: 4px; right: 4px; top: 22px; font-size: 12px; font-style: normal; line-height: 14px; text-align: center; color: #ffe9a8; }
+.tr0 .pc { top: 26px; height: 74px; }
+.ph #raidbar.many .tr0 em { top: 18px; left: 0; right: 0; font-size: 11px; }
+.ph #raidbar.many .tr0 .pc { top: 20px; height: 54px; }
