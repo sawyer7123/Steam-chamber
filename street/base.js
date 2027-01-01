@@ -6,6 +6,7 @@ import { clear, houses, survey, under, war } from './lots.js';
 import { HAZE, pen, seal, mats, trim, join, U } from './kit3.js';
 import { model, body, instanced, LOOK } from './people.js';
 import { COL, MATE, TRAP, spotOf } from './rules.js';
+import { file } from './towns.js';
 export { COL, MATE };
 const num = (h) => parseInt(h.slice(1), 16),
   rgb = (h) => [num(h) >> 16, (num(h) >> 8) & 255, num(h) & 255];
@@ -17,7 +18,7 @@ export const spot = (i) => {
 // ---------- where a building can go: real house lots, squared up to the street in front of them ----------
 export const LOT = { w: 25, d: 27 };
 let roads = null;
-fetch('roads.json')
+fetch(file('roads.json'))
   .then((q) => q.json())
   .then((d) => {
     roads = new Map();
@@ -61,7 +62,16 @@ function road(x, y) {
   }
   return o;
 }
-const memo = new Map();
+const memo = new Map(),
+  anchors = new Map();
+export function anchor(i, at) {
+  // your own address: the base on this block stands round it, not where the block is fullest
+  const was = anchors.get(i);
+  if (was && at && was[0] === at[0] && was[1] === at[1]) return;
+  if (at) anchors.set(i, at);
+  else if (!anchors.delete(i)) return;
+  memo.delete(i);
+}
 const cor = (r, g = 0) => {
   const a = (r.a * Math.PI) / 180,
     c = Math.cos(a),
@@ -92,7 +102,8 @@ const apart = (p, q) => {
 export function lots(i) {
   if (memo.has(i)) return memo.get(i);
   const T = world.turf.tiles[i],
-    c = spot(i),
+    own = anchors.get(i),
+    c = own ? { x: own[0], y: own[1] } : spot(i),
     H = survey(i),
     L = [],
     big = H.filter((b) => b.area > 420),
@@ -171,7 +182,8 @@ export function lots(i) {
     cost = (h, q) => Math.hypot(q.x - h.x, q.y - h.y) + (q.home ? 0 : 14);
   let h = null,
     best = 1e9;
-  for (const p of L.length ? L : M) {
+  for (const p of own ? A : L.length ? L : M) {
+    if (own && Math.hypot(p.x - c.x, p.y - c.y) > 260 && best < 1e9) continue;
     const D = [],
       T = [];
     for (const q of A) {
@@ -187,7 +199,7 @@ export function lots(i) {
         sum += d;
       }
     }
-    sum += (14 - T.length) * 200 + (1 - Math.cos((p.a * Math.PI) / 180 + Math.PI)) * 90 + p.e * 0.3;
+    sum += (14 - T.length) * 200 + (1 - Math.cos((p.a * Math.PI) / 180 + Math.PI)) * 90 + (own ? Math.hypot(p.x - c.x, p.y - c.y) * 9 + (p.home ? 0 : 160) : p.e * 0.3);
     if (sum < best) {
       best = sum;
       h = p;
@@ -388,7 +400,7 @@ export function show(list, owners, W = []) {
   });
   const L = list.map((q) => ({ ...q, r: place(q.i, q.lot) })).filter((q) => q.r);
   walls(W);
-  const key = JSON.stringify(L.map((q) => [q.i, q.k, q.l, q.lot, q.up, q.dead, q.gid])) + uni.sun.value.x.toFixed(2);
+  const key = JSON.stringify(L.map((q) => [q.i, q.k, q.l, q.lot, q.up, q.dead, q.gid, Math.round(q.r.x)])) + uni.sun.value.x.toFixed(2);
   const wkey = W.map((w) => `${w.id}${w.P.length}${(w.P[0] || {}).x1}${(w.P.at(-1) || {}).y2}`).join(),
     lines = () => {
       // no trees or parked cars in the wall

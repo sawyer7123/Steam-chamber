@@ -256,8 +256,9 @@ const span = (q) => {
 const fill = (t, s, d) =>
   ((d = isO(d) ? d : {}), String(t))
     .replace(/\{(\w+)\}/g, (q, k) => {
-      if (watch.on && !['home', 'for', 'half'].includes(k) && d[k === 'st' ? 'i' : /^h(e|im|is)$/i.test(k) ? 'x' : /^yh/i.test(k) ? 'y' : k] === undefined) saw('blank', `{${k}} in ${t}`);
+      if (watch.on && !['home', 'code', 'for', 'half'].includes(k) && d[k === 'st' ? 'i' : /^h(e|im|is)$/i.test(k) ? 'x' : /^yh/i.test(k) ? 'y' : k] === undefined) saw('blank', `{${k}} in ${t}`);
       if (k === 'home') return LL.street(s, s.home) || 'your street';
+      if (k === 'code') return s.code ? `${s.code.slice(0, 3)} ${s.code.slice(3)}` : LL.street(s, s.home) || 'your street'; // your postal code
       if (k === 'st') return LL.street(s, d.i) || 'that street';
       if (k === 'x' || k === 'y') return who(d[k]);
       const h = /^(y?)([hH])(e|im|is)$/.exec(k); // {he} {him} {his} is {x}, {yhe} is {y}, {He} starts a sentence

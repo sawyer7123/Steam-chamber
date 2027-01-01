@@ -3,6 +3,7 @@
 import * as THREE from './three.module.min.js';
 import { createFx } from './fx.js';
 import { createLook, goLight, lite, lookUni, LIT } from './look.js';
+import { file } from './towns.js';
 import { addBuilding, buildDetail, buildMarkers, inside, rand } from './arch.js';
 
 const $ = (id) => document.getElementById(id);
@@ -173,14 +174,14 @@ function picture(url, ok, bad) {
 function loadTile(t, url, done) { // the paint and its light tile (d…) arrive together
   t.state = 1; const got = [], U = t.mesh.material.uniforms; let over = false;
   const fail = () => { if (over) return; over = true; for (const x of got) x && x.dispose(); t.state = 0; t.retry = performance.now() + 4000; setTimeout(() => { t.retry = 0; if (t === farTile) loadTile(t, url); dirty = true; }, 4000); done && done(); };
-  [url, url.replace('g/', 'g/d')].forEach((u, i) => picture(u, (tex) => {
+  [url, url.replace(/(^|\/)g\//, '$1g/d')].forEach((u, i) => picture(u, (tex) => {
     if (over) { tex.dispose(); return; } tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = i ? 2 : aniso; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; got[i] = tex; if (!got[0] || !got[1]) return;
     U.map.value = got[0]; U.info.value = got[1]; t.mesh.visible = true; t.state = 2; t.born = performance.now(); dirty = true; done && done();
   }, fail));
 }
 const farTile = groundTile(MIN, MIN, 12288, 0);
 const mids = [], nears = [];
-for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const t = groundTile(MIN + i * 2048, MIN + j * 2048, 2048, 1); t.url = `g/m_${i}_${j}.webp`; mids.push(t); }
+for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const t = groundTile(MIN + i * 2048, MIN + j * 2048, 2048, 1); t.url = file(`g/m_${i}_${j}.webp`); mids.push(t); }
 
 // Ground layers are see-through and drawn in order, so solid things join the same queue after them.
 const SOLID = { transparent: true, blending: THREE.NoBlending, forceSinglePass: true };
@@ -340,7 +341,7 @@ const unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l];
 // ---------- load ----------
 const steps = { near: 0.05, turf: 0.1, buildings: 0.35, scatter: 0.3, ground: 0.2 }; let prog = 0;
 const bump = (k) => { prog += steps[k]; $('bar').style.width = `${Math.round(prog * 100)}%`; };
-const get = async (f) => { const r = await fetch(f); if (!r.ok) throw new Error(`${f} ${r.status}`); return r.json(); };
+const get = async (f) => { const r = await fetch(file(f)); if (!r.ok) throw new Error(`${f} ${r.status}`); return r.json(); };
 const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
 const key = (x, y) => `${Math.floor((x - MIN) / CHUNK)}_${Math.floor((y - MIN) / CHUNK)}`;
 const chunk = (x, y) => { const k = key(x, y); let c = chunks.get(k); if (!c) { const [i, j] = k.split('_').map(Number); c = { x: MIN + (i + 0.5) * CHUNK, y: MIN + (j + 0.5) * CHUNK, raw: [], trees: [], cars: [], ccol: [] }; chunks.set(k, c); } return c; };
@@ -359,9 +360,9 @@ function detail() { // returns true while there is more to build
   if (!list.length) return false; const c = list.sort((a, b) => a[0] - b[0])[0][1]; if (!c.job) c.job = buildDetail(c.raw.filter((b) => !hidden.has(b)), kinds, turf); else if (c.job.step(7)) showDetail(c); return true;
 }
 async function start() {
-  const ground = new Promise((res) => loadTile(farTile, 'g/far.webp', () => { bump('ground'); res(); }));
+  const ground = new Promise((res) => loadTile(farTile, file('g/far.webp'), () => { bump('ground'); res(); }));
   const [near, tf, bd, sc] = await Promise.all(['near', 'turf', 'buildings', 'scatter'].map((k) => get(`${k}.json`).then((v) => { bump(k); return v; })));
-  for (const k of near) { const [i, j] = k.split('_').map(Number); const t = groundTile(MIN + i * CHUNK, MIN + j * CHUNK, CHUNK, 2); t.url = `g/n_${k}.webp`; nears.push(t); }
+  for (const k of near) { const [i, j] = k.split('_').map(Number); const t = groundTile(MIN + i * CHUNK, MIN + j * CHUNK, CHUNK, 2); t.url = file(`g/n_${k}.webp`); nears.push(t); }
   buildTurf(tf); kinds = bd.kinds;
   for (const b of bd.buildings) chunk(b[6][0] / 10, b[6][1] / 10).raw.push(b);
   const T = new DataView(bytes(sc.trees)); for (let o = 0; o < T.byteLength; o += 6) { const x = T.getInt16(o, true) / 5, y = T.getInt16(o + 2, true) / 5, k = T.getUint8(o + 5); chunk(x, y).trees.push(x, -y, Math.floor(rand(x, y) * 4) + (k ? 8 : 0), T.getUint8(o + 4) / 30); }

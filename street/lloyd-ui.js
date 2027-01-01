@@ -5,13 +5,14 @@ import { BOSS, hq } from './rules.js';
 import { COL, MATE, at, setPlates, spot } from './base.js';
 import { I } from './icons.js';
 import { fill, pc } from './desk.js';
+import { file } from './towns.js';
 const num = (h) => parseInt(h.slice(1), 16),
   n0 = (v) => Math.floor(v).toLocaleString('en-CA'),
   esc = (t) => String(t).replace(/[<>&]/g, '');
 setOutfits([...COL, MATE].map((c) => ({ name: '', color: num(c) }))); // your squad gets a colour of its own next to yours
 let town = null;
 const load = () =>
-  fetch('town.json')
+  fetch(file('town.json'))
     .then((q) => q.json())
     .then((d) => (town = d))
     .catch(() => setTimeout(load, 500));
@@ -295,7 +296,7 @@ function streetPage(S, i) {
     can = o || p ? S.test || L.reachable(S, i) : false,
     weak = (l.help[i] || 0) > l.h,
     g = L.grip(l, i);
-  return `<div class=sp><span class=pq style="--c:${hue(o, by)}">${pc('hq', home === 0 ? Math.min(6, hq(S)) : lv, o)}<b class=t>${home === 0 ? hq(S) : lv}</b></span><div><h2 class=t>${st(S, i)}</h2><p>${tok(o, by)}${o ? `${BOSS[o - 1]}'s street` : by ? `${l.squad[by].name}'s street` : 'Your street'} in ${L.G(S).S[k].name}</p>${o ? '' : `<p class=gr>${[1, 2, 3].map((n) => `<i class="${n <= g ? 'on' : ''}">${IC.grip}</i>`).join('')}<span>${home >= 0 ? 'Home. Nobody can take it' : ['Just taken, easy to lose', 'Settling in', 'Dug in'][g - 1]}</span></p>`}${home < 0 ? money(L.streetPay(S, i)) : ''}</div></div>${p ? `<p class=al>${I.sword}<b>${BOSS[p.g - 1]} is moving in.</b> ${hrs(p.to - l.h)} left, then it could fall.</p>` : weak && o ? '<p class=al>The people there are shaken: one level weaker today.</p>' : ''}<div class=btns>${o || p ? `<button class="go red" data-t=go data-i=${i} ${can && !l.over ? '' : 'disabled'}>${p ? 'Throw them out' : 'Attack'}</button>` : ''}${home < 0 && (p || (o ? !weak && lv > 1 : g < 3)) && !l.over ? `<button class=go data-t=help data-i=${i}>${o ? 'Weaken it' : 'Send help'}${cost(S, L.OURS.help)}</button>` : ''}</div>${o && !f ? `<p class=mt>${S.test ? 'Your squad is not next to this street yet. While you are testing you can attack it anyway.' : 'Too far for now. Take the streets in between first.'}</p>` : ''}`;
+  return `<div class=sp><span class=pq style="--c:${hue(o, by)}">${pc('hq', home === 0 ? Math.min(6, hq(S)) : lv, o)}<b class=t>${home === 0 ? hq(S) : lv}</b></span><div><h2 class=t>${st(S, i)}${api.badge(S, i)}</h2><p>${tok(o, by)}${o ? `${BOSS[o - 1]}'s street` : by ? `${l.squad[by].name}'s street` : 'Your street'} in ${L.G(S).S[k].name}</p>${o ? '' : `<p class=gr>${[1, 2, 3].map((n) => `<i class="${n <= g ? 'on' : ''}">${IC.grip}</i>`).join('')}<span>${home >= 0 ? 'Home. Nobody can take it' : ['Just taken, easy to lose', 'Settling in', 'Dug in'][g - 1]}</span></p>`}${home < 0 ? money(L.streetPay(S, i)) : ''}</div></div>${p ? `<p class=al>${I.sword}<b>${BOSS[p.g - 1]} is moving in.</b> ${hrs(p.to - l.h)} left, then it could fall.</p>` : weak && o ? '<p class=al>The people there are shaken: one level weaker today.</p>' : ''}<div class=btns>${o || p ? `<button class="go red" data-t=go data-i=${i} ${can && !l.over ? '' : 'disabled'}>${p ? 'Throw them out' : 'Attack'}</button>` : ''}${home < 0 && (p || (o ? !weak && lv > 1 : g < 3)) && !l.over ? `<button class=go data-t=help data-i=${i}>${o ? 'Weaken it' : 'Send help'}${cost(S, L.OURS.help)}</button>` : ''}</div>${o && !f ? `<p class=mt>${S.test ? 'Your squad is not next to this street yet. While you are testing you can attack it anyway.' : 'Too far for now. Take the streets in between first.'}</p>` : ''}`;
 }
 function sectorPage(S, k) {
   const q = L.sector(S, k),
