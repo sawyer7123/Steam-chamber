@@ -346,3 +346,9 @@ body:not(.ph) #fixer.low {
     opacity: 1;
   }
 }
+@media (max-height: 700px) {
+  /* a short phone: the ring is enough, an arrow would lie over what you won */
+  [data-pt='home']:has(.endc) #point svg {
+    display: none;
+  }
+}
