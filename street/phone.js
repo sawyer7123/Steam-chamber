@@ -347,6 +347,7 @@ function hangUp() {
   ask('ignore', 0, S(), api.now());
   sound('hang');
 }
+export const HANG = IC.hang;
 // ---------- the one button on the home screen ----------
 const fresh = () => folk().reduce((n, p) => n + (p.new || 0), 0);
 export const unread = (s) => {
@@ -397,7 +398,7 @@ export function ring(s) {
   if (k !== rang) {
     rang = k;
     ringer.hidden = !k;
-    ringer.className = how;
+    ringer.className = c && c.id === 'guide' ? 'call stay' : how; // somebody new has all the time in the world
     ringer.innerHTML = k ? STRIP[how](q) : '';
     if (!c) rings = 0;
     if (c) warm(c.o);
@@ -436,7 +437,9 @@ function callScreen(v) {
     n = r ? (r.gains || []).length + (r.costs || []).length : 0,
     go = f
       ? `<button class="h-key h-big h-war" data-h=done>${I.sword}<span class=h-t>Get ready, ${SHORT[f.o]} is coming<small>${clock(f.secs)} until ${he(f.o)[0]} gets to your base</small></span></button>`
-      : `<button class="h-key h-big" data-h=done>${IC.hang}<span class=h-t>Hang up</span></button>`,
+      : c.id === 'guide' && S().tut
+        ? `<button class="h-key h-big" data-h=done>${IC.call}<span class=h-t>Step outside</span></button>`
+        : `<button class="h-key h-big" data-h=done>${IC.hang}<span class=h-t>Hang up</span></button>`,
     talk = r
       ? `${v.you ? `<p class=h-you><b>You</b>${esc(v.you)}</p>` : ''}${w.h}${chips(r, w.secs)}<div class=h-opts style="--d:${(w.secs + 0.12 * n).toFixed(2)}s">${go}</div>`
       : `${w.h}<div class=h-opts style="--d:${w.secs.toFixed(2)}s">${c.opts.map(plate).join('')}</div>`;

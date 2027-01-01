@@ -1810,6 +1810,31 @@ export const CALL = {
       back: '+Every cashier in town just put their head down on the counter and breathed out. They know it was you.',
     },
   ],
+  // ----- the guide, on your first day (guide.js), and the hello of somebody you have met -----
+  guide: [
+    "Nice block. I'm the guy people call when something goes wrong, and it's about to. Dozer McGraw saw you move in. Ten of his people are on their way over. Want a hand?",
+    [
+      ['Walk me through it', 'About five minutes. You can hang up any time'],
+      ["I've got this", 'He is in the gear menu if you change your mind'],
+    ],
+    {
+      yes: "+Good. Step outside. I'll stay on the line.",
+      no: "Sure you do. That's what the last guy said. He had a nice block too.",
+    },
+  ],
+  hello2: [
+    "Me again. So you've met Dozer. Nikki and Duke are worse, they just smile more. You have to live next to all three of them. How do you want to start?",
+    [
+      ['Friendly', 'All three warm up a little. +2 favours'],
+      ['Loud', '2 extra squads on your next raid'],
+      ['Quiet', 'Next street you hit, their guns start dark'],
+    ],
+    {
+      nice: "+Nice. I'll tell them you said hi. I'll tell Dozer slowly.",
+      loud: "+Two squads. Friends of my cousin. They don't know what it's about and they don't care.",
+      quiet: '+I like you already. I know a guy with bolt cutters. First street you hit, the lights go out.',
+    },
+  ],
 };
 
 // ---------- what you say back when somebody warns you (the same three answers in four warning calls) ----------

@@ -1943,7 +1943,15 @@ const CALLS = {
       A('l', (c) => (fav(c, 2), 'back')),
     ],
   },
+  // ----- the guide (guide.js): he rings once, on your very first day. Never drawn by chance. New calls go below this one, because P.cn counts them by their place in this list -----
+  guide: {
+    o: 4,
+    w: 0,
+    a: [A('', (c) => ((c.s.tut = 'start'), 'yes')), A('', (c) => (delete c.s.tut, 'no'))],
+    lost: (c) => delete c.s.tut,
+  },
 };
+CALLS.hello2 = { ...CALLS.hello }; // the same hello from somebody you have met
 const other5 = (c, b) => one(c.P, [5, 6, 7].filter((q) => q !== b));
 const until = (c, k) => Math.round(c.now + T(c.s, k) * 1000);
 const owns = (c, i) => here(c.s) && !!c.s.L.own[i] && !c.s.L.own[i][0] && !c.s.L.own[i][1];
@@ -2221,6 +2229,13 @@ function ring(c) {
     L.splice(L.indexOf(id), 1);
   }
 }
+export function ringNow(s, id, now) {
+  // somebody who does not wait for a quiet moment, and lets it ring for as long as it takes (the guide)
+  const P = ensure(s, now);
+  if (!P || !here(s) || P.c || !dial(ctx(s, now), id)) return false;
+  P.c.un = now + 9e8;
+  return true;
+}
 function rest(c, k = 1) {
   // a breather after a call
   const P = c.P;
@@ -2353,7 +2368,7 @@ function hist(P, q, s) {
   return out;
 }
 // replies that are only what they say, nothing around it: those read well as a message too
-const TALK = new Set(['hello.nice', 'hello.loud', 'hello.quiet', 'busy.dump', 'busy.pay', 'miss4.shift', 'miss4.quiet', 'sneaky.quit', 'trail1.pass', 'job4.yes', 'job4.no', 'peace1.yes', 'peace1.nopay', 'peace1.nah', 'gang1.in', 'gang1.nopay', 'feud1.you', 'peace2.yes', 'peace2.paid', 'peace2.nopay', 'peace2.nah', 'gang2.in', 'gang2.paid', 'gang2.nopay', 'gang2.caught', 'lost1.laugh', 'lost1.bet', 'lost2.keep', 'rat2.cal', 'side2.ride', 'feud2.you', 'doubt2.nod', 'doubt2.pencil', 'dare1.on', 'dare1.more', 'dare1.no', 'lights.stand', 'rich2.pay', 'poker3.pay', 'job2.yes', 'job2.no', 'friend2.split', 'peace3.yes', 'peace3.nopay', 'peace3.nah', 'gang3.in', 'gang3.nopay', 'gang3.caught', 'flat3.half', 'flat3.frame', 'flat3.lean', 'lost3.self', 'won3.weak', 'rat3.cost', 'sign3.pay', 'feud3.you', 'feud3.them', 'loan1.yes', 'loan1.no', 'loan2.pay', 'loan2.what', 'buyst.sold', 'sellst.buy', 'judas3.yes', 'judas3.no', 'cut3.who', 'job3.yes', 'ev_oil.sell', 'ev_oil.taste', 'ev_dark.use']);
+const TALK = new Set(['hello.nice', 'hello.loud', 'hello.quiet', 'hello2.nice', 'hello2.loud', 'hello2.quiet', 'guide.yes', 'guide.no', 'busy.dump', 'busy.pay', 'miss4.shift', 'miss4.quiet', 'sneaky.quit', 'trail1.pass', 'job4.yes', 'job4.no', 'peace1.yes', 'peace1.nopay', 'peace1.nah', 'gang1.in', 'gang1.nopay', 'feud1.you', 'peace2.yes', 'peace2.paid', 'peace2.nopay', 'peace2.nah', 'gang2.in', 'gang2.paid', 'gang2.nopay', 'gang2.caught', 'lost1.laugh', 'lost1.bet', 'lost2.keep', 'rat2.cal', 'side2.ride', 'feud2.you', 'doubt2.nod', 'doubt2.pencil', 'dare1.on', 'dare1.more', 'dare1.no', 'lights.stand', 'rich2.pay', 'poker3.pay', 'job2.yes', 'job2.no', 'friend2.split', 'peace3.yes', 'peace3.nopay', 'peace3.nah', 'gang3.in', 'gang3.nopay', 'gang3.caught', 'flat3.half', 'flat3.frame', 'flat3.lean', 'lost3.self', 'won3.weak', 'rat3.cost', 'sign3.pay', 'feud3.you', 'feud3.them', 'loan1.yes', 'loan1.no', 'loan2.pay', 'loan2.what', 'buyst.sold', 'sellst.buy', 'judas3.yes', 'judas3.no', 'cut3.who', 'job3.yes', 'ev_oil.sell', 'ev_oil.taste', 'ev_dark.use']);
 export function texts(s, o) {
   // what was said between you and one of them, oldest first
   const P = ensure(s, s.t),
@@ -2687,7 +2702,7 @@ function direct(c) {
   const { s, P } = c,
     t = !!s.test;
   if (P.dir === 0) {
-    later(c, 'hello', {}, 0, 7);
+    later(c, P.lo.includes('guide') ? 'hello2' : 'hello', {}, 0, 7);
     P.nx = P.on;
     P.dir = 1;
   } else if (P.dir === 1 && P.on > (t ? 165 : 500)) {

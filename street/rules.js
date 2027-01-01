@@ -624,7 +624,7 @@ export function plan(list, crew, n) {
         d += 4;
         x = c[0] + Math.cos(e) * d;
         y = c[1] + Math.sin(e) * d;
-      } while (d < 600 && inZone(Z, x, y));
+      } while (d < 600 && (inZone(Z, x, y) || inZone(Z, Math.round(x), Math.round(y)))); // a spot that only looks clear before it is rounded would leave that squad at home
       out.push({ t: Math.round((late ? t + 6 : t) * 10) / 10, k, x: Math.round(x), y: Math.round(y) });
       left[k]--;
       t += k === 'ice' ? 1.6 : 1;

@@ -16,7 +16,8 @@ import * as BD from './boards.js';
 import * as RU from './raid-ui.js';
 import * as ST from './start.js';
 import * as BU from './buddy.js';
-import { BAD, TOWN, VISIT, keep } from './towns.js';
+import * as GD from './guide.js';
+import { BAD, TOWN, TOWNS, VISIT, keep } from './towns.js';
 import { closeDesk, desk, draw as drawDesk, wait, fill, openDesk, pc, reachOf } from './desk.js';
 const $ = (id) => document.getElementById(id),
   KEY = TOWN.save,
@@ -28,6 +29,7 @@ const ui = $('ui'),
 let s,
   city = null, // the map of a big city, kept in squares (city.js)
   away = null, // your real game, while you look at a street in a far part of the city to move to
+  own = null, // your real game, while the Fixer shows you round on a copy (school)
   visit = null, // the street of a buddy whose link you opened (buddy.js). Your own game is not loaded then, and nothing is saved
   sel = null,
   placing = null,
@@ -41,7 +43,7 @@ const phone = () => {
   return p;
 };
 const save = () => {
-  if (away || visit) return; // nothing is settled yet, or this is not your street
+  if (away || visit || own) return; // nothing is settled yet, or this is not your street
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
     const d = new Date().toISOString().slice(0, 10);
@@ -211,7 +213,15 @@ const picks = () => {
 };
 function lights(w) {
   // free lots glow while you place something, bonus lots in gold; the wall pieces you picked glow too
-  if (placing) {
+  const T = placing && GD.spots();
+  if (T)
+    D.glow(
+      T.map(({ n, gold }) => {
+        const r = D.lots(s.home)[n];
+        return { r: { x: r.x, y: r.y, a: r.a, w: r.w, d: r.d }, c: gold ? [255, 205, 60] : [130, 235, 90] };
+      }),
+    );
+  else if (placing) {
     const u = new Set(s.b.filter((b) => b !== placing.b).map((b) => b.lot)),
       O = bon(s.home),
       k = placing.b ? placing.b.k : placing.k;
@@ -248,6 +258,28 @@ const place = (b) => {
 function plates(now) {
   if (desk) {
     D.setPlates([]);
+    return;
+  }
+  const T = placing && GD.spots();
+  if (T) {
+    // somebody new gets one or two places to choose from, not the whole block. Two that are close together keep their words apart: one above, one below
+    const low = T.some((o) => o.gold) && Math.min(...T.map(({ n }) => D.place(s.home, n).y));
+    D.setPlates(
+      T.map(({ n, gold }, i) => {
+        const q = D.place(s.home, n);
+        return {
+          x: q.x,
+          y: q.y,
+          h: 0,
+          far: 9000,
+          cls: q.y === low ? 'mk lo' : 'mk',
+          html: gold
+            ? `<div class="bon t fit" style="--c:${C.BONUS[gold.t].col}">${I[BI[gold.t]]}<b>${gain(gold)}</b><small>${C.BONUS[gold.t].name}</small></div><div class=ping></div>`
+            : `<div class=t>${i ? '' : T.some((o) => o.gold) ? 'Close to home' : 'Tap here'}</div><div class="ping ok"></div>`,
+          on: () => put(n),
+        };
+      }),
+    );
     return;
   }
   if (placing && R.TRAP[placing.k || placing.b.k]) {
@@ -304,6 +336,21 @@ function plates(now) {
     cls: cam.d > 1300 ? '' : 'gone',
     html: cam.d > 1300 ? `<div class="sign t" style="--c:#d98a10">Your street<small>${esc(street(s.home))}</small></div>` : '',
   });
+  if (GD.houseUp()) {
+    const b = s.b.find((b) => b.k === 'hq');
+    L.push({
+      ...D.place(s.home, b.lot),
+      h: 0,
+      far: 9000,
+      cls: 'mk',
+      html: '<div class=t>Your house</div><div class=ping></div>',
+      on: () => {
+        sel = b;
+        SND.ui('tap');
+        refresh();
+      },
+    });
+  }
   for (const q of open().slice(0, 4))
     L.push({
       ...D.spot(q.i),
@@ -335,6 +382,19 @@ function put(lot) {
     else sel = R.build(s, p.k, lot, Date.now());
   }
   placing = null;
+  if (GD.on()) {
+    // the Fixer does the talking, and nobody has to wait for the builders
+    if (sel && sel.end) {
+      sel.end = Date.now();
+      R.tick(s, Date.now());
+    }
+    sel = null;
+    save();
+    refresh();
+    home();
+    GD.built();
+    return;
+  }
   if (sel) {
     const w = my(),
       r = w.room[sel.id],
@@ -386,15 +446,42 @@ const stage = (i, L, lo) => {
   const v = window.pcw.goal;
   v.y -= v.d * (phone() ? 0.1 : 0.07);
 };
+const fit = (L, top, low, lo, hi) => {
+  // the camera that puts all of these lots between two rows of the screen, clear of whatever lies over the map. It looks down at 45 degrees (map.js, place)
+  const P = L.map((b) => D.place(s.home, b.lot)).filter(Boolean),
+    x = P.map((q) => q.x),
+    y = P.map((q) => q.y),
+    a = Math.min(...x),
+    b = Math.max(...x),
+    c = Math.min(...y),
+    d = Math.max(...y),
+    t = Math.tan((window.pcw.camera.fov * Math.PI) / 360),
+    row = (px) => {
+      const n = (1 - (2 * px) / innerHeight) * t; // how far north of the middle that row is, for every metre the camera is away
+      return n / (Math.SQRT1_2 * (1 - n));
+    },
+    u = row(top),
+    v = row(low),
+    wide = (1 - 120 / innerWidth) * t * (innerWidth / innerHeight) * (1 + v * Math.SQRT1_2),
+    far = Math.max(lo, Math.min(hi, Math.max((d - c) / (u - v), (b - a) / 2 / wide)));
+  flyTo({ x: (a + b) / 2, y: (c + d - (u + v) * far) / 2, d: far });
+};
 const home = () => (towers(s.home), frame(s.home, s.b, phone() ? 330 : 240, 620)),
   survey = () => {
     // step back far enough to see every bonus lot while you place something
+    const T = GD.spots();
+    if (T) {
+      const flat = !phone() && innerHeight < 520, // a phone on its side: little room under his box
+        L = T.map(({ n }) => ({ lot: n }));
+      return fit(flat ? [s.b[0], ...L] : [...s.b, ...L], phone() ? 304 : flat ? 214 : 240, innerHeight - (phone() ? 150 : flat ? 116 : 142), phone() ? 330 : 240, phone() ? 1050 : flat ? 520 : 660);
+    }
     frame(s.home, [...s.b, ...Object.keys(bon(s.home)).map((lot) => ({ lot }))], phone() ? 420 : 300, phone() ? 1050 : 660);
     if (phone()) window.pcw.goal.y += 14;
   };
 
 function next() {
   // one thing to do, always
+  if (GD.at()) return ''; // the Fixer has it
   if (s.test && !placing)
     return (s.log || []).length
       ? ''
@@ -432,7 +519,7 @@ const mine = () => (
 );
 function attacked(now) {
   // you were gone: see who came by
-  if (s.test || s.home < 0 || raid || !s.t) return;
+  if (s.test || s.home < 0 || raid || !s.t || GD.on()) return;
   const L = R.away(s, s.t, now);
   if (!L.length) return;
   R.tick(s, now);
@@ -544,24 +631,25 @@ function replay(h, live) {
   D.reach([]);
   sel = null;
   D.setPlates([]);
-  raid = { q: { i: s.home, o: 0 }, h, live, list: h.list, W: h.walls || [], r: R.defence(h.list, h), M: live ? live.M : h.M, went: 1, acc: 0, last: 0, done: false, speed: 1 };
+  raid = { q: { i: s.home, o: 0 }, h, live, tut: live && live.tut, head: live && live.head, list: h.list, W: h.walls || [], r: R.defence(h.list, h), M: live ? live.M : h.M, went: 1, acc: 0, last: 0, done: false, speed: 1 };
   ui.hidden = hint.hidden = true;
   seen = '';
-  stage(s.home, h.drops.length ? [...h.list, h.drops[0]] : h.list, 300);
+  if (live && live.tut) frame(s.home, [...h.list, h.drops[0]], phone() ? 215 : 170, 480); // nothing to do but watch: up close
+  else stage(s.home, h.drops.length ? [...h.list, h.drops[0]] : h.list, 300);
   D.open(raid.r);
   quiet();
   taunt('start');
   redrawBase();
   RU.open(raid);
   step2back();
-  if (live) RU.news('They are almost here. Tap a squad, then tap where it should stand.', 'tip', 5200, 2);
+  if (live && !live.tut) RU.news('They are almost here. Tap a squad, then tap where it should stand.', 'tip', 5200, 2);
   requestAnimationFrame(loop);
 }
 function refresh() {
   if (!s || raid) return;
   if (visit) return void phone();
   if (ST.isOn()) return void (phone(), hud()); // nothing else goes on while you pick your block
-  if (window.pcwNew && !placing && !desk && sheet.hidden) {
+  if (window.pcwNew && !placing && !desk && sheet.hidden && !own) {
     window.pcwNew = false;
     save();
     location.reload();
@@ -573,12 +661,14 @@ function refresh() {
   const busy = s.b.filter((b) => b.end).length;
   R.tick(s, Date.now());
   if (s.b.filter((b) => b.end).length < busy) SND.ui('build');
-  LL.tick(s, Date.now());
+  const T = GD.on();
+  if (!T) LL.tick(s, Date.now());
   PL.ensure(s, Date.now());
-  PH.news(PL.tick(s, Date.now()));
-  atGate(Date.now());
+  if (!T && !GD.at()) PH.news(PL.tick(s, Date.now()));
+  else s.P.t = Date.now(); // nobody else calls or comes round while he is on the line
+  if (!T) atGate(Date.now());
   if (raid) return;
-  PH.ring(s);
+  PH.ring(T ? null : s);
   PH.draw();
   if (LU.isOn()) {
     LU.draw();
@@ -595,10 +685,12 @@ function refresh() {
   paint();
   hud();
   if (!desk) ring1();
+  GD.tick();
 }
 function ring1() {
-  const q = sel && D.place(s.home, sel.lot);
-  D.reach(q ? reachOf(sel.k, sel.l, { ...q, bo: sel.bo }) : []);
+  const q = sel && D.place(s.home, sel.lot),
+    T = placing && R.RANGE[placing.k] && GD.spots();
+  D.reach(q ? reachOf(sel.k, sel.l, { ...q, bo: sel.bo }) : T ? T.flatMap(({ n }) => reachOf(placing.k, 1, D.place(s.home, n))) : []);
 } // how far the building you tapped can shoot
 function hud() {
   if (desk || ST.isOn()) {
@@ -702,7 +794,7 @@ function shop() {
       }
     }
   const fl = C.allowed(s) - s.w.n;
-  if (bt === 'all' || bt === 'def') {
+  if ((bt === 'all' || bt === 'def') && !(GD.on() && GD.at() !== 'walls')) {
     if (h < 2 && !s.test)
       lock.push(crow('data-a=gohq', 'fence', 1, 'Walls', '', 0, '', { no: 1, lock: 1, say: 'Opens when your house is level 2.' }));
     else if (fl > 0)
@@ -847,7 +939,7 @@ function who(k) {
 function menu() {
   card(
     'Postal Code Wars',
-    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=learn>How raids work</button><button class=go data-a=home>Go to my street</button><button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=reset>Start over</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo.${TOWN.credit ? ' ' + TOWN.credit : ''}</p>`,
+    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=school>Play the Fixer’s guide</button><button class=go data-a=home>Go to my street</button><button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=reset>Start over</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo.${TOWN.credit ? ' ' + TOWN.credit : ''}</p>`,
   );
 }
 // ---------- test anything: any building, any crew, any enemy ----------
@@ -964,7 +1056,7 @@ function targets() {
   else if (at === 'prac')
     h = `<p class=wp>Practice is free. You are lent a crew, and nothing is won or lost.</p><div class=les>${LESSON.map(({ n, t, d, k, l }, i) => `<button class=crow data-a=lesson data-n=${i}><span class=ci>${pc(k || 'hq', l, 1)}<b>${l}</b></span><b class="cn t">${t}</b><span class=cr>${(s.lesson || []).includes(n) || (!n && s.learned) ? '<i class="t done">Done</i>' : ''}</span><small>${d}</small></button>`).join('')}</div>`;
   else
-    h = `${s.learned ? '' : `<button class=lead data-a=learn>${pc('cannon', 1, 1)}<span>New to this? Do a practice raid first.<small>One minute, free crew, nothing to lose. It shows you how a raid works.</small></span></button>`}<div class=duo><div class=hero>${`<button class="ib" data-a=log aria-label="Battle log">${I.log}${rev ? '<i class=dot>!</i>' : ''}</button>`}<div class=art>${pc('hq', open()[0] ? open()[0].l : 1, open()[0] ? open()[0].o : 1)}${['sparky', 'ice', 'goon', 'goon', 'goon'].map((k, i) => `<span class=f${i}>${pc('@' + k, R.gear(s))}</span>`).join('')}</div><b class="hn t">Battle</b>${have ? `<button class="go red big" data-a=scout data-i=${(open()[0] || {}).i}>Find a street<small>Start with the easiest</small></button>` : '<button class="go big" data-a=army>Pick a crew first<small>They are free</small></button>'}</div><div class=near><h3>Streets next to you</h3>${open()
+    h = `${s.learned || GD.on() ? '' : `<button class=lead data-a=learn>${pc('cannon', 1, 1)}<span>New to this? Do a practice raid first.<small>One minute, free crew, nothing to lose. It shows you how a raid works.</small></span></button>`}<div class=duo><div class=hero>${`<button class="ib" data-a=log aria-label="Battle log">${I.log}${rev ? '<i class=dot>!</i>' : ''}</button>`}<div class=art>${pc('hq', open()[0] ? open()[0].l : 1, open()[0] ? open()[0].o : 1)}${['sparky', 'ice', 'goon', 'goon', 'goon'].map((k, i) => `<span class=f${i}>${pc('@' + k, R.gear(s))}</span>`).join('')}</div><b class="hn t">Battle</b>${have || GD.lead() ? `<button class="go red big" data-a=scout data-i=${(open()[0] || {}).i}>Find a street<small>Start with the easiest</small></button>` : '<button class="go big" data-a=army>Pick a crew first<small>They are free</small></button>'}</div><div class=near><h3>Streets next to you</h3>${open()
       .map((q) => {
         const L = R.loot(q.l),
           p = 1 - ((s.paid || {})[q.i] || 0) / 100;
@@ -977,14 +1069,16 @@ function targets() {
     'Battle',
     tabs('at', at, [
       ['raid', 'Battle', I.sword],
-      ['prac', `Practice${s.learned ? '' : ' <i class=dot>!</i>'}`, I.aim],
+      ['prac', `Practice${s.learned || GD.on() ? '' : ' <i class=dot>!</i>'}`, I.aim],
       ['bud', 'Buddies', I.crew],
     ]) +
-      `<div class=scr>${h}</div><div class=foot ${at === 'bud' ? 'hidden' : ''}><button class="go" data-a=army>${I.crew}Edit army</button><div class=pors>${troops(s.crew, R.gear(s)) || '<small>Nobody yet</small>'}</div><b class=t>${s.test && !s.own ? 'Full crew' : `${R.used(s)}/${R.room(s)}`}</b></div>`,
+      `<div class=scr>${h}</div><div class=foot ${at === 'bud' || GD.lead() ? 'hidden' : ''}><button class="go" data-a=army>${I.crew}Edit army</button><div class=pors>${troops(s.crew, R.gear(s)) || '<small>Nobody yet</small>'}</div><b class=t>${s.test && !s.own ? 'Full crew' : `${R.used(s)}/${R.room(s)}`}</b></div>`,
     'full wood',
   );
 }
 function scout(q) {
+  if (GD.early()) return void toast('Not yet. One thing at a time.');
+  if (GD.lead()) return lead();
   ready(q.l);
   if (!Object.values(s.crew).some(Boolean)) {
     at = 'army';
@@ -1016,17 +1110,30 @@ const deskApi = {
   practice: (k, l) => practice({ k, l }),
 };
 const clear = (L) => [...L].sort((a, b) => D.clutter(a.i) - D.clutter(b.i))[0]; // the street where you see most of a fight
+const nook = (i) => {
+    // where on a street four lots lie closest together: [how far apart, the lots from there outward]
+    const P = D.lots(i).slice(0, 24);
+    let o = [1e9, []];
+    P.forEach((p, n) => {
+      const L = P.map((q, m) => [Math.hypot(q.x - p.x, q.y - p.y), m]).sort((a, b) => a[0] - b[0]),
+        v = L[Math.min(3, L.length - 1)][0] + n / 2;
+      if (v < o[0]) o = [v, L.map((q) => q[1])];
+    });
+    return o;
+  },
+  lesson = (i, L) => {
+    // the few buildings of a lesson stand side by side, so nobody spends it walking. A trap stays with its building
+    const N = nook(i)[1];
+    return placed(
+      i,
+      L.map((b) => ({ ...b, lot: b.lot < R.FAR ? (N[b.lot] ?? b.lot) : R.FAR + (N[(b.lot - R.FAR) >> 1] ?? 0) * 2 + ((b.lot - R.FAR) & 1) })),
+    );
+  };
 function practice(o) {
   // a free fight: your crew, your cash and your streets are not touched
-  const wide = (i) => {
-      const P = D.lots(i).slice(0, 4),
-        x = P.map((p) => p.x),
-        y = P.map((p) => p.y);
-      return Math.max(...x) - Math.min(...x) + (Math.max(...y) - Math.min(...y)) * 0.8;
-    },
-    q = o.k ? [...rivals()].map((q) => [wide(q.i) + D.clutter(q.i) / 300, q]).sort((a, b) => a[0] - b[0])[0][1] : clear(open()) || rivals()[0],
+  const q = o.k ? [...rivals()].map((q) => [nook(q.i)[0] * 2 + D.clutter(q.i) / 300, q]).sort((a, b) => a[0] - b[0])[0][1] : clear(open()) || rivals()[0],
     f = o.k ? null : foe({ ...q, l: o.l }),
-    L = o.k ? placed(q.i, R.lone(o.k, o.l)) : f.L,
+    L = o.k ? lesson(q.i, R.lone(o.k, o.l)) : f.L,
     h = L[0].l,
     w = o.w ?? (o.guide ? 0 : R.WTOP[h - 1]);
   const W = !w
@@ -1041,15 +1148,17 @@ const air = () => {
   const e = sky === 'clock' && W.effects();
   return e && e.word ? { a: [e.speed, e.heavy, e.range, e.lob], say: e.word } : null;
 };
-function fight(q, free) {
+function fight(q, free, easy) {
+  // free = practice, or a buddy's street. easy = a real raid on a street that is easier than it will be later (lead)
   shut();
   sel = null;
-  const l = Math.min(6, q.l || 1),
-    crew = { ...(free ? free.crew : s.crew), boss: 1 }, // you always come along
-    gear = free ? free.gear : s.test ? Math.max(R.gear(s), R.tier(l)) : R.gear(s),
-    { L: list, W: walls } = free || foe(q),
-    M = free ? null : PL.mods(s, q, Date.now()),
-    w = free ? null : air();
+  const set = free || easy,
+    l = Math.min(6, q.l || 1),
+    crew = { ...(set ? set.crew : s.crew), boss: 1 }, // you always come along
+    gear = set ? set.gear : s.test ? Math.max(R.gear(s), R.tier(l)) : R.gear(s),
+    { L: list, W: walls } = set || foe(q),
+    M = set ? null : PL.mods(s, q, Date.now()),
+    w = set ? null : air();
   raid = {
     q,
     list,
@@ -1059,20 +1168,21 @@ function fight(q, free) {
     gear,
     M,
     head: free && free.head,
+    lead: !!easy, // the Fixer talks you through this one
     rec: free && free.buddy && !free.tape ? [] : null, // a buddy gets to see every order you gave
     r: (free && free.r) || R.raid(list, crew, gear, walls, {
-      w: free ? R.WORTH[l - 1] : R.worth(s, l),
+      w: set ? R.WORTH[l - 1] : R.worth(s, l),
       by: 0,
       o: q.o,
-      guards: R.guards(list, l, { i: q.i, share: M ? M.guards : 1, boss: free ? free.boss : M.boss }).filter((g) => !free || free.gd || g.k === 'boss'),
+      guards: R.guards(list, l, { i: q.i, share: M ? M.guards : 1, boss: set ? set.boss : M.boss }).filter((g) => !set || set.gd || g.k === 'boss'),
       gd: R.tier(l),
       late: M ? M.late : 0,
       mad: M && M.mad,
-      pow: [R.powers(free ? 1 : R.hq(s), s.test && !(free && free.guide)), { rally: 1 }],
+      pow: [R.powers(set ? 1 : R.hq(s), s.test && !(set && set.guide)), { rally: 1 }],
       me: 0,
       air: w && w.a,
     }),
-    more: !free && open().length > 1,
+    more: !set && open().length > 1,
     go: begin,
     speed: 1,
     acc: 0,
@@ -1089,19 +1199,81 @@ function fight(q, free) {
   ui.hidden = hint.hidden = true;
   seen = '';
   juicy();
-  stage(q.i, list, (phone() ? 270 : 210) * (free && free.guide ? 1.3 : 1));
+  stage(q.i, list, (phone() ? 270 : 210) * (set && set.guide ? 1.3 : 1));
   D.open(raid.r);
   if (free && free.tape) raid.went = 1;
   else D.zone(raid.r.zone);
   towers(q.i, 1200);
   redrawBase();
-  if (free && free.guide) raid.g = 0;
+  if (set && set.guide) raid.g = 0;
   RU.open(raid);
   step2back();
   if (raid.rec) RU.news('Look around first. The clock starts when your first squad goes in.', 'tip', 4500, 2);
   else if (free && free.tip) RU.news(free.tip, 'tip', 7000, 2);
   else if (w) RU.news(w.say, 'tip', 4500, 2);
   requestAnimationFrame(loop);
+}
+// ---------- the Fixer's first lessons (guide.js) ----------
+const prey = () => clear(open().filter((q) => q.o === 1).slice(0, 3)) || open()[0]; // whose street he sends you to: one of Dozer's, where you can see what happens
+function lead() {
+  // your first raid. It is real, but for now there is only a house with one cannon on that street
+  const q = prey();
+  if (!q) return practice(LESSON[0]);
+  fight({ i: q.i, o: q.o, l: 1 }, null, { ...LESSON[0], L: lesson(q.i, R.lone('cannon', 1)), W: [] });
+}
+function gangOn(i, list, walls) {
+  // the first visit you get: one squad of Dozer's that your one cannon can just handle, on any block. They come from where you can see them, and it is neither over at once
+  // nor drags on. Worked out beforehand, like every attack
+  const q = open().find((q) => q.o === 1) || { i, o: 1 };
+  for (const w of [5, 4, 3, 2.2, 1.5, 0.9, 0.4]) {
+    let h = null,
+      m = 1e9;
+    for (let n = 0; n < 9; n++) {
+      const e = R.onYou(s, { i: q.i, o: 1 }, list, Date.now(), i + n, 1, walls, { live: 1 });
+      Object.assign(e, { crew: { goon: 1 }, gear: 0, w, guards: [], drops: [{ ...e.drops[0], k: 'goon', t: 3 }] });
+      const r = R.play(e.list, e);
+      if (!r.u.length || r.stars || r.pct || r.time > 45 || r.b.some((b) => b.hp < b.max * 0.3)) continue;
+      const v = Math.abs(r.time - 13) + Math.max(0, e.drops[0].y - list[0].y + 12) * 0.25;
+      if (v < m) {
+        m = v;
+        h = e;
+      }
+    }
+    if (h) return h;
+  }
+  return null;
+}
+function gang() {
+  const list = mine(),
+    h = gangOn(s.home, list, mw.P);
+  if (!h) return GD.skip(); // not on this block
+  replay(h, {
+    tut: 1,
+    list,
+    M: { taunts: [{ at: 'start', o: 1, text: 'Hey, NEW guy! Nice house! We’ll TAKE it!' }, { at: 'over', o: 1, text: 'They have a CANNON? Since WHEN? Kyle! Truck!' }] },
+    head: { small: 'Attacking you', name: 'Dozer', sub: esc(street(s.home)), ic: `<img src="${PH.faceOf(1, 'mad')}" alt="">`, end: 'Skip' },
+  });
+}
+function swap(q) {
+  // another game on the same map
+  s = q;
+  names.clear();
+  spots.clear();
+  foes.clear();
+  theirs = [];
+  sel = wsel = placing = null;
+}
+function school() {
+  // the guide for somebody who already has a street: the same block with nothing on it yet. Your own game waits, and nothing of this is saved
+  save();
+  const o = s;
+  own = o;
+  swap({ ...R.fresh(Date.now()), w: { n: 0, p: [] }, home: o.home, at: o.at, code: o.code, st: o.st, sq: o.sq, test: o.test, gate: 1, tut: 'start' });
+  s.b.push({ id: s.id++, k: 'hq', l: 1, lot: 0, end: 0, from: 0, got: 0 });
+  ready(1);
+  shut();
+  refresh();
+  home();
 }
 function begin() {
   // the first squad is on the ground: that is when a promise is broken and a favour is used up
@@ -1347,7 +1519,8 @@ function loop(now) {
   }
   if (r.over && !raid.done) {
     raid.done = true;
-    setTimeout(finish, 1500);
+    taunt('over');
+    setTimeout(finish, raid.tut ? 3600 : 1500);
   }
   requestAnimationFrame(loop);
 }
@@ -1413,7 +1586,7 @@ function result(r, side, win, X) {
   const guns = gun ? tip(gun, 'Your best gun', downs(gun) ? `stopped ${downs(gun)}.` : 'did the most of them all.', 1) : '';
   card(
     '',
-    `<div class=rib><svg width=0 height=0 style="position:absolute"><linearGradient id=sg x1=0 y1=0 x2=0.6 y2=1><stop offset=0 stop-color="#fff"/><stop offset=.55 stop-color="#d5dbe6"/><stop offset=1 stop-color="#98a2b4"/></linearGradient></svg><div class=trio>${star(r.stars > 0, 0, 0.25)}${star(r.stars > 1, 1, 0.55)}${star(r.stars > 2, 0, 0.85)}<div class="tot t"><small>${side ? 'Damage done' : 'Total damage'}</small>${r.pct}%</div></div><svg class=rb viewBox="0 0 400 110"><path d="M4 22L70 34V104L4 92 26 58z M396 22L330 34V104L396 92 374 58z" fill="var(--r2)" stroke="#17110b" stroke-width="4" stroke-linejoin="round"/><path d="M44 18Q200 66 356 18V78Q200 124 44 78z" fill="var(--r1)" stroke="#17110b" stroke-width="4" stroke-linejoin="round"/><path d="M50 27Q200 74 350 27" stroke="#fff" stroke-width="4" fill="none" opacity=".45"/></svg><b class="vic t">${win}</b></div>${X.word || ''}${why}<div class=eg>${X.got}${crew}${X.change || ''}${guns}${stop}</div>${X.extra || ''}<div class=ef><p class=nx><b>Next:</b> ${X.next}</p><div class=btns>${X.btns}</div></div>`,
+    `<div class=rib><svg width=0 height=0 style="position:absolute"><linearGradient id=sg x1=0 y1=0 x2=0.6 y2=1><stop offset=0 stop-color="#fff"/><stop offset=.55 stop-color="#d5dbe6"/><stop offset=1 stop-color="#98a2b4"/></linearGradient></svg><div class=trio>${star(r.stars > 0, 0, 0.25)}${star(r.stars > 1, 1, 0.55)}${star(r.stars > 2, 0, 0.85)}<div class="tot t"><small>${side ? 'Damage done' : 'Total damage'}</small>${r.pct}%</div></div><svg class=rb viewBox="0 0 400 110"><path d="M4 22L70 34V104L4 92 26 58z M396 22L330 34V104L396 92 374 58z" fill="var(--r2)" stroke="#17110b" stroke-width="4" stroke-linejoin="round"/><path d="M44 18Q200 66 356 18V78Q200 124 44 78z" fill="var(--r1)" stroke="#17110b" stroke-width="4" stroke-linejoin="round"/><path d="M50 27Q200 74 350 27" stroke="#fff" stroke-width="4" fill="none" opacity=".45"/></svg><b class="vic t">${win}</b></div>${X.word || ''}${why}<div class=eg>${X.got}${crew}${X.change || ''}${guns}${stop}</div>${X.extra || ''}<div class=ef>${X.next ? `<p class=nx><b>Next:</b> ${X.next}</p>` : ''}<div class=btns>${X.btns}</div></div>`,
     `endc ${r.stars ? (side ? 'lost' : 'won') : side ? 'won' : 'lost'}`,
   );
 }
@@ -1463,10 +1636,15 @@ function finish() {
     if (live) {
       R.settleHit(s, h, r, live.list, Date.now());
       SND.scene(h.stars ? 'lose' : 'win');
-      PH.news(PL.hit(s, h, Date.now()));
+      if (!live.tut) PH.news(PL.hit(s, h, Date.now()));
       save();
     }
     refresh();
+    if (live && live.tut) {
+      h.low = Math.min(...r.b.map((b) => b.hp / b.max)); // how close it was
+      GD.tick(); // the Fixer has something to say about it
+      return;
+    }
     if (live) gateCard(r, h);
     else {
       at = 'log';
@@ -1497,6 +1675,7 @@ function finish() {
     });
     return;
   }
+  if (was.lead) s.learned = 1;
   const g = R.settle(s, q.i, q.l, r),
     T = LL.after(s, q.i, r.stars); // what it did for the town
   PH.news(PL.after(s, q, { ...PL.facts(r), cash: g.cash + g.bcash, oil: g.oil + g.boil }, Date.now()));
@@ -1534,15 +1713,17 @@ function finish() {
   result(r, 0, win, {
     got: prize(r.stars ? 'You won' : 'You got away with', g, full),
     change,
-    word: lastWord(M && M.taunts, r.stars ? 'win' : 'lose', q.o, r.stars),
-    next: g.took
-      ? to
-        ? `Attack ${esc(street(to.i))}, level ${to.l}.`
-        : 'Every street around you is yours.'
-      : T && T.saved
-        ? 'Take one back from them.'
-        : better(r) || 'Pick another street.',
-    btns: `${g.took ? (to ? `<button class="go red" data-a=scout data-i=${to.i}>Attack the next street</button>` : '') : `<button class="go red" data-a=scout data-i=${q.i}>Attack again</button>`}<button class=go data-a=town>See the town</button><button class=go data-a=home>Return home</button>`,
+    word: was.lead ? GD.word(r) : lastWord(M && M.taunts, r.stars ? 'win' : 'lose', q.o, r.stars),
+    next: GD.on()
+      ? '' // the Fixer is still on the line
+      : g.took
+        ? to
+          ? `Attack ${esc(street(to.i))}, level ${to.l}.`
+          : 'Every street around you is yours.'
+        : T && T.saved
+          ? 'Take one back from them.'
+          : better(r) || 'Pick another street.',
+    btns: was.lead ? '<button class=go data-a=home>Return home</button>' : `${g.took ? (to ? `<button class="go red" data-a=scout data-i=${to.i}>Attack the next street</button>` : '') : `<button class="go red" data-a=scout data-i=${q.i}>Attack again</button>`}<button class=go data-a=town>See the town</button><button class=go data-a=home>Return home</button>`,
   });
 }
 hooks.tap = (px, py) => {
@@ -1701,7 +1882,8 @@ document.addEventListener('click', (ev) => {
   } else if (a === 'raise') {
     raise();
     save();
-    shop();
+    if (GD.on()) (shut(), home());
+    else shop();
     refresh();
     return;
   } else if (a === 'wallpick') {
@@ -1709,7 +1891,7 @@ document.addEventListener('click', (ev) => {
     sel = null;
     wsel = { i: 0, m: 'all' };
     home();
-  } else if (a === 'wmode') wsel.m = e.dataset.v;
+  } else if (a === 'wmode') wsel && (wsel.m = e.dataset.v);
   else if (a === 'wcard') {
     wallCard();
     return;
@@ -1728,6 +1910,9 @@ document.addEventListener('click', (ev) => {
   } else if (a === 'info') {
     openDesk(sel, deskApi);
     sel = null;
+  } else if (a === 'school') {
+    school();
+    return;
   } else if (a === 'learn') {
     practice(LESSON[0]);
     return;
@@ -1747,7 +1932,11 @@ document.addEventListener('click', (ev) => {
     const w = R.why(s, sel.k, sel);
     SND.ui(w ? 'no' : 'buy');
     if (w) toast(w);
-    else R.upgrade(s, sel, Date.now());
+    else if (R.upgrade(s, sel, Date.now()) && GD.on()) {
+      sel.end &&= Date.now();
+      R.tick(s, Date.now());
+      sel = null;
+    }
   } else if (a === 'move') {
     placing = { b: sel };
     sel = null;
@@ -1922,6 +2111,58 @@ BU.init({
     targets();
   },
 });
+GD.init({
+  s: () => s,
+  save: () => save(),
+  ui: (n, o) => SND.ui(n, o),
+  prey: () => prey(),
+  gang: () => gang(),
+  see: () => ({
+    placing: placing && { k: placing.b ? '' : placing.k },
+    sheet: sheet.hidden ? '' : `card ${sheet.className}`,
+    tab: bt,
+    page: at,
+    sel: sel ? sel.k : '',
+    phone: PH.isOn(),
+    town: LU.isOn(),
+    busy: !!raid || !!desk || PH.isOn() || LU.isOn() || ST.isOn() || !!visit,
+  }),
+  cover: (k) => {
+    // whatever you are short of for this one, he puts on the table. True when he had to
+    const b = k === 'hq' && s.b.find((b) => b.k === k),
+      r = R.row(k, b ? b.l + 1 : 1),
+      w = R.B[k].pay;
+    if (s.test || !r || s[w] >= r[0]) return false;
+    s[w] = r[0];
+    return true;
+  },
+  seats: (k) => {
+    // where he would put it: close to home, and for a store or a pumpjack also the gold lot that pays best without being miles away
+    const u = new Set(s.b.map((b) => b.lot)),
+      O = bon(s.home),
+      N = closest().filter((n) => !u.has(n)),
+      g = (k === 'shop' || k === 'pump') && N.filter((n) => C.fits(O[n], k)).slice(0, 4).sort((a, b) => O[b].v - O[a].v)[0];
+    return [...N.filter((n) => !O[n]).slice(0, k === 'yard' || k === 'barracks' ? 3 : 1).map((n) => ({ n })), ...(g || g === 0 ? [{ n: g, gold: O[g] }] : [])];
+  },
+  bare: () => {
+    s.w = { n: 0, p: [] }; // you put the walls up yourself, near the end
+    bt = 'all';
+    at = 'raid';
+    home();
+  },
+  end: (all) => {
+    const copy = !!own;
+    if (copy) {
+      swap(own);
+      own = null;
+    } else C.migrate(s);
+    shut();
+    save();
+    refresh();
+    home();
+    toast(copy ? 'You are back on your own street.' : all ? 'The street is yours now. Hold it.' : 'He is in the gear menu if you want him back.');
+  },
+});
 function yard() {
   // a buddy's street with nobody fighting on it
   const { i, L, W } = visit;
@@ -1983,6 +2224,7 @@ ST.init({
     names.clear();
     sel = wsel = placing = null;
     if (first) s.b.push({ id: s.id++, k: 'hq', l: 1, lot: 0, end: 0, from: 0, got: 0 });
+    if (first && !Object.values(TOWNS).some((t) => t !== TOWN && (read(t.save) || { home: -1 }).home >= 0)) s.tut = 'ring'; // somebody new: the Fixer rings
     seat();
     save();
     refresh();
@@ -2025,7 +2267,9 @@ const boot = () => {
     } catch {
       /* full */
     }
+  const up = s.tut && s.w ? s.w.n : -1;
   C.migrate(s);
+  if (up >= 0) s.w.n = up; // you are still going to put them up yourself
   phone();
   keep(city && city.here);
   if (s.home >= 0) {
@@ -2065,6 +2309,7 @@ addEventListener('resize', () => {
 window.game = {
   ST,
   BU,
+  GD,
   closest,
   get s() {
     return s;
@@ -2076,5 +2321,19 @@ window.game = {
   D,
   RU,
   rivals: () => rivals(),
+  foe: (q) => foe(q),
   at: D.at,
+  tryLead: () => {
+    // for the checks: the raid he walks you through, before and after its buildings moved together
+    const q = prey();
+    return { i: q.i, crew: LESSON[0].crew, L: lesson(q.i, R.lone('cannon', 1)), was: placed(q.i, R.lone('cannon', 1)) };
+  },
+  tryGang: (i) => {
+    // for the checks: the Fixer's first lesson on any block
+    const near = D.lots(i).map((q, n) => [Math.hypot(q.x - D.lots(i)[0].x, q.y - D.lots(i)[0].y), n]).sort((a, b) => a[0] - b[0]),
+      h = gangOn(i, placed(i, [{ id: 1, k: 'hq', l: 1, lot: 0 }, { id: 2, k: 'cannon', l: 1, lot: near[1][1] }]), []);
+    if (!h) return null;
+    const r = R.play(h.list, h);
+    return { ok: !r.stars && !r.pct && r.u.length > 0, w: h.w, time: r.time, dy: h.drops[0].y - h.list[0].y, gun: Math.round(r.b[1].hp), n: r.u.length };
+  },
 };
