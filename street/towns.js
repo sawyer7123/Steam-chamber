@@ -53,6 +53,28 @@ export const TOWNS = {
     // kept in squares of 2 km (city.js). gx, gy: the south-west corner in metres from lon, lat; at: the square you see before you pick a street; core: streets lined with old shops
     city: { gx: -16384, gy: -22528, nx: 17, ny: 20, at: [8, 10], lon: -114.07, lat: 51.045, kx: 69990.4, ky: 111260, core: [[480, 120, 420], [-1290, 760, 330], [2420, -640, 560], [-700, -820, 800], [330, -1330, 420], [-2300, -2420, 380], [1950, 860, 260], [-9100, 4650, 380]] },
   },
+  edmonton: {
+    name: 'Edmonton',
+    short: 'Edmonton',
+    dir: 'towns/edmonton/',
+    save: 'pcw-edmonton.v1',
+    at: [53.545, -113.49],
+    areas: {
+      T5A: 'Edmonton, Belvedere and Belmont', T5B: 'Edmonton, Alberta Avenue and Eastwood', T5C: 'Edmonton, Kilkenny and Balwin', T5E: 'Edmonton, Killarney, Evansdale and Griesbach', T5G: 'Edmonton, Westwood, Delton and Spruce Avenue', T5H: 'Edmonton, McCauley, Boyle Street and Riverdale', T5J: 'Edmonton, downtown', T5K: 'Edmonton, Oliver (Wîhkwêntôwin) and Rossdale', T5L: 'Edmonton, Calder, Athlone and Wellington', T5M: 'Edmonton, Westmount and Inglewood', T5N: 'Edmonton, Glenora, Grovenor and Crestwood', T5P: 'Edmonton, Glenwood and Jasper Place', T5R: 'Edmonton, Parkview, Laurier Heights and Meadowlark', T5S: 'Edmonton, the west industrial side', T5T: 'Edmonton, West Edmonton Mall side', T5V: 'Edmonton, Mistatim and Hawin Park', T5W: 'Edmonton, Beverly and Highlands', T5X: 'Edmonton, Castle Downs', T5Y: 'Edmonton, Fraser, Hollick-Kenyon and McConachie', T5Z: 'Edmonton, Lago Lindo and Mayliewan',
+      T6A: 'Edmonton, Capilano, Gold Bar and Forest Heights', T6B: 'Edmonton, Ottewell and Kenilworth', T6C: 'Edmonton, Bonnie Doon and King Edward Park', T6E: 'Edmonton, Old Strathcona and Ritchie', T6G: 'Edmonton, Garneau and the university', T6H: 'Edmonton, Pleasantview and Allendale', T6J: 'Edmonton, Duggan, Greenfield and Twin Brooks', T6K: 'Edmonton, the north side of Mill Woods', T6L: 'Edmonton, Mill Woods', T6M: 'Edmonton, The Hamptons and Edgemont', T6N: 'Edmonton, South Edmonton Common side', T6P: 'Edmonton, Maple Ridge and Refinery Row', T6R: 'Edmonton, Terwillegar and Riverbend', T6S: 'Edmonton, Clover Bar', T6T: 'Edmonton, Silver Berry, Wild Rose and Laurel', T6V: 'Edmonton, Cumberland, Oxford and Carlton', T6W: 'Edmonton, Windermere and Rutherford', T6X: 'Edmonton, Summerside, Ellerslie and Walker',
+      T4X: 'Beaumont', T7Y: 'Edmonton, the far west edge', T8A: 'Sherwood Park, the south side', T8B: 'Sherwood Park, the Estates', T8H: 'Sherwood Park, the north side', T8L: 'Fort Saskatchewan', T8N: 'St. Albert', T8T: 'St. Albert, Sturgeon Valley', T9G: 'Devon',
+    }, // prettier-ignore
+    half: 5120,
+    edge: [-4300, -4300, 4300, 4300],
+    cam: [0, 0, 640],
+    over: [-300, 300, 2300],
+    plate: 'T5J 0A0',
+    ask: '124 Street NW, or 10803 124 Street NW',
+    credit: 'Contains information licensed under the Open Government Licence – City of Edmonton. Tree heights: Meta and World Resources Institute, CC BY 4.0.',
+    place: true,
+    year: [[-5.5, 7], [-4, 8], [1, 9], [11.3, 11], [18.5, 11], [22.4, 10], [24.5, 10], [23.7, 10], [18.1, 11], [11.1, 10], [0.6, 8], [-4.8, 7]], // prettier-ignore
+    city: { gx: -16384, gy: -20480, nx: 16, ny: 20, at: [7, 10], lon: -113.49, lat: 53.545, kx: 66288.8, ky: 111297, core: [[-650, -3000, 750], [-3090, 500, 700], [900, 2880, 700], [-640, -150, 380], [160, 600, 400], [-8950, 9850, 300], [3400, 1790, 260], [-6300, -380, 500]] },
+  },
 };
 const KEY = 'pcw-town';
 let now = 'lloyd';

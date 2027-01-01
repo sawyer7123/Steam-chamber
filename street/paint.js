@@ -332,6 +332,11 @@ export class Painter {
     all((c) => {
       fill(c.G.ball, 'rgb(178,142,104)', 0.9);
       fill(c.G.play, 'rgba(206,184,140,.9)', 0.9);
+      // the community rink: a pale pad inside white boards. Snow gets shovelled off it, so in winter it is the one bare patch of ice
+      stroke(c.G.rink, 16, 'rgba(120,118,92,.6)', null, null, true);
+      fill(c.G.rink, 'rgb(170,183,189)', 0.22);
+      if (near) this.rinks(g, c, b);
+      stroke(c.G.rink, near ? 5 : 9, 'rgb(238,238,233)', 0.5, null, true);
     });
     // ---- water: a muddy bank, green shallows, dark in the middle
     all((c) => {
@@ -506,6 +511,66 @@ export class Painter {
         g.arc(x, y, R, 0, 6.2832);
       }
       g.stroke();
+    });
+  }
+  rinks(g, c, b) {
+    // hockey lines: red in the middle and at the goals, two blue ones, circles where they drop the puck
+    const L = c.G.rink;
+    if (!L) return;
+    L.each(b, (i) => {
+      const k = L.R[L.S[i]],
+        n = L.R[L.S[i] + 1],
+        P = L.P;
+      let m = 0,
+        ux = 1,
+        uy = 0;
+      for (let j = 0; j < n; j++) {
+        const e = (j + 1) % n,
+          x = P[k + e * 2] - P[k + j * 2],
+          y = P[k + e * 2 + 1] - P[k + j * 2 + 1],
+          l = Math.hypot(x, y);
+        if (l > m) ((m = l), (ux = x / l), (uy = y / l));
+      }
+      let u0 = 1e9,
+        u1 = -1e9,
+        v0 = 1e9,
+        v1 = -1e9;
+      for (let j = 0; j < n; j++) {
+        const x = P[k + j * 2],
+          y = P[k + j * 2 + 1],
+          u = x * ux + y * uy,
+          v = y * ux - x * uy;
+        ((u0 = Math.min(u0, u)), (u1 = Math.max(u1, u)), (v0 = Math.min(v0, v)), (v1 = Math.max(v1, v)));
+      }
+      const l = u1 - u0,
+        w = v1 - v0;
+      if (l < 300 || w < 120 || l < w * 1.3 || l > w * 3.2) return;
+      const q = (u, v) => [u0 * ux - v0 * uy + ux * l * u - uy * w * v, u0 * uy + v0 * ux + uy * l * u + ux * w * v],
+        across = (u, col, t, in_ = 0) => {
+          g.beginPath();
+          g.moveTo(...q(u, in_));
+          g.lineTo(...q(u, 1 - in_));
+          g.strokeStyle = col;
+          g.lineWidth = t;
+          g.stroke();
+        },
+        ring = (u, v, r, col, a = 0, e = 6.2832, full) => {
+          const [x, y] = q(u, v);
+          g.beginPath();
+          g.arc(x, y, r, a, e);
+          full ? ((g.fillStyle = col), g.fill()) : ((g.strokeStyle = col), (g.lineWidth = 1.6), g.stroke());
+        },
+        t = Math.atan2(uy, ux),
+        red = 'rgba(196,52,52,.72)',
+        blue = 'rgba(48,92,176,.72)',
+        R = w * 0.16;
+      ring(0.065, 0.5, R * 0.42, 'rgba(120,170,214,.8)', t - 1.5708, t + 1.5708, true);
+      ring(0.935, 0.5, R * 0.42, 'rgba(120,170,214,.8)', t + 1.5708, t + 4.7124, true);
+      across(0.5, red, 3.2);
+      for (const u of [0.35, 0.65]) across(u, blue, 3.2);
+      for (const u of [0.065, 0.935]) across(u, red, 1.2, 0.09);
+      ring(0.5, 0.5, R, blue);
+      for (const u of [0.17, 0.83]) for (const v of [0.25, 0.75]) (ring(u, v, R, red), ring(u, v, 3, red, 0, 6.2832, true));
     });
   }
   stalls(g, c, b) {

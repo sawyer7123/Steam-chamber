@@ -92,6 +92,47 @@ const LOCAL = {
     P.mass(-8, -5.6, 8, 5.6, 2.4);
     P.mass(-3.6, -2.7, 3.6, 2.7, 7);
   },
+  edmonton(P) {
+    // a streetcar of the Edmonton Radial Railway on its own bit of track, bell, lamp, trolley pole and all
+    const CR = [232, 216, 176],
+      LOW = [150, 36, 42],
+      IRON = [62, 60, 58],
+      GL = [70, 96, 112],
+      ROOFC = [96, 92, 88];
+    P.soft(0, 0, 10.4, 4.6, G.gravel, 0.95, 1.6);
+    P.true(() => {
+      for (let u = -8.4; u <= 8.4; u += 1.05) P.box(u - 0.14, -1.5, u + 0.14, 1.5, 0, 0.14, [96, 70, 50]);
+      for (const s of [-1, 1]) P.box(-8.8, s * 0.72 - 0.06, 8.8, s * 0.72 + 0.06, 0.14, 0.3, [168, 160, 150]);
+      for (const k of [-3.6, 3.6]) {
+        P.box(k - 1.5, -0.9, k + 1.5, 0.9, 0.55, 0.85, IRON);
+        for (const e of [-0.85, 0.85]) for (const s of [-1, 1]) P.drum([k + e, 0.7, s * 0.6], [k + e, 0.7, s * 0.82], 0.42, IRON, 10);
+      }
+      P.box(-6.2, -1.3, 6.2, 1.3, 0.95, 2, LOW); // the red below, cream above, a stripe in your colour between them
+      P.box(-6.24, -1.34, 6.24, 1.34, 1.94, 2.12, P.own);
+      P.box(-6.2, -1.3, 6.2, 1.3, 2.12, 3.35, CR);
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 9; i++) P.box(-5.7 + i * 1.28, s * 1.31 - 0.03, -4.7 + i * 1.28, s * 1.31 + 0.03, 2.28, 3.05, GL);
+        for (let i = 0; i < 10; i++) P.box(-5.86 + i * 1.28, s * 1.34 - 0.02, -5.76 + i * 1.28, s * 1.34 + 0.02, 2.12, 3.3, dim(CR, 0.88));
+      }
+      for (const e of [-1, 1]) {
+        // the round ends where the driver stands
+        for (const [v, w] of [[-0.72, 0.5], [0, 0.72], [0.72, 0.5]]) P.box(e * 6.95 - 0.04, v - 0.3, e * 6.95 + 0.04, v + 0.3, 2.28, 3.05, GL); // prettier-ignore
+        P.box(e > 0 ? 6.2 : -6.9, -1.06, e > 0 ? 6.9 : -6.2, 1.06, 0.95, 2.12, LOW);
+        P.box(e > 0 ? 6.2 : -6.9, -1.06, e > 0 ? 6.9 : -6.2, 1.06, 2.12, 3.3, CR);
+        P.box(e * 7.02 - 0.08, -0.2, e * 7.02 + 0.08, 0.2, 1.45, 1.85, [255, 240, 196]); // the lamp
+        P.box(e * 7.2 - 0.3, -0.95, e * 7.2 + 0.3, 0.95, 0.45, 0.62, IRON); // what pushes the cows off
+      }
+      P.box(-7.2, -1.42, 7.2, 1.42, 3.35, 3.52, ROOFC);
+      P.box(-5.4, -0.72, 5.4, 0.72, 3.52, 3.9, dim(CR, 0.94));
+      P.box(-5.6, -0.86, 5.6, 0.86, 3.9, 4.02, ROOFC);
+      for (let i = 0; i < 9; i++) for (const s of [-1, 1]) P.box(-5 + i * 1.2, s * 0.73 - 0.02, -4.3 + i * 1.2, s * 0.73 + 0.02, 3.58, 3.84, GL);
+      P.bar([-0.6, 4.05, 0], [-5.6, 6.1, 0], 0.09, IRON); // the pole that used to reach for the wire
+      P.box(-1, -0.3, -0.2, 0.3, 4.02, 4.2, IRON);
+      P.box(-1.5, 1.33, 1.5, 1.37, 1.25, 1.7, [226, 184, 72]); // its number, in gold
+      for (const u of [-9.2, 9.2]) { P.box(u - 0.18, -1.5, u + 0.18, 1.5, 0, 0.9, [150, 104, 62]); P.box(u - 0.2, -1.6, u + 0.2, 1.6, 0.9, 1.2, [204, 52, 40]); } // prettier-ignore
+    });
+    P.mass(-7.2, -1.4, 7.2, 1.4, 3.6);
+  },
 };
 export const DECOART = {
   hut(P, l, W, F) {

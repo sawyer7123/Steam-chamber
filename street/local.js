@@ -62,6 +62,35 @@ const SWAP = {
     ['Take the grid roads', 'Take the back alleys'],
     ['grid road', 'range road'],
   ],
+  edmonton: [
+    ['Check stops on 44 Street and 50 Avenue', 'Check stops on the Whitemud and the Yellowhead'],
+    ["Lost a load on 50 Avenue. Half your gravel's in Alberta now. Over.", "Lost a load on the Henday. Half your gravel's in Sherwood Park now. Over."],
+    ["Truck radio only gets one station and it's farm prices. Canola's up. Over.", "Truck radio only gets one station and it's two guys yelling about the power play. Over."],
+    ['44 Street', 'Whyte Avenue'],
+    ['50 Avenue', 'Jasper Avenue'],
+    ['Highway 16', 'The Henday'],
+    ['out of Lloyd', 'out of Edmonton'],
+    ['Somebody hit the border marker again', 'Somebody hit the High Level Bridge again'],
+    ["Power was out on the Saskatchewan side. I have an alibi. It's on the Alberta side.", "Power was out on the south side. I have an alibi. It's on the north side."],
+    ['Crossed the border eleven times today. Nobody asked me anything.', 'Crossed the river eleven times today. Nobody waved once.'],
+    ["He'd sell the border to both sides", "He'd sell you the Talus Dome one ball at a time"],
+    ['Kitscoty', 'Devon'],
+    ['stuck in Vermilion', 'stuck in Leduc'],
+    ['free truck in Wainwright', 'free truck in Wetaskiwin'],
+    ['Forty guys got sent home from the upgrader', 'Forty guys got sent home from the refinery'],
+    ['Upgrader cut a shift', 'The refinery cut a shift'],
+    ["Upgrader's hiring for nights", "The refinery's hiring for nights"],
+    ['Layoffs at the upgrader', 'Layoffs on Refinery Row'],
+    ['The upgrader cut a whole shift', 'The refinery cut a whole shift'],
+    ['has reached the upgrader', 'has reached Refinery Row'],
+    ['at the Ex grounds', 'at the Macdonald'],
+    ['The Ex is in town', 'K-Days is on'],
+    ['The Ex is on', 'K-Days is on'],
+    ['You skipped the Ex for THIS?', 'You skipped K-Days for THIS?'],
+    ['Farm auction out on the grid road', 'Farm auction out past Nisku'],
+    ['Take the grid roads', 'Take the back alleys'],
+    ['grid road', 'range road'],
+  ],
 };
 const MORE = {
   fortmac() {
@@ -105,6 +134,28 @@ const MORE = {
         yard: "+{x} woke up to forty zombies in the yard asking where the bathroom is.",
         seen: '{x} watched you wave forty zombies in with a flashlight. {He} waved back.',
         back: '+You fed a hundred and ten people and a horse. Your street is in the movie now. It blows up in the first five minutes.',
+      },
+    ];
+  },
+  edmonton() {
+    Object.assign(BONUS.rail, { name: 'By the LRT', say: 'The train lets everybody out right at your door.' });
+    Object.assign(BONUS.hut, { name: 'Old warehouse', say: 'A big dry building that is already standing.' });
+    // Lloyd has its border. Edmonton has the playoffs
+    W.EVENT.border = ['Playoff night', ['It went to game seven. Nobody in this city has slept since Tuesday.', 'Whyte Avenue is one long orange hug tonight. Somebody is on a lamp post already.'], 'Everybody is out and everybody is buying. Your stores make half again as much.'];
+    W.MEM.marker = 'You sent the whole parade through my yard';
+    for (const o of [W.TAUNT.ev, W.ROAST.ev]) if (o && o.border) o.border = ["I've still got people singing on my lawn.", 'Half the city is on my lawn in orange and you pick ME?'];
+    W.CALL.ev_border = [
+      "They won in overtime and the whole south side is walking past {home} in orange. I hugged a guy. I don't hug. My back hurts.",
+      [
+        ['Open late', 'Your stores make double for {half}'],
+        ["Point the parade at {x}'s yard", '{He} gets the noise. Might see you'],
+        ['Hot dogs for everybody', 'The town remembers that. +2 favours'],
+      ],
+      {
+        open: '+You sold out of everything orange by nine. Then a guy bought a traffic cone and wore it home.',
+        yard: "+{x}'s got four hundred people singing on the lawn. One of them knows the words.",
+        seen: '{x} watched you wave the parade in with a flashlight. {He} waved back.',
+        back: "+Two hundred and sixty hot dogs and nobody got hurt. Somebody's grandma started a chant and it was the name of your street.",
       },
     ];
   },
