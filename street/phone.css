@@ -293,7 +293,7 @@ body:not(.ph):has(#ui .panel) #ring {
   bottom: 178px;
 }
 .intown :is(#ring, #look),
-body:has(#raidbar) :is(#ring, #look),
+body:has(#war:not([hidden])) :is(#ring, #look),
 body:has(#sheet:not([hidden])) :is(#ring, #look),
 body:has(#desk:not([hidden])) :is(#ring, #look),
 body:has([data-a='cancel']) :is(#ring, #look),

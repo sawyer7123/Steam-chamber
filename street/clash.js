@@ -19,4 +19,5 @@ export const T = {
   drone: { hp: 36, dps: 11, speed: 4.0, range: 2.5, armour: 0, gap: 1, air: 1, room: 2, need: 6 },
   rocket: { hp: 75, dps: 50, speed: 2.0, range: 3.5, armour: 0, gap: 1.5, splash: 1.2, room: 4, need: 7 },
   medic: { hp: 60, dps: 0, speed: 2.4, range: 2, armour: 0.1, gap: 0.7, heal: 9, heal_r: 1.5, room: 2, need: 8 },
+  boss: { hp: 110, dps: 14, speed: 2.4, range: 3.5, armour: 0.35, gap: 1, room: 1, need: 1 }, // OURS, all of it: the Boss and four guards. Comes along for free
 };

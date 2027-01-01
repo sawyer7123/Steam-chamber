@@ -50,9 +50,26 @@ const LOCALS = [
 let TILES = null,
   TOWN = null;
 const GM = new Map();
+const WAY = '(?:(?:North|South)(?:east|west)?|East|West|Centre)';
+function tidy(tiles, town) {
+  // "Northwest Industrial South 4" reads like a mistake. A piece of town without a street of its own is a block of its area: "Northwest Industrial, block 10"
+  const end = new RegExp(`^(.+) ${WAY}( \\d+)?$`),
+    two = new RegExp(`\\b${WAY}\\b`),
+    n = {};
+  tiles.forEach((t, i) => {
+    const m = !t.was && end.exec(t.name);
+    if (!m) return;
+    n[m[1]] = (n[m[1]] || 0) + 1;
+    if (!m[2] && !two.test(m[1])) return;
+    t.was = t.name;
+    t.name = `${m[1]}, block ${n[m[1]]}`;
+    if (town.name[i]) town.name[i] = t.name;
+  });
+}
 export const setTown = (tiles, town) => {
   TILES = tiles;
   TOWN = town;
+  tidy(tiles, town);
   GM.clear();
 };
 export const hasTown = () => !!TOWN;

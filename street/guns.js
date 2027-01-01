@@ -1,6 +1,7 @@
 // Everything on a base that hurts a raider: the guns, the hidden gun and the traps. No screen in here, and no chance either: the same raid always ends the same way.
 import { DECO } from './deco.js';
 import { B, T } from './clash.js';
+import { here, hurt } from './sim.js';
 const M = 8, // metres in a tile, the same as TILE in rules.js
   STEP = 0.1; // the same as STEP in rules.js
 // Each gun has something it is great at and something it cannot do, as in Clash.
@@ -25,25 +26,21 @@ const WHEELS = { ice: 1, pirate: 1 };
 export const wheels = (k) => T[k].wheels ?? WHEELS[k] ?? 0;
 export const arm = (q) => (DECO[q.k] ? { trap: 1, deco: 1 } : TRAP[q.k] ? { trap: 1 } : q.k === 'hid' ? { down: 1 } : {}); // what a base building carries into a raid
 
-export function hurt(r, u, dmg, type, b) {
-  // every hit on a fighter comes through here. Armour only helps against bullets
-  if (u.hp <= 0) return;
-  u.hp -= dmg * (1 - (type === 'bullet' ? T[u.k].armour || 0 : 0));
-  u.ouch = r.time;
-  if (u.hp <= 0 && b) b.kills = (b.kills || 0) + 1;
-}
-const can = (g, u) => u.hp > 0 && (g.air || !T[u.k].air),
+// What goes off in the middle of people: a squad stands for w camp places, but never all of it stands close enough to a shell (OURS: six of ten, six at most)
+export const crowd = (u) => Math.max(1, Math.min(6, (u.w / T[u.k].room) * 0.6));
+const HIGHUP = { tower: 1 }; // who sees less in fog and blowing snow
+const can = (g, u) => !u.side && here(u) && (g.air || !T[u.k].air),
   gap = (u, b) => Math.hypot(u.x - b.x, u.y - b.y);
 function pick(r, b, g) {
   // guns stay on the same target until it is gone or out of reach (Clash), then take whoever is closest
   const lo = (g.min || 0) * M,
-    ok = (u) => can(g, u) && gap(u, b) < b.range && gap(u, b) >= lo;
-  if (b.on && ok(b.on)) return b.on;
+    ok = (u) => can(g, u) && gap(u, b) < b.range * (HIGHUP[b.k] ? r.far : 1) && gap(u, b) >= lo;
+  if (b.on && ok(b.on) && b.on.st !== 'run') return b.on;
   let m = 1e9;
   b.on = null;
   for (const u of r.u)
     if (ok(u)) {
-      const e = gap(u, b);
+      const e = gap(u, b) + (u.st === 'run' ? 60 : 0); // somebody running away can wait
       if (e < m) {
         m = e;
         b.on = u;
@@ -52,7 +49,7 @@ function pick(r, b, g) {
   return b.on;
 }
 const blast = (r, b, x, y, R, dmg, g) => {
-  for (const u of r.u) if (can(g, u) && Math.hypot(u.x - x, u.y - y) < R * M) hurt(r, u, dmg, 'blast', b);
+  for (const u of r.u) if (can(g, u) && Math.hypot(u.x - x, u.y - y) < R * M) hurt(r, u, dmg * crowd(u), 'blast', b);
 };
 function trap(r, b) {
   const g = TRAP[b.k];
@@ -69,14 +66,12 @@ function trap(r, b) {
   if (b.k === 'mine') blast(r, b, b.x, b.y, g.splash[b.l - 1], b.dps, g);
   else {
     let room = g.takes[b.l - 1];
-    for (const u of r.u
-      .filter((u) => can(g, u) && wheels(u.k) && gap(u, b) < (g.near + 0.5) * M)
-      .sort((p, q) => T[q.k].room - T[p.k].room || p.id - q.id))
-      // the biggest first (Clash)
-      if (T[u.k].room <= room) {
-        room -= T[u.k].room;
-        hurt(r, u, u.hp, 'spikes', b);
-      }
+    for (const u of r.u.filter((u) => can(g, u) && wheels(u.k) && gap(u, b) < (g.near + 0.5) * M).sort((p, q) => q.hp - p.hp || p.id - q.id)) {
+      // the biggest first (Clash), and it takes as many camp places of a squad as it holds
+      const n = Math.min(room, u.w * 0.75);
+      room -= n;
+      if (n > 0) hurt(r, u, (u.max * n) / u.w, 'spikes', b);
+    }
   }
   r.sprung.push({ n: b.n, k: b.k, x: b.x, y: b.y });
 }
@@ -103,9 +98,18 @@ export function fire(r) {
       continue;
     }
     const g = GUN[b.k];
-    if (!g || b.hp <= 0 || b.dark > r.time) continue; // dark: somebody cut its power
+    if (!g || b.hp <= 0) continue;
+    if (b.dark > r.time) {
+      b.off = 1;
+      continue; // somebody cut its power
+    }
+    if (b.off) {
+      b.off = 0;
+      b.cool = 0.5;
+      r.ev.push({ k: 'light', x: b.x, y: b.y, n: b.n });
+    }
     if (b.down) {
-      if (gone * 2 <= all && !r.u.some((u) => u.hp > 0 && gap(u, b) < g.wake * M)) continue; // Clash: up when someone is close, or when 51% of the base is gone
+      if (gone * 2 <= all && !r.u.some((u) => !u.side && here(u) && gap(u, b) < g.wake * M)) continue; // Clash: up when someone is close, or when 51% of the base is gone
       b.down = 0;
       b.cool = g.rise;
       r.sprung.push({ n: b.n, k: b.k, x: b.x, y: b.y });
@@ -118,8 +122,8 @@ export function fire(r) {
       continue;
     }
     b.cool += g.gap;
-    r.shots.push({ n: b.n, k: b.k, type: g.type, x: b.x, y: b.y, z: 16, X: t.x, Y: t.y, Z: T[t.k].air ? 14 : 3, big: b.k === 'coil' });
-    if (g.land) r.lob.push({ t: r.time + g.land, n: b.n, x: t.x, y: t.y, R: g.splash, dmg: b.dps * g.gap, g });
+    r.shots.push({ n: b.n, k: b.k, type: g.type, x: b.x, y: b.y, z: 16, X: t.x, Y: t.y, Z: T[t.k].air ? 14 : 3, big: b.k === 'coil', v: t.id });
+    if (g.land) r.lob.push({ t: r.time + g.land, n: b.n, x: t.x, y: t.y, R: g.splash, dmg: b.dps * g.gap * r.gust, g });
     else hurt(r, t, b.dps * g.gap, g.type, b);
   }
 }

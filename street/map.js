@@ -7,7 +7,7 @@ import { addBuilding, buildDetail, buildMarkers, inside, rand } from './arch.js'
 
 const $ = (id) => document.getElementById(id);
 // home.js fills these in: tap(px,py) -> true when it handled the tap, card(i) -> true when it filled the card, drawn(now) after every frame, zones = [x0,y0,x1,y1] boxes of the screen that names keep out of
-export const hooks = { tap: null, card: null, drawn: null, ready: null, paused: false, zones: [], grab: null, move: null };
+export const hooks = { jolt: 0, tap: null, card: null, drawn: null, ready: null, paused: false, zones: [], grab: null, move: null };
 const CHUNK = 512, MIN = -6144, SUN = new THREE.Vector3(-1.40, 1, 0.98).normalize(); // low warm sun in the south-west; x/y and z/y match SUN in scripts/bake.py
 const HAZE = new THREE.Color(0xd7dfdf);
 
@@ -394,6 +394,7 @@ function tidy(c) { c.d = clamp(c.d, lim.min, lim.max); const e = Math.max(0.35, 
 function place() {
   const tilt = (45 + 9 * clamp((cam.d - 1500) / 4000, 0, 1)) * (Math.PI / 180), h = Math.sin(tilt) * cam.d, b = Math.cos(tilt) * cam.d;
   camera.position.set(cam.x - Math.sin(cam.a) * b, h, -cam.y + Math.cos(cam.a) * b); camera.lookAt(cam.x, 0, -cam.y);
+  if (hooks.jolt > 0.01) { const t = performance.now() / 1000, j = hooks.jolt * hooks.jolt * cam.d * 0.009; camera.position.x += Math.sin(t * 71) * j; camera.position.z += Math.sin(t * 83 + 1) * j; } // a big blast shakes the ground (raid-art.js says how hard)
   camera.near = cam.d * 0.2; camera.far = cam.d * 5 + 500; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   uni.hazeK.value = 1 / (cam.d * 1.5 + 2600); uni.wide.value = clamp((cam.d - 900) / 2500, 0, 1);
 }
