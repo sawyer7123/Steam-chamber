@@ -1,0 +1,17 @@
+// The painter (paint.js) off the page's own thread, so the map never stutters while new ground is drawn.
+import { Painter } from './paint.js';
+const P = new Painter();
+let line = Promise.resolve();
+onmessage = ({ data: m }) => {
+  line = line.then(async () => {
+    try {
+      if (m.add) return void (await P.add(m.add, m.buf, m.X, m.Y));
+      const [a, b] = P.paint(...m.paint);
+      const A = a.transferToImageBitmap(),
+        B = b.transferToImageBitmap();
+      postMessage({ n: m.n, a: A, b: B }, [A, B]);
+    } catch (e) {
+      postMessage({ n: m.n, bad: String(e) });
+    }
+  });
+};

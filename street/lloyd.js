@@ -66,12 +66,23 @@ function tidy(tiles, town) {
     if (town.name[i]) town.name[i] = t.name;
   });
 }
+let pickFor = null, // in a city: picks the 86 streets around a home
+  madeFor = -2;
 export const setTown = (tiles, town) => {
   TILES = tiles;
-  TOWN = town;
-  tidy(tiles, town);
+  pickFor = typeof town === 'function' ? town : null;
+  madeFor = -2;
+  TOWN = pickFor ? null : town;
+  tidy(tiles, TOWN || { name: {} });
+  if (pickFor) around(-1);
   GM.clear();
 };
+function around(home) {
+  if (!pickFor || home === madeFor) return;
+  TOWN = pickFor(home);
+  madeFor = home;
+  GM.clear();
+}
 export const hasTown = () => !!TOWN;
 const far = (a, b) => Math.hypot(TILES[a].c[0] - TILES[b].c[0], TILES[a].c[1] - TILES[b].c[1]);
 function chain(i, set) {
@@ -221,7 +232,10 @@ export function begin(s, now, seed) {
   sync(s);
   return s.L;
 }
-export const ensure = (s, now) => (TOWN && s.home >= 0 && (!s.L || s.L.v !== 1 || s.L.home !== s.home) ? begin(s, now) : s.L);
+export const ensure = (s, now) => {
+  if (TOWN && s.home >= 0) around(s.home);
+  return TOWN && s.home >= 0 && (!s.L || s.L.v !== 1 || s.L.home !== s.home) ? begin(s, now) : s.L;
+};
 const sync = (s) => {
   s.took = mine(s).filter((i) => i !== s.home);
 };

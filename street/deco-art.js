@@ -52,6 +52,46 @@ const LOCAL = {
     });
     P.mass(-7.2, -4.5, 6.9, 4.5, 6);
   },
+  calgary(P) {
+    // the white hat Calgary gives its guests, as big as a garage, like the other giant things along Alberta's roads
+    const FELT = [246, 243, 235],
+      LOW = [196, 191, 180],
+      n = 28,
+      ring = (k, a, b, y) => P.p(Math.cos((k / n) * 6.2832) * a, y, Math.sin((k / n) * 6.2832) * b),
+      brim = (k, f, y) => {
+        const c = Math.cos((k / n) * 6.2832),
+          s = Math.sin((k / n) * 6.2832);
+        return ring(k, 4.1 + 4.6 * f, 3.1 + 3.5 * f, y + (s * s * 2.5 - c * c * 0.75) * f * f);
+      },
+      crest = (k) => 7.5 - 1.15 * (1 - Math.abs(Math.sin((k / n) * 6.2832))) - 0.5 * Math.max(0, Math.cos((k / n) * 6.2832));
+    P.soft(0, 0, 10, 7.6, [150, 148, 142], 0.9, 1.8, 0.1, 10);
+    P.tank(0, 0, 5.2, 0, 1.1, [188, 184, 176], 24);
+    for (let k = 0; k < n; k++) {
+      for (let j = 0; j < 3; j++) {
+        const Q = [brim(k, j / 3, 1.7), brim(k + 1, j / 3, 1.7), brim(k + 1, (j + 1) / 3, 1.7), brim(k, (j + 1) / 3, 1.7)];
+        P.face(Q, P.p(0, -60, 0), FELT);
+        P.face(Q.map((q) => [q[0], q[1] - 0.22, q[2]]), P.p(0, 90, 0), LOW);
+      }
+      P.face([brim(k, 1, 1.48), brim(k + 1, 1, 1.48), brim(k + 1, 1, 1.7), brim(k, 1, 1.7)], P.p(0, 2, 0), FELT);
+      for (const [a, b, c, d, e, f, col] of [
+        [4.1, 3.1, 1.6, 4, 3.02, 2.75, P.own], // the band, in your colour
+        [3.96, 2.98, 2.75, 3.6, 2.66, 5, FELT],
+      ])
+        P.face([ring(k, a, b, c), ring(k + 1, a, b, c), ring(k + 1, d, e, f), ring(k, d, e, f)], P.p(0, (c + f) / 2, 0), col);
+      // the crown closes in and is pinched along the middle
+      const up = (i) => ring(i, 2.9, 2.05, crest(i)),
+        dip = (i) => P.p(Math.cos((i / n) * 6.2832) * 2.3, 5.5, 0);
+      P.face([ring(k, 3.6, 2.66, 5), ring(k + 1, 3.6, 2.66, 5), up(k + 1), up(k)], P.p(0, 4, 0), FELT);
+      P.face([up(k), up(k + 1), dip(k + 1), dip(k)], P.p(0, -30, 0), FELT.map((c) => c * 0.96));
+    }
+    for (const u of [-8.6, 8.6]) {
+      // two lights that shine up at it
+      P.box(u - 0.5, 5.6, u + 0.5, 6.5, 0, 0.6, C.black);
+      P.box(u - 0.4, 5.55, u + 0.4, 5.62, 0.1, 0.55, [255, 236, 170]);
+    }
+    P.mass(-8, -5.6, 8, 5.6, 2.4);
+    P.mass(-3.6, -2.7, 3.6, 2.7, 7);
+  },
 };
 export const DECOART = {
   hut(P, l, W, F) {

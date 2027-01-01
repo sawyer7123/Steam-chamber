@@ -1,7 +1,7 @@
 // Life on the map: traffic on the real streets, steam and flares at the plants, lamps at night.
 // Three or four draw calls in all. Everything here follows uni.night / uni.snow, so map.js setMood() drives it.
 import * as THREE from './three.module.min.js';
-import { file } from './towns.js';
+import { data } from './towns.js';
 
 const CARS = 36, still = matchMedia('(prefers-reduced-motion: reduce)');
 const PAINT = [[232, 232, 230], [226, 227, 228], [196, 199, 202], [150, 154, 158], [86, 90, 95], [58, 62, 68], [50, 54, 60], [128, 34, 32], [44, 70, 112], [110, 90, 66]];
@@ -66,9 +66,10 @@ export function createFx({ scene, uni, cam, solid, SOLID, haze, carVert, carFrag
   }
 
   // ---------- lamps: one point each, only drawn as it gets dark ----------
-  function makeLamps(b64, q = 5) {
-    const d = new DataView(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer), n = d.byteLength / 6, p = new Float32Array(n * 3), k = new Float32Array(n);
-    for (let i = 0; i < n; i++) { p[i * 3] = d.getInt16(i * 6, true) / q; p[i * 3 + 2] = -d.getInt16(i * 6 + 2, true) / q; p[i * 3 + 1] = d.getUint8(i * 6 + 4) / 2; k[i] = d.getUint8(i * 6 + 5); }
+  function makeLamps(l) {
+    const q = l.q || 5, d = l.list ? null : new DataView(Uint8Array.from(atob(l.d), (c) => c.charCodeAt(0)).buffer), n = d ? d.byteLength / 6 : l.list.length, p = new Float32Array(n * 3), k = new Float32Array(n);
+    if (!d) l.list.forEach((o, i) => { p[i * 3] = o.x; p[i * 3 + 1] = o.h; p[i * 3 + 2] = o.z; k[i] = o.k; }); // a city hands them over unpacked
+    else for (let i = 0; i < n; i++) { p[i * 3] = d.getInt16(i * 6, true) / q; p[i * 3 + 2] = -d.getInt16(i * 6 + 2, true) / q; p[i * 3 + 1] = d.getUint8(i * 6 + 4) / 2; k[i] = d.getUint8(i * 6 + 5); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('kind', new THREE.BufferAttribute(k, 1));
     lamps = add(new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { ...uni, px: { value: 1000 } }, ...GLOW,
       vertexShader: `attribute float kind; uniform float night,px; uniform vec3 eye; varying vec3 c; varying float a; void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); float d=distance(position,eye); float s=px*(kind>3.5?1.7:kind>2.5?4.2:3.6)/d; gl_PointSize=clamp(s,kind>3.5?1.6:2.8,40.); a=night*clamp(s/2.6,.45,1.)*(kind>2.5?.95:.85); float r=fract(position.x*.37+position.z*.71);
@@ -98,8 +99,8 @@ export function createFx({ scene, uni, cam, solid, SOLID, haze, carVert, carFrag
   return {
     async load() {
       makeCars(); makePlumes();
-      const [r, l] = await Promise.all(['roads.json', 'lamps.json'].map((f) => fetch(file(f)).then((q) => (q.ok ? q.json() : null)).catch(() => null)));
-      if (l) makeLamps(l.d, l.q); if (r) { net = readNet(r); for (const c of cars) spawn(c, true); write(); }
+      const [r, l] = await Promise.all(['roads', 'lamps'].map((f) => data(f).catch(() => null)));
+      if (l) makeLamps(l); if (r) { net = readNet(r); for (const c of cars) spawn(c, true); write(); }
     },
     busy: () => !still.matches && !document.hidden && ((net && cam.d < 1900) || plumesNear()),
     step(ms) { // once before every drawn frame

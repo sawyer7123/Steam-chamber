@@ -5,21 +5,23 @@
 //   buildDetail real windows, doors, porches, dormers, garages, shopfronts (what you see up close)
 // Both use the same walls, heights, roof slopes and colours, so nothing jumps when one replaces the other.
 import * as THREE from './three.module.min.js';
+import { roofOf } from './roofs.js';
+import { TOWN } from './towns.js';
 
 // ---------- places taken from OpenStreetMap (scripts/uses.py), kind of place only, never the brand. x,y of the building in 0.1 m ----------
 let USES = {auto: [-59762,-2832,-21945,29285,-18975,20129,-20630,7981,-16418,-1584,-17847,-1790,-18712,-2657,-20021,-2526,-17774,-2486,-14963,-2391,-17840,60,-6756,26447,-11573,-288,-12796,-113,-10968,-1313,-173,27235,-2258,23891,-3519,24077,16,18483,53,-14447,101,-13113,174,-12898,-1,-9962,-412,-20464,31,-15842,-464,-22064,-1702,-22042,-2365,-22011,-3561,6496,-366,-23273,7,-24880,-33,-24328,-175,-25518,2580,24009,6319,-542,1208,-18469,920,6419,966,1475,1398,-24684,1341,-32090,10790,6493,18897,3516,20843,-12,16751,-1660,24826,503,24566,-1820],big: [-36581,-3163,-39033,-3271,-35989,597,-28706,-3234,-34630,-3240,-30602,-3074,-33031,-3122,-26070,-2063,-18709,-1570,-21145,-20102,-18783,4197,-10077,3082,-11258,2885,-10387,-13472,351,8056,-1446,-3435,-217,-7767,175,-5221,-2523,-12251,65,-13600,375,5404,-510,5453,-1846,-31121,2944,9778,1324,-20676,2290,3454,965,3878],food: [-36758,-1614,-38843,-138,-38700,497,-39127,496,-35062,-1610,-34288,-1461,-30104,-1405,-29245,-1405,-22807,-1711,-28092,-5025,-21588,-1345,-26788,-4553,-20845,-1462,-14545,-394,-15162,-328,-9161,-367,-8128,-451,-8528,-489,-6467,-2280,328,-1450,173,-5781,-54,-1522,-676,-1169,-1157,-1708,163,-4341,-2124,-7779,19,-11211,-1843,-8661,-798,-19462,-2884,469,394,3617,70,-28562,103,-31631,151,-30685,34,-30063,4319,-1244,3171,-1175,1677,-1338,2322,-1420,874,-442,1610,-304,2274,500,2291,3767,1134,2236,1133,-27612,1046,-28429,9642,-566,16395,-1640,17598,-2599,1145,-30126],motel: [-39780,497,-37938,1940,-20373,-1594,-19419,-1622,-9587,-129,-10192,-108,-10945,-86,-7115,-1934,-10106,-1427,-262,5861,371,3894,-615,-31346,4713,-1213,5488,-1214,5037,-505,957,1864,8583,-564,12903,-337,14612,-2627,16674,-2769],bank: [-33509,-1432,-31234,-1446,-27947,-1384,65,-6354,-370,4431,422,2860,-565,-28462,1227,-2041,1443,4931],office: [-32633,-1501,-28092,-4333,-26783,-5041,-13935,5890,-9205,-1274,-6875,-5544,-6380,-4338,-12738,-4973,85,20605,-2152,-6622,-1154,-6341,-2415,1449,-1946,1476,-824,1937,-421,-26665,67,-29136,-636,-29094,-501,-29393,1626,-18562,1387,5731,4310,5373,1116,-30701],hospital: [-30525,-15201,11222,-6976,10743,-5908],corner: [-31044,-11845,-12019,-1288,-976,-8712,1070,-1244,869,3009],gas: [-22024,-1473,-19174,15042,-19233,7648,-14068,-1569,249,15453,-5721,-1234,-3141,-69,-1945,-1571,-160,-16716,144,-19223,-41,-27520,1643,22914,1075,9943,1219,-9828,5726,-533,10310,-481,14111,-430,17429,-1839,-17365,-1420,-38084,-188,-4238,8528,-31230,-30000],school: [-22957,-10164,-24008,-8849,-18303,-20024,-20658,-21632,-20273,-21628,-19892,-21633,-19505,-21631,-19111,-21635,-20655,-21262,-21287,-21263,-21291,-21634,-16435,-18534,-13735,-353,-12191,9,-9850,-3886,-7000,-3148,-11340,-11143,-8852,-12378,-2819,-3777,-3986,-171,-3643,-13570,5131,-13685,6540,-8062,4448,-3459,9287,3649,9527,-18183,-10106,-4509,-24400,-9910],church: [-7817,5913,-9953,1872,-9553,2302,-12820,-4258,-9198,-18934,-1186,-12546,6631,-5163,1638,-19434,2265,2815,1713,-27729,1695,-30213,8094,5347],civic: [-3787,15629,205,14511,-4193,-2329,-1329,-272,-84,69,-1312,511,-1386,5599,-2194,5524,-496,6442,3030,14011,3053,12390,6602,-2878,1691,1430,1706,2030,1682,2458,3126,4896,15261,-1706],fire: [2376,5963,32561,-344]};
 let HALL = [-84, 69], POST = [884, 5367]; // City Hall, and the 1931 post office with the clock tower at 50 Ave & 50 St (both from photos)
 
 // styles the shader knows. 12 with u >= 1000 means lap siding, u >= 2000 upright metal ribs
-const SHINGLE = 0, STEEL = 1, FLAT = 2, PLAIN = 3, PANE = 8, LAMP = 9, TRIM = 10, BRICK = 11, WALL = 12;
+const SHINGLE = 0, STEEL = 1, FLAT = 2, PLAIN = 3, FLATS = 6, PANE = 8, LAMP = 9, TRIM = 10, BRICK = 11, WALL = 12, TOWER = 13;
+const ROOFED = { house: 0, row: 1, apt: 2, mobile: 3, shed: 4, metal: 5, flat: 6 }; // the order roofs.js knows them in
+const GLAZE = [[92, 122, 146], [84, 116, 116], [70, 84, 98], [118, 132, 142], [128, 106, 82], [60, 74, 92], [104, 136, 152]], CAST = [[206, 198, 182], [188, 182, 172], [178, 152, 126], [156, 160, 162], [214, 210, 202], [164, 128, 104], [138, 144, 150]]; // glass of the office towers, walls of the apartment towers
 const OLD = [[222, 198, 158], [206, 184, 148], [232, 216, 184], [196, 158, 116], [184, 132, 92], [220, 182, 136], [228, 206, 166], [174, 120, 84], [212, 174, 128], [196, 148, 106], [156, 100, 72], [234, 220, 194]];
 const NEW = [[206, 184, 148], [188, 160, 128], [224, 206, 176], [174, 142, 108], [196, 168, 136], [212, 180, 138], [232, 218, 192], [152, 116, 88], [184, 146, 110], [202, 174, 144], [218, 196, 164], [142, 100, 74]];
 const SHOP = [[168, 90, 58], [206, 184, 148], [154, 76, 48], [192, 150, 108], [180, 98, 62], [216, 192, 152], [144, 78, 54], [202, 166, 120], [52, 124, 122], [88, 106, 122]];
 const SHED = [[164, 68, 42], [181, 98, 58], [132, 78, 50], [108, 80, 62], [108, 116, 126], [86, 94, 106], [122, 132, 142]];
 const DOOR = [[154, 42, 30], [36, 76, 116], [32, 100, 76], [100, 58, 36], [238, 224, 196], [48, 56, 68], [184, 100, 38]];
 const SIGN = [[214, 48, 32], [34, 106, 164], [30, 144, 86], [232, 102, 30], [240, 176, 42], [22, 146, 148], [142, 52, 108]];
-const TOWN_ROOFS = [[188, 84, 42], [168, 74, 40], [138, 74, 48], [96, 74, 62], [112, 84, 66], [108, 116, 126], [86, 94, 106]];
-const METAL_ROOFS = [[181, 98, 58], [148, 74, 44], [86, 94, 106], [108, 116, 126], [128, 138, 150], [148, 158, 168]];
 const WHITE = [236, 234, 226], CREAM = [226, 216, 194], DARK = [58, 60, 62], CONC = [172, 170, 162], WOOD = [156, 122, 84], GREY = [150, 154, 154], GLASS = [64, 78, 92], RED = [150, 92, 72], RED_ = [204, 40, 36];
 const dim = (c, k) => [c[0] * k, c[1] * k, c[2] * k].map((v) => Math.min(255, v));
 export const rand = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -85,8 +87,8 @@ export function plan(kinds, b) {
   let P = []; for (let i = 0; i < ring.length; i += 2) P.push([ring[i] / 10, -ring[i + 1] / 10]);
   let area = 0; for (let i = 0; i < P.length; i++) { const q = P[(i + 1) % P.length]; area += P[i][0] * q[1] - q[0] * P[i][1]; }
   if (area > 0) P.reverse(); area = Math.abs(area) / 2; // wound so that wall normals point outward
-  const cx = o[0] / 10, cz = -o[1] / 10, r1 = rand(cx, cz), r2 = rand(cz, cx + 3), r3 = rand(cx + 5, cz * 0.7), z = zone(cx, -cz), own = !!b[8];
-  const use = own ? null : o[0] === HALL[0] && o[1] === HALL[1] ? 'hall' : o[0] === POST[0] && o[1] === POST[1] ? 'post' : useOf(o);
+  const cx = o[0] / 10, cz = -o[1] / 10, r1 = rand(cx, cz), r2 = rand(cz, cx + 3), r3 = rand(cx + 5, cz * 0.7), z = b[9] ?? zone(cx, -cz), own = !!b[8];
+  const use = own ? null : o[0] === HALL[0] && o[1] === HALL[1] ? 'hall' : o[0] === POST[0] && o[1] === POST[1] ? 'post' : b[10] || useOf(o);
   if (use === 'church' && kind === 'flat' && rects && area < 900) { kind = 'house'; h = 4.6; }
   let asp = 1; if (rects) { const [a, c, d, e] = rects[0]; asp = Math.max(d - a, e - c) / Math.max(1, Math.min(d - a, e - c)); }
   let id = kind, T = null, wall, st, slope = 0.36 + r2 * 0.14, hip = false, over = 0.42;
@@ -100,33 +102,23 @@ export function plan(kinds, b) {
   else if (kind === 'tank' || kind === 'stack' || kind === 'bin') { wall = roof.map((v) => Math.min(235, v * 1.02 + 12)); st = 3; if (kind === 'tank') id = area > 60 ? 'bigtank' : 'tank'; }
   else {
     wall = SHOP[Math.floor(r1 * SHOP.length)]; st = area > 3500 ? 3 : 5; const core = CORE ? CORE.some((e) => Math.hypot(cx - e[0], -cz - e[1]) < e[2]) : Math.abs(cx) < 420 && -cz > 180 && -cz < 800;
-    id = use === 'hall' || use === 'post' ? use : use === 'school' || use === 'hospital' ? 'school' : use === 'motel' ? 'motel' : use === 'auto' || use === 'fire' ? 'autoshop' : use === 'gas' || use === 'corner' ? 'cornerstore' : use === 'office' || use === 'civic' ? 'office'
+    id = use === 'hall' || use === 'post' ? use : use === 'school' || use === 'hospital' ? 'school' : use === 'motel' ? 'motel' : use === 'auto' || use === 'fire' ? 'autoshop' : use === 'gas' || use === 'corner' ? 'cornerstore' : use === 'office' || use === 'civic' || use === 'bank' ? 'office' : use === 'condo' ? 'condo'
       : area > 2600 || use === 'big' ? 'bigbox' : core && area < 1100 ? (r3 < 0.7 ? 'mainstreet' : 'modernfront') : use === 'food' ? 'cornerstore' : area > 1200 ? (r3 < 0.6 ? 'stripmall' : 'docks') : area < 260 ? (r3 < 0.6 && area > 90 ? 'cornerstore' : 'office') : r3 < 0.3 ? 'autoshop' : r3 < 0.7 ? 'stripmall' : 'office';
+    if (!own && h > 26 && kind === 'flat' && id !== 'hall') { // a tower: glass if people work in it, concrete and balconies if they live in it
+      const known = b[9] != null, live = use === 'condo' || (!known && !/office|hospital|civic|motel/.test(use || '') && (h < 46 || r3 < 0.35)); id = live ? 'flats' : 'tower'; const C = live || use === 'hospital' || use === 'motel' || (r3 > 0.72 && h < 130) ? CAST : GLAZE; wall = C[Math.floor(r1 * C.length)]; st = C === CAST ? FLATS : TOWER;
+    } else if (id === 'condo') { wall = CAST[Math.floor(r1 * 6)]; st = FLATS; }
     if (id === 'hall' || id === 'post') { wall = id === 'hall' ? [150, 100, 78] : [146, 84, 64]; if (id === 'post') h = 9; }
   }
+  if (b.skin) { [wall, st] = b.skin; if (st === TOWER) id = 'tower'; } // a well-known building with a colour of its own
   if (own) wall = b[8];
-  else if (kind === 'house' || kind === 'row' || kind === 'apt' || kind === 'mobile' || kind === 'shed') {
-    // Neighbouring lots share a slight preference for one roof family.
-    const block = rand(Math.floor(cx / 85) + 17, Math.floor(cz / 85) - 31);
-    const red = 0.45 + (block - 0.5) * 0.34;
-    const brown = red + (1 - red) * 0.5;
-    const index = r1 < red ? Math.floor(r1 / red * 3)
-      : r1 < brown ? 3 + Math.floor((r1 - red) / (brown - red) * 2)
-      : 5 + Math.floor((r1 - brown) / (1 - brown) * 2);
-    roof = TOWN_ROOFS[Math.min(6, index)].slice();
-  } else if (kind === 'flat') {
-    const shift = Math.round((r2 - 0.5) * 26);
-    roof = [150 + shift, 140 + shift, 130 + shift];
-  } else if (kind === 'metal') {
-    roof = METAL_ROOFS[Math.floor(r2 * METAL_ROOFS.length)].slice();
-  }
+  else if (ROOFED[kind] != null) roof = roofOf(ROOFED[kind], cx, -cz, h).slice(); // the painted ground far away uses the same colours
   S = { b, kind, tile, h, roof, P, area, cx, cz, r1, r2, r3, z, use, id, T, wall, st, slope, hip, over, own, ang, rects }; if (!own) known.set(b, S); return S;
 }
 
 // ---------- fast triangle buffer with the same calls as the map's Builder ----------
 class Detail {
-  constructor(n = 60000) { this.n = 0; this.room(n); }
-  room(cap) { const g = (T, k, old) => { const a = new T(cap * k); if (old) a.set(old); return a; }; this.cap = cap; this.P = g(Float32Array, 3, this.P); this.N = g(Int8Array, 3, this.N); this.C = g(Uint8Array, 3, this.C); this.A = g(Float32Array, 4, this.A); }
+  constructor(n = 60000) { this.n = this.mx = this.mz = 0; this.room(n); }
+  room(cap) { const g = (T, k, old) => { const a = new T(cap * k); if (old) a.set(old); return a; }; this.cap = cap; this.P = g(Float32Array, 3, this.P); this.N = g(Int8Array, 3, this.N); this.C = g(Uint8Array, 3, this.C); this.A = g(Float32Array, 4, this.A); if (TOWN.city) this.M = g(Uint16Array, 2, this.M); }
   tri(a, b, c, col, st, tile, uv) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; let l = 127 / (Math.sqrt(x * x + y * y + z * z) || 1); if (st < 3 && y < 0) l = -l; x *= l; y *= l; z *= l;
@@ -134,11 +126,11 @@ class Detail {
   }
   put(q, x, y, z, col, st, tile, uv) {
     if (this.n >= this.cap) this.room(this.cap * 2); const i = this.n++, j = i * 3, k = i * 4, { P, N, C, A } = this;
-    P[j] = q[0]; P[j + 1] = q[1]; P[j + 2] = q[2]; N[j] = x; N[j + 1] = y; N[j + 2] = z; C[j] = col[0]; C[j + 1] = col[1]; C[j + 2] = col[2]; A[k] = uv[0]; A[k + 1] = uv[1]; A[k + 2] = st; A[k + 3] = tile;
+    P[j] = q[0]; P[j + 1] = q[1]; P[j + 2] = q[2]; N[j] = x; N[j + 1] = y; N[j + 2] = z; C[j] = col[0]; C[j + 1] = col[1]; C[j + 2] = col[2]; A[k] = uv[0]; A[k + 1] = uv[1]; A[k + 2] = st; A[k + 3] = tile; if (this.M) { this.M[i * 2] = this.mx; this.M[i * 2 + 1] = this.mz; }
   }
   mesh(mat) {
     const g = new THREE.BufferGeometry(), n = this.n; g.setAttribute('position', new THREE.BufferAttribute(this.P.slice(0, n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.N.slice(0, n * 3), 3, true));
-    g.setAttribute('color', new THREE.BufferAttribute(this.C.slice(0, n * 3), 3, true)); g.setAttribute('aux', new THREE.BufferAttribute(this.A.slice(0, n * 4), 4)); g.computeBoundingSphere(); return new THREE.Mesh(g, mat);
+    g.setAttribute('color', new THREE.BufferAttribute(this.C.slice(0, n * 3), 3, true)); g.setAttribute('aux', new THREE.BufferAttribute(this.A.slice(0, n * 4), 4)); if (this.M) g.setAttribute('mid', new THREE.BufferAttribute(this.M.slice(0, n * 2), 2)); g.computeBoundingSphere(); return new THREE.Mesh(g, mat);
   }
 }
 let B, tile; // the buffer and tile being drawn into: set once per building, so the small helpers below stay short
@@ -181,6 +173,11 @@ function hvac(S, near) {
     const w = 1 + rand(k, cx) * 0.9, d = 0.8 + rand(cz, k) * 0.6, t = h + 1 + rand(k, cz) * 0.7, g = light > 170 ? [176, 178, 178] : [150, 152, 152];
     boxAt(x, z, w, d, ca, sa, h, t, g, PLAIN, g, FLAT); if (near) { boxAt(x, z, w * 0.5, d * 0.62, ca, sa, t, t + 0.12, DARK, TRIM, DARK); if (k % 3 === 0) boxAt(x + ca * (w + 1.5), z + sa * (w + 1.5), 0.28, 0.28, ca, sa, h, h + 0.8, GREY, TRIM); }
   }
+}
+function penthouse(S) { // the machine rooms on top of a tower, set back from the edge
+  if (S.area < 420) return hvac(S); const { P, cx, cz, h, wall, r1, r2 } = S, k = 0.46 + r1 * 0.2, t = 4 + r2 * 4, Q = P.map((q) => [cx + (q[0] - cx) * k, cz + (q[1] - cz) * k]), col = S.id === 'tower' ? dim(wall, 0.72) : dim(wall, 0.86); if (!inside(P, cx, cz, 3)) return hvac(S);
+  for (let i = 0; i < Q.length; i++) { const F = new Face(Q[i], Q[(i + 1) % Q.length]); F.plate(0, F.L, h, h + t, 0, col, WALL, [[2000, 0], [2000 + F.L, 0], [2000 + F.L, t], [2000, t]]); } cap(Q, h + t, dim(S.roof, 0.92), FLAT);
+  if (h > 60) boxAt(cx, cz, 0.16, 0.16, 1, 0, h + t, h + t + 5 + r1 * 7, GREY, TRIM); if (h > 60) boxAt(cx, cz, 0.35, 0.35, 1, 0, h + t + 5 + r1 * 7, h + t + 5.6 + r1 * 7, RED_, LAMP); // the red light that keeps planes off it
 }
 // pitched roof over the maximal rectangles of the footprint. near adds fascia and barge boards
 function gables(S, near, trim) {
@@ -229,7 +226,7 @@ export function buildFar(buf, kinds, b) {
   const S = plan(kinds, b), { kind, P, h, wall, st, roof, r2 } = S; B = buf; tile = S.tile;
   const parapet = kind === 'flat' ? 0.7 : 0; let u = r2 * 3;
   for (let i = 0; i < P.length; i++) { const F = new Face(P[i], P[(i + 1) % P.length]), y0 = kind === 'rack' ? h - 2 : 0; F.plate(0, F.L, y0, h + parapet, 0, wall, st, [[u, 0], [u + F.L, 0], [u + F.L, h + parapet - y0], [u, h + parapet - y0]]); u += F.L; }
-  if (kind === 'flat') { cap(P, h, roof, FLAT); hvac(S); if (S.id === 'post') clock(false); return; }
+  if (kind === 'flat') { cap(P, h, roof, FLAT); if (S.id === 'tower' || S.id === 'flats') penthouse(S); else hvac(S); if (S.id === 'post') clock(false); return; }
   if (kind === 'unit' || kind === 'rack' || kind === 'stack') { cap(P, h, kind === 'stack' ? [90, 90, 90] : roof, FLAT); if (kind === 'rack') rackLegs(S); return; }
   if (kind === 'tank' || kind === 'bin') { tankTop(S); return; }
   if (!S.rects) slopedIn(S); else { const R = gables(S); if (S.id === 'church') steeple(S, R[0], false); }
@@ -376,17 +373,32 @@ function shed(S, ctx, face) {
 // ---------- shops, offices, schools ----------
 function flat(S, ctx, face) {
   const { h, area, roof, P, cx, cz, id, r1, r2, r3 } = S, sd = (k) => rand(cx + k * 1.7, cz - k * 1.3), { E, main } = sides(S, ctx, face), brick = S.wall[0] - S.wall[2] > 44 && S.wall[0] < 180, wst = brick ? BRICK : WALL, top = h + 0.7, light = roof[0] + roof[1] + roof[2] > 420, coping = brick ? CREAM : id === 'office' || id === 'bigbox' ? DARK : light ? WHITE : GREY, fl = Math.max(1, Math.round((h - 0.6) / 3.6)), si = Math.floor(sd(1) * 7); let k = 0;
+  if (id === 'tower' || id === 'flats') return tower(S, E, sd);
   cap(P, h, roof, FLAT); hvac(S, true);
   for (const F of E) {
     k++; const { L } = F; if (L < 0.02) continue; const street = !F.shut && L > 3 && (F === main || (F.d < 17 && F.role !== 'back') || (F.role === 'front' && F.d < 60));
     F.plate(0, L, 0, 0.35, 0, CONC, WALL); F.plate(0, L, 0.35, top, 0, S.wall, wst); // wall
     quad(F.at(-0.02, top, 0.06), F.at(L + 0.02, top, 0.06), F.at(L - 0.28, top, -0.3), F.at(0.28, top, -0.3), coping, FLAT, UV0); F.plate(0, L, top - 0.22, top + 0.01, 0.06, coping); // coping
     quad(F.at(L, h, -0.3), F.at(0, h, -0.3), F.at(0, top, -0.3), F.at(L, top, -0.3), dim(S.wall, 0.9), WALL, UV0); if (F.shut || L < 2) continue;
-    if (street || id === 'hall' || id === 'post') front_[id] ? front_[id](F, S, sd, k, si, fl, E) : front_.mainstreet(F, S, sd, k, si, fl);
+    if (id === 'condo') front_.condo(F, S, sd, k, si, fl, street); else if (street || id === 'hall' || id === 'post') front_[id] ? front_[id](F, S, sd, k, si, fl, E) : front_.mainstreet(F, S, sd, k, si, fl);
     else backWall(F, S, sd, k, fl);
   }
   roofTop(S, sd);
   if (id === 'post') { clock(true); }
+}
+// towers: a glass lobby on the sidewalk, then floor after floor. The windows come from the shader, the fins and balconies are real
+function tower(S, E, sd) {
+  const { P, h, wall, st, roof, id } = S, live = id === 'flats', top = h + 1.1, coping = live ? dim(wall, 1.1) : dim(wall, 0.66), fh = live ? 3.05 : 3.9, y0 = live ? 3.6 : 5, fl = Math.floor((h - y0) / fh), fin = !live && sd(3) < 0.55 ? 2 + Math.floor(sd(4) * 3) : 0, bay = 5.4 + sd(6) * 2; let u = S.r2 * 3, k = 0;
+  cap(P, h, roof, FLAT); penthouse(S);
+  for (const F of E) {
+    k++; const { L } = F; if (L < 0.02) continue; const s = Math.ceil(u / 1.6) * 1.6;
+    F.plate(0, L, y0, top, 0, wall, st, [[s, 0], [s + L, 0], [s + L, top - y0], [s, top - y0]]); u += L;
+    F.plate(0, L, 0, y0, 0, live ? dim(wall, 0.84) : dim(wall, 0.5), WALL); F.box(0, L, y0 - 0.45, y0, 0, 0.35, coping); F.box(0, L, top - 0.3, top, -0.35, 0.16, coping);
+    if (F.shut || L < 3) continue;
+    if (L > 5) { glassRow(F, 0.6, L - 0.6, 0.4, y0 - 0.8, Math.max(2, Math.round(L / 2.4)), live ? DARK : GREY, k); if (F.role === 'front') { const m = L * 0.5, w = Math.min(4, L * 0.3); F.box(m - w, m + w, y0 - 1.1, y0 - 0.8, 0, 2.6, live ? dim(wall, 0.7) : DARK); door(F, m, 0.05, DARK, GREY, 0.5, 2); F.plate(m - w + 0.3, m + w - 0.3, y0 - 1, y0 - 0.88, 2.63, [255, 236, 196], LAMP); } }
+    if (fin) for (let q = (s - u + L) % (fin * 1.6) + 0.8; q < L; q += fin * 1.6) F.box(q - 0.1, q + 0.1, y0, top, 0, 0.42, dim(wall, 1.22), TRIM, GREY, TRIM, true);
+    if (live && L > 7 && F.role !== 'none') { const n = Math.max(1, Math.floor(L / bay)), U = L / n, rail = sd(8) < 0.5 ? [120, 142, 152] : dim(wall, 0.8); for (let i = 0; i < n; i++) { if (n > 2 && sd(i + 40) < 0.3) continue; const m = U * (i + 0.5); for (let f = 0; f < fl; f++) { const y = y0 + 0.1 + f * fh; F.box(m - U * 0.34, m + U * 0.34, y - 0.16, y + 0.04, 0, 1.45, dim(wall, 1.1), TRIM, CONC); F.plate(m - U * 0.34, m + U * 0.34, y + 0.1, y + 1.02, 1.45, rail, TRIM); } } }
+  }
 }
 function roofTop(S, sd) { // what else stands on a flat roof: ducts, vents, a hatch, rows of skylights on big sheds
   const { P, cx, cz, h, area, id, ang } = S, a = (-ang * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), put = (u, v, w, d, y, col, top, st = TRIM) => { const x = cx + u * c - v * s, z = cz + u * s + v * c; if (inside(P, x, z, Math.min(3, Math.max(w, d) + 0.6))) boxAt(x, z, w, d, c, s, h, h + y, col, TRIM, top || col, st); }, R = Math.sqrt(area) / 2;
@@ -405,6 +417,12 @@ const sign = (F, a, b, y0, y1, col) => { F.box(a, b, y0, y1, 0, 0.22, dim(col, 0
 const letters = (F, a, b, y0, y1, o, col, seed) => { let s = a; while (s < b - 0.3) { const w = 0.28 + rand(s, seed) * 0.25; if (rand(seed, s) > 0.16) F.plate(s, Math.min(b, s + w), y0, y1, o, col, LAMP); s += w + 0.14; } }; // reads as a lit name from street height, says nothing
 const awning = (F, a, b, y, d, col, stripes) => { const n = stripes ? Math.max(3, Math.round((b - a) / 0.7)) : 1; for (let i = 0; i < n; i++) F.lean(a + ((b - a) * i) / n, a + ((b - a) * (i + 1)) / n, y + 0.75, 0.05, y, d, i % 2 ? [232, 228, 214] : col, TRIM, i % 2 ? [220, 216, 202] : dim(col, 0.85)); };
 const front_ = {
+  condo(F, S, sd, k, si, fl, street) { // four to eight floors of apartments: pairs of windows and a balcony for every second bay
+    const { L } = F, { h, wall } = S, n = Math.max(1, Math.round(L / 3.6)), U = L / n, H = h / Math.max(1, Math.round(h / 3.05)), base = sd(21) < 0.5 ? RED : dim(wall, 0.72), rail = sd(22) < 0.5 ? DARK : [128, 152, 162]; F.plate(0, L, 0.35, H, 0.03, base, sd(21) < 0.5 ? BRICK : WALL);
+    for (let f = 0; f * H < h - 1.5; f++) for (let i = 0; i < n; i++) { const m = U * (i + 0.5), y = f * H, z = sd(k * 7 + i * 3 + f); if (street && !f && i === n >> 1) { door(F, m, 0.05, DARK, WHITE, 0.6, 1.7); F.box(m - 1.7, m + 1.7, 2.6, 2.85, 0, 1.9, dim(wall, 0.8)); F.plate(m - 1.2, m + 1.2, 2.66, 2.78, 1.93, [255, 236, 196], LAMP); continue; }
+      if (i % 2 === (k & 1) && U > 2.6) { F.plate(m - 0.95, m + 0.95, y + 0.08, y + 2.25, 0.05, WHITE); F.plate(m - 0.85, m + 0.85, y + 0.14, y + 2.17, 0.08, GLASS, PANE, [[z, 0], [z, 0], [z, 1], [z, 1]]); if (f) F.box(m - U * 0.46, m + U * 0.46, y - 0.16, y + 0.04, 0, 1.5, dim(wall, 1.08), TRIM, CONC); F.plate(m - U * 0.46, m + U * 0.46, y + 0.12, y + 1.02, 1.5, rail); if (!f) for (const e of [-1, 1]) F.post(m + e * U * 0.44, 0, 1, 1.46, 0.1, rail); } else window_(F, m, Math.min(1.9, U * 0.55), y + 0.85, y + 2.2, WHITE, z, 2); }
+    F.box(0, L, h + 0.35, h + 0.72, 0, 0.3, dim(wall, 0.7)); if (street && sd(23) < 0.6) F.plate(0, L, h - H + 0.2, h + 0.3, 0.035, dim(wall, 0.8), WALL);
+  },
   mainstreet(F, S, sd, k, si, fl) { // old brick or stucco block with a false front
     const { L } = F, { h } = S, n = Math.max(1, Math.round(L / 7)), U = L / n, trim = sd(2) < 0.5 ? CREAM : [82, 74, 66], gh = Math.min(3.1, h * 0.62);
     for (let i = 0; i < n; i++) {
@@ -475,13 +493,16 @@ export function buildNear(buf, kinds, b, ctx, face) {
   const S = plan(kinds, b); B = buf; tile = S.tile; const k = S.kind;
   if (S.id === 'church') church(S, ctx, face); else if (k === 'house' || k === 'row' || k === 'mobile') house(S, ctx, face); else if (k === 'apt') walkup(S, ctx, face); else if (k === 'shed') shed(S, ctx, face); else if (k === 'flat') flat(S, ctx, face); else if (k === 'metal') steelShop(S, ctx, face); else if (k === 'tank' || k === 'bin') tank(S); else plant(S);
 }
-export const addBuilding = (buf, kinds, b, level = 'far', face) => (level === 'near' ? buildNear(buf, kinds, b, null, face) : buildFar(buf, kinds, b));
+// a high-rise remembers where it stands, so it can sink into the street when it is in your way (map.js, sink)
+function stand(buf, S) { const t = TOWN.city && S.h > 13 && !S.own; buf.mx = t ? Math.round((S.cx + 8192) * 4) : 0; buf.mz = t ? Math.round((S.cz + 8192) * 4) : 0; }
+export const addBuilding = (buf, kinds, b, level = 'far', face) => b.gone ? undefined : stand(buf, plan(kinds, b)) || (level === 'near' ? buildNear(buf, kinds, b, null, face) : buildFar(buf, kinds, b));
 
 // builds a whole chunk in slices: step(ms) until it returns true, then mesh(material)
 export function buildDetail(raw, kinds, turf) {
+  raw = raw.filter((b) => !b.gone);
   const buf = new Detail(Math.min(300000, 3000 + raw.length * 760)), L = raw.map((b) => { const S = plan(kinds, b); if (!S.R) { let r = 0; for (const q of S.P) r = Math.max(r, Math.abs(q[0] - S.cx), Math.abs(q[1] - S.cz)); S.R = r + 0.8; } return S; }); let i = 0;
   return {
-    step(ms = 1e9) { const t = performance.now(); while (i < L.length) { const S = L[i++], near = L.filter((q) => q !== S && Math.abs(q.cx - S.cx) < q.R + S.R + 5 && Math.abs(q.cz - S.cz) < q.R + S.R + 5); buildNear(buf, kinds, S.b, { turf, near }); if (performance.now() - t > ms) break; } return i >= L.length; },
+    step(ms = 1e9) { const t = performance.now(); while (i < L.length) { const S = L[i++]; stand(buf, S); const near = L.filter((q) => q !== S && Math.abs(q.cx - S.cx) < q.R + S.R + 5 && Math.abs(q.cz - S.cz) < q.R + S.R + 5); buildNear(buf, kinds, S.b, { turf, near }); if (performance.now() - t > ms) break; } return i >= L.length; },
     mesh: (mat) => buf.mesh(mat), get triangles() { return buf.n / 3; },
   };
 }

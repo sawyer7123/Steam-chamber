@@ -3,13 +3,14 @@
 import * as THREE from './three.module.min.js';
 import { createFx } from './fx.js';
 import { createLook, goLight, lite, lookUni, LIT } from './look.js';
-import { file, id as HERE, TOWN } from './towns.js';
+import { data as mapData, file, id as HERE, TOWN } from './towns.js';
 import { landmarks } from './marks.js';
 import { addBuilding, buildDetail, buildMarkers, inside, rand, setPlace } from './arch.js';
 
 const $ = (id) => document.getElementById(id);
 // home.js fills these in: tap(px,py) -> true when it handled the tap, card(i) -> true when it filled the card, drawn(now) after every frame, zones = [x0,y0,x1,y1] boxes of the screen that names keep out of
 export const hooks = { jolt: 0, tap: null, card: null, drawn: null, ready: null, paused: false, zones: [], grab: null, move: null };
+const CITY = TOWN.city ? import('./city.js') : null; // a city paints its own ground and only keeps the houses near you standing (city.js)
 const CHUNK = 512, HALF = TOWN.half, MIN = -HALF, SUN = new THREE.Vector3(-1.40, 1, 0.98).normalize(); // low warm sun in the south-west; x/y and z/y match SUN in scripts/bake.py
 const HAZE = new THREE.Color(0xd7dfdf);
 
@@ -49,6 +50,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 5, 20000);
 
 const uni = {
+  duck: { value: new THREE.Vector4(0, 0, 1, 0) }, // x, z, how far around, how deep: where high-rises sink into the street (sink)
   sun: { value: SUN }, haze: { value: HAZE }, hazeK: { value: 0 }, eye: { value: camera.position },
   amb: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, sky: { value: new THREE.Color() }, night: { value: 0 }, snow: { value: 0 }, thick: { value: 0 }, gr: { value: new THREE.Vector2(1.14, 0.3) },
   owners: { value: null }, tint: { value: 1 }, time: { value: 0 }, pick: { value: -1 }, goal: { value: -1 }, wide: { value: 0 }, flash: { value: 0 }, war: { value: 0 }, ...lookUni(),
@@ -129,14 +131,14 @@ const groundFrag = `uniform sampler2D map, info; uniform float fade, time; unifo
     lawn*=clamp(1.+(lum-.415)*.88,.80,1.22);
     vec3 road=vec3(82.,86.,92.)/255.+vec3((lum-.425)*.42);
     vec3 concrete=vec3(143.,137.,126.)/255.+vec3((lum-.56)*.55);
-    float dry=smoothstep(.07,.20,(paint.r+paint.g)*.5-paint.b)*mid*blue*(1.-grass)*(1.-neutral);
+    float dry=smoothstep(.07,.20,(paint.r+paint.g)*.5-paint.b)*mid*blue*(1.-grass)*(1.-neutral);${TOWN.city ? ' dry*=(1.-smoothstep(.14,.22,paint.r-paint.g))*(1.-smoothstep(.30,.40,(paint.r+paint.g)*.5-paint.b));' : ''}
     c=mix(paint,vec3(128.,129.,72.)/255.*clamp(1.+(lum-.45)*.8,.82,1.2),dry*.72);
     float turf=nd(vP.xz*.045)*.6+nd(vP.xz*.19)*.4, blade=nd(vP.xz*4.1); lawn*=mix(vec3(.80,.78,.70),vec3(.72,.64,.62),night)*(.80+turf*.34)*(1.+(blade-.5)*.42*near); lawn=mix(lawn,lawn.grr*vec3(1.05,1.12,.62),smoothstep(.60,.84,nd(vP.xz*.11+7.))*.22);
     vec2 lot; vec3 rz=rdAt(vP.xz,lot); float yard=lot.y*(1.-lot.x)*(1.-smoothstep(.03,.09,paint.b-paint.r))*(1.-smoothstep(.62,.72,lum)); c=mix(c,lawn,max(grass*.94,yard*.80*(1.-snow)));
     road*=1.+(nd(vP.xz*5.)-.5)*1.4*.16*near; c=mix(c,mix(road,concrete*.92,paving),neutral*.94*(1.-yard*.85));
     vec3 rs=rz; float px=.10+d*.00035, big=step(.62,lum)*step(chroma,.5), onroad=rs.z*smoothstep(-px,px,rs.x), ondrive=rs.z*smoothstep(-px,px,rs.y)*(1.-smoothstep(-px,px,rs.x));
     if(rs.z>.5&&(rs.x>-4.2||rs.y>-.6)){ float o1=nd(vP.xz*6.), pat=nd(vP.xz*.07+4.), crk=(1.-smoothstep(0.,.012,abs(nd(vP.xz*.31+3.)*.7+nd(vP.xz*1.3)*.3-.5)))*step(.55,nd(vP.xz*.05+9.));
-      vec3 asp=vec3(.300,.315,.340)*(.86+pat*.26+(o1-.5)*.18*near)*(1.-crk*.16*near); asp=mix(asp,paint,smoothstep(.60,.72,lum)*.75); asp*=1.-.12*smoothstep(1.6,.2,rs.x);
+      vec3 asp=vec3(.300,.315,.340)*(.86+pat*.26+(o1-.5)*.18*near)*(1.-crk*.16*near); asp=mix(asp,paint,smoothstep(${TOWN.city ? '.50,.64' : '.60,.72'},lum)*.75); asp*=1.-.12*smoothstep(1.6,.2,rs.x);
       vec3 con=vec3(.560,.545,.510)*(.90+(o1-.5)*.20*near)*(1.-.14*near*step(.93,fract((vP.x+vP.z)*.34)));
       float verge=rs.z*(1.-smoothstep(-px,px,rs.x));
       c=mix(c,con*.86,verge*smoothstep(-3.7-px,-3.7+px,rs.x)*(1.-smoothstep(-2.3-px,-2.3+px,rs.x))*.80);
@@ -176,7 +178,20 @@ function picture(url, ok, bad) {
   fetch(url).then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.blob(); }).then((b) => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
     .then((img) => { const x = new THREE.Texture(img); x.flipY = false; x.needsUpdate = true; inbox.push(() => ok(x)); if (inbox.length === 1) requestAnimationFrame(unpack); }).catch(bad);
 }
+const canvasTex = (img, i) => { const x = new THREE.Texture(img); x.flipY = false; x.colorSpace = THREE.NoColorSpace; x.anisotropy = i ? 2 : aniso; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; x.needsUpdate = true; return x; };
+function paintTile(t, done) { // in a city the phone paints the ground from the city's own records (paint.js)
+  t.state = 1; const U = t.mesh.material.uniforms, big = t.size > CHUNK;
+  CITY.then((m) => m.paint(t.x - t.size / 2, t.y - t.size / 2, t.size, 1024, big ? 512 : 768, big)).then((p) => { inbox.push(() => { [U.map.value, U.info.value] = p.map(canvasTex); t.mesh.visible = true; t.state = 2; t.born = performance.now(); dirty = true; done && done(); }); if (inbox.length === 1) requestAnimationFrame(unpack); })
+    .catch((e) => { console.warn('ground', e); t.state = 0; t.retry = performance.now() + 4000; setTimeout(() => { t.retry = 0; dirty = true; }, 4000); done && done(); });
+}
+async function paintFar() { // the whole city as you see it from high up: small pictures side by side. They come with the squares; only one that is missing is painted here, while nothing else is waiting
+  const m = await CITY, N = HALF / 1024, P = 400, [A, B] = [1, 2].map((k) => { const c = document.createElement('canvas'); c.width = c.height = (N * P) / k; return c; }), g = A.getContext('2d'), h = B.getContext('2d'), L = []; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) L.push([i, j]);
+  const put = (i, j, q) => { g.drawImage(q[0], i * P, j * P); h.drawImage(q[1], (i * P) / 2, (j * P) / 2); for (const p of q) p.close && p.close(); }, show = () => { const U = farTile.mesh.material.uniforms; U.map.value = canvasTex(A, 0); U.info.value = canvasTex(B, 1); farTile.state = 2; dirty = true; };
+  const late = []; await Promise.all(L.map(async ([i, j]) => { const q = await m.far(i, j).catch(() => null); q ? put(i, j, q) : late.push([i, j]); })); if (late.length < L.length) show();
+  for (const [i, j] of late) { while (loading) await new Promise((r) => setTimeout(r, 120)); put(i, j, await m.paint(MIN + i * 2048, MIN + j * 2048, 2048, P, P / 2, true)); } if (late.length) show();
+}
 function loadTile(t, url, done) { // the paint and its light tile (d…) arrive together
+  if (CITY) return paintTile(t, done);
   t.state = 1; const got = [], U = t.mesh.material.uniforms; let over = false;
   const fail = () => { if (over) return; over = true; for (const x of got) x && x.dispose(); t.state = 0; t.retry = performance.now() + 4000; setTimeout(() => { t.retry = 0; if (t === farTile) loadTile(t, url); dirty = true; }, 4000); done && done(); };
   [url, url.replace(/(^|\/)g\//, '$1g/d')].forEach((u, i) => picture(u, (tex) => {
@@ -193,9 +208,9 @@ const SOLID = { transparent: true, blending: THREE.NoBlending, forceSinglePass: 
 const solid = (m) => { m.renderOrder = 10; scene.add(m); return m; };
 
 // ---------- buildings ----------
-const bVert = `attribute vec3 color; attribute vec4 aux; varying vec3 vC,vN,vP; varying vec4 vA; varying float vT; uniform sampler2D owners;
-  varying vec4 vO; void main(){ vC=color; vN=normal; vP=position; vA=aux; vO=texture2D(owners,vec2((mod(aux.w,64.)+.5)/64.,(floor(aux.w/64.)+.5)/64.));
-  gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
+const bVert = `attribute vec3 color; attribute vec4 aux; varying vec3 vC,vN,vP; varying vec4 vA; varying float vT; uniform sampler2D owners;${CITY ? ' attribute vec2 mid; uniform vec4 duck;' : ''}
+  varying vec4 vO; void main(){ vC=color; vN=normal; vP=position; vA=aux;${CITY ? ' if(duck.w>0.&&vP.y>8.) vP.y=mix(vP.y,8.+(vP.y-8.)*.04,duck.w*(1.-smoothstep(duck.z*.92,duck.z,distance(mid*.25-8192.,duck.xy))));' : ''} vO=texture2D(owners,vec2((mod(aux.w,64.)+.5)/64.,(floor(aux.w/64.)+.5)/64.));
+  gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 // aux: u (m along the wall), v (m up), style, tile.  style 0 roof shingle, 1 metal roof, 2 flat roof, 3 plain, 4 house wall, 5 shop wall, 6 apartment wall, 7 metal wall,
 // 8 window pane (u = seed), 9 sign or lamp (own colour, glows at night), 10 painted trim, 11 brick or stone, 12 stucco or plain siding (no shader windows)
 const bFrag = `uniform vec3 sun; uniform float tint,wide,war; varying vec3 vC,vN,vP; varying vec4 vA,vO; ${HAZE_GLSL} ${NOISE_GLSL}
@@ -220,6 +235,8 @@ const bFrag = `uniform vec3 sun; uniform float tint,wide,war; varying vec3 vC,vN
     else if(s<9.5){ glow+=c*night*1.05; }
     else if(s<10.5){ }
     else if(s<11.5){ float ro=floor(vA.y/.21); vec2 b=vec2(fract(vA.x/.62+mod(ro,2.)*.5),fract(vA.y/.21)); float k=1.-smoothstep(120.,420.,d); c*=1.+(h(vec2(floor(vA.x/.62+mod(ro,2.)*.5),ro))-.5)*.24*k+dirt*.10; c=mix(c,vec3(.70,.67,.62)*dot(c,vec3(.6))+.12,max(step(b.x,.07),step(b.y,.15))*.42*k); }
+    else if(s>12.5){ float yf=mod(vA.y,3.9), sp=1.-smoothstep(.82-aa,.82+aa,yf), mu=(1.-smoothstep(.05,.05+aa,(.5-abs(fract(vA.x/1.6)-.5))*1.6))*near, room=floor(vA.y/3.9), lit=h(vec2(room*3.7+tid*9.,tid)); vec3 tn=c; // a glass tower: bands between the floors, thin bars, whole stretches of a floor lit at night
+      vec3 g=tn*.56; glass(g,glow,1.-sp,floor(vA.x/(lit<.3?25.6:lit<.6?9.6:4.8))*.31+room*.47+tid,lit<.16?.62:.20,fres); g=mix(g,g*tn*2.2,.62*(1.-sp)); c=mix(g,tn*1.12,mu*.55); spec=.30; foot=1.; }
     else { float st=nd(vec2(vA.x*2.6,vA.y*.35)); c*=1.+(nd(vA.xy*2.3)-.5)*.12*near+dirt*.10-(1.-up)*smoothstep(.55,.85,st)*.16*near; }
     // snow settles on everything that looks up
     float sn=snow*smoothstep(.35,.7,N.y)*step(s,7.5)*smoothstep(.12,.5,snow*.9+dirt*.35); c=mix(c,vec3(.75,.80,.88),sn*.94);
@@ -241,12 +258,12 @@ const bFrag = `uniform vec3 sun; uniform float tint,wide,war; varying vec3 vC,vN
     gl_FragColor=vec4(air(c+glow*1.05,vP),1.); }`;
 
 class Builder {
-  constructor() { this.p = []; this.n = []; this.c = []; this.a = []; }
+  constructor() { this.p = []; this.n = []; this.c = []; this.a = []; this.m = []; this.mx = this.mz = 0; } // mx, mz: where the high-rise being drawn stands (arch.js, stand)
   tri(a, b, c, col, st, tile, uv) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     if (st < 3 && ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
-    [a, b, c].forEach((q, i) => { this.p.push(q[0], q[1], q[2]); this.n.push(nx, ny, nz); this.c.push(col[0], col[1], col[2]); this.a.push(uv[i][0], uv[i][1], st, tile); });
+    [a, b, c].forEach((q, i) => { this.p.push(q[0], q[1], q[2]); this.n.push(nx, ny, nz); this.c.push(col[0], col[1], col[2]); this.a.push(uv[i][0], uv[i][1], st, tile); CITY && this.m.push(this.mx, this.mz); });
   }
   quad(a, b, c, d, col, st, tile, uv) { this.tri(a, b, c, col, st, tile, [uv[0], uv[1], uv[2]]); this.tri(a, c, d, col, st, tile, [uv[0], uv[2], uv[3]]); }
   // vertical wall from p to q; (nx,nz) is recomputed so it always faces away from the building
@@ -258,8 +275,8 @@ class Builder {
   mesh(mat) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Int8BufferAttribute(new Int8Array(this.n.map((v) => v * 127)), 3, true));
-    g.setAttribute('color', new THREE.Uint8BufferAttribute(new Uint8Array(this.c), 3, true)); g.setAttribute('aux', new THREE.Float32BufferAttribute(this.a, 4)); g.computeBoundingSphere();
-    this.p = this.n = this.c = this.a = null; return new THREE.Mesh(g, mat);
+    g.setAttribute('color', new THREE.Uint8BufferAttribute(new Uint8Array(this.c), 3, true)); g.setAttribute('aux', new THREE.Float32BufferAttribute(this.a, 4)); if (CITY && this.m.length * 3 === this.p.length * 2) g.setAttribute('mid', new THREE.Uint16BufferAttribute(this.m, 2)); g.computeBoundingSphere();
+    this.p = this.n = this.c = this.a = this.m = null; return new THREE.Mesh(g, mat);
   }
 }
 
@@ -346,14 +363,14 @@ const unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l];
 
 // ---------- load ----------
 const steps = { near: 0.05, turf: 0.1, buildings: 0.35, scatter: 0.3, ground: 0.2 }; let prog = 0;
-const bump = (k) => { prog += steps[k]; $('bar').style.width = `${Math.round(prog * 100)}%`; };
-const get = async (f) => { const r = await fetch(file(f)); if (!r.ok) throw new Error(`${f} ${r.status}`); return r.json(); };
+const fill = (v) => { prog = Math.min(1, prog + v); $('bar').style.width = `${Math.round(prog * 100)}%`; }, bump = (k) => fill(steps[k]);
 const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
 const key = (x, y) => `${Math.floor((x - MIN) / CHUNK)}_${Math.floor((y - MIN) / CHUNK)}`;
-const chunk = (x, y) => { const k = key(x, y); let c = chunks.get(k); if (!c) { const [i, j] = k.split('_').map(Number); c = { x: MIN + (i + 0.5) * CHUNK, y: MIN + (j + 0.5) * CHUNK, raw: [], trees: [], cars: [], ccol: [] }; chunks.set(k, c); } return c; };
+const chunk = (x, y) => { const k = key(x, y); let c = chunks.get(k); if (!c) { const [i, j] = k.split('_').map(Number); c = { x: MIN + (i + 0.5) * CHUNK, y: MIN + (j + 0.5) * CHUNK, raw: [], trees: [], cars: [], ccol: [], tall: [] }; chunks.set(k, c); } return c; };
 
 let bMat, kinds; const hidden = new Set(); // footprints home.js has built over
 function buildChunk(c) {
+  if (CITY && !c.b) { c.wip = null; c.up = false; dirty = true; return; } // not standing now: built when you get near
   if (c.b) { scene.remove(c.b); c.b.geometry.dispose(); c.b = null; }
   const raw = c.raw.filter((b) => !hidden.has(b)), had = c.n; dropDetail(c); if (raw.length) { const B = new Builder(); for (const b of raw) addBuilding(B, kinds, b); c.b = solid(B.mesh(bMat)); if (had) { c.job = buildDetail(raw, kinds, turf); c.job.step(); showDetail(c); } } dirty = true;
 }
@@ -365,35 +382,74 @@ function detail() { // returns true while there is more to build
   for (const c of chunks.values()) { if (!c.b || (!c.n && !c.job && !zoomed)) continue; const d = rim(c); if (cam.d > 1000 || d > 850) { if (c.n || c.job) dropDetail(c); } else if (!c.n && zoomed && d < 700 && frustum.intersectsSphere(c.b.geometry.boundingSphere)) list.push([d, c]); }
   if (!list.length) return false; const c = list.sort((a, b) => a[0] - b[0])[0][1]; if (!c.job) c.job = buildDetail(c.raw.filter((b) => !hidden.has(b)), kinds, turf); else if (c.job.step(7)) showDetail(c); return true;
 }
+// ---------- a city has more houses than a phone can hold: the ones near you stand, the rest are painted on the ground ----------
+let stock = null; const FAR = 2150, HIGH = 250; // metres; and how high (0.1 m) a building has to be to show on the skyline from anywhere
+function tend() { // one small piece of work for each frame: true while there is more to do
+  if (!stock) return false; const up = cam.d > 3600, t0 = performance.now(), busy = touchedAt() < 400 ? 4 : 9; let best = null, bd = 1e9;
+  for (const c of chunks.values()) { const d = Math.hypot(c.x - cam.x, c.y - cam.y); if (d > FAR + 520) { if (c.b || c.wip) fell(c); } else if (!up && d < FAR && !c.up) { if (d < bd) { bd = d; best = c; } } }
+  if (!best) return false; const c = best;
+  if (!c.wip) { const raw = c.raw.filter((b) => !hidden.has(b)); c.wip = { raw, i: 0, B: new Builder() }; }
+  const w = c.wip; while (w.i < w.raw.length && performance.now() - t0 < busy) addBuilding(w.B, kinds, w.raw[w.i++]);
+  if (w.i < w.raw.length) return true;
+  if (w.raw.length) c.b = solid(w.B.mesh(bMat)); c.wip = null; c.up = true; if (c.far) c.far.visible = false;
+  if (c.trees.length && !c.t) c.t = stock.tree(c); if (c.cars.length && !c.c) c.c = stock.car(c); hooks.stood && hooks.stood(c); dirty = true; return true;
+}
+function fell(c) { hooks.fell && hooks.fell(c); dropDetail(c); for (const k of ['b', 't', 'c']) if (c[k]) { scene.remove(c[k]); c[k].geometry.dispose(); c[k] = null; } c.wip = null; c.up = false; if (c.far) c.far.visible = true; dirty = true; }
+const touchedAt = () => performance.now() - still;
+// The block you live on or fight for: high-rises on it, and between it and you, sink into the street while you are close, so nothing hides behind them.
+let low = null;
+const sink = (x, y, r, d = 600) => { low = r ? [x, -y, r, d] : null; dirty = true; }; // d: how far you can pull back before they start to rise again
+function sinking(dt) { // true while they are still moving
+  const D = uni.duck.value; let to = low ? 1 - clamp((cam.d / low[3] - 1) * 1.7, 0, 1) : 0;
+  if (low) { const r = low[2], s = r * 0.3 + 70, x = low[0] - Math.sin(cam.a) * s, z = low[1] + Math.cos(cam.a) * s; if (D.w > 0.03 && Math.hypot(x - D.x, z - D.y) > 240) to = 0; else D.set(x, z, r + 110, D.w); } // the old block stands up again first
+  const e = to - D.w; if (Math.abs(e) < 0.004) { D.w = to; return e !== 0; } D.w += e * (1 - Math.exp(-dt / 190)); return true;
+}
 async function start() {
-  const ground = new Promise((res) => loadTile(farTile, file('g/far.webp'), () => { bump('ground'); res(); }));
-  const [near, tf, bd, sc, pl] = await Promise.all([...['near', 'turf', 'buildings', 'scatter'].map((k) => get(`${k}.json`).then((v) => { bump(k); return v; })), TOWN.place ? get('place.json') : null]), Q = sc.q || 5; // Q: how many steps to the metre trees and cars are packed in
+  let first = null; const city = CITY && (await CITY);
+  if (city) city.progress((f) => fill(f * 0.8)); else first = new Promise((res) => loadTile(farTile, file('g/far.webp'), () => { bump('ground'); res(); }));
+  const ground = first || new Promise((res) => { const m = mids[mids.length >> 1]; loading++; loadTile(m, '', () => { loading--; bump('ground'); res(); }); });
+  const [near, tf, bd, sc, pl] = await Promise.all([...['near', 'turf', 'buildings', 'scatter'].map((k) => mapData(k).then((v) => { if (!city) bump(k); return v; })), TOWN.place ? mapData('place') : null]), Q = sc.q || 5; // Q: how many steps to the metre trees and cars are packed in
   if (pl) { setPlace(pl); pins = pl.pins || []; }
   const sharp = new Set(near);
   for (const k of near) { const [i, j] = k.split('_').map(Number); const t = groundTile(MIN + i * CHUNK, MIN + j * CHUNK, CHUNK, 2); t.mesh.material.uniforms.rim.value.set(...[[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]].map(([a, b]) => +!sharp.has(`${a}_${b}`))); t.url = file(`g/n_${k}.webp`); nears.push(t); }
   buildTurf(tf); kinds = bd.kinds;
   for (const b of bd.buildings) chunk(b[6][0] / 10, b[6][1] / 10).raw.push(b);
+  if (city) {
+    for (let T = sc.trees, o = 0; o < T.length; o += 4) chunk(T[o], T[o + 1]).trees.push(T[o], -T[o + 1], Math.floor(rand(T[o], T[o + 1]) * 4) + (T[o + 3] ? 8 : 0), T[o + 2]);
+    for (let C = sc.cars, o = 0; o < C.length; o += 4) { const x = C[o], y = C[o + 1], c = chunk(x, y); c.cars.push(x, -y, C[o + 2] + (rand(x, y) > 0.5 ? Math.PI : 0), rand(y, x) > 0.52 ? 1 : 0); c.ccol.push(...sc.tone[C[o + 3]]); }
+  } else {
   const T = new DataView(bytes(sc.trees)); for (let o = 0; o < T.byteLength; o += 6) { const x = T.getInt16(o, true) / Q, y = T.getInt16(o + 2, true) / Q, k = T.getUint8(o + 5); chunk(x, y).trees.push(x, -y, Math.floor(rand(x, y) * 4) + (k ? 8 : 0), T.getUint8(o + 4) / 30); }
-  const C = new DataView(bytes(sc.cars)); for (let o = 0; o < C.byteLength; o += 8) { const x = C.getInt16(o, true) / Q, y = C.getInt16(o + 2, true) / Q, c = chunk(x, y); c.cars.push(x, -y, (C.getUint8(o + 4) / 255) * Math.PI + (rand(x, y) > 0.5 ? Math.PI : 0), rand(y, x) > 0.52 ? 1 : 0); c.ccol.push(C.getUint8(o + 5), C.getUint8(o + 6), C.getUint8(o + 7)); }
+  const C = new DataView(bytes(sc.cars)); for (let o = 0; o < C.byteLength; o += 8) { const x = C.getInt16(o, true) / Q, y = C.getInt16(o + 2, true) / Q, c = chunk(x, y); c.cars.push(x, -y, (C.getUint8(o + 4) / 255) * Math.PI + (rand(x, y) > 0.5 ? Math.PI : 0), rand(y, x) > 0.52 ? 1 : 0); c.ccol.push(C.getUint8(o + 5), C.getUint8(o + 6), C.getUint8(o + 7)); } }
   bMat = new THREE.ShaderMaterial({ vertexShader: bVert, fragmentShader: bFrag, uniforms: uni, ...SOLID, side: THREE.DoubleSide });
   const atlas = loader.load('trees.webp', () => { dirty = true; }); atlas.colorSpace = THREE.NoColorSpace;
   const tMat = new THREE.ShaderMaterial({ vertexShader: treeVert, fragmentShader: treeFrag, uniforms: { ...uni, map: { value: atlas } }, ...SOLID, side: THREE.DoubleSide });
   const cMat = new THREE.ShaderMaterial({ vertexShader: carVert, fragmentShader: carFrag.replace('MOVING', '0.'), uniforms: uni, ...SOLID, side: THREE.DoubleSide }), cGeo = carGeometry(), quad = new THREE.PlaneGeometry(1, 1);
   const inst = (base, attrs, mat, c, r) => { const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); for (const [k, a] of attrs) g.setAttribute(k, a); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(c.x, 5, -c.y), r); return solid(new THREE.Mesh(g, mat)); };
+  const treeMesh = (c) => inst(quad, [['inst', new THREE.InstancedBufferAttribute(new Float32Array(c.trees), 4)]], tMat, c, 390), carMesh = (c) => inst(cGeo, [['inst', new THREE.InstancedBufferAttribute(new Float32Array(c.cars), 4)], ['icol', new THREE.InstancedBufferAttribute(new Uint8Array(c.ccol), 3, true)]], cMat, c, 390);
   let t0 = performance.now(); await ground;
   const list = [...chunks.values()].sort((a, b) => Math.hypot(a.x - cam.x, a.y - cam.y) - Math.hypot(b.x - cam.x, b.y - cam.y));
   markers(bMat, pl); fx = createFx({ scene, uni, cam, solid, SOLID, haze: HAZE_GLSL, carVert, carFrag, carGeometry, buildings: bd.buildings, kinds, rand }); fx.load().then(() => { dirty = true; }); look = createLook({ uni, cam, renderer, scene, solid, SOLID, bMat, chunks, hidden });
   $('load').hidden = true; ready = true; dirty = true; showLabels();
-  for (const c of list) { // nearest streets first, without freezing the phone
+  if (city) {
+    for (const c of list) { const L = c.raw.filter((b) => b[2] > HIGH); if (!L.length) continue; const B = new Builder(); for (const b of L) addBuilding(B, kinds, b); c.far = solid(B.mesh(bMat)); if (performance.now() - t0 > 12) { await new Promise((r) => setTimeout(r)); t0 = performance.now(); } }
+    stock = { tree: treeMesh, car: carMesh }; look.stale(); dirty = true;
+    await new Promise((r) => { const go = () => (chunkAt(cam.x, cam.y) ? r() : setTimeout(go, 30)); go(); }); // the houses right around you first
+    setTimeout(() => paintFar().catch((e) => console.warn('far', e)), 250);
+  } else for (const c of list) { // nearest streets first, without freezing the phone
     if (c.raw.length) buildChunk(c);
-    if (c.trees.length) c.t = inst(quad, [['inst', new THREE.InstancedBufferAttribute(new Float32Array(c.trees), 4)]], tMat, c, 390);
-    if (c.cars.length) c.c = inst(cGeo, [['inst', new THREE.InstancedBufferAttribute(new Float32Array(c.cars), 4)], ['icol', new THREE.InstancedBufferAttribute(new Uint8Array(c.ccol), 3, true)]], cMat, c, 390);
+    if (c.trees.length) c.t = treeMesh(c);
+    if (c.cars.length) c.c = carMesh(c);
     c.trees = c.cars = c.ccol = null; dirty = true;
     look.stale(); if (performance.now() - t0 > 12) { await new Promise((r) => setTimeout(r)); t0 = performance.now(); }
   }
   window.pcwSetMood = setMood; hooks.ready && hooks.ready(); window.pcwReady = true;
 }
-function markers(mat, pl) { for (const f of HERE === 'lloyd' ? [buildMarkers] : landmarks(HERE, pl?.bridges)) { const B = new Builder(); f(B); const m = solid(B.mesh(mat)); if (f.ice != null) { season.push([m, f.ice]); m.visible = f.ice === mood.s > 0.35; } } } // one mesh each: out of sight costs nothing
+const chunkAt = (x, y) => { const c = chunks.get(key(x, y)); return !c || !c.raw.length || c.up; };
+function stoop(B) { // a landmark over 50 m sinks with the towers round it
+  let hi = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; const P = B.p; for (let i = 0; i < P.length; i += 3) { hi = Math.max(hi, P[i + 1]); x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); z0 = Math.min(z0, P[i + 2]); z1 = Math.max(z1, P[i + 2]); }
+  if (hi < 50) return; const x = Math.round(((x0 + x1) / 2 + 8192) * 4), z = Math.round(((z0 + z1) / 2 + 8192) * 4); B.m = []; for (let i = 0; i < P.length; i += 3) B.m.push(x, z);
+}
+function markers(mat, pl) { for (const f of HERE === 'lloyd' ? [buildMarkers] : [...landmarks(HERE, pl?.bridges), ...(pl?.marks || [])]) { const B = new Builder(); f(B); if (CITY) stoop(B); const m = solid(B.mesh(mat)); if (f.ice != null) { season.push([m, f.ice]); m.visible = f.ice === mood.s > 0.35; } } } // one mesh each: out of sight costs nothing
 
 // ---------- camera ----------
 const cam = { x: TOWN.cam[0], y: TOWN.cam[1], d: TOWN.cam[2], a: 0 }, goal = { ...cam }, vel = { x: 0, y: 0 }; let ready = false, size = { w: 1, h: 1 };
@@ -486,13 +542,14 @@ function stream(now) {
     const have = list.filter((t) => t.state === 2); if (have.length > keep + 4) for (const t of have.filter((q) => !want.includes(q)).sort((a, b) => a.used - b.used).slice(0, have.length - keep - 4)) { for (const k of ['map', 'info']) { t.mesh.material.uniforms[k].value.dispose(); t.mesh.material.uniforms[k].value = null; } t.mesh.visible = false; t.mesh.material.uniforms.fade.value = 0; t.state = 0; }
     let fading = false; for (const t of have) { const u = t.mesh.material.uniforms.fade; if (u.value < 1) { u.value = Math.min(1, (now - t.born) / 260); fading = true; } } return fading;
   };
-  const a = run(mids, 14, 9000), b = run(nears, 18, 1900); farTile.mesh.material.uniforms.fade.value = 1;
+  const sky = CITY && cam.d > 3600; if (CITY) for (const t of nears) if (t.state === 2) t.mesh.visible = !sky; // from high up only the wide pictures, they have the roofs in them
+  const a = run(mids, 14, 9000), b = !sky && run(nears, 18, 1900); farTile.mesh.material.uniforms.fade.value = 1;
   // paint each piece of ground once: a layer hidden by a finished sharper one is skipped
   const done = (t) => t.state === 2 && t.mesh.material.uniforms.fade.value >= 1; let open = false;
   for (const m of mids) { const seen = see(m); if (seen && !done(m)) open = true; if (m.state !== 2) continue; let n = 0, ok = true; for (const t of nears) if (Math.abs(t.x - m.x) < 1024 && Math.abs(t.y - m.y) < 1024) { n++; if (!done(t) && see(t)) { ok = false; break; } } m.mesh.visible = !(ok && n === 16); }
-  farTile.mesh.visible = open || !inTown();
-  for (const c of chunks.values()) { const d = Math.hypot(c.x - E.x, E.y, -c.y - E.z); if (c.b) c.b.visible = d < 6500 && !c.n; if (c.t) c.t.visible = d < 5200; if (c.c) c.c.visible = d < 1250; }
-  return detail() || a || b;
+  farTile.mesh.visible = farTile.state === 2 && (open || !inTown());
+  for (const c of chunks.values()) { const d = Math.hypot(c.x - E.x, E.y, -c.y - E.z); if (c.b) c.b.visible = d < 6500 && !c.n && !sky; if (c.far) c.far.visible = sky || !c.b; if (c.t) c.t.visible = d < 5200 && !sky; if (c.c) c.c.visible = d < 1250; } // from high up a city is all paint, apart from its towers
+  return (CITY && tend()) || detail() || a || b;
 }
 const inTown = () => [[0, 0], [size.w, 0], [0, size.h], [size.w, size.h]].every(([x, y]) => { const g = groundAt(x, y); return g && Math.abs(g.x) < HALF && Math.abs(g.y) < HALF; });
 export let look = null; let last = 0, slow = 0, frames = 0, fx = null, drawn = 0, touched = 0;
@@ -503,7 +560,7 @@ function frame(now) {
     if (Math.hypot(vel.x, vel.y) * 16 > cam.d * 0.0004) { cam.x += vel.x * dt; cam.y += vel.y * dt; const f = Math.exp(-dt / 260); vel.x *= f; vel.y *= f; tidy(cam); goal.x = cam.x; goal.y = cam.y; dirty = true; }
     const k = 1 - Math.exp(-dt / 170); let far = 0; for (const q of ['x', 'y', 'd', 'a']) { const e = goal[q] - cam[q]; if (Math.abs(e) > (q === 'a' ? 0.001 : cam.d * 0.0004)) { cam[q] += e * k; far = 1; } } if (far) dirty = true;
   }
-  if (moodStep(dt)) dirty = true;
+  if (moodStep(dt)) dirty = true; if (CITY && sinking(dt)) dirty = true;
   // traffic, steam and swaying trees alone never need more than 30 frames a second (15 when nobody has touched the map for two minutes)
   if (part < 1 && now - still > 180) dirty = true;
   if (!dirty && picked < 0 && !loading && !(uni.goal.value >= 0 && now - drawn >= 40) && !(fx && fx.busy() && now - drawn > (now - touched > 120000 ? 64 : 31))) return; uni.time.value = (now / 1000) % 3600; uni.flash.value = Math.max(0, uni.flash.value - dt / 450); draw(now);
@@ -519,7 +576,7 @@ function draw(now) { dirty = false; place(); fx && fx.step(Math.min(120, now - d
 canvas.addEventListener('webglcontextrestored', () => { dirty = true; });
 addEventListener('resize', resize); resize(); tidy(cam); light();
 const redraw = () => { dirty = true; };
-export { THREE, Builder, addBuilding, inside, scene, camera, cam, chunks, chunk, hidden, buildChunk, setOwner, flyTo, groundAt, select, redraw, ray, uni, setMood, getMood };
+export { THREE, Builder, addBuilding, inside, scene, camera, cam, chunks, chunk, hidden, buildChunk, setOwner, flyTo, groundAt, select, redraw, ray, uni, setMood, getMood, sink };
 export const world = { get turf() { return turf; }, get bMat() { return bMat; }, get kinds() { return kinds; }, get picked() { return picked; }, get size() { return size; }, owner: (i) => ownerOf[i] };
 window.pcw = { scene, camera, redraw, owner: (i) => ownerOf[i], cam, goal, draw, uni, renderer, stop() { ready = false; }, idle: () => !loading && !dirty, places: PLACES, select, turf: () => turf, setMood, getMood, fx: () => fx };
 requestAnimationFrame(frame);

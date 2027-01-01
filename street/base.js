@@ -6,7 +6,7 @@ import { clear, houses, survey, under, war } from './lots.js';
 import { HAZE, pen, seal, mats, trim, join, U } from './kit3.js';
 import { model, body, instanced, LOOK } from './people.js';
 import { COL, MATE, TRAP, spotOf } from './rules.js';
-import { TOWN, file } from './towns.js';
+import { TOWN, data } from './towns.js';
 export { COL, MATE };
 const num = (h) => parseInt(h.slice(1), 16),
   rgb = (h) => [num(h) >> 16, (num(h) >> 8) & 255, num(h) & 255];
@@ -18,9 +18,7 @@ export const spot = (i) => {
 // ---------- where a building can go: real house lots, squared up to the street in front of them ----------
 export const LOT = { w: 25, d: 27 };
 let roads = null;
-fetch(file('roads.json'))
-  .then((q) => q.json())
-  .then((d) => {
+data('roads').then((d) => {
     roads = new Map();
     const N = d.n,
       put = (x, y, X, Y, h) => {

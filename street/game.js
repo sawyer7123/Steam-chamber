@@ -1,5 +1,5 @@
 // Postal Code Wars on your street: screens, taps and saving.
-import { cam, hold, flyTo, groundAt, hooks, inside, setMood, world, THREE, scene, uni } from './map.js';
+import { cam, hold, flyTo, groundAt, hooks, inside, setMood, sink, world, THREE, scene, uni } from './map.js';
 import { lite } from './look.js';
 import * as W from './weather.js';
 import * as SND from './sound.js';
@@ -25,6 +25,8 @@ const ui = $('ui'),
   sheet = $('sheet'),
   hint = $('hint');
 let s,
+  city = null, // the map of a big city, kept in squares (city.js)
+  away = null, // your real game, while you look at a street in a far part of the city to move to
   sel = null,
   placing = null,
   raid = null,
@@ -37,6 +39,7 @@ const phone = () => {
   return p;
 };
 const save = () => {
+  if (away) return; // nothing is settled yet
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
     const d = new Date().toISOString().slice(0, 10);
@@ -360,13 +363,23 @@ const frame = (i, L, lo, hi) => {
     ),
   });
 };
+const towers = (i, d) => {
+  // in a city the high-rises on a block get out of your way while you are close (map.js, sink)
+  const L = TOWN.city && i >= 0 ? D.lots(i) : [];
+  if (!L.length) return sink();
+  const x = L.map((q) => q.x),
+    y = L.map((q) => q.y),
+    a = (Math.min(...x) + Math.max(...x)) / 2,
+    b = (Math.min(...y) + Math.max(...y)) / 2;
+  sink(a, b, Math.max(70, Math.min(210, Math.max(...L.map((q) => Math.hypot(q.x - a, q.y - b))))), d);
+};
 const stage = (i, L, lo) => {
   // the whole street above your squad cards, with room in front of it to send people in
   frame(i, L, lo, phone() ? 900 : 760);
   const v = window.pcw.goal;
   v.y -= v.d * (phone() ? 0.1 : 0.07);
 };
-const home = () => frame(s.home, s.b, phone() ? 330 : 240, 620),
+const home = () => (towers(s.home), frame(s.home, s.b, phone() ? 330 : 240, 620)),
   survey = () => {
     // step back far enough to see every bonus lot while you place something
     frame(s.home, [...s.b, ...Object.keys(bon(s.home)).map((lot) => ({ lot }))], phone() ? 420 : 300, phone() ? 1050 : 660);
@@ -826,7 +839,7 @@ function who(k) {
 function menu() {
   card(
     'Postal Code Wars',
-    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=learn>How raids work</button><button class=go data-a=home>Go to my street</button><button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=reset>Start over</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo.</p>`,
+    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=learn>How raids work</button><button class=go data-a=home>Go to my street</button><button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=reset>Start over</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo.${TOWN.credit ? ' ' + TOWN.credit : ''}</p>`,
   );
 }
 // ---------- test anything: any building, any crew, any enemy ----------
@@ -1066,6 +1079,7 @@ function fight(q, free) {
   stage(q.i, list, (phone() ? 270 : 210) * (free && free.guide ? 1.3 : 1));
   D.open(raid.r);
   D.zone(raid.r.zone);
+  towers(q.i, 1200);
   redrawBase();
   if (free && free.guide) raid.g = 0;
   RU.open(raid);
@@ -1109,6 +1123,7 @@ function leave() {
   D.setPlates([]);
   D.reach([]);
   D.zone();
+  towers(s.home);
   hooks.jolt = 0;
 }
 function stop(key) {
@@ -1856,16 +1871,18 @@ function seat() {
     U.add(b.lot);
   }
 }
+if (TOWN.city) import('./city.js').then((m) => (city = m));
 const gate0 = () => {
   // a new game starts with your postal code, over the middle of town
   flyTo({ x: TOWN.over[0], y: TOWN.over[1], d: TOWN.over[2] });
-  ST.open();
+  ST.open(!!away);
 };
 ST.init({
   ui: (n) => SND.ui(n),
   toast: (t) => toast(t),
   at: (i) => (i === s.home ? s.at : null), // where your base on a block stands now
   closed: () => {
+    if (away) return void location.reload(); // back to where your base stands
     if (s.home >= 0) {
       D.anchor(s.home, s.at); // looking round leaves no trace
       spots.clear();
@@ -1875,9 +1892,19 @@ ST.init({
     refresh();
   },
   done: (p) => {
-    const first = s.home < 0;
-    if (!first) D.anchor(s.home);
+    const first = s.home < 0 && !away;
+    if (away) {
+      s = away;
+      away = null;
+      for (const k of ['L', 'P', 'hits', 'log']) delete s[k]; // all of that is about streets on the other side of the city
+      s.took = [];
+      s.beat = {};
+    } else if (!first) D.anchor(s.home);
     Object.assign(s, { home: p.i, at: p.at, code: p.code, st: p.st, gate: 1 });
+    if (city) {
+      s.sq = city.here; // the part of the city this base stands in
+      city.stay();
+    }
     D.anchor(s.home, s.at);
     spots.clear();
     foes.clear();
@@ -1893,12 +1920,17 @@ ST.init({
   },
 });
 const boot = () => {
-  if (!window.pcwReady || !D.ready() || !LU.ready()) {
+  if (!window.pcwReady || !D.ready() || !LU.ready() || (TOWN.city && !city)) {
     setTimeout(boot, 60);
     return;
   }
   skyNow();
   s = read(KEY) || read(KEY + '.bak') || R.fresh(Date.now());
+  if (city && s.home >= 0 && String(s.sq) !== String(city.here)) {
+    // your base stands in another part of the city: this is a look at a place to move it to
+    away = s;
+    s = R.fresh(Date.now());
+  }
   for (const k in R.CREW) s.crew[k] ??= 0;
   if (TESTING && !s.test) {
     try {
@@ -1922,7 +1954,7 @@ const boot = () => {
     }
   C.migrate(s);
   phone();
-  keep();
+  keep(city && city.here);
   if (s.home >= 0) {
     D.anchor(s.home, s.at);
     seat();

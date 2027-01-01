@@ -1,5 +1,5 @@
 // What stands on a real Lloydminster block, which buildings fit on its lots, and clearing the old houses away where a base stands.
-import { inside, chunks, hidden, buildChunk, redraw, world } from './map.js';
+import { inside, chunks, hidden, hooks, buildChunk, redraw, world } from './map.js';
 const trees = new Map();
 function footprints(ring) {
   // every real building whose middle is inside the block
@@ -157,33 +157,36 @@ function clearGreen(rects) {
       t = (r.a * Math.PI) / 180;
     r.R = { x: r.x - (Math.sin(t) * f) / 2, y: r.y + (Math.cos(t) * f) / 2, a: r.a, w: r.w, d: r.d + f, q: Math.max(r.w, r.d + f) + 6 };
   }
-  for (const c of chunks.values()) {
-    const near = rects.filter((r) => Math.abs(r.x - c.x) < 310 && Math.abs(r.y - c.y) < 310);
-    if (!near.length) continue;
-    for (const [m, tree] of [
-      [c.t, true],
-      [c.c, false],
-    ]) {
-      if (!m) continue;
-      const at = m.geometry.attributes.inst,
-        a = at.array;
-      let kept = null;
-      for (let i = 0; i < a.length; i += 4) {
-        const g = tree ? 1.2 + a[i + 3] * 0.55 : 1;
-        if (
-          !near.some(
-            ({ R, thin }) =>
-              Math.abs(R.x - a[i]) < R.q && Math.abs(R.y + a[i + 1]) < R.q && inRect(R, a[i], -a[i + 1], thin ? Math.min(g, 1.6) : g),
-          )
+  for (const c of chunks.values()) green(c, rects);
+}
+function green(c, rects) {
+  const near = rects.filter((r) => r.R && Math.abs(r.x - c.x) < 310 && Math.abs(r.y - c.y) < 310);
+  if (!near.length) return;
+  for (const [m, tree] of [
+    [c.t, true],
+    [c.c, false],
+  ]) {
+    if (!m) continue;
+    const at = m.geometry.attributes.inst,
+      a = at.array;
+    let kept = null;
+    for (let i = 0; i < a.length; i += 4) {
+      const g = tree ? 1.2 + a[i + 3] * 0.55 : 1;
+      if (
+        !near.some(
+          ({ R, thin }) => Math.abs(R.x - a[i]) < R.q && Math.abs(R.y + a[i + 1]) < R.q && inRect(R, a[i], -a[i + 1], thin ? Math.min(g, 1.6) : g),
         )
-          continue;
-        kept ||= a.slice();
-        a[i] = 1e6;
-      }
-      if (kept) {
-        trees.set(m, kept);
-        at.needsUpdate = true;
-      }
+      )
+        continue;
+      kept ||= a.slice();
+      a[i] = 1e6;
+    }
+    if (kept) {
+      trees.set(m, kept);
+      at.needsUpdate = true;
     }
   }
 }
+// in a city the trees and cars of a square stand up when you come near, and are put away again when you leave
+hooks.stood = (c) => green(c, war.rects);
+hooks.fell = (c) => (trees.delete(c.t), trees.delete(c.c));

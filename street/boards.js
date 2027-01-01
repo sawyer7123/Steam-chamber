@@ -292,7 +292,7 @@ function around(x0, x1, y0, y1) {
       const q = boxOf(P);
       if (cross(q, x0, x1, y0, y1)) S.push(q);
     }
-    const t = c.t && c.t.geometry.attributes.inst.array;
+    const t = c.t ? c.t.geometry.attributes.inst.array : c.trees;
     if (t) for (let i = 0; i < t.length; i += 4) if (t[i] > x0 && t[i] < x1 && -t[i + 1] > y0 && -t[i + 1] < y1) T.push([t[i], -t[i + 1]]);
   }
   return [S, T];
