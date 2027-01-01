@@ -1,0 +1,355 @@
+/* Raid a buddy with a link (buddy.js): the tab in the battle window, the dare, and how it went */
+.blt {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 62px;
+  height: 62px;
+  border-radius: 15px;
+  border: 3px solid #17110b;
+  background:
+    linear-gradient(160deg, #ffffff59, #fff0 42%),
+    var(--c);
+  box-shadow:
+    inset 0 0 0 3px #ffffff38,
+    inset 0 -7px 0 #0003;
+  color: #fff;
+  font-size: 37px;
+  line-height: 1;
+  text-shadow:
+    0 2px 0 #17110b,
+    0 0 3px #17110b;
+}
+.wfoe .blt {
+  display: grid;
+  font-size: 37px;
+  line-height: 1;
+}
+.ph .wfoe .blt {
+  width: 50px;
+  height: 50px;
+  font-size: 30px;
+  line-height: 1;
+}
+.ci .blt {
+  width: 62px;
+  height: 62px;
+}
+.foot[hidden] {
+  display: none;
+}
+.stars.bst {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 21px;
+  line-height: 1;
+  white-space: nowrap;
+  height: auto;
+}
+.stars.bst b {
+  font: inherit;
+  line-height: 1;
+}
+.er .stars.bst {
+  color: #ffffff3d;
+  text-shadow: none;
+  vertical-align: -2px;
+}
+.near .cr .bst {
+  color: #0006;
+  padding-top: 3px;
+}
+/* your side of the tab */
+.bhero .go.grey {
+  margin: 6px 0 0;
+}
+.ph .duo {
+  grid-template-columns: minmax(0, 1fr);
+}
+.bhero .art > .pc {
+  width: 84%;
+  right: 8%;
+  top: -3%;
+}
+.bhero .art .f0 {
+  left: 0;
+  top: 36%;
+  width: 34%;
+}
+.bhero .art .f1 {
+  left: 30%;
+  top: 38%;
+  width: 38%;
+}
+.bhero .art .f2 {
+  left: 64%;
+  top: 36%;
+  width: 36%;
+}
+.ph .bhero {
+  min-height: 372px;
+}
+.ph .bhero .art > .pc {
+  width: 58%;
+  right: 21%;
+  top: -4%;
+}
+.ph .bhero .art .f0,
+.ph .bhero .art .f1,
+.ph .bhero .art .f2 {
+  top: 22%;
+  width: 30%;
+}
+.ph .bhero .art .f0 {
+  left: 3%;
+}
+.ph .bhero .art .f1 {
+  left: 35%;
+  top: 25%;
+}
+.ph .bhero .art .f2 {
+  left: 67%;
+}
+.bme {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 4px;
+  font-size: 17px;
+  color: #fff;
+  text-shadow: 0 2px 0 #1d1408;
+}
+.bme input,
+.bpaste input,
+.blink {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  border: 3px solid #17110b;
+  border-radius: 11px;
+  background: #fffaf0;
+  box-shadow: inset 0 3px 0 #0002;
+  padding: 0 12px;
+  font:
+    600 18px/1.2 system-ui,
+    sans-serif;
+  color: #241a14;
+  user-select: text;
+  -webkit-user-select: text;
+  outline: 0;
+}
+.bme input:focus,
+.bpaste input:focus {
+  box-shadow: 0 0 0 3px #ffcf45;
+}
+.bme input::placeholder,
+.bpaste input::placeholder {
+  color: #8d8171;
+  opacity: 1;
+}
+.bpaste {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.bpaste .go {
+  margin: 0;
+  padding: 4px 18px;
+}
+.bsteps {
+  display: grid;
+  gap: 7px;
+  margin: 8px 0 10px;
+}
+.bsteps div {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  align-items: center;
+  border: 3px solid #2a1c14;
+  border-radius: 12px;
+  background: linear-gradient(#8a6248, #76513a);
+  box-shadow: inset 0 2px 0 #ffffff26;
+  padding: 7px 11px 9px 4px;
+}
+.bsteps i {
+  font-style: normal;
+  font-size: 30px;
+  text-align: center;
+  color: #ffcf45;
+}
+.bsteps span {
+  font:
+    600 14px/1.32 system-ui,
+    sans-serif;
+  color: #ffeeda;
+}
+.bsteps b {
+  display: block;
+  font-family: L, sans-serif;
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 23px;
+  color: #fff;
+}
+/* the cards on a buddy's street */
+#sheet.bud {
+  width: min(460px, 95vw);
+}
+#sheet.bud .in {
+  padding: 12px 14px 12px;
+}
+#sheet.bud p {
+  font-size: 15.5px;
+  line-height: 1.38;
+  margin: 8px 2px;
+}
+#sheet.bud .go.big {
+  margin: 7px 0 0;
+}
+#sheet.bud .go.grey {
+  margin: 9px 0 0;
+}
+.bud .bme {
+  display: grid;
+  gap: 5px;
+  color: #33211a;
+  text-shadow: none;
+  margin: 2px 0 8px;
+}
+.btop {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  gap: 13px;
+  align-items: center;
+}
+.btop .pc {
+  width: 128px;
+  border-radius: 13px;
+  border: 3px solid #17110b;
+  background: linear-gradient(#5fa8ea, #b9e0ff 52%, #8db84c 53%, #5d7f2c);
+}
+.btop h3 {
+  font-size: 23px !important;
+  font-weight: 400;
+  line-height: 1.06;
+  margin: 0 !important;
+  color: #33211a;
+}
+.btop small {
+  display: block;
+  font:
+    600 14px/1.3 system-ui,
+    sans-serif;
+  color: #5b4a3c;
+}
+.bfx {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.bfx span {
+  flex: 1;
+  border: 2px solid #17110b30;
+  border-radius: 9px;
+  background: #fffaf0;
+  text-align: center;
+  font:
+    600 11.5px/1.15 system-ui,
+    sans-serif;
+  color: #4a3a2e;
+  padding: 3px 3px 5px;
+}
+.bfx b {
+  display: block;
+  font-family: L, sans-serif;
+  font-weight: 400;
+  font-size: 23px;
+  line-height: 26px;
+  color: #241a14;
+}
+.bcrew {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #3c281e;
+  border-radius: 12px;
+  padding: 7px 9px;
+}
+.bcrew .pors {
+  flex: 1;
+  margin: 0;
+}
+.bcrew .por {
+  width: 42px;
+  height: 48px;
+}
+#sheet.bud .bcrew .go {
+  margin: 0;
+  padding: 7px 13px;
+  font-size: 17px;
+  min-height: 46px;
+}
+#sheet.bud .bbest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  margin: 9px 2px 0;
+}
+#sheet.bud .bsmall {
+  font-size: 13.5px;
+  color: #5b4a3c;
+}
+.blk {
+  font: inherit;
+  color: #1f5fb0;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  padding: 14px 4px;
+  margin: -14px -2px;
+}
+.bud .go svg {
+  width: 30px;
+  height: 30px;
+  vertical-align: -7px;
+  margin-right: 8px;
+}
+.bres {
+  display: grid;
+  justify-items: center;
+  border-radius: 13px;
+  background: linear-gradient(#4a3326, #2f2019);
+  color: #ffe9a8;
+  padding: 9px 0 10px;
+}
+.bres .big3 {
+  height: 58px;
+  font-size: 58px;
+  line-height: 56px;
+  color: #ffffff2e;
+}
+.bpc {
+  font-weight: 400;
+  font-size: 34px;
+  line-height: 34px;
+  color: #fff;
+}
+.bres small {
+  font:
+    600 14px/1.3 system-ui,
+    sans-serif;
+}
+#sheet.bud .bmid {
+  text-align: center;
+}
+.blink {
+  width: 100%;
+  height: auto;
+  padding: 9px 12px;
+  font: 600 13px/1.35 ui-monospace, monospace;
+  word-break: break-all;
+  resize: none;
+}

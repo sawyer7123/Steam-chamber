@@ -3,7 +3,7 @@
 import * as THREE from './three.module.min.js';
 import { createFx } from './fx.js';
 import { createLook, goLight, lite, lookUni, LIT } from './look.js';
-import { data as mapData, file, id as HERE, TOWN } from './towns.js';
+import { data as mapData, file, id as HERE, stuck, TOWN } from './towns.js';
 import { landmarks } from './marks.js';
 import { addBuilding, buildDetail, buildMarkers, inside, rand, setPlace } from './arch.js';
 
@@ -580,4 +580,4 @@ export { THREE, Builder, addBuilding, inside, scene, camera, cam, chunks, chunk,
 export const world = { get turf() { return turf; }, get bMat() { return bMat; }, get kinds() { return kinds; }, get picked() { return picked; }, get size() { return size; }, owner: (i) => ownerOf[i] };
 window.pcw = { scene, camera, redraw, owner: (i) => ownerOf[i], cam, goal, draw, uni, renderer, stop() { ready = false; }, idle: () => !loading && !dirty, places: PLACES, select, turf: () => turf, setMood, getMood, fx: () => fx };
 requestAnimationFrame(frame);
-start().catch((e) => { console.error(e); $('l-msg').textContent = 'The map did not load. Check your signal and reload.'; });
+start().catch((e) => { console.error(e); stuck(); });

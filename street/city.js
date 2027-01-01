@@ -1,6 +1,6 @@
 // A city is too big for one map, so it is kept in squares of 2 km (city.js). Your phone fetches the five by five squares around your own street,
 // puts them together as one town, paints the ground itself (paint.js) and picks the 86 streets you fight over around your home.
-import { TOWN, file, id } from './towns.js';
+import { TOWN, VISIT, file, id } from './towns.js';
 
 const C = TOWN.city,
   S = 2048,
@@ -41,7 +41,8 @@ const settled = (async () => {
   try {
     const c = sessionStorage.getItem('pcw-code'),
       p = JSON.parse(sessionStorage.getItem('pcw-spot') || 'null');
-    if (p) to = cellOf(p.X, p.Y);
+    if (VISIT) to = cellOf(VISIT.base.X, VISIT.base.Y); // a buddy's street, and always the same squares round it on every phone
+    else if (p) to = cellOf(p.X, p.Y);
     else if (c) {
       const d = await book,
         L = d.f[c.slice(0, 3)] || [],

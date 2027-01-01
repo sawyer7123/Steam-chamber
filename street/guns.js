@@ -1,4 +1,5 @@
 // Everything on a base that hurts a raider: the guns, the hidden gun and the traps. No screen in here, and no chance either: the same raid always ends the same way.
+import { cos, hypot, sin } from './exact.js'; // the same on every phone, so a buddy's fight plays out the same on yours
 import { DECO } from './deco.js';
 import { B, T } from './clash.js';
 import { here, hurt } from './sim.js';
@@ -30,7 +31,7 @@ export const arm = (q) => (DECO[q.k] ? { trap: 1, deco: 1 } : TRAP[q.k] ? { trap
 export const crowd = (u) => Math.max(1, Math.min(6, (u.w / T[u.k].room) * 0.6));
 const HIGHUP = { tower: 1 }; // who sees less in fog and blowing snow
 const can = (g, u) => !u.side && here(u) && (g.air || !T[u.k].air),
-  gap = (u, b) => Math.hypot(u.x - b.x, u.y - b.y);
+  gap = (u, b) => hypot(u.x - b.x, u.y - b.y);
 function pick(r, b, g) {
   // guns stay on the same target until it is gone or out of reach (Clash), then take whoever is closest
   const lo = (g.min || 0) * M,
@@ -49,7 +50,7 @@ function pick(r, b, g) {
   return b.on;
 }
 const blast = (r, b, x, y, R, dmg, g) => {
-  for (const u of r.u) if (can(g, u) && Math.hypot(u.x - x, u.y - y) < R * M) hurt(r, u, dmg * crowd(u), 'blast', b);
+  for (const u of r.u) if (can(g, u) && hypot(u.x - x, u.y - y) < R * M) hurt(r, u, dmg * crowd(u), 'blast', b);
 };
 function trap(r, b) {
   const g = TRAP[b.k];
@@ -136,7 +137,7 @@ export const FAR = 100,
     if (!q) return undefined;
     const a = (q.a * Math.PI) / 180,
       f = ((lot - FAR) & 1 ? -1 : 1) * 16.4;
-    return { x: q.x - Math.sin(a) * f, y: q.y + Math.cos(a) * f, a: q.a, w: 6.5, d: 6.5, trap: 1 };
+    return { x: q.x - sin(a) * f, y: q.y + cos(a) * f, a: q.a, w: 6.5, d: 6.5, trap: 1 };
   };
 export function trapSpots(lots, used) {
   // free places for a trap round the buildings standing on the lots in `used`, none of them on somebody else's lot
@@ -154,7 +155,7 @@ export function trapSpots(lots, used) {
             const a = (q.a * Math.PI) / 180,
               x = p.x - q.x,
               y = p.y - q.y;
-            return Math.abs(x * Math.cos(a) + y * Math.sin(a)) < 15 && Math.abs(-x * Math.sin(a) + y * Math.cos(a)) < 16;
+            return Math.abs(x * cos(a) + y * sin(a)) < 15 && Math.abs(-x * sin(a) + y * cos(a)) < 16;
           })
         )
           continue;

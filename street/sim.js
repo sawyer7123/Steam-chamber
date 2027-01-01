@@ -1,8 +1,10 @@
 // The fight itself: squads of two sides, their nerve, their orders, the walls and the buildings. Plain numbers, 0.1 s steps, no clock and no luck,
 // so the same orders at the same moments always give the same fight. rules.js passes all of this on.
+import { atan2, cos, hypot, sin } from './exact.js'; // the same on every phone, so a buddy's fight plays out the same on yours
 import { T } from './clash.js';
 import { CREW, HIT, HP, WHP, reach, row } from './rules.js';
 import { arm, fire, wheels } from './guns.js';
+export const RULES = 1; // one higher whenever the same orders could end differently from now on: a buddy's fight from before that can't be shown any more (buddy.js)
 export const TILE = 8, // one Clash tile in metres on our streets
   TIME = 180,
   STEP = 0.1;
@@ -46,6 +48,7 @@ export const BOSSES = [
   { hp: 1.35, hit: 1.3, range: 1.4, aura: 0.9 },
   { hp: 0.8, hit: 1.1, range: 6, aura: 0.9 },
   { hp: 1, hit: 0.8, range: 3.5, aura: 1.5 },
+  { hp: 1, hit: 1, range: 3.5, aura: 1 }, // a buddy on their own street is as good as you are
 ];
 const TYPE = { ice: 'shell', rocket: 'blast' }; // everyone else shoots bullets
 export const here = (u) => u.hp > 0 && u.st !== 'gone'; // still on the field, running or not
@@ -66,8 +69,8 @@ export function oldFences(list) {
   const W = [];
   list.forEach((b, n) => {
     if (!b.f) return;
-    const c = Math.cos(((b.a || 0) * Math.PI) / 180),
-      s = Math.sin(((b.a || 0) * Math.PI) / 180),
+    const c = cos(((b.a || 0) * Math.PI) / 180),
+      s = sin(((b.a || 0) * Math.PI) / 180),
       at = (u, v) => [b.x + u * c - v * s, b.y + u * s + v * c];
     b.f.forEach((l, i) => {
       if (!l) return;
@@ -99,7 +102,7 @@ function terrain(r, map) {
   r.g = o;
   for (const b of r.b) if (!b.trap) stamp(o, b, 2);
   r.w.forEach((w, n) => {
-    const L = Math.hypot(w.x2 - w.x1, w.y2 - w.y1),
+    const L = hypot(w.x2 - w.x1, w.y2 - w.y1),
       m = Math.max(1, Math.ceil(L / 0.6));
     let pi = -1,
       pj = -1;
@@ -128,7 +131,7 @@ function stamp(g, b, v) {
     for (let j = cj - n; j <= cj + n; j++) {
       if (i < 0 || j < 0 || i >= g.w || j >= g.h) continue;
       const k = j * g.w + i;
-      if (Math.hypot(g.x + (i + 0.5) * g.c - b.x, g.y + (j + 0.5) * g.c - b.y) < R && (v ? !g.s[k] : g.s[k] === 2)) g.s[k] = v;
+      if (hypot(g.x + (i + 0.5) * g.c - b.x, g.y + (j + 0.5) * g.c - b.y) < R && (v ? !g.s[k] : g.s[k] === 2)) g.s[k] = v;
     }
 }
 const cell = (g, x, y) => {
@@ -140,7 +143,7 @@ export const shutAt = (r, x, y) => solid(r.g, cell(r.g, x, y)); // a wall or a h
 const solid = (g, k, hop) => k >= 0 && (g.s[k] || (!hop && g.k[k])); // hop: somebody who climbs over walls
 function clear(g, x, y, X, Y, hop) {
   // can you walk there in a straight line?
-  const n = Math.ceil(Math.hypot(X - x, Y - y) / 1.5);
+  const n = Math.ceil(hypot(X - x, Y - y) / 1.5);
   let free = !solid(g, cell(g, x, y), hop);
   for (let i = 1; i <= n; i++) {
     const s = solid(g, cell(g, x + ((X - x) * i) / n, y + ((Y - y) * i) / n), hop);
@@ -151,7 +154,7 @@ function clear(g, x, y, X, Y, hop) {
 }
 function sight(g, x, y, X, Y) {
   // is there a wall in the way of a low shot?
-  const d = Math.hypot(X - x, Y - y),
+  const d = hypot(X - x, Y - y),
     n = Math.ceil(d / 1.5),
     m = Math.floor(n * Math.max(0, 1 - 5 / Math.max(5, d)));
   for (let i = 0; i <= m; i++) {
@@ -164,7 +167,7 @@ function sees(r, u, q, S) {
   // can u shoot at squad q from here? Houses stop everything, walls and buildings only low shots. Nothing stands between you and a drone
   if (S.air || T[q.k].air) return true;
   const g = r.g,
-    d = Math.hypot(q.x - u.x, q.y - u.y),
+    d = hypot(q.x - u.x, q.y - u.y),
     n = Math.ceil(d / 2),
     a = Math.ceil(n * Math.min(0.5, 4 / Math.max(4, d))),
     high = HIGH(S);
@@ -198,7 +201,7 @@ function flood(r, X, Y, R, low, cost, need) {
       const k = j * g.w + i,
         x = g.x + (i + 0.5) * g.c,
         y = g.y + (j + 0.5) * g.c;
-      if (g.s[k] || g.k[k] || Math.hypot(x - X, y - Y) > R) continue;
+      if (g.s[k] || g.k[k] || hypot(x - X, y - Y) > R) continue;
       if (!low || sight(g, x, y, X, Y)) put(k, 0);
     }
   if (!left) put(cj * g.w + ci, 0);
@@ -252,7 +255,7 @@ function keep(r, key, X, Y, R, low, cost, u) {
   const F = r.f.get(key),
     c = F ? cell(r.g, u.x, u.y) : -1,
     lost = c >= 0 && F.d[c] >= 1e9;
-  if (F && !lost && ((F.ver === r.ver && Math.hypot(F.x - X, F.y - Y) < 6) || r.nf >= 1 || r.time - F.at < 0.8)) return F;
+  if (F && !lost && ((F.ver === r.ver && hypot(F.x - X, F.y - Y) < 6) || r.nf >= 1 || r.time - F.at < 0.8)) return F;
   if ((!F || lost) && r.nf >= 3) return null;
   r.nf++;
   const need = [];
@@ -355,15 +358,15 @@ export function raid(list, crew, gear = 0, walls = null, x = {}) {
   for (const q of x.guards || []) {
     // they stand beside their camp, on the side that faces out, where there is room
     const b = r.b[q.n] || r.b[0],
-      from = Math.atan2(b.y - mid[1], b.x - mid[0]);
+      from = atan2(b.y - mid[1], b.x - mid[0]);
     let X = b.x,
       Y = b.y;
     for (let i = 0, ok = 0; i < 24 && !ok; i++) {
       const a = from + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.52,
         d = 15 + 4 * Math.floor(i / 12);
-      X = b.x + Math.cos(a) * d;
-      Y = b.y + Math.sin(a) * d;
-      ok = !solid(r.g, cell(r.g, X, Y)) && !r.u.some((u) => Math.hypot(u.x - X, u.y - Y) < 11);
+      X = b.x + cos(a) * d;
+      Y = b.y + sin(a) * d;
+      ok = !solid(r.g, cell(r.g, X, Y)) && !r.u.some((u) => hypot(u.x - X, u.y - Y) < 11);
     }
     enlist(r, q.k, 1, q.o ?? r.o, X, Y, q.w, r.gd, from);
   }
@@ -417,7 +420,7 @@ function enlist(r, k, side, o, x, y, w, g, a) {
 export function zone(list, m = 13) {
   // the red area: nobody can be dropped inside it. A line pulled tight around the whole base, a bit out from the walls
   const P = list
-      .flatMap((b) => Array.from({ length: 10 }, (_, i) => [b.x + Math.cos(i * 0.6283) * (13 + m), b.y + Math.sin(i * 0.6283) * (13 + m)]))
+      .flatMap((b) => Array.from({ length: 10 }, (_, i) => [b.x + cos(i * 0.6283) * (13 + m), b.y + sin(i * 0.6283) * (13 + m)]))
       .sort((a, b) => a[0] - b[0] || a[1] - b[1]),
     half = (L) => {
       const o = [];
@@ -439,20 +442,20 @@ export const inZone = (Z, x, y) =>
 export function drop(r, k, x, y, o = r.by) {
   // one squad goes in. o = whose, when somebody fights beside you
   if (r.over || (o === r.by && !r.left[k])) return 'None left. Pick someone else.';
-  if (r.zone ? inZone(r.zone, x, y) : r.b.some((b) => b.hp > 0 && Math.hypot(b.x - x, b.y - y) < 21))
+  if (r.zone ? inZone(r.zone, x, y) : r.b.some((b) => b.hp > 0 && hypot(b.x - x, b.y - y) < 21))
     return 'Not inside the red area. Start from outside their base.';
-  if (!r.b.some((b) => Math.hypot(b.x - x, b.y - y) < 150)) return 'Too far away. Tap closer to their street.';
+  if (!r.b.some((b) => hypot(b.x - x, b.y - y) < 150)) return 'Too far away. Tap closer to their street.';
   let X = x,
     Y = y;
   for (let i = 0; i < 20 && !T[k].air; i++) {
     // not on top of a house, and not on top of somebody
     const a = i * 2.4,
       d = i ? 4 + i * 1.3 : 0;
-    X = x + Math.cos(a) * d;
-    Y = y + Math.sin(a) * d;
-    if (!solid(r.g, cell(r.g, X, Y)) && !r.u.some((u) => here(u) && !T[u.k].air && Math.hypot(u.x - X, u.y - Y) < (BODY[u.k] + BODY[k]) * 0.8)) break;
+    X = x + cos(a) * d;
+    Y = y + sin(a) * d;
+    if (!solid(r.g, cell(r.g, X, Y)) && !r.u.some((u) => here(u) && !T[u.k].air && hypot(u.x - X, u.y - Y) < (BODY[u.k] + BODY[k]) * 0.8)) break;
   }
-  const u = enlist(r, k, 0, o, X, Y, r.w1, r.gear, Math.atan2(r.mid[1] - Y, r.mid[0] - X));
+  const u = enlist(r, k, 0, o, X, Y, r.w1, r.gear, atan2(r.mid[1] - Y, r.mid[0] - X));
   if (o === r.by) r.left[k]--;
   say(r, 'drop', u);
   if (k === 'boss') say(r, 'boss', u);
@@ -460,7 +463,7 @@ export function drop(r, k, x, y, o = r.by) {
 }
 
 // ---------- hits, nerve, running away ----------
-const pals = (r, u, R) => r.u.filter((q) => q !== u && q.side === u.side && here(q) && Math.hypot(q.x - u.x, q.y - u.y) < R);
+const pals = (r, u, R) => r.u.filter((q) => q !== u && q.side === u.side && here(q) && hypot(q.x - u.x, q.y - u.y) < R);
 export function hurt(r, u, dmg, type, by) {
   // every hit on a squad comes through here. Armour only helps against bullets. by = the gun (has n) or the squad that did it
   if (!here(u)) return 0;
@@ -515,16 +518,16 @@ function spirit(r) {
   for (const u of r.u) {
     if (!here(u)) continue;
     const b = r.boss[u.side];
-    u.calm = !!b && b !== u && here(b) && b.o === u.o && Math.hypot(b.x - u.x, b.y - u.y) < OURS.aura * TILE * BOSSES[b.o].aura;
+    u.calm = !!b && b !== u && here(b) && b.o === u.o && hypot(b.x - u.x, b.y - u.y) < OURS.aura * TILE * BOSSES[b.o].aura;
     if (u.st !== 'run' && r.time - u.ouch > 2.5) u.mor = Math.min(100, u.mor + OURS.calm * (u.calm ? 1.8 : 1) * STEP);
   }
 }
 function flee(r, u, S) {
   // away from whoever is shooting, back the way they came. Left alone for a few seconds they turn round
   let near = 1e9;
-  for (const q of r.u) if (q.side !== u.side && here(q) && q.st !== 'run') near = Math.min(near, Math.hypot(q.x - u.x, q.y - u.y));
+  for (const q of r.u) if (q.side !== u.side && here(q) && q.st !== 'run') near = Math.min(near, hypot(q.x - u.x, q.y - u.y));
   const safe = r.time - u.ouch > 1.2 && near > 34,
-    home = Math.hypot(u.bx - u.x, u.by - u.y);
+    home = hypot(u.bx - u.x, u.by - u.y);
   u.mor = Math.min(100, u.mor + (safe ? 13 : 4) * (u.calm ? 1.8 : 1) * STEP);
   if (u.ran > 1) {
     if (r.time - u.since > 4.5 || home < 8) {
@@ -548,9 +551,9 @@ function flee(r, u, S) {
 
 // ---------- moving: everyone gathers speed, turns, and slows down before they stop ----------
 const TURN = { ice: 0.3, pirate: 0.6, drone: 0.7 },
-  wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)),
+  wrap = (a) => atan2(sin(a), cos(a)),
   face = (u, x, y, k = 0.7) => {
-    const e = wrap(Math.atan2(y - u.y, x - u.x) - u.a);
+    const e = wrap(atan2(y - u.y, x - u.x) - u.a);
     u.a = wrap(u.a + Math.max(-k, Math.min(k, e)));
     u.h = u.a;
     return Math.abs(e) <= k + 0.1;
@@ -562,7 +565,7 @@ const TURN = { ice: 0.3, pirate: 0.6, drone: 0.7 },
 function walk(r, u, S, X, Y, end, fast = 1) {
   const dx = X - u.x,
     dy = Y - u.y,
-    d = Math.hypot(dx, dy);
+    d = hypot(dx, dy);
   if (d < 0.05) {
     u.v = 0;
     return;
@@ -571,8 +574,8 @@ function walk(r, u, S, X, Y, end, fast = 1) {
   let top = S.speed * TILE * STEP * 0.8 * fast * (u.k === 'ice' ? r.heavy : r.pace) * (u.fire > r.time ? 1.2 : 1) * (hop ? 0.55 : 1);
   if (u.k === 'ice' && !end) {
     // trucks and tanks keep their distance from the one in front
-    const c = Math.cos(u.h),
-      s = Math.sin(u.h);
+    const c = cos(u.h),
+      s = sin(u.h);
     for (const q of r.u) {
       if (q === u || q.k !== 'ice' || q.side !== u.side || !here(q)) continue;
       const f = (q.x - u.x) * c + (q.y - u.y) * s;
@@ -582,14 +585,14 @@ function walk(r, u, S, X, Y, end, fast = 1) {
       }
     }
   }
-  const want = Math.atan2(dy, dx),
+  const want = atan2(dy, dx),
     e = wrap(want - u.h),
     k = d < 5 ? 1.6 : TURN[u.k] || 0.9;
   u.h = wrap(u.h + Math.max(-k, Math.min(k, e)));
-  const bend = Math.max(0.2, Math.cos(wrap(want - u.h)));
+  const bend = Math.max(0.2, cos(wrap(want - u.h)));
   u.v = Math.min(u.v + top * (u.k === 'ice' ? 0.2 : 0.35), top * bend, end ? Math.max(top * 0.22, d * 0.42) : top, d);
-  let x = u.x + Math.cos(u.h) * u.v,
-    y = u.y + Math.sin(u.h) * u.v;
+  let x = u.x + cos(u.h) * u.v,
+    y = u.y + sin(u.h) * u.v;
   const c = S.air ? -1 : cell(r.g, x, y);
   if (solid(r.g, c, hop) && !solid(r.g, cell(r.g, u.x, u.y), hop) && !(u.thru > r.time && r.g.s[c] === 1 && (hop || !r.g.k[c]))) {
     // brush along whatever is in the way
@@ -601,7 +604,7 @@ function walk(r, u, S, X, Y, end, fast = 1) {
       u.v = 0;
       return;
     }
-    u.h = Math.atan2(y - u.y, x - u.x);
+    u.h = atan2(y - u.y, x - u.x);
   }
   u.x = x;
   u.y = y;
@@ -659,7 +662,7 @@ function route(r, u, S, F, climb) {
     Y = py;
     at = k;
   }
-  const L = Math.hypot(X - u.x, Y - u.y);
+  const L = hypot(X - u.x, Y - u.y);
   if (L > 9) {
     const o = (((u.id * 0.377) % 1) - 0.5) * Math.min(9, L * 0.5),
       x = X - ((Y - u.y) / L) * o,
@@ -697,18 +700,18 @@ function march(r, u, S, key, x, y, fast = 1, climb = u.hops) {
     halt(u);
     return false;
   }
-  if (u.wx === undefined || (u.id + r.n) % 3 === 0 || Math.hypot(u.wx - u.x, u.wy - u.y) < 2) {
+  if (u.wx === undefined || (u.id + r.n) % 3 === 0 || hypot(u.wx - u.x, u.wy - u.y) < 2) {
     const w = route(r, u, S, F, climb);
     if (w >= 0) {
       const [X, Y] = onWall(r.w[w], u.x, u.y),
-        e = Math.hypot(X - u.x, Y - u.y);
+        e = hypot(X - u.x, Y - u.y);
       if (e < LONG(u, S) + 2 || (u.jam > 6 && e < 15)) {
         u.w0 = w;
         u.wv = r.ver;
         u.jam = 0;
         return true;
       }
-      if (Math.hypot(u.wx - u.x, u.wy - u.y) < 2) {
+      if (hypot(u.wx - u.x, u.wy - u.y) < 2) {
         u.wx = X;
         u.wy = Y;
       }
@@ -725,7 +728,7 @@ function place(r, u, S, F, tight) {
     me = BODY[u.k],
     gap = u.k === 'sparky' ? 1.2 : 0.5,
     far = EDGE + S.range * TILE - 1 - ((u.id * 0.377) % 1) * Math.min(3, S.range),
-    from = Math.atan2(u.y - t.y, u.x - t.x),
+    from = atan2(u.y - t.y, u.x - t.x),
     low = tight ? 8.6 : EDGE + me + 1.5,
     T0 = r.u.filter((q) => q !== u && here(q) && q.X !== undefined && !T[q.k].air === !S.air);
   let best = 1e9,
@@ -735,9 +738,9 @@ function place(r, u, S, F, tight) {
       n = Math.floor((S.air ? 2.2 : u.k === 'ice' ? 2.8 : 1.4) / st);
     for (let i = -n; i <= n; i++) {
       const a = from + (i + (ring % 2) * 0.5) * st,
-        x = t.x + Math.cos(a) * k,
-        y = t.y + Math.sin(a) * k,
-        c = Math.hypot(x - u.x, y - u.y) + ((u.id * 7 + i * 13 + ring * 5) & 7) * 0.2 + ring * 0.8;
+        x = t.x + cos(a) * k,
+        y = t.y + sin(a) * k,
+        c = hypot(x - u.x, y - u.y) + ((u.id * 7 + i * 13 + ring * 5) & 7) * 0.2 + ring * 0.8;
       if (c >= best) continue;
       if (!S.air) {
         const q = cell(r.g, x, y);
@@ -746,7 +749,7 @@ function place(r, u, S, F, tight) {
       let free = true;
       for (const q of T0) {
         const m = me + BODY[q.k] + gap * 0.5;
-        if (Math.abs(q.X - x) < m && Math.abs(q.Y - y) < m && Math.hypot(q.X - x, q.Y - y) < m) {
+        if (Math.abs(q.X - x) < m && Math.abs(q.Y - y) < m && hypot(q.X - x, q.Y - y) < m) {
           free = false;
           break;
         }
@@ -776,12 +779,12 @@ function apart(r) {
       if (dx >= m || dx <= -m) continue;
       let dy = u.y - q.y;
       if (dy >= m || dy <= -m || au !== (T[q.k].air || 0)) continue;
-      let d = Math.hypot(dx, dy);
+      let d = hypot(dx, dy);
       if (d >= m) continue;
       if (d < 0.05) {
         const a = (u.id * 2.4) % 6.2832;
-        dx = Math.cos(a);
-        dy = Math.sin(a);
+        dx = cos(a);
+        dy = sin(a);
         d = 1;
       }
       if (!u.go && !q.go && d > m * (bu > 4 && BODY[q.k] > 4 ? 0.85 : 0.62)) continue;
@@ -798,7 +801,7 @@ function apart(r) {
     }
   }
   for (const u of L) {
-    const l = Math.hypot(u.qx, u.qy);
+    const l = hypot(u.qx, u.qy);
     if (l < 0.02) continue;
     const k = Math.min(1, 0.55 / l),
       x = u.x + u.qx * k,
@@ -840,7 +843,7 @@ function shoot(r, u, S, X, Y, on) {
   const q = on.u,
     dmg = u.pw * S.gap * (heads(u) / MEN[u.k]) * strong(r, u) * (u.k === 'drone' ? r.gust : 1) * (q ? duty(r, u, q) : u.k === 'pirate' && on.k && WANT.pirate(on) ? 2 : 1),
     v = SPEED[u.k],
-    d = Math.hypot(X - u.x, Y - u.y),
+    d = hypot(X - u.x, Y - u.y),
     s = { u: u.id, k: u.k, x: u.x, y: u.y, z: S.air ? 14 : 3, X, Y, Z: q ? (T[q.k].air ? 14 : 3) : on.k ? 4 : 2, ...(q ? { v: q.id } : {}) };
   r.shots.push(s);
   if (v) {
@@ -854,8 +857,8 @@ function duty(r, u, q) {
   if (u.k === 'rocket' && wheels(q.k)) m *= 1.9;
   if (u.k === 'pirate' && SOFT[q.k]) m *= 1.7;
   if (u.k === 'goon' && T[q.k].air) m *= 0.8;
-  if (u.k === 'sparky' && Math.hypot(u.x - q.x, u.y - q.y) < 20) m *= 0.6; // no good with a rifle up close
-  const e = Math.abs(wrap(Math.atan2(u.y - q.y, u.x - q.x) - q.a));
+  if (u.k === 'sparky' && hypot(u.x - q.x, u.y - q.y) < 20) m *= 0.6; // no good with a rifle up close
+  const e = Math.abs(wrap(atan2(u.y - q.y, u.x - q.x) - q.a));
   if (q.st === 'run') return m * 1.15;
   if (e > 1.2 && !T[q.k].air) {
     m *= e > 2.2 ? OURS.back : OURS.side;
@@ -876,14 +879,14 @@ function land(r, q) {
   if (!s) return;
   // the blast also hurts what stands close by: half damage (OURS)
   for (const u of r.u)
-    if (u !== q.on.u && u.side !== q.by.side && here(u) && !T[u.k].air && Math.hypot(u.x - q.X, u.y - q.Y) < s * TILE) hurt(r, u, q.dmg * 0.5 * (q.on.u ? 1 : OURS.cover), 'blast', q.by);
+    if (u !== q.on.u && u.side !== q.by.side && here(u) && !T[u.k].air && hypot(u.x - q.X, u.y - q.Y) < s * TILE) hurt(r, u, q.dmg * 0.5 * (q.on.u ? 1 : OURS.cover), 'blast', q.by);
   if (q.by.side) return;
   for (const b of r.b)
-    if (b !== q.on && b.hp > 0 && !b.trap && !b.down && Math.hypot(b.x - q.X, b.y - q.Y) < EDGE + s * TILE) wreck(r, b, q.dmg * 0.5, k, q.by);
+    if (b !== q.on && b.hp > 0 && !b.trap && !b.down && hypot(b.x - q.X, b.y - q.Y) < EDGE + s * TILE) wreck(r, b, q.dmg * 0.5, k, q.by);
   r.w.forEach((w, i) => {
     if (w.hp <= 0 || i === q.on.w) return;
     const [x, y] = onWall(w, q.X, q.Y);
-    if (Math.hypot(x - q.X, y - q.Y) < s * TILE) chip(r, i, q.dmg * 0.5);
+    if (hypot(x - q.X, y - q.Y) < s * TILE) chip(r, i, q.dmg * 0.5);
   });
 }
 
@@ -898,8 +901,8 @@ function threat(r, u, S, sight0, from) {
     o = null;
   for (const q of r.u) {
     if (!may(u, q)) continue;
-    const d = Math.hypot(q.x - u.x, q.y - u.y);
-    if (from ? Math.hypot(q.x - u.bx, q.y - u.by) > from && d > R : d > sight0) continue;
+    const d = hypot(q.x - u.x, q.y - u.y);
+    if (from ? hypot(q.x - u.bx, q.y - u.by) > from && d > R : d > sight0) continue;
     if (q.st === 'run' && d > R * 0.7) continue; // let them go
     const e = d + (LIKE[u.k]?.[q.k] || 0) + (q.st === 'run' ? 18 : 0) - (u.foe === q.id ? 7 : 0);
     if (e >= m) continue;
@@ -911,7 +914,7 @@ function threat(r, u, S, sight0, from) {
 }
 function duel(r, u, S, q, chase) {
   // fight squad q: close enough with nothing in the way, stop, turn to them, shoot. Returns false when there is no getting at them
-  const d = Math.hypot(q.x - u.x, q.y - u.y),
+  const d = hypot(q.x - u.x, q.y - u.y),
     R = grip(r, S);
   if (d < R * (u.go ? 0.94 : 1) && u.hop <= r.time && sees(r, u, q, S)) {
     halt(u);
@@ -920,7 +923,7 @@ function duel(r, u, S, q, chase) {
     if (face(u, q.x, q.y, u.k === 'ice' ? 0.25 : 0.5) && u.cool <= 0) {
       u.cool = S.gap;
       const a = (u.id * 2.1 + r.n) % 6.28;
-      shoot(r, u, S, q.x + Math.cos(a) * 1.6, q.y + Math.sin(a) * 1.6, { u: q });
+      shoot(r, u, S, q.x + cos(a) * 1.6, q.y + sin(a) * 1.6, { u: q });
     }
     return true;
   }
@@ -957,7 +960,7 @@ function pick(r, u) {
       o = null;
     for (const b of r.b)
       if (stands(b) && (!only || only(b))) {
-        const e = Math.hypot(b.x - u.x, b.y - u.y);
+        const e = hypot(b.x - u.x, b.y - u.y);
         if (e < m) {
           m = e;
           o = b;
@@ -1008,7 +1011,7 @@ function blaster(r, u, S) {
     else
       for (const b of r.b)
         if (stands(b) && r.w.length) {
-          const e = Math.hypot(b.x - u.x, b.y - u.y);
+          const e = hypot(b.x - u.x, b.y - u.y);
           if (e < m && shut(b)) {
             m = e;
             u.t = b;
@@ -1027,8 +1030,8 @@ function blaster(r, u, S) {
   let hit = null;
   if (w >= 0) {
     const [x, y] = onWall(r.w[w], u.x, u.y);
-    if (Math.hypot(x - u.x, y - u.y) < 5.5) hit = [x, y];
-    if (Math.hypot(u.wx - u.x, u.wy - u.y) < 1) {
+    if (hypot(x - u.x, y - u.y) < 5.5) hit = [x, y];
+    if (hypot(u.wx - u.x, u.wy - u.y) < 1) {
       u.wx = x;
       u.wy = y;
     }
@@ -1041,7 +1044,7 @@ function blaster(r, u, S) {
       u.go = true;
       u.st = 'go';
       walk(r, u, S, u.wx, u.wy);
-      u.jam = Math.hypot(u.x - x, u.y - y) < 0.2 ? (u.jam || 0) + 1 : 0;
+      u.jam = hypot(u.x - x, u.y - y) < 0.2 ? (u.jam || 0) + 1 : 0;
       if (u.jam > 25) return false; // no way through here
     }
     return true;
@@ -1054,10 +1057,10 @@ function blaster(r, u, S) {
   const D = (u.pw * 40) / MEN.wb;
   r.w.forEach((q, i) => {
     const [x, y] = onWall(q, hit[0], hit[1]);
-    if (q.hp > 0 && Math.hypot(x - hit[0], y - hit[1]) < FUSE) chip(r, i, D);
+    if (q.hp > 0 && hypot(x - hit[0], y - hit[1]) < FUSE) chip(r, i, D);
   });
-  for (const b of r.b) if (stands(b) && Math.hypot(b.x - hit[0], b.y - hit[1]) < EDGE + 5) wreck(r, b, u.pw, 'wb', u);
-  for (const q of r.u) if (may(u, q) && Math.hypot(q.x - hit[0], q.y - hit[1]) < FUSE * 0.7) hurt(r, q, u.pw * 2, 'blast', u);
+  for (const b of r.b) if (stands(b) && hypot(b.x - hit[0], b.y - hit[1]) < EDGE + 5) wreck(r, b, u.pw, 'wb', u);
+  for (const q of r.u) if (may(u, q) && hypot(q.x - hit[0], q.y - hit[1]) < FUSE * 0.7) hurt(r, q, u.pw * 2, 'blast', u);
   r.boom.push({ x: hit[0], y: hit[1] });
   return true;
 }
@@ -1067,9 +1070,9 @@ function medic(r, u, S, stay) {
     let m = 1e9,
       o = null;
     for (const q of r.u) {
-      if (!here(q) || q.side !== u.side || q.k === 'medic' || T[q.k].air || (stay && Math.hypot(q.x - u.x, q.y - u.y) > S.range * TILE + 6)) continue;
+      if (!here(q) || q.side !== u.side || q.k === 'medic' || T[q.k].air || (stay && hypot(q.x - u.x, q.y - u.y) > S.range * TILE + 6)) continue;
       const e =
-        Math.hypot(q.x - u.x, q.y - u.y) -
+        hypot(q.x - u.x, q.y - u.y) -
         (1 - q.hp / q.max) * 70 -
         (q.k === 'boss' ? 10 : 0) -
         (q === u.p ? 8 : 0) +
@@ -1087,14 +1090,14 @@ function medic(r, u, S, stay) {
     halt(u);
     return false;
   }
-  const d = Math.hypot(p.x - u.x, p.y - u.y),
+  const d = hypot(p.x - u.x, p.y - u.y),
     reach = S.range * TILE + 2;
   if (!stay && (d > reach * (u.go ? 0.7 : 0.95) || !clear(r.g, u.x, u.y, p.x, p.y))) {
     // behind them, seen from what they are fighting
     const q = p.foe >= 0 ? r.u[p.foe] : p.t,
-      a = q ? Math.atan2(p.y - q.y, p.x - q.x) + ((u.id % 3) - 1) * 0.7 : 0;
-    let X = p.x + (q ? Math.cos(a) * reach * 0.55 : 0),
-      Y = p.y + (q ? Math.sin(a) * reach * 0.55 : 0);
+      a = q ? atan2(p.y - q.y, p.x - q.x) + ((u.id % 3) - 1) * 0.7 : 0;
+    let X = p.x + (q ? cos(a) * reach * 0.55 : 0),
+      Y = p.y + (q ? sin(a) * reach * 0.55 : 0);
     if (!clear(r.g, p.x, p.y, X, Y)) [X, Y] = [p.x, p.y];
     u.st = 'go';
     if (u.w0 !== undefined) u.w0 = undefined; // somebody else breaks the walls
@@ -1107,7 +1110,7 @@ function medic(r, u, S, stay) {
   if (u.cool > 0) return true;
   let did = 0;
   for (const q of r.u)
-    if (here(q) && q.side === u.side && q.hp < q.max && q !== u && !T[q.k].air && Math.hypot(q.x - p.x, q.y - p.y) < S.heal_r * TILE) {
+    if (here(q) && q.side === u.side && q.hp < q.max && q !== u && !T[q.k].air && hypot(q.x - p.x, q.y - p.y) < S.heal_r * TILE) {
       const h = heal(r, q, u.pw * S.gap * (heads(u) / MEN.medic));
       did += h;
       if (h) r.shots.push({ heal: 1, u: u.id, k: 'medic', x: u.x, y: u.y, z: 4, X: q.x, Y: q.y, Z: 3, v: q.id });
@@ -1159,7 +1162,7 @@ function siege(r, u, S) {
           r.w.forEach((w, i) => {
             if (w.hp <= 0) return;
             const [x, y] = onWall(w, u.x, u.y),
-              e = Math.hypot(x - u.x, y - u.y);
+              e = hypot(x - u.x, y - u.y);
             if (e < m) {
               m = e;
               o = i;
@@ -1176,18 +1179,18 @@ function siege(r, u, S) {
       u.jam = 0;
       u.dl = 1e9;
     } else {
-      if (u.wx === undefined || (u.id + r.n) % 3 === 0 || Math.hypot(u.wx - u.x, u.wy - u.y) < 2) {
+      if (u.wx === undefined || (u.id + r.n) % 3 === 0 || hypot(u.wx - u.x, u.wy - u.y) < 2) {
         const w = route(r, u, S, F);
         if (w >= 0) {
           const [x, y] = onWall(r.w[w], u.x, u.y),
-            e = Math.hypot(x - u.x, y - u.y);
+            e = hypot(x - u.x, y - u.y);
           if (e < LONG(u, S) || (u.jam > 6 && e < (u.k === 'ice' ? 24 : 15))) {
             u.w0 = w;
             u.wv = r.ver;
             u.jam = 0;
             return;
           }
-          if (Math.hypot(u.wx - u.x, u.wy - u.y) < 2) {
+          if (hypot(u.wx - u.x, u.wy - u.y) < 2) {
             u.wx = x;
             u.wy = y;
           }
@@ -1200,8 +1203,8 @@ function siege(r, u, S) {
     }
   }
   // walking to their own spot, then standing and shooting
-  const d = Math.hypot(u.X - u.x, u.Y - u.y);
-  if (u.set && d > 2 && Math.hypot(u.x - t.x, u.y - t.y) < EDGE + S.range * TILE) {
+  const d = hypot(u.X - u.x, u.Y - u.y);
+  if (u.set && d > 2 && hypot(u.x - t.x, u.y - t.y) < EDGE + S.range * TILE) {
     u.X = u.x; // nudged aside but still in range: this is the new spot
     u.Y = u.y;
   } else if (!u.set || d > 3.5) {
@@ -1239,8 +1242,8 @@ function siege(r, u, S) {
   }
 }
 const bang = (r, u, S, t) => {
-  const a = Math.atan2(u.y - t.y, u.x - t.x) + (((u.id * 0.61 + r.n * 0.13) % 1) - 0.5) * 0.8;
-  shoot(r, u, S, t.x + Math.cos(a) * 6.5, t.y + Math.sin(a) * 6.5, t);
+  const a = atan2(u.y - t.y, u.x - t.x) + (((u.id * 0.61 + r.n * 0.13) % 1) - 0.5) * 0.8;
+  shoot(r, u, S, t.x + cos(a) * 6.5, t.y + sin(a) * 6.5, t);
 };
 
 // ---------- orders: the player taps, and that comes first ----------
@@ -1249,7 +1252,7 @@ export function order(r, ids, o) {
   // o = { k: 'go', x, y } | { k: 'hit', n: building } | { k: 'hit', u: squad } | null = do as you like. Returns how many listened
   const L = ids.map((i) => r.u[i]).filter((u) => u && fits(r, u, u.side)),
     w = Math.ceil(Math.sqrt(L.length)),
-    a = L.length ? Math.atan2(o && o.y !== undefined ? o.y - L[0].y : 0, o && o.x !== undefined ? o.x - L[0].x : 0) : 0;
+    a = L.length ? atan2(o && o.y !== undefined ? o.y - L[0].y : 0, o && o.x !== undefined ? o.x - L[0].x : 0) : 0;
   let n = 0;
   L.sort((p, q) => p.S.range - q.S.range || p.id - q.id) // the short guns in front
     .forEach((u, i) => {
@@ -1260,8 +1263,8 @@ export function order(r, ids, o) {
         // side by side, not on one spot
         const s = ((i % w) - (Math.min(w, L.length - Math.floor(i / w) * w) - 1) / 2) * 10.5,
           f = -Math.floor(i / w) * 10.5,
-          x = o.x + Math.cos(a) * f - Math.sin(a) * s,
-          y = o.y + Math.sin(a) * f + Math.cos(a) * s;
+          x = o.x + cos(a) * f - sin(a) * s,
+          y = o.y + sin(a) * f + cos(a) * s;
         if (u.S.air || (!solid(r.g, cell(r.g, x, y)) && clear(r.g, o.x, o.y, x, y))) ((p.x = x), (p.y = y));
       }
       u.ord = p;
@@ -1313,7 +1316,7 @@ function obey(r, u, S) {
     return true;
   }
   // go there, and nothing else
-  const d = Math.hypot(o.x - u.x, o.y - u.y);
+  const d = hypot(o.x - u.x, o.y - u.y);
   if (o.at === undefined) {
     if (u.w0 !== undefined && smash(r, u, S)) return true;
     if (d < 2.5 || (u.jam > 12 && d < 14) || u.jam > 60) {
@@ -1344,8 +1347,8 @@ function obey(r, u, S) {
       let m = EDGE + S.range * TILE,
         t = null;
       for (const b of r.b) {
-        const e = stands(b) ? Math.hypot(b.x - u.x, b.y - u.y) - (b.range > 0 && GUNS.has(b.k) ? 12 : 0) : 1e9;
-        if (e < m && Math.hypot(b.x - u.x, b.y - u.y) < EDGE + S.range * TILE && (HIGH(S) || sight(r.g, u.x, u.y, b.x, b.y))) {
+        const e = stands(b) ? hypot(b.x - u.x, b.y - u.y) - (b.range > 0 && GUNS.has(b.k) ? 12 : 0) : 1e9;
+        if (e < m && hypot(b.x - u.x, b.y - u.y) < EDGE + S.range * TILE && (HIGH(S) || sight(r.g, u.x, u.y, b.x, b.y))) {
           m = e;
           t = b;
         }
@@ -1403,13 +1406,13 @@ function lead(r, u, S) {
   let best = L[0],
     m = -1e9;
   for (const q of L) {
-    const n = L.reduce((a, o) => a + (Math.hypot(o.x - q.x, o.y - q.y) < 36 ? 1 : 0), 0) - Math.hypot(q.x - u.x, q.y - u.y) / 60;
+    const n = L.reduce((a, o) => a + (hypot(o.x - q.x, o.y - q.y) < 36 ? 1 : 0), 0) - hypot(q.x - u.x, q.y - u.y) / 60;
     if (n > m) {
       m = n;
       best = q;
     }
   }
-  if (Math.hypot(best.x - u.x, best.y - u.y) < 30) return false; // close enough: pick a building like everyone else
+  if (hypot(best.x - u.x, best.y - u.y) < 30) return false; // close enough: pick a building like everyone else
   u.st = 'go';
   if (u.w0 !== undefined && smash(r, u, S)) return true;
   march(r, u, S, `l${best.id}`, best.x, best.y);
@@ -1420,8 +1423,8 @@ function guard(r, u, S) {
   // stands by its camp until somebody comes close, fights them, and goes back
   const loose = u.turned; // somebody who changed sides has no post
   if (!u.up) {
-    const near = (r.time >= r.late && r.u.some((q) => q.side !== u.side && here(q) && Math.hypot(q.x - u.bx, q.y - u.by) < OURS.wake * TILE)) || r.time - u.ouch < 0.5,
-      hit = r.time >= r.late && r.b.some((b) => r.time - b.hit < 0.5 && Math.hypot(b.x - u.bx, b.y - u.by) < 44);
+    const near = (r.time >= r.late && r.u.some((q) => q.side !== u.side && here(q) && hypot(q.x - u.bx, q.y - u.by) < OURS.wake * TILE)) || r.time - u.ouch < 0.5,
+      hit = r.time >= r.late && r.b.some((b) => r.time - b.hit < 0.5 && hypot(b.x - u.bx, b.y - u.by) < 44);
     if (!near && !hit && !u.ord) {
       u.st = 'post';
       return;
@@ -1434,7 +1437,7 @@ function guard(r, u, S) {
   }
   if (u.ord && obey(r, u, S)) return;
   if (u.k === 'medic') {
-    if (r.u.some((q) => q !== u && q.side === u.side && here(q) && q.hp < q.max * 0.95 && Math.hypot(q.x - u.bx, q.y - u.by) < OURS.leash * TILE)) medic(r, u, S);
+    if (r.u.some((q) => q !== u && q.side === u.side && here(q) && q.hp < q.max * 0.95 && hypot(q.x - u.bx, q.y - u.by) < OURS.leash * TILE)) medic(r, u, S);
     else back(r, u, S);
     return;
   }
@@ -1453,7 +1456,7 @@ function guard(r, u, S) {
 function back(r, u, S) {
   u.home ||= r.time + 1; // look round for a moment first
   if (r.time < u.home) return halt(u);
-  const d = Math.hypot(u.bx - u.x, u.by - u.y);
+  const d = hypot(u.bx - u.x, u.by - u.y);
   if (d < 3 || (u.jam > 12 && d < 12)) {
     halt(u);
     u.st = 'post';
@@ -1486,7 +1489,7 @@ export function cast(r, k, x, y, a = 0, side = 0) {
   if (k !== 'patch') say(r, k === 'rally' ? 'horn' : 'call', null, { x, y, a, R: P.R, o });
   if (k === 'rally')
     for (const u of r.u) {
-      if (!here(u) || u.side !== side || u.o !== o || Math.hypot(u.x - x, u.y - y) > P.R || u.S.air) continue;
+      if (!here(u) || u.side !== side || u.o !== o || hypot(u.x - x, u.y - y) > P.R || u.S.air) continue;
       if (u.st === 'run') {
         u.st = 'go';
         u.ran = Math.min(u.ran, 1);
@@ -1502,20 +1505,20 @@ function powers(r) {
     if (q.k === 'strike')
       while (q.n < 5 && r.time >= q.hit + q.n * 0.2) {
         const e = (q.n - 2) * 10.5,
-          x = q.x + Math.cos(q.a) * e,
-          y = q.y + Math.sin(q.a) * e,
+          x = q.x + cos(q.a) * e,
+          y = q.y + sin(q.a) * e,
           D = HP('goon', q.side ? r.gd : r.gear) * r.w1;
         q.n++;
         say(r, 'bomb', null, { x, y, R: 12, o: q.o });
         for (const u of r.u) {
-          const d = Math.hypot(u.x - x, u.y - y);
+          const d = hypot(u.x - x, u.y - y);
           if (u.side === q.side || !here(u) || u.S.air || d > 15) continue;
           hurt(r, u, D * (d < 8 ? 0.5 : 0.28), 'blast', null);
           shake(r, u, 20);
         }
         if (q.side) continue;
         for (const b of r.b) {
-          const d = Math.hypot(b.x - x, b.y - y);
+          const d = hypot(b.x - x, b.y - y);
           if (b.hp <= 0 || b.trap || b.down || d > EDGE + 6) continue;
           wreck(r, b, D * 0.8, 'strike');
           if (GUNS.has(b.k) && b.hp > 0) {
@@ -1525,7 +1528,7 @@ function powers(r) {
         }
         r.w.forEach((w, i) => {
           const [X, Y] = onWall(w, x, y);
-          if (w.hp > 0 && Math.hypot(X - x, Y - y) < 9) chip(r, i, D * 1.5);
+          if (w.hp > 0 && hypot(X - x, Y - y) < 9) chip(r, i, D * 1.5);
         });
       }
     else if (q.k === 'patch' && r.time >= q.hit) {
@@ -1535,7 +1538,7 @@ function powers(r) {
       }
       if (r.time <= q.end)
         for (const u of r.u)
-          if (here(u) && u.side === q.side && !u.S.air && Math.hypot(u.x - q.x, u.y - q.y) < q.R) {
+          if (here(u) && u.side === q.side && !u.S.air && hypot(u.x - q.x, u.y - q.y) < q.R) {
             u.mend = r.time + 0.3;
             u.mor = Math.min(100, u.mor + 7 * STEP);
             const h = heal(r, u, u.max * 0.085 * STEP);
@@ -1549,7 +1552,7 @@ function brains(r, side) {
   // a gang's Boss uses what he has: the horn when his people waver
   const b = r.boss[side];
   if (!b || !here(b) || !(r.pow[side].rally > 0) || (r.n + side * 5) % 10) return;
-  const L = r.u.filter((u) => u !== b && u.side === side && here(u) && Math.hypot(u.x - b.x, u.y - b.y) < POWER.rally.R);
+  const L = r.u.filter((u) => u !== b && u.side === side && here(u) && hypot(u.x - b.x, u.y - b.y) < POWER.rally.R);
   if (L.filter((u) => u.st === 'run' || u.mor < 45).length >= Math.min(2, L.length) && L.length) cast(r, 'rally', 0, 0, 0, side);
 }
 export function turn(r, o) {
@@ -1570,7 +1573,7 @@ export function step(r) {
   powers(r);
   spirit(r);
   for (const u of r.u) {
-    u.net = Math.hypot(u.x - u.px, u.y - u.py);
+    u.net = hypot(u.x - u.px, u.y - u.py);
     u.px = u.x;
     u.py = u.y;
     u.pa = u.a;

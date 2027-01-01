@@ -15,7 +15,8 @@ import * as PH from './phone.js';
 import * as BD from './boards.js';
 import * as RU from './raid-ui.js';
 import * as ST from './start.js';
-import { TOWN, keep } from './towns.js';
+import * as BU from './buddy.js';
+import { BAD, TOWN, VISIT, keep } from './towns.js';
 import { closeDesk, desk, draw as drawDesk, wait, fill, openDesk, pc, reachOf } from './desk.js';
 const $ = (id) => document.getElementById(id),
   KEY = TOWN.save,
@@ -27,6 +28,7 @@ const ui = $('ui'),
 let s,
   city = null, // the map of a big city, kept in squares (city.js)
   away = null, // your real game, while you look at a street in a far part of the city to move to
+  visit = null, // the street of a buddy whose link you opened (buddy.js). Your own game is not loaded then, and nothing is saved
   sel = null,
   placing = null,
   raid = null,
@@ -39,7 +41,7 @@ const phone = () => {
   return p;
 };
 const save = () => {
-  if (away) return; // nothing is settled yet
+  if (away || visit) return; // nothing is settled yet, or this is not your street
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
     const d = new Date().toISOString().slice(0, 10);
@@ -49,6 +51,10 @@ const save = () => {
     }
   } catch {
     /* full or private */
+  }
+  if (!raid && s.home >= 0 && s.b.some((b) => b.k === 'hq' && b.l)) {
+    const P = my().P;
+    BU.note(mine(), P, Math.min(s.w.n, C.allowed(s)), street(s.home), city ? city.mid : undefined); // the same street, ready to go into a link
   }
 };
 const read = (k) => {
@@ -78,6 +84,7 @@ const tile = (i) => world.turf.tiles[i],
   raw = (i) => (tile(i).st || []).filter((q) => !/Ray Nelson/.test(q)),
   street = (i) => {
     // no two streets near you share a name
+    if (visit) return raw(i)[0] || tile(i).name;
     if (LL.street(s, i)) return LL.street(s, i);
     if (names.has(i)) return names.get(i);
     if (s.home < 0) return raw(i)[0] || tile(i).name;
@@ -552,6 +559,7 @@ function replay(h, live) {
 }
 function refresh() {
   if (!s || raid) return;
+  if (visit) return void phone();
   if (ST.isOn()) return void (phone(), hud()); // nothing else goes on while you pick your block
   if (window.pcwNew && !placing && !desk && sheet.hidden) {
     window.pcwNew = false;
@@ -952,7 +960,8 @@ function targets() {
     return;
   }
   let h;
-  if (at === 'prac')
+  if (at === 'bud') h = BU.tab();
+  else if (at === 'prac')
     h = `<p class=wp>Practice is free. You are lent a crew, and nothing is won or lost.</p><div class=les>${LESSON.map(({ n, t, d, k, l }, i) => `<button class=crow data-a=lesson data-n=${i}><span class=ci>${pc(k || 'hq', l, 1)}<b>${l}</b></span><b class="cn t">${t}</b><span class=cr>${(s.lesson || []).includes(n) || (!n && s.learned) ? '<i class="t done">Done</i>' : ''}</span><small>${d}</small></button>`).join('')}</div>`;
   else
     h = `${s.learned ? '' : `<button class=lead data-a=learn>${pc('cannon', 1, 1)}<span>New to this? Do a practice raid first.<small>One minute, free crew, nothing to lose. It shows you how a raid works.</small></span></button>`}<div class=duo><div class=hero>${`<button class="ib" data-a=log aria-label="Battle log">${I.log}${rev ? '<i class=dot>!</i>' : ''}</button>`}<div class=art>${pc('hq', open()[0] ? open()[0].l : 1, open()[0] ? open()[0].o : 1)}${['sparky', 'ice', 'goon', 'goon', 'goon'].map((k, i) => `<span class=f${i}>${pc('@' + k, R.gear(s))}</span>`).join('')}</div><b class="hn t">Battle</b>${have ? `<button class="go red big" data-a=scout data-i=${(open()[0] || {}).i}>Find a street<small>Start with the easiest</small></button>` : '<button class="go big" data-a=army>Pick a crew first<small>They are free</small></button>'}</div><div class=near><h3>Streets next to you</h3>${open()
@@ -969,8 +978,9 @@ function targets() {
     tabs('at', at, [
       ['raid', 'Battle', I.sword],
       ['prac', `Practice${s.learned ? '' : ' <i class=dot>!</i>'}`, I.aim],
+      ['bud', 'Buddies', I.crew],
     ]) +
-      `<div class=scr>${h}</div><div class=foot><button class="go" data-a=army>${I.crew}Edit army</button><div class=pors>${troops(s.crew, R.gear(s)) || '<small>Nobody yet</small>'}</div><b class=t>${s.test && !s.own ? 'Full crew' : `${R.used(s)}/${R.room(s)}`}</b></div>`,
+      `<div class=scr>${h}</div><div class=foot ${at === 'bud' ? 'hidden' : ''}><button class="go" data-a=army>${I.crew}Edit army</button><div class=pors>${troops(s.crew, R.gear(s)) || '<small>Nobody yet</small>'}</div><b class=t>${s.test && !s.own ? 'Full crew' : `${R.used(s)}/${R.room(s)}`}</b></div>`,
     'full wood',
   );
 }
@@ -1048,7 +1058,9 @@ function fight(q, free) {
     crew,
     gear,
     M,
-    r: R.raid(list, crew, gear, walls, {
+    head: free && free.head,
+    rec: free && free.buddy && !free.tape ? [] : null, // a buddy gets to see every order you gave
+    r: (free && free.r) || R.raid(list, crew, gear, walls, {
       w: free ? R.WORTH[l - 1] : R.worth(s, l),
       by: 0,
       o: q.o,
@@ -1067,6 +1079,7 @@ function fight(q, free) {
     last: 0,
     done: false,
   };
+  raid.g0 = raid.r.u.length;
   quiet();
   if (M) {
     R.lightsOut(raid.r, M.dark, M.blind);
@@ -1078,13 +1091,15 @@ function fight(q, free) {
   juicy();
   stage(q.i, list, (phone() ? 270 : 210) * (free && free.guide ? 1.3 : 1));
   D.open(raid.r);
-  D.zone(raid.r.zone);
+  if (free && free.tape) raid.went = 1;
+  else D.zone(raid.r.zone);
   towers(q.i, 1200);
   redrawBase();
   if (free && free.guide) raid.g = 0;
   RU.open(raid);
   step2back();
-  if (free && free.tip) RU.news(free.tip, 'tip', 7000, 2);
+  if (raid.rec) RU.news('Look around first. The clock starts when your first squad goes in.', 'tip', 4500, 2);
+  else if (free && free.tip) RU.news(free.tip, 'tip', 7000, 2);
   else if (w) RU.news(w.say, 'tip', 4500, 2);
   requestAnimationFrame(loop);
 }
@@ -1136,6 +1151,10 @@ function stop(key) {
     setTimeout(() => raid && (raid.sure = 0), 4000);
     return 0;
   }
+  if (f && f.tape) {
+    finish();
+    return 0;
+  }
   if (h) {
     // leave it to them: the rest of the fight is worked out at once
     while (live && !r.over) {
@@ -1146,16 +1165,18 @@ function stop(key) {
     return 0;
   }
   if (raid.went) {
-    if (!f && !raid.sure) {
+    if ((!f || f.buddy) && !raid.sure) {
       raid.sure = 1;
-      RU.news(`${key || 'Tap End battle'} again to stop here. You keep your stars and what you took.`, '', 4000, 5);
+      RU.news(`${key || 'Tap End battle'} again to stop here. You keep your stars${f ? '' : ' and what you took'}.`, '', 4000, 5);
       setTimeout(() => raid && (raid.sure = 0), 4000);
       return 0;
     }
     r.over = true;
+    if (raid.rec) raid.rec.push([r.n, 'e']);
     return 0;
   }
   leave();
+  if (visit) return (yard(), BU.land(), 0);
   if (f && f.guide) s.learned = 1;
   home();
   return 1;
@@ -1197,7 +1218,7 @@ function juicy() {
     done = free ? [] : (s.paidx || {})[q.i] || [];
   D.setPlates(
     r.b
-      .map((b, n) => ({ b, e: !done.includes(n) && R.extra(q.l || 1, b) }))
+      .map((b, n) => ({ b, e: !done.includes(n) && !visit && R.extra(q.l || 1, b) }))
       .filter((v) => v.e || (v.b.bo && v.b.range))
       .map(({ b, e }) => ({
         x: b.x,
@@ -1211,8 +1232,8 @@ const looks = (b, n) => {
   // how it stands right now. The other side cannot see a trap until it goes off, or a hidden gun until it comes up
   const q = raid.r.b[n];
   if (q.deco) return { k: b.k };
-  if (q.trap) return { k: q.went ? (b.k === 'mine' ? 'crater' : 'pit') : b.k, gone: !raid.h && !q.lit && !(raid.M && raid.M.show) };
-  return { k: q.down && !raid.h ? 'empty' : b.k, dead: q.hp <= 0 };
+  if (q.trap) return { k: q.went ? (b.k === 'mine' ? 'crater' : 'pit') : b.k, gone: !raid.h && !q.lit && !(raid.M && raid.M.show) && !(raid.free && raid.free.tape) };
+  return { k: q.down && !raid.h && !(raid.free && raid.free.tape) ? 'empty' : b.k, dead: q.hp <= 0 };
 };
 function redrawBase() {
   if (raid.h) {
@@ -1294,6 +1315,8 @@ function loop(now) {
     while (raid.acc >= R.STEP && !raid.pause && !r.over) {
       raid.acc -= R.STEP;
       if (raid.h) R.script(r, raid.h);
+      if (raid.free && raid.free.tape) R.again(r, raid.free.tape, raid.free.at, raid.g0);
+      if (r.over) break;
       R.step(r);
       fell = stepped(r) || fell;
       n++;
@@ -1427,8 +1450,14 @@ const better = (r) =>
         : '';
 function finish() {
   if (!raid) return;
-  const { h, free: F, r, q, crew: C, gear, M, live } = raid;
+  const { h, free: F, r, q, crew: C, gear, M, live } = raid,
+    was = raid;
   leave();
+  if (F && F.buddy) {
+    yard();
+    if (!F.tape) SND.scene(r.stars ? 'win' : 'lose');
+    return BU.over(r, was);
+  }
   if (h) {
     home();
     if (live) {
@@ -1517,6 +1546,7 @@ function finish() {
   });
 }
 hooks.tap = (px, py) => {
+  if (visit && !raid) return true;
   if (!raid && !placing && !LU.isOn() && PH.tapMap(px, py)) return true;
   if (!s) return true;
   if (raid) {
@@ -1589,11 +1619,15 @@ document.addEventListener('click', (ev) => {
   const e = ev.target.closest('[data-a]');
   if (!e || !s) return;
   const a = e.dataset.a,
-    k = e.dataset.k,
-    q = e.dataset.i && s.home >= 0 && (rivals().find((o) => o.i === +e.dataset.i) || (s.L && LL.target(s, +e.dataset.i)));
+    k = e.dataset.k;
+  if (a.startsWith('bud-')) return BU.click(a, e);
+  if (visit && a === 'close') return BU.close();
+  const q = e.dataset.i && s.home >= 0 && (rivals().find((o) => o.i === +e.dataset.i) || (s.L && LL.target(s, +e.dataset.i)));
   if (a !== 'close' && !a.startsWith('w')) wsel = null;
   if (a === 'close') {
+    const end = sheet.classList.contains('endc');
     shut();
+    if (end) home(); // the red X on a result takes you home as well
   } else if (a === 'gate') {
     shut();
     s.gate = 1;
@@ -1737,7 +1771,7 @@ document.addEventListener('click', (ev) => {
     replay(s.hits[+e.dataset.n]);
     return;
   } else if (a === 'fast') {
-    raid.speed = raid.speed > (raid.h && !raid.live ? 2 : 1) ? 1 : raid.speed * 2; // a replay goes up to four times as fast
+    raid.speed = raid.speed > ((raid.h && !raid.live) || (raid.free && raid.free.tape) ? 2 : 1) ? 1 : raid.speed * 2; // a replay goes up to four times as fast
     return;
   } else if (a === 'quit') {
     if (stop() !== 1) return;
@@ -1872,6 +1906,44 @@ function seat() {
   }
 }
 if (TOWN.city) import('./city.js').then((m) => (city = m));
+BU.init({
+  s: () => s,
+  card: (...a) => card(...a),
+  toast: (t) => toast(t),
+  street: (i) => street(i),
+  ago: (t) => ago(t),
+  troops: (C, g) => troops(C, g),
+  part: (...a) => part(...a),
+  line2: (...a) => line2(...a),
+  result: (...a) => result(...a),
+  fight: (q, free) => fight(q, free),
+  army: () => {
+    at = 'army';
+    targets();
+  },
+});
+function yard() {
+  // a buddy's street with nobody fighting on it
+  const { i, L, W } = visit;
+  D.show(
+    L.filter((b) => !R.TRAP[b.k] || VISIT.mine).map((b) => ({ i, o: 4, k: b.k === 'hid' && !VISIT.mine ? 'empty' : b.k, l: b.l, lot: b.lot, up: null })),
+    new Map([[i, 4]]),
+    [{ id: 'v', o: 4, P: W }],
+  );
+  frame(i, L, phone() ? 300 : 230, 620);
+  towers(i);
+}
+function call() {
+  // you came here with a link: the street that is in it stands where your own game would be
+  visit = {}; // from here on this is not your own game
+  visit = BU.arrive(city ? city.mid : [0, 0]);
+  if (!visit) return BU.home();
+  s = visit.s;
+  phone();
+  yard();
+  setInterval(() => !raid && phone(), 1000);
+  setTimeout(() => BU.land(), 700); // a look at it first
+}
 const gate0 = () => {
   // a new game starts with your postal code, over the middle of town
   flyTo({ x: TOWN.over[0], y: TOWN.over[1], d: TOWN.over[2] });
@@ -1925,6 +1997,7 @@ const boot = () => {
     return;
   }
   skyNow();
+  if (VISIT) return call();
   s = read(KEY) || read(KEY + '.bak') || R.fresh(Date.now());
   if (city && s.home >= 0 && String(s.sq) !== String(city.here)) {
     // your base stands in another part of the city: this is a look at a place to move it to
@@ -1972,6 +2045,10 @@ const boot = () => {
       }, 1500);
   } else gate0();
   refresh();
+  if (BAD) {
+    history.replaceState(null, '', location.pathname);
+    setTimeout(() => toast(BU.why(BAD)), 900);
+  }
   setInterval(() => {
     if (!raid) {
       refresh();
@@ -1987,6 +2064,7 @@ addEventListener('resize', () => {
 });
 window.game = {
   ST,
+  BU,
   closest,
   get s() {
     return s;

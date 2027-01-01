@@ -1,4 +1,5 @@
 // Which town you are in (towns.js). Every town is a folder of map files with the same names. Lloyd's lie next to the game itself.
+import { read, same } from './buddy-code.js';
 export const TOWNS = {
   lloyd: {
     name: 'Lloydminster',
@@ -76,6 +77,24 @@ export const TOWNS = {
     city: { gx: -16384, gy: -20480, nx: 16, ny: 20, at: [7, 10], lon: -113.49, lat: 53.545, kx: 66288.8, ky: 111297, core: [[-650, -3000, 750], [-3090, 500, 700], [900, 2880, 700], [-640, -150, 380], [160, 600, 400], [-8950, 9850, 300], [3400, 1790, 260], [-6300, -380, 500]] },
   },
 };
+// ---------- a buddy's link: you see their street instead of your own, for as long as you are there. Your own game is not touched (buddy.js) ----------
+export const BOOK = 'pcw-buddies'; // on this phone: your first name, the streets you were sent, and who raided yours
+export const book = () => {
+  try {
+    const q = JSON.parse(localStorage.getItem(BOOK));
+    if (q && q.v === 1 && Array.isArray(q.L) && Array.isArray(q.R)) return q;
+  } catch {
+    /* private window, or nothing there yet */
+  }
+  return { v: 1, me: '', L: [], R: [], my: null };
+};
+const came = typeof location === 'undefined' ? null : read(location.hash);
+export const VISIT = came && !came.bad ? came : null, // what the link brought
+  BAD = came ? came.bad || '' : typeof location !== 'undefined' && location.hash.startsWith('#b=') ? 'cut' : ''; // why it can't be read
+if (VISIT) {
+  const q = book();
+  VISIT.mine = same(q.my && q.my.base, VISIT.base) || (!!VISIT.res && !!q.me && q.me === VISIT.res.of && q.me !== VISIT.me); // it is your own street in there
+}
 const KEY = 'pcw-town';
 let now = 'lloyd';
 try {
@@ -83,6 +102,7 @@ try {
 } catch {
   /* private window: Lloyd */
 }
+if (VISIT) now = VISIT.base.town;
 export const id = TOWNS[now] ? now : 'lloyd',
   TOWN = TOWNS[id],
   file = (f) => TOWN.dir + f;
@@ -100,7 +120,33 @@ if (typeof document !== 'undefined') {
   } catch {
     /* private window */
   }
-  if (e && id !== 'lloyd') e.textContent = to ? `Heading over to ${to}…` : `Getting ${TOWN.short} ready…`;
+  if (e && VISIT) e.textContent = VISIT.mine ? (VISIT.res ? `${VISIT.me} was on your street…` : 'Walking up to your own street…') : `Heading over to ${(VISIT.res ? VISIT.res.of : VISIT.me) || 'your buddy'}’s street…`;
+  else if (e && id !== 'lloyd') e.textContent = to ? `Heading over to ${to}…` : `Getting ${TOWN.short} ready…`;
+}
+export function stuck() {
+  // the map would not load, most likely because there is no signal. That is never a dead end: try again, or go where a base of yours is kept on this phone
+  const e = document.getElementById('l-msg'),
+    box = document.createElement('div'),
+    add = (t, f, c = '') => box.append(Object.assign(document.createElement('button'), { className: `go ${c}`, textContent: t, onclick: f })),
+    mine = Object.keys(TOWNS).filter((k) => {
+      try {
+        return localStorage.getItem(TOWNS[k].save);
+      } catch {
+        return false;
+      }
+    });
+  if (!e || document.querySelector('.lgo')) return;
+  e.textContent = 'The map did not load. Check your signal.';
+  box.className = 'lgo';
+  add('Try again', () => location.reload());
+  if (VISIT)
+    add(mine.length ? 'Back to my street' : 'Start a street of my own', () => {
+      history.replaceState(null, '', location.pathname + location.search);
+      location.reload();
+    }, 'grey');
+  else for (const k of mine) if (k !== id) add(`My base in ${TOWNS[k].short}`, () => go(k), 'grey');
+  document.querySelector('#load .bar').hidden = true;
+  e.after(box);
 }
 export const townOf = (area) => Object.keys(TOWNS).find((k) => TOWNS[k].areas[area]);
 export function go(to, code = '') {

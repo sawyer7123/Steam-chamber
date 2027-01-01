@@ -60,7 +60,7 @@ export function open(raid) {
     raid,
     r: raid.r,
     side, // which side you are on: 1 when it is your street they came for
-    watch: !!raid.h && !raid.live, // only looking at what happened
+    watch: (!!raid.h && !raid.live) || !!(raid.free && raid.free.tape), // only looking at what happened
     gear: side ? raid.r.gd : raid.r.gear,
     cards: [],
     pick: -1, // the card that goes in with the next tap
@@ -119,9 +119,15 @@ function build() {
     l = h ? h.l : q.l,
     n = B.cards.length,
     per = n > 6 && innerWidth < 700 ? Math.ceil(n / 2) : Math.max(n, 1),
-    face = M && M.face;
+    face = M && M.face,
+    H = raid.head || {
+      small: side ? 'Attacking you' : free ? 'Practice' : 'Defending',
+      name: `${R.BOSS[o - 1]}${l ? `, level ${l}` : ''}`,
+      sub: free ? 'Nothing counts here' : esc(api.street(side ? api.s().home : q.i)),
+      ic: `<img src="${faceOf(o, side ? 'mad' : face || 'calm')}" alt="">`,
+    };
   box.className = `${side ? 'def' : 'att'}${B.watch ? ' watch' : ''}${n > 6 ? ' two' : ''}`;
-  box.innerHTML = `<div class=whead><div class="wfoe t" style="--c:${D.COL[o] || '#ffb21a'}"><img src="${faceOf(o, side ? 'mad' : face || 'calm')}" alt=""><div><small>${side ? 'Attacking you' : free ? 'Practice' : 'Defending'}</small><b>${R.BOSS[o - 1]}${l ? `, level ${l}` : ''}</b><span>${free ? 'Nothing counts here' : esc(api.street(side ? api.s().home : q.i))}</span></div></div><div class="wtime t"><b></b><div class=wst></div></div></div>
+  box.innerHTML = `<div class=whead><div class="wfoe t" style="--c:${D.COL[o] || '#ffb21a'}">${H.ic}<div><small>${H.small}</small><b>${H.name}</b><span>${H.sub}</span></div></div><div class="wtime t"><b></b><div class=wst></div></div></div>
 <div class=wloot hidden></div>
 <div class=wbot><div class="wsay t" hidden></div><div class=wrow><div class=wleft><button class="go wend" data-a=quit></button><button class="go red wnext" data-a=nextb hidden>Next street</button><button class="go wfast" data-a=fast hidden></button></div><div class=wright>${
     B.watch
@@ -153,7 +159,7 @@ function show(now) {
     pace = raid.speed || 1;
   set(was, 't', clock(R.TIME - r.time), (v) => (E.time.textContent = v));
   set(was, 's', `${r.stars}|${r.pct}`, () => (E.st.innerHTML = `${[1, 2, 3].map((n) => `<i class="${n <= r.stars ? 'on' : ''}">★</i>`).join('')}<b>${r.pct}%</b>`));
-  set(was, 'end', B.watch ? 'Return home' : side ? 'Skip' : go ? 'End battle' : 'Leave', (v) => (E.end.textContent = v));
+  set(was, 'end', B.watch ? (raid.head && raid.head.end) || 'Return home' : side ? 'Skip' : go ? 'End battle' : 'Leave', (v) => (E.end.textContent = v));
   set(was, 'next', !go && !side && !free && raid.more, (v) => (E.next.hidden = !v));
   set(was, 'fast', go && raid.g === undefined ? pace : 0, (v) => {
     E.fast.hidden = !v;
@@ -259,7 +265,8 @@ const house = (g) => {
   }
   return o;
 };
-const r1 = (v) => Math.round(v * 10) / 10;
+const r1 = (v) => (B.raid.rec ? Math.round(v * 2) / 2 : Math.round(v * 10) / 10), // in a buddy's fight every place is on the half metre, because that is how it goes into the link
+  bound = (v, c) => (B.raid.rec ? clamp(v, c - 900, c + 900) : v); // and never farther away than fits in it
 function target(px, py) {
   // what an order would mean here: a banner first, then people, then a building, then the ground
   const g = groundAt(px, py);
@@ -268,7 +275,7 @@ function target(px, py) {
   if (u < 0) u = D.who(px, py, theirs, 12);
   if (u >= 0) return { k: 'hit', u };
   const b = !B.side && house(g);
-  return b ? { k: 'hit', n: b.n } : { k: 'go', x: r1(g.x), y: r1(g.y) };
+  return b ? { k: 'hit', n: b.n } : { k: 'go', x: bound(r1(g.x), B.r.b[0].x), y: bound(r1(g.y), B.r.b[0].y) };
 }
 function mark() {
   // tells the drawing what you are doing
@@ -351,6 +358,7 @@ function tell(o) {
 function log(...c) {
   // when it is your own street, what you ordered is part of the story, so the replay shows it too
   const { raid, r } = B;
+  if (raid.rec) return void raid.rec.push([r.n, ...c]); // for the link
   if (!raid.live) return;
   (raid.h.cmd ||= []).push([r.n, ...c]);
   r.nc = raid.h.cmd.length;
@@ -374,6 +382,8 @@ function send(x, y, pour) {
   const { r } = B,
     c = B.cards[B.pick];
   if (!c || c.id >= 0) return false;
+  x = r1(x);
+  y = r1(y);
   const e = R.drop(r, c.k, x, y);
   if (e) {
     if (!pour) {
@@ -388,6 +398,7 @@ function send(x, y, pour) {
     return false;
   }
   c.id = r.u.length - 1;
+  if (B.raid.rec) log('d', c.k, x, y);
   B.news = null;
   look(null);
   B.pick = next(B.pick);

@@ -5,6 +5,16 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#142426">
   <title>Postal Code Wars</title>
+  <meta name="description" content="Turn your real street into a fort, and raid the streets around you. Free, in your browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Postal Code Wars">
+  <meta property="og:title" content="Postal Code Wars">
+  <meta property="og:description" content="Somebody’s real street, turned into a fort. Tap to take a run at it.">
+  <meta property="og:image" content="https://sawyer7123.github.io/Steam-chamber/street/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A fort on a real street at night, with guns, towers and lit yards">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,6 +23,7 @@
   <link rel="stylesheet" href="phone.css">
   <link rel="stylesheet" href="raid.css">
   <link rel="stylesheet" href="start.css">
+  <link rel="stylesheet" href="buddy.css">
 </head>
 <body>
   <main id="world"><canvas id="map" aria-label="Map of the town"></canvas><div id="names"></div><div id="plates"></div></main>
@@ -28,7 +39,8 @@
   <div id="load"><b>Postal Code Wars</b><div id="l-msg">Getting your town ready…</div><div class="bar"><i id="bar"></i></div></div>
   <script>
     try {
-      if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((r) => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); setInterval(() => r.update().catch(() => {}), 600000); }).catch(() => {});
+      const look = location.hash.startsWith('#b=') && !navigator.serviceWorker?.controller; // somebody who only came to raid a buddy does not have to save a whole town
+      if (!look && 'serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((r) => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); setInterval(() => r.update().catch(() => {}), 600000); }).catch(() => {});
       navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data === 'pcw-new') window.pcwNew = true; });
       navigator.storage?.persist?.().catch(() => {});
     } catch (e) { /* plays fine without it */ }
