@@ -312,7 +312,7 @@ body:not(.ph) #fixer.low {
   display: block;
   width: 100%;
 }
-#coach .cp img {
+#coach .cp img:not(.pc) {
   position: absolute;
   right: -9px;
   bottom: -9px;

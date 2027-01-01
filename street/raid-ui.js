@@ -110,6 +110,7 @@ const mine = (u) => u.o === 0 && u.side === B.side,
     return -1;
   };
 
+export const flat = () => innerHeight < 520 && innerWidth > innerHeight; // a phone held sideways (flat.css has the same line)
 // ---------- the screen. Built once; after that only what changes is touched, so a tap never lands on something that was just replaced ----------
 let E = {};
 function build() {
@@ -118,7 +119,7 @@ function build() {
     o = h ? h.o : q.o,
     l = h ? h.l : q.l,
     n = B.cards.length,
-    per = n > 6 && innerWidth < 700 ? Math.ceil(n / 2) : Math.max(n, 1),
+    per = n > 6 && innerWidth < 700 && !flat() ? Math.ceil(n / 2) : Math.max(n, 1), // upright they stand in two rows, sideways in one
     face = M && M.face,
     H = raid.head || {
       small: side ? 'Attacking you' : free ? 'Practice' : 'Defending',
@@ -845,7 +846,8 @@ function clear(k) {
   // the clearest spot outside the line, near the cannon
   const { r } = B,
     c = r.b[1],
-    far = k === 'sparky' ? 12 : 3;
+    far = k === 'sparky' ? 12 : 3,
+    hid = flat() ? (px, py) => px < 60 || px > innerWidth - 60 || py < 150 || py > innerHeight - 96 || (py > innerHeight - 190 && px > innerWidth - 200) : (px, py) => px < 60 || px > innerWidth - 60 || py < 230 || py > innerHeight - 250; // under the box, the cards or a button
   let m = { x: c.x, y: c.y - 40 },
     w = 1e9;
   for (let d = 20; d < 260; d += 3)
@@ -855,7 +857,7 @@ function clear(k) {
         y = c.y + Math.sin(a) * d;
       if (R.inZone(r.zone, x, y) || R.inZone(r.zone, x - Math.cos(a) * far, y - Math.sin(a) * far)) continue;
       const [px, py] = D.at(x, y),
-        off = px < 60 || px > innerWidth - 60 || py < 230 || py > innerHeight - 250 ? 500 : 0,
+        off = hid(px, py) ? 500 : 0,
         e = d + Math.sin(a) * 14 + off + r.u.reduce((n, u) => n + Math.max(0, 16 - Math.hypot(u.x - x, u.y - y)), 0);
       if (e < w) {
         w = e;

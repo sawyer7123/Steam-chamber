@@ -2,6 +2,11 @@
   font-family: L;
   src: url(lilita.ttf);
 }
+:root {
+  /* how far a notch reaches in at the sides when the phone is held sideways. Everything pinned to the left or right edge adds these */
+  --sl: env(safe-area-inset-left, 0px);
+  --sr: env(safe-area-inset-right, 0px);
+}
 * {
   box-sizing: border-box;
   margin: 0;
@@ -1307,8 +1312,15 @@ button.plate {
   display: flex;
   flex-direction: column;
 }
-.in > * {
+.in > *,
+.endl > *,
+.endr > * {
   flex: none;
+}
+/* the two halves of a result: beside each other on a phone held sideways (flat.css), one list everywhere else */
+.endl,
+.endr {
+  display: contents;
 }
 #sheet h2 + p {
   padding: 0;
@@ -1795,7 +1807,9 @@ button.plate {
 .endc .in {
   align-items: center;
 }
-.endc .in > * {
+.endc .in > *,
+.endl > *,
+.endr > * {
   max-width: 100%;
 }
 .big3 {
@@ -3273,14 +3287,20 @@ button.plate {
   margin: 6px 0;
 }
 
+/* clear of a notch */
+#ui,
+#desk {
+  left: var(--sl);
+  right: var(--sr);
+}
 /* night, day or real time */
-#sky { position: fixed; z-index: 6; left: calc(14px + env(safe-area-inset-left)); top: calc(124px + env(safe-area-inset-top)); min-width: 64px; min-height: 44px; padding: 0 12px; border: 2px solid #11181b; border-radius: 10px; background: #26343a; color: #ffe2a0; font: 15px L, system-ui, sans-serif; }
+#sky { position: fixed; z-index: 6; left: calc(14px + var(--sl)); top: calc(124px + env(safe-area-inset-top)); min-width: 64px; min-height: 44px; padding: 0 12px; border: 2px solid #11181b; border-radius: 10px; background: #26343a; color: #ffe2a0; font: 15px L, system-ui, sans-serif; }
 body:has(#sheet:not([hidden]):not(.dock)) #sky { display: none; }
 
 /* somebody shouts across the street during a fight, and has the last word on the result screen */
 #yell {
   position: fixed;
-  left: 10px;
+  left: calc(10px + var(--sl));
   top: calc(env(safe-area-inset-top, 0px) + 168px);
   z-index: 21;
   display: flex;

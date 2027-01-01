@@ -83,7 +83,9 @@ export function init(a) {
   addEventListener('keydown', (e) => e.key === 'Escape' && out());
   if (history.state?.town) history.replaceState(null, '');
 }
-const wide = () => innerWidth >= 700;
+const low = () => innerHeight < 520 && innerWidth > innerHeight, // a phone held sideways (flat.css): the panel takes the left side, the bar the rest of the top
+  wide = () => innerWidth >= 700 || low(),
+  aside = (d) => (low() ? (d * 0.268 * (16 + box.querySelector('.tp').offsetWidth)) / innerHeight : d * 0.2); // how far the picture moves over, so that what you look at is beside the panel
 function whole() {
   // the whole town, between the bar on top and the panel
   const g = L.G(api.s()),
@@ -94,13 +96,16 @@ function whole() {
     b = Math.max(...x),
     c = Math.min(...y),
     d = Math.max(...y);
-  if (wide()) flyTo({ x: (a + b) / 2 - 1150, y: (c + d) / 2 + 60, d: 10300 });
+  if (low()) {
+    const e = Math.min(10400, Math.max(5200, (b - a + 700) / 0.64, (d - c + 700) / 0.6));
+    flyTo({ x: (a + b) / 2 - aside(e) * 1.1, y: (c + d) / 2 + e * 0.045, d: e });
+  } else if (wide()) flyTo({ x: (a + b) / 2 - 1150, y: (c + d) / 2 + 60, d: 10300 });
   else flyTo({ x: (a + b) / 2, y: (c + d) / 2 - 1500, d: 10400 });
 }
 const look = (i, d = 1500) => {
   const p = spot(i),
     e = wide() ? 1700 : d;
-  flyTo({ x: p.x - (wide() ? e * 0.2 : 0), y: p.y - e * (wide() ? 0.04 : 0.17), d: e });
+  flyTo({ x: p.x - (wide() ? aside(e) : 0), y: p.y - e * (low() ? -0.05 : wide() ? 0.04 : 0.17), d: e });
 };
 export function open(at0 = 'next') {
   const s = api.s();
@@ -559,8 +564,8 @@ function click(e) {
       y = P.map((p) => p.y),
       d = Math.min(4200, Math.max(1900, (Math.max(...x) - Math.min(...x)) * (wide() ? 1.4 : 2.4)));
     flyTo({
-      x: (Math.min(...x) + Math.max(...x)) / 2 - (wide() ? d * 0.2 : 0),
-      y: (Math.min(...y) + Math.max(...y)) / 2 - d * (wide() ? 0.04 : 0.2),
+      x: (Math.min(...x) + Math.max(...x)) / 2 - (wide() ? aside(d) : 0),
+      y: (Math.min(...y) + Math.max(...y)) / 2 - d * (low() ? -0.05 : wide() ? 0.04 : 0.2),
       d,
     });
   } else if (a === 'go') {

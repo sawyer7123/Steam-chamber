@@ -922,8 +922,8 @@
     background: #ffe071;
   }
 }
-/* a computer screen: the panel stands at the left */
-@media (min-width: 700px) {
+/* a computer screen, or a phone held sideways: the panel stands at the left */
+@media (min-width: 700px), (max-height: 519px) and (orientation: landscape) {
   .tt {
     left: 50%;
     right: auto;
