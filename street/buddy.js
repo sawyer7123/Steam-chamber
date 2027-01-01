@@ -87,6 +87,8 @@ export function note(list, P, n, st, mid = [0, 0]) {
   });
   keep((B) => (B.my = { base: q, st, l: q.b[0].l }));
 }
+export const neat = (t) => clean(t); // a name the way a link takes it
+export const me = (n) => (n ? keep((B) => (B.me = n)).me : book().me || ''); // your first name, asked once
 const best = (B, base) => B.R.filter((q) => q.mine && q.h === mark(base)).sort((a, b) => b.s - a.s || b.p - a.p)[0];
 
 // ---------- sending ----------

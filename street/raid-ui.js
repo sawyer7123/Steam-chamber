@@ -60,7 +60,7 @@ export function open(raid) {
     raid,
     r: raid.r,
     side, // which side you are on: 1 when it is your street they came for
-    watch: (!!raid.h && !raid.live) || !!(raid.free && raid.free.tape), // only looking at what happened
+    watch: (!!raid.h && !raid.live) || !!raid.tut || !!(raid.free && raid.free.tape), // only looking at what happened
     gear: side ? raid.r.gd : raid.r.gear,
     cards: [],
     pick: -1, // the card that goes in with the next tap
@@ -762,23 +762,24 @@ function event(e) {
   } else if (e.k === 'horn' && e.o) news(`${R.BOSS[e.o - 1]} sounded the horn. They are fired up.`, 'bad', 2200, 2);
 }
 
-// ---------- the practice raid: it stops at every step and says what to do and why ----------
+// ---------- the practice raid: it stops at every step and says what to do and why. fx = the same thing in the Fixer's words, on your first real raid (guide.js) ----------
 export const GUIDE = [
-  { say: 'This is practice, so nothing counts. That gun is a cannon. It shoots whoever is closest inside the red circle.', ok: 1, face: ['cannon', 1, 1], ring: 1 },
-  { say: `Nobody can start inside the white line. Tap the marker to send in your ${R.NAMES.ice[0]}. It can take a beating, so it goes first.`, drop: 'ice', ring: 1 },
+  { say: 'This is practice, so nothing counts. That gun is a cannon. It shoots whoever is closest inside the red circle.', fx: "Same cannon as yours. It shoots whoever is closest inside that red circle. So let's give it something to shoot at.", ok: 1, face: ['cannon', 1, 1], ring: 1 },
+  { say: `Nobody can start inside the white line. Tap the marker to send in your ${R.NAMES.ice[0]}. It can take a beating, so it goes first.`, fx: `Nobody gets dropped inside the white line. Tap the marker and send in your ${R.NAMES.ice[0]}. It can take a beating, so it goes first.`, drop: 'ice', ring: 1 },
   { till: (r) => r.shots.some((q) => q.n !== undefined) && r.time > 3 },
-  { say: `See the cannon turn? It is busy with the truck. Now send in the ${R.crowdName('goon', 0)}, ten neighbours with shotguns.`, drop: 'goon' },
-  { say: `${R.crowdName('sparky', 0)} shoot from far away but go down easily, so they go in last.`, drop: 'sparky' },
-  { say: 'Now go in yourself. Your people keep their nerve when you are close, and they lose heart when you go down.', drop: 'boss' },
+  { say: `See the cannon turn? It is busy with the truck. Now send in the ${R.crowdName('goon', 0)}, ten neighbours with shotguns.`, fx: `See the cannon turn? It's busy with the truck. Now the ${R.crowdName('goon', 0)}. Ten neighbours with shotguns.`, drop: 'goon' },
+  { say: `${R.crowdName('sparky', 0)} shoot from far away but go down easily, so they go in last.`, fx: `${R.crowdName('sparky', 0)} shoot from far away but go down easily. So they go in last.`, drop: 'sparky' },
+  { say: 'Now go in yourself. Your people keep their nerve when you are close, and they lose heart when you go down.', fx: "Now you. People stay brave when you're close, and they lose heart when you go down. So don't go down.", drop: 'boss' },
   { till: (r, B) => r.time > (B.mark ||= r.time + 1.2) },
-  { say: `They all fight on their own. When you know better, step in. Tap your ${R.crowdName('sparky', 0)}.`, sel: 'sparky' },
-  { say: 'Time slows down while you decide. Tap the cannon, and they go for it.', hit: 1, face: ['cannon', 1, 1] },
+  { say: `They all fight on their own. When you know better, step in. Tap your ${R.crowdName('sparky', 0)}.`, fx: `They fight on their own. When you know better, step in. Tap your ${R.crowdName('sparky', 0)}.`, sel: 'sparky' },
+  { say: 'Time slows down while you decide. Tap the cannon, and they go for it.', fx: 'Time slows down while you think. I wish I had that. Now tap the cannon, and they go for it.', hit: 1, face: ['cannon', 1, 1] },
   { till: (r) => r.b[1].hp <= 0 || r.time > 60 },
-  { say: 'You have three tricks as well: a plane, first aid, and your horn, which turns people round when they run. Tap the plane.', aim: 'strike', face: [] },
-  { say: 'Now press on their house and drag. The plane flies the way you drag.', cast: 1, face: ['hq', 1, 1] },
+  { say: 'You have three tricks as well: a plane, first aid, and your horn, which turns people round when they run. Tap the plane.', fx: 'You have three tricks too: a plane, first aid, and a horn that turns people round when they run. Tap the plane.', aim: 'strike', face: [] },
+  { say: 'Now press on their house and drag. The plane flies the way you drag.', fx: "Press on their house and drag. The plane flies the way you drag. I know the pilot. Don't ask.", cast: 1, face: ['hq', 1, 1] },
   { till: (r) => r.pct >= 50 },
   {
     say: (r) => (r.stars > 1 ? 'Half the base is down, that is one star. Their house is down too, that is the second. Two stars and you take the street. Wreck everything for the third.' : 'Half the base is down. That is one star. Their house is the second star, and wrecking everything is the third. Two stars and you take the street.'),
+    fx: (r) => (r.stars > 1 ? 'Half the base is down, that is one star. The house is down, that is two, and with two the street is yours. Wreck the rest for the third.' : 'Half the base is down. That is one star. Get the house and you have two, and with two the street is yours. The third is for wrecking everything.'),
     ok: 1,
     face: ['hq', 1, 1],
   },
@@ -798,8 +799,10 @@ function coach() {
   if (G.hit && !(B.sel.length && r.b[G.hit].hp > 0)) return ((raid.g = GUIDE.findIndex((q, i) => i > raid.g && q.aim)), coach());
   D.reach(G.ring ? r.b.filter((b) => R.RANGE[b.k]).flatMap((b) => reachOf(b.k, b.l, b, [255, 60, 40])) : [], 1);
   if (G.drop) B.pick = B.cards.findIndex((c) => c.k === G.drop && c.id < 0);
-  const f = G.face || [`@${G.drop || G.sel}`, 0, 0];
-  coachBox.innerHTML = `${f.length ? pc(...f) : IC.strike}<div><p>${G.say.call ? G.say(r) : G.say}</p>${G.ok ? '<button class=go data-a=gnext>Got it</button>' : ''}</div>`;
+  const f = G.face || [`@${G.drop || G.sel}`, 0, 0],
+    T = (raid.lead && G.fx) || G.say;
+  coachBox.classList.toggle('fx', !!raid.lead);
+  coachBox.innerHTML = `<span class=cp>${f.length ? pc(...f) : IC.strike}${raid.lead ? `<img src="${faceOf(4, 'calm')}" alt="">` : ''}</span><div>${raid.lead ? '<b class="t fx-h">The Fixer</b>' : ''}<p>${T.call ? T(r) : T}</p>${G.ok ? '<button class=go data-a=gnext>Got it</button>' : ''}</div>`;
   fill();
   const at = (x, y, h, t, f) => D.setPlates([{ x, y, h, far: 9000, cls: 'mk', html: `<div class="t">${t}</div><div class=ping></div>`, on: f }]);
   if (G.drop) {
@@ -864,6 +867,7 @@ function clear(k) {
 addEventListener('resize', () => {
   if (!B) return;
   build();
+  if (B.raid.g !== undefined && !B.raid.done) coach(); // whatever it points at was just made again
   show();
 });
 // for the checks: what is picked right now
