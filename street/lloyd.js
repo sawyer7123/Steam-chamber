@@ -27,6 +27,13 @@ export const OURS = {
   title: 0.05, // more street pay for each town you have won, five times at most
 };
 const HOUR = 3600e3;
+// ---------- "trust nobody" (plot.js) plugs in here. With nothing plugged in, every number and every roll below is the same as before ----------
+export const hook = {
+  may: null, // (s, gang, at) may this gang move in on YOUR streets now? A truce covers yours, never your teammates'
+  want: null, // (s, gang, at) how keen this gang is to hit your side of town, 1 = as always
+  feud: null, // (s, a, b) how keen gang a is to take a street from gang b: 0 in a pact, more in a feud
+  pay: null, // (s, at) what the town pays right now, 1 = as always (oil price, layoffs, the Ex)
+};
 export const PERK = {
   pay: { name: 'Better pay', say: (n) => `Every street pays the whole squad ${n * 10}% more.` },
   dig: { name: 'Dug in', say: (n) => `Your squad's streets are ${n * 10}% harder to take back.` },
@@ -243,14 +250,15 @@ export const sector = (s, k) => {
   };
 };
 export const sectors = (s) => G(s).S.map((q) => sector(s, q.k));
-const boost = (s) => 1 + s.L.perk.pay * 0.1 + Math.min(5, s.L.past.filter((p) => p.win).length) * OURS.title;
-export const streetPay = (s, i) => Math.round(OURS.pay * s.L.lv[i] * boost(s));
-export function pay(s, by = 0) {
+const plain = (s) => 1 + s.L.perk.pay * 0.1 + Math.min(5, s.L.past.filter((p) => p.win).length) * OURS.title,
+  boost = (s) => plain(s) * (hook.pay ? hook.pay(s, s.L.at + s.L.h * HOUR) : 1);
+export const streetPay = (s, i, k = boost(s)) => Math.round(OURS.pay * s.L.lv[i] * k);
+export function pay(s, by = 0, k = boost(s)) {
   // an hour, in cash and the same in oil
   const own = mine(s, by)
       .filter((i) => i !== s.L.squad[by].home)
-      .reduce((n, i) => n + streetPay(s, i), 0),
-    bonus = Math.round(sectors(s).reduce((n, q) => n + q.bonus * q.ours, 0) * boost(s));
+      .reduce((n, i) => n + streetPay(s, i, k), 0),
+    bonus = Math.round(sectors(s).reduce((n, q) => n + q.bonus * q.ours, 0) * k);
   return { own, bonus, all: own + bonus };
 }
 export const left = (s, now) => Math.max(0, s.L.at + OURS.days * 24 * HOUR - now) / 1000;
@@ -326,7 +334,7 @@ function hour(s) {
     R = (n) => roll(L.seed, L.h, n),
     H = ++L.h,
     pushed = L.go && L.go.to > H ? L.go.k : -1;
-  L.bank = Math.min(OURS.bank * pay(s).all, L.bank + pay(s).all);
+  L.bank = Math.min(OURS.bank * pay(s, 0, plain(s)).all, L.bank + pay(s).all); // a bad week in the patch never eats what is already waiting
   // your teammates work their own sector first
   const slow = under(s) ? 1.35 : held(s).length > g.need * 0.8 ? 0.8 : 1;
   L.squad.forEach((m, n) => {
@@ -350,6 +358,9 @@ function hour(s) {
     lostToday = L.log.filter((e) => e.k === 'lost' && !e.by && H - e.h < 24).length,
     me = ours.filter((i) => !L.own[i][1] && i !== L.home),
     room = me.length < 3 ? 0 : Math.max(1, Math.floor(me.length * OURS.cut)) - lostToday - L.push.filter((p) => !L.own[p.i][1]).length;
+  const at = L.at + H * HOUR,
+    may = (i, o) => L.own[i][1] || !hook.may || hook.may(s, o, at), // a gang you have a truce with leaves your own streets alone
+    keen = (i) => g.nb[i].filter((j) => L.own[j][0] && may(i, L.own[j][0]));
   if (R(1) < (OURS.gang[0] + OURS.gang[1] * ours.length) / 24) {
     const C = ours.filter(
       (i) =>
@@ -357,12 +368,13 @@ function hour(s) {
         !pushOn(L, i) &&
         L.h - L.own[i][2] >= 8 &&
         front(s, i) &&
+        keen(i).length &&
         (L.own[i][1] || (room > 0 && R(2) < (away > 72 ? 0.25 : away > 24 ? 0.5 : 1))),
     );
     if (C.length) {
       const i = pick(C, (i) => (4 - grip(L, i)) * (1 + g.nb[i].filter((j) => L.own[j][0]).length * 0.5), R(3)),
-        A = g.nb[i].filter((j) => L.own[j][0]),
-        by = L.own[A[Math.floor(R(4) * A.length)]][0];
+        A = keen(i),
+        by = L.own[hook.want ? pick(A, (j) => hook.want(s, L.own[j][0], at), R(4)) : A[Math.floor(R(4) * A.length)]][0];
       L.push.push({ i, g: by, to: H + OURS.answer });
       note(s, 'push', { i, by: L.own[i][1], g: by });
     }
@@ -381,12 +393,14 @@ function hour(s) {
   if (R(5) < OURS.feud / 24) {
     // the gangs fight each other too, and the biggest one gets picked on
     const n = [0, 1, 2, 3].map((o) => held(s, o).length),
-      E = g.ids.filter((i) => L.own[i][0] && g.nb[i].some((j) => L.own[j][0] && L.own[j][0] !== L.own[i][0]));
+      war = (i, j) => (hook.feud ? hook.feud(s, L.own[j][0], L.own[i][0]) : 1), // two gangs in a pact leave each other alone, two in a feud do not
+      F = (i) => g.nb[i].filter((j) => L.own[j][0] && L.own[j][0] !== L.own[i][0] && war(i, j) > 0),
+      E = g.ids.filter((i) => L.own[i][0] && F(i).length);
     if (E.length) {
-      const i = pick(E, (i) => n[L.own[i][0]], R(6)),
-        A = g.nb[i].filter((j) => L.own[j][0] && L.own[j][0] !== L.own[i][0]),
+      const i = pick(E, (i) => n[L.own[i][0]] * (hook.feud ? Math.max(...F(i).map((j) => war(i, j))) : 1), R(6)),
+        A = F(i),
         o = L.own[i][0],
-        to = L.own[A[Math.floor(R(7) * A.length)]][0];
+        to = L.own[hook.feud ? pick(A, (j) => war(i, j), R(7)) : A[Math.floor(R(7) * A.length)]][0];
       L.own[i] = [to, 0, H, 0];
       if (s.paid) delete s.paid[i];
       if (s.beat) delete s.beat[i];
@@ -400,6 +414,66 @@ function hour(s) {
     L.over = { win: L.half >= 0 ? 1 : 0, top: n[0] >= Math.max(...n) ? 1 : 0, h: H };
   }
   if (L.over) L.push.length = 0;
+}
+// ---------- what a deal or a betrayal can do to the town (called by plot.js) ----------
+export function nearest(s, o) {
+  // the streets of gang o (0 = yours, home left out), closest to your home first
+  const D = hops(G(s), s.home);
+  return Object.keys(s.L.own)
+    .map(Number)
+    .filter((i) => s.L.own[i][0] === o && (o || (!s.L.own[i][1] && i !== s.home)))
+    .sort((a, b) => (D[a] ?? 99) - (D[b] ?? 99) || a - b);
+}
+export function hand(s, i, to, back) {
+  // a street changes hands without a fight. to = 0 you, 1 to 3 a gang. back = it was taken from you, so taking it back pays double
+  const L = s.L,
+    w = L.own[i];
+  if (!w || L.over || isHome(L, i) || (to ? w[0] === to : !w[0] && !w[1])) return false;
+  const p = pushOn(L, i);
+  if (p) L.push.splice(L.push.indexOf(p), 1);
+  if (to) {
+    const mineWas = !w[0] && !w[1];
+    L.own[i] = [to, 0, L.h, 0];
+    if (mineWas && back) L.back[i] = L.h;
+    for (const k of ['paid', 'beat']) if (s[k]) delete s[k][i];
+    if (!w[0]) note(s, 'lost', { i, by: w[1], g: to });
+    else note(s, 'feud', { i, g: to, o: w[0] });
+  } else {
+    L.own[i] = [0, 0, L.h, 1];
+    delete L.help[i];
+    delete L.back[i];
+    note(s, 'took', { i, by: 0, g: w[0], inf: 0 });
+  }
+  const n = held(s).length;
+  L.best = Math.max(L.best, n);
+  if (n < G(s).need) L.half = -1;
+  else if (L.half < 0) L.half = L.h;
+  sync(s);
+  return true;
+}
+export function calm(s, i) {
+  // the gang moving in on street i gives up without a fight, and the street digs in a bit
+  const L = s.L,
+    p = L && pushOn(L, i);
+  if (!p) return false;
+  L.push.splice(L.push.indexOf(p), 1);
+  L.own[i][3] = Math.min(3, L.own[i][3] + 1);
+  note(s, 'held', { i, by: L.own[i][1], g: p.g });
+  return true;
+}
+export function moveIn(s, g, i) {
+  // gang g moves in on one of your streets, right next to theirs if there is one. You have a day to throw them out. Returns the street, or -1
+  const L = s.L;
+  if (!L || L.over) return -1;
+  const ok = (j) => !L.own[j][0] && !L.own[j][1] && !isHome(L, j) && !pushOn(L, j),
+    A = i !== undefined ? [i].filter(ok) : mine(s).filter(ok),
+    beside = A.filter((j) => G(s).nb[j].some((q) => L.own[q][0] === g)),
+    F = beside.length ? beside : A;
+  if (!F.length) return -1;
+  const j = F.sort((a, b) => grip(L, a) - grip(L, b) || a - b)[0];
+  L.push.push({ i: j, g, to: L.h + OURS.answer });
+  note(s, 'push', { i: j, by: 0, g });
+  return j;
 }
 export function tick(s, now) {
   // catches the town up, an hour at a time. True when something changed
@@ -473,7 +547,7 @@ export function collect(s) {
 
 // ---------- the end of a season ----------
 export const prize = (s, w = s.L.over) =>
-  Math.round(((w.win ? OURS.end.win : w.top ? OURS.end.top : OURS.end.some) * (200 * hq(s) + pay(s).all)) / 100) * 100;
+  Math.round(((w.win ? OURS.end.win : w.top ? OURS.end.top : OURS.end.some) * (200 * hq(s) + pay(s, 0, plain(s)).all)) / 100) * 100;
 export function claim(s, now, seed) {
   // paid even when your vault is full, then a fresh town. Your base and your trophies stay
   const L = s.L,
