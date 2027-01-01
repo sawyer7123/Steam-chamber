@@ -4,7 +4,7 @@
   z-index: 8;
   left: 50%;
   top: 74px;
-  width: min(580px, calc(100vw - 20px));
+  width: min(580px, calc(100vw - 372px)); /* clear of your money */
   translate: -50% 0;
   display: flex;
   gap: 12px;
@@ -173,7 +173,9 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
 .ph #fixer {
+  width: min(580px, calc(100vw - 20px));
   top: calc(124px + env(safe-area-inset-top));
 }
 .ph[data-tut='3'] #fixer {
@@ -189,7 +191,7 @@
 /* next to the open list, and low over a screen that fills everything */
 body.dock:not(.ph) #fixer {
   /* clear of the list on one side and of your money on the other */
-  left: calc((100vw - 640px) / 2);
+  left: max(160px, calc((100vw - 640px) / 2));
   width: min(560px, max(300px, calc(100vw - 664px)));
 }
 #fixer.low,

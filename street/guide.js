@@ -374,9 +374,10 @@ export function tick() {
   if (v.sheet !== was) {
     was = v.sheet;
     shown = performance.now();
+    sure = false; // you went on with something else, so you are still on the line
   }
   const a = aim(q, v),
-    quiet = v.sheet && !a.say;
+    quiet = v.sheet && !a.say && !sure;
   box.hidden = quiet;
   if (quiet) saying = '';
   else talk(q, a);

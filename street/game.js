@@ -470,7 +470,11 @@ const home = () => (towers(s.home), frame(s.home, s.b, phone() ? 330 : 240, 620)
   survey = () => {
     // step back far enough to see every bonus lot while you place something
     const T = GD.spots();
-    if (T) return fit([...s.b, ...T.map(({ n }) => ({ lot: n }))], phone() ? 304 : 240, innerHeight - (phone() ? 150 : 142), phone() ? 330 : 240, phone() ? 1050 : 660);
+    if (T) {
+      const flat = !phone() && innerHeight < 520, // a phone on its side: little room under his box
+        L = T.map(({ n }) => ({ lot: n }));
+      return fit(flat ? [s.b[0], ...L] : [...s.b, ...L], phone() ? 304 : flat ? 214 : 240, innerHeight - (phone() ? 150 : flat ? 116 : 142), phone() ? 330 : 240, phone() ? 1050 : flat ? 520 : 660);
+    }
     frame(s.home, [...s.b, ...Object.keys(bon(s.home)).map((lot) => ({ lot }))], phone() ? 420 : 300, phone() ? 1050 : 660);
     if (phone()) window.pcw.goal.y += 14;
   };
@@ -1887,7 +1891,7 @@ document.addEventListener('click', (ev) => {
     sel = null;
     wsel = { i: 0, m: 'all' };
     home();
-  } else if (a === 'wmode') wsel.m = e.dataset.v;
+  } else if (a === 'wmode') wsel && (wsel.m = e.dataset.v);
   else if (a === 'wcard') {
     wallCard();
     return;
