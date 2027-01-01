@@ -136,7 +136,7 @@ export function streets(t) {
 const X = '<button class="x gx" data-g=x aria-label="Close">X</button>';
 function plate(c) {
   const p = c[0] || 'T';
-  return `<label class="lp ${p === 'T' ? 'ab' : p === 'S' ? 'sk' : 'ot'}"><u></u><u></u><u></u><u></u><small>${p === 'T' ? 'Alberta' : p === 'S' ? 'Saskatchewan' : 'Out of province'}</small><input id=g-in type=text value="${nice(c)}" placeholder="T9V 0A0" maxlength=9 autocomplete=postal-code autocapitalize=characters autocorrect=off spellcheck=false enterkeyhint=go aria-label="Your postal code"><em>Hold your block</em></label>`;
+  return `<label class="lp ${p === 'T' ? 'ab' : p === 'S' ? 'sk' : 'ot'}"><u></u><u></u><u></u><u></u><small>${p === 'T' ? 'Alberta' : p === 'S' ? 'Saskatchewan' : 'Out of province'}</small><input id=g-in type=text value="${nice(c)}" placeholder="${TOWN.plate}" maxlength=9 autocomplete=postal-code autocapitalize=characters autocorrect=off spellcheck=false enterkeyhint=go aria-label="Your postal code"><em>Hold your block</em></label>`;
 }
 function status() {
   const r = read(typed),
@@ -154,6 +154,7 @@ function status() {
 }
 function draw() {
   document.body.classList.toggle('gate', !!mode);
+  document.body.classList.toggle('gatef', mode === 'code' || mode === 'street'); // the map's street names stay out of the way
   if (!box) {
     box = document.createElement('section');
     box.id = 'gate';
@@ -174,7 +175,7 @@ function draw() {
   if (mode === 'code')
     box.innerHTML = `${X}<div class=gt>${move ? '' : '<h1 class=t>Postal Code Wars</h1>'}<h2 class=t>What’s your postal code?</h2>${plate(typed)}<p class="gs t" aria-live=polite></p><button class="go big" data-g=find>Find my block</button><button class="lk t" data-g=street>I don’t know it</button><p class="gp t">${move ? 'Your whole base moves there. ' : ''}Your code stays on this ${innerWidth < 700 ? 'phone' : 'computer'}.</p></div>`;
   else if (mode === 'street')
-    box.innerHTML = `${X}<div class=gt><h2 class=t>What street are you on?</h2><input id=g-st type=text value="${esc(asked)}" placeholder="36 Street, or 5012 36 Street" autocomplete=off autocorrect=off spellcheck=false enterkeyhint=search aria-label="Your street"><div class=rs></div><button class="lk t" data-g=map>Show me the map, I’ll tap it</button></div>`;
+    box.innerHTML = `${X}<div class=gt><h2 class=t>What street are you on?</h2><input id=g-st type=text value="${esc(asked)}" placeholder="${TOWN.ask}" autocomplete=off autocorrect=off spellcheck=false enterkeyhint=search aria-label="Your street"><div class=rs></div><button class="lk t" data-g=map>Show me the map, I’ll tap it</button></div>`;
   else if (mode === 'map') box.innerHTML = `<div class="gc top">${X}<b class=t>Tap your street</b><p>Your base goes up right where you tap.</p></div>`;
   else {
     const q = list[at];

@@ -3,6 +3,7 @@
 // The number of guns still comes from your house level alone, so a full block is richer to look at and to raid, never harder than Clash makes it.
 // OURS: which decorations, their prices and how many of each, and huts coming two at a time with your house.
 import { B, COUNT } from './clash.js';
+import { id } from './towns.js';
 export const DECO = {
   park: ['Fire pit', 'Trees, benches and a fire. Somewhere to sit between raids.', 100, 2],
   bins: ['Grain bins', 'Three steel bins, straight off a farm.', 500, 2],
@@ -11,6 +12,15 @@ export const DECO = {
   rig: ['Old derrick', 'A wooden oil derrick from the first boom.', 5000, 1],
   stakes: ['Border markers', 'The four big red survey stakes that mark the Alberta and Saskatchewan line.', 20000, 1],
 };
+// the same spot on the list under another name, where a town has something better to show (deco-art.js draws them)
+const HERE =
+  {
+    fortmac: {
+      bins: ['Salt silos', 'Three steel bins from the old salt plant at Waterways.'],
+      stakes: ['Haul truck', 'A 400-ton mine truck, parked for good. The tires are twice as tall as you.'],
+    },
+  }[id] || {};
+for (const k in HERE) DECO[k].splice(0, 2, ...HERE[k]);
 const HUTS = [2, 2, 3, 4, 5, 5];
 B.hut = { pay: 'oil', L: [[250, 10, 250, 0, 1]] };
 for (const k in DECO) B[k] = { pay: 'cash', L: [[DECO[k][2], 0, 0, 0, 1]] };

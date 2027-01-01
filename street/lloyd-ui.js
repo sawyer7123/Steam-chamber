@@ -5,7 +5,7 @@ import { BOSS, hq } from './rules.js';
 import { COL, MATE, at, setPlates, spot } from './base.js';
 import { I } from './icons.js';
 import { fill, pc } from './desk.js';
-import { file } from './towns.js';
+import { TOWN as HERE, file } from './towns.js';
 const num = (h) => parseInt(h.slice(1), 16),
   n0 = (v) => Math.floor(v).toLocaleString('en-CA'),
   esc = (t) => String(t).replace(/[<>&]/g, '');
@@ -173,7 +173,7 @@ function doNext(S) {
   if (x.k === 'over')
     return T(
       IC.win,
-      S.L.over.win ? 'Lloyd is yours!' : 'The season is over',
+      S.L.over.win ? `${HERE.short} is yours!` : 'The season is over',
       'Everybody gets paid.',
       '<button class=go data-t=tab data-v=win>Open</button>',
     );
@@ -264,7 +264,7 @@ const PAGE = {
             : '';
     return `${
       o
-        ? `<div class="over ${o.win ? 'won' : ''}">${IC.win}<b class=t>${o.win ? 'You run Lloyd!' : o.top ? 'Biggest crew in town' : 'Season over'}</b><p>${o.win ? 'Your squad held more than half the town for a whole day.' : `Your squad ended with ${n} of ${g.N} streets.`} Your base and everything in it stays.</p><button class="go big" data-t=claim>Take ${n0(L.prize(S))} cash and oil, start a fresh town</button></div>`
+        ? `<div class="over ${o.win ? 'won' : ''}">${IC.win}<b class=t>${o.win ? `You run ${HERE.short}!` : o.top ? 'Biggest crew in town' : 'Season over'}</b><p>${o.win ? 'Your squad held more than half the town for a whole day.' : `Your squad ended with ${n} of ${g.N} streets.`} Your base and everything in it stays.</p><button class="go big" data-t=claim>Take ${n0(L.prize(S))} cash and oil, start a fresh town</button></div>`
         : `<div class=goal>${l.half >= 0 ? `<b class=t>Hold on! ${hrs(L.OURS.hold - (l.h - l.half))} to go</b><div class=tbar><i style="width:${(100 * (l.h - l.half)) / L.OURS.hold}%;background:${COL[0]}"></i></div>` : `<b class=t>${g.need - n} more streets to win</b>`}</div>`
     }<h3>What you get when the season ends</h3>${R.map(([k, t, d, ic]) => `<div class="rw ${k === mineK ? 'on' : ''}">${ic}<div><b class=t>${t}</b><small>${d}</small>${k === 'win' ? '<small>Plus 5% more street pay in every season after this.</small>' : ''}</div><span>${I.cash}${I.oil}<b class=t>${n0(L.prize(S, k === 'win' ? { win: 1 } : k ? { top: 1 } : {}))}</b>${k === mineK && !o ? '<small>If it ended now</small>' : ''}</span></div>`).join('')}${l.past.length ? `<h3>Your seasons</h3><div class=past>${l.past.map((p) => `<div class="${p.win ? 'on' : ''}">${p.win ? IC.win : IC.flag('#9a8d7a')}<b class=t>${p.n}</b><small>${p.win ? `Won on day ${p.day}` : `Best: ${p.best} streets`}</small></div>`).join('')}</div>` : ''}`;
   },
@@ -272,7 +272,7 @@ const PAGE = {
 const intro = (S) => {
   // once, the first time the town opens
   const g = L.G(S);
-  return `<h2 class=t>Take over Lloyd</h2>${[
+  return `<h2 class=t>Take over ${HERE.short}</h2>${[
     [I.sword, 'Take streets', 'Attack next to your own land. Every street you hold pays you by the hour.'],
     [I.crew, 'You have a squad', 'Three locals fight in their own part of town. Hold most of a sector together and everyone gets paid.'],
     [IC.grip, 'They hit back', 'Gangs move in on your streets. You have a day to throw them out. Your home street is always safe.'],
@@ -346,7 +346,7 @@ export function draw() {
   }
   uni.pick.value = view && view.i !== undefined ? view.i : -1;
   box.querySelector('.tt').innerHTML =
-    `<div class=th><button class=bk data-t=back aria-label="Back to my base">${IC.back}<span class=t>My base</span></button><div class=ti><b class=t>${l.half >= 0 && !l.over ? 'Hold on!' : `${n} of ${g.N} streets`}</b><small class=t>${l.over ? 'Season over' : l.half >= 0 ? `${hrs(L.OURS.hold - (l.h - l.half))} until Lloyd is yours` : `${g.need} wins Lloyd`}</small></div><div class=dl><b class=t>${l.over ? 0 : d >= 86400 ? Math.ceil(d / 86400) : Math.ceil(d / 3600)}</b><small class=t>${d >= 86400 ? 'days' : 'hours'} left</small></div><button class=x2 data-t=back aria-label="Close the map">X</button></div>${bar(c, g.N, g.need)}<div class=lgd>${['You', 'Squad', ...BOSS].map((t, j) => `<span class=t>${tok(j > 1 ? j - 1 : 0, j === 1 ? 1 : 0)}${t} ${c[j]}</span>`).join('')}</div>${S.test ? '<div class=tst2><button data-t=skip data-n=6>Skip 6 hours</button><button data-t=skip data-n=24>Skip a day</button><button data-t=skip data-n=999>End the season</button></div>' : ''}`;
+    `<div class=th><button class=bk data-t=back aria-label="Back to my base">${IC.back}<span class=t>My base</span></button><div class=ti><b class=t>${l.half >= 0 && !l.over ? 'Hold on!' : `${n} of ${g.N} streets`}</b><small class=t>${l.over ? 'Season over' : l.half >= 0 ? `${hrs(L.OURS.hold - (l.h - l.half))} until ${HERE.short} is yours` : `${g.need} wins ${HERE.short}`}</small></div><div class=dl><b class=t>${l.over ? 0 : d >= 86400 ? Math.ceil(d / 86400) : Math.ceil(d / 3600)}</b><small class=t>${d >= 86400 ? 'days' : 'hours'} left</small></div><button class=x2 data-t=back aria-label="Close the map">X</button></div>${bar(c, g.N, g.need)}<div class=lgd>${['You', 'Squad', ...BOSS].map((t, j) => `<span class=t>${tok(j > 1 ? j - 1 : 0, j === 1 ? 1 : 0)}${t} ${c[j]}</span>`).join('')}</div>${S.test ? '<div class=tst2><button data-t=skip data-n=6>Skip 6 hours</button><button data-t=skip data-n=24>Skip a day</button><button data-t=skip data-n=999>End the season</button></div>' : ''}`;
   const P = box.querySelector('.tp'),
     sc = P.querySelector('.ts'),
     top = sc && P.dataset.k === (view ? 'v' : tab) ? sc.scrollTop : 0;
@@ -358,7 +358,7 @@ export function draw() {
     : view
       ? `<button class=x2 data-t=unview aria-label="Close">X</button><div class=ts>${view.i !== undefined ? streetPage(S, view.i) : sectorPage(S, view.k)}</div>`
       : `<div class=ts>${PAGE[tab](S)}</div><nav>${TABS.map(([q, t, ic]) => `<button class="${q === tab ? 'on' : ''}" data-t=tab data-v=${q}>${ic}<span class=t>${q === 'inf' ? n0(l.inf) : t}</span>${q === 'win' && l.over ? '<i class=dot>!</i>' : q === 'squad' && L.asks(S).some((a) => a.k === 'help') ? '<i class=dot>!</i>' : ''}</button>`).join('')}</nav>`;
-  if (wide()) P.querySelector('.ts').insertAdjacentHTML('afterend', '<button class="go hwb hm2" data-t=back>Back to my base</button>');
+  if (wide() && !met) P.querySelector('.ts').insertAdjacentHTML('afterend', '<button class="go hwb hm2" data-t=back>Back to my base</button>');
   P.querySelector('.ts').scrollTop = top;
   fill();
   pinUp(S);
@@ -609,7 +609,7 @@ export const endPart = (T) =>
     ? ''
     : `<section class="eb twe"><h3 class=t>${T.took ? 'Street taken' : T.saved ? 'Street saved' : 'The town'}</h3>${T.facts.length ? `<div class=tf>${T.facts.map((f) => `<div>${FI[f.k]}<span>${f.t}</span></div>`).join('')}</div>` : '<p>The street is still theirs. Two stars take it.</p>'}<div class=two2>${[
         [T.sector.name, T.sector.have, T.sector.n, T.sector.most, T.sector.was],
-        ['All of Lloyd', T.town.have, T.town.n, T.town.need, T.town.have - (T.took ? 1 : 0)],
+        [`All of ${HERE.short}`, T.town.have, T.town.n, T.town.need, T.town.have - (T.took ? 1 : 0)],
       ]
         .map(
           ([t, h, n, m, w]) =>

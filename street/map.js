@@ -3,19 +3,19 @@
 import * as THREE from './three.module.min.js';
 import { createFx } from './fx.js';
 import { createLook, goLight, lite, lookUni, LIT } from './look.js';
-import { file } from './towns.js';
-import { addBuilding, buildDetail, buildMarkers, inside, rand } from './arch.js';
+import { file, id as HERE, TOWN } from './towns.js';
+import { landmarks } from './marks.js';
+import { addBuilding, buildDetail, buildMarkers, inside, rand, setPlace } from './arch.js';
 
 const $ = (id) => document.getElementById(id);
 // home.js fills these in: tap(px,py) -> true when it handled the tap, card(i) -> true when it filled the card, drawn(now) after every frame, zones = [x0,y0,x1,y1] boxes of the screen that names keep out of
 export const hooks = { jolt: 0, tap: null, card: null, drawn: null, ready: null, paused: false, zones: [], grab: null, move: null };
-const CHUNK = 512, MIN = -6144, SUN = new THREE.Vector3(-1.40, 1, 0.98).normalize(); // low warm sun in the south-west; x/y and z/y match SUN in scripts/bake.py
+const CHUNK = 512, HALF = TOWN.half, MIN = -HALF, SUN = new THREE.Vector3(-1.40, 1, 0.98).normalize(); // low warm sun in the south-west; x/y and z/y match SUN in scripts/bake.py
 const HAZE = new THREE.Color(0xd7dfdf);
 
 // ---------- demo owners (piece 1 only shows how owned land looks) ----------
 const OWNERS = [null];
 export function setOutfits(L) { OWNERS.length = 1; OWNERS.push(...L); } // [{ name, color }], numbered from 1
-const START = { 'Downtown': 1, 'Archie Miller': 1, 'Railway Avenue': 1, 'Lloyd Mall': 2, 'Glendale': 2, 'Bishop Lloyd': 2, 'Husky Park': 3, 'Refinery Row': 3, 'Golf & Civic Centre': 3, 'Lakeside': 4, 'College Park': 4, 'Bud Miller Park': 4 };
 
 const PLACES = [
   { name: 'Downtown', x: -60, y: 420, d: 620 },
@@ -31,7 +31,7 @@ const PLACES = [
   { name: 'Whole town', x: -500, y: -500, d: 5200 },
 ];
 
-const PINS = [
+let pins = [
   ['City Hall', -18, 8], ['Border Markers', 56, -84], ['Costco', -2948, -3000], ['Cenovus Energy Hub', 2205, -566], ['Atrium Centre', -38, 449], ['Lloyd Mall', -410, -235],
   ['Bud Miller Park', -1950, -1980], ['Lakeland College', -1850, -2070], ['Husky refinery', -1000, 1260],
   ['Heavy oil upgrader', 3950, -1470], ['Airport', -3900, 3480], ['Hospital', 1125, -700], ['Golf course', 1500, 1500], ['Servus Sports Centre', -190, -3110],
@@ -60,6 +60,7 @@ const MOODS = {
   day: { amb: [0.50, 0.555, 0.635], sun: [0.72, 0.635, 0.475], sky: [0.74, 0.86, 0.96], haze: [0.80, 0.865, 0.90], night: 0, gr: [1.06, 0.42] },
   night: { amb: [0.270, 0.300, 0.350], sun: [0.250, 0.280, 0.330], sky: [0.22, 0.28, 0.40], haze: [0.020, 0.030, 0.050], night: 1, gr: [1.12, 0.62] },
 };
+const season = []; // landmarks that look different once everything is under snow: [mesh, in winter?]
 const mood = { time: 'golden', snow: 0, hour: null, w: [1, 0, 0], s: 0, t: null };
 const hourWeights = (h) => { // 0..24, local time: night, golden at both ends of the day, plain daylight between
   const st = (a, b) => { const t = Math.min(1, Math.max(0, (h - a) / (b - a))); return t * t * (3 - 2 * t); }, up = st(6, 7.5) * (1 - st(20, 21.5)), day = st(8.5, 11) * (1 - st(16, 18.5)); return [up * (1 - day), up * day, 1 - up];
@@ -75,7 +76,7 @@ const getMood = () => ({ time: mood.time, snow: mood.snow, hour: mood.hour });
 function light() {
   const K = [MOODS.golden, MOODS.day, MOODS.night], w = mood.w, f = (k, i) => w[0] * K[0][k][i] + w[1] * K[1][k][i] + w[2] * K[2][k][i];
   for (const [u, k] of [['amb', 'amb'], ['sunC', 'sun'], ['sky', 'sky'], ['haze', 'haze']]) uni[u].value.setRGB(f(k, 0), f(k, 1), f(k, 2), THREE.LinearSRGBColorSpace);
-  uni.night.value = w[2]; uni.wet.value = w[2] * (1 - mood.s); uni.snow.value = mood.s; uni.gr.value.set(f('gr', 0), f('gr', 1)); renderer.setClearColor(uni.haze.value);
+  uni.night.value = w[2]; uni.wet.value = w[2] * (1 - mood.s); uni.snow.value = mood.s; for (const [m, ice] of season) m.visible = ice === mood.s > 0.35; uni.gr.value.set(f('gr', 0), f('gr', 1)); renderer.setClearColor(uni.haze.value);
 }
 function moodStep(dt) { // eased fade, about a second and a half
   if (!mood.t) return false; const k = 1 - Math.exp(-dt / 420); let left = 0;
@@ -101,7 +102,7 @@ const NOISE_GLSL = `
 const loader = new THREE.TextureLoader();
 const groundVert = `varying vec2 vUv; varying vec3 vP; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
 // map = clean paint without light. info: r = how well snow lies here, g = shadow, b = lamplight
-const groundFrag = `uniform sampler2D map, info; uniform float fade, time; varying vec2 vUv; varying vec3 vP; ${HAZE_GLSL} ${NOISE_GLSL}
+const groundFrag = `uniform sampler2D map, info; uniform float fade, time; uniform vec4 rim; varying vec2 vUv; varying vec3 vP; ${HAZE_GLSL} ${NOISE_GLSL}
   void main(){ vec3 c=texture2D(map,vUv).rgb, k=texture2D(info,vUv).rgb; float d=distance(vP,eye), near=1.-smoothstep(150.,800.,d);
     vec3 paint=c;
     float g=0.; if(near>.01) g=n(vP.xz*4.)+nd(vP.xz*9.)-1.;
@@ -131,7 +132,7 @@ const groundFrag = `uniform sampler2D map, info; uniform float fade, time; varyi
     float dry=smoothstep(.07,.20,(paint.r+paint.g)*.5-paint.b)*mid*blue*(1.-grass)*(1.-neutral);
     c=mix(paint,vec3(128.,129.,72.)/255.*clamp(1.+(lum-.45)*.8,.82,1.2),dry*.72);
     float turf=nd(vP.xz*.045)*.6+nd(vP.xz*.19)*.4, blade=nd(vP.xz*4.1); lawn*=mix(vec3(.80,.78,.70),vec3(.72,.64,.62),night)*(.80+turf*.34)*(1.+(blade-.5)*.42*near); lawn=mix(lawn,lawn.grr*vec3(1.05,1.12,.62),smoothstep(.60,.84,nd(vP.xz*.11+7.))*.22);
-    vec3 rz=rdAt(vP.xz); float yard=rz.z*smoothstep(-17.,-11.,rz.x)*(1.-smoothstep(.62,.72,lum)); c=mix(c,lawn,max(grass*.94,yard*.80*(1.-snow)));
+    vec2 lot; vec3 rz=rdAt(vP.xz,lot); float yard=lot.y*(1.-lot.x)*(1.-smoothstep(.03,.09,paint.b-paint.r))*(1.-smoothstep(.62,.72,lum)); c=mix(c,lawn,max(grass*.94,yard*.80*(1.-snow)));
     road*=1.+(nd(vP.xz*5.)-.5)*1.4*.16*near; c=mix(c,mix(road,concrete*.92,paving),neutral*.94*(1.-yard*.85));
     vec3 rs=rz; float px=.10+d*.00035, big=step(.62,lum)*step(chroma,.5), onroad=rs.z*smoothstep(-px,px,rs.x), ondrive=rs.z*smoothstep(-px,px,rs.y)*(1.-smoothstep(-px,px,rs.x));
     if(rs.z>.5&&(rs.x>-4.2||rs.y>-.6)){ float o1=nd(vP.xz*6.), pat=nd(vP.xz*.07+4.), crk=(1.-smoothstep(0.,.012,abs(nd(vP.xz*.31+3.)*.7+nd(vP.xz*1.3)*.3-.5)))*step(.55,nd(vP.xz*.05+9.));
@@ -141,7 +142,11 @@ const groundFrag = `uniform sampler2D map, info; uniform float fade, time; varyi
       c=mix(c,con*.86,verge*smoothstep(-3.7-px,-3.7+px,rs.x)*(1.-smoothstep(-2.3-px,-2.3+px,rs.x))*.80);
       c=mix(c,con*.80,ondrive*.88); c=mix(c,con*1.10,verge*smoothstep(-.38-px,-.38+px,rs.x)); c=mix(c,asp,onroad); }
     c*=mix(grain,1.,onroad);
-    float sn=0.; if(snow>.005){ sn=smoothstep(.30,.74,k.r*snow+(n(vP.xz*.55)+n(vP.xz*2.1)*.5-.75)*.16); c=mix(c,vec3(.735,.785,.865)*(1.+g*.04*near+(n(vP.xz*.09)-.5)*.07),sn*.95);
+    float sn=0.; if(snow>.005){ float leaf=smoothstep(.035,.08,c.r-c.b)*smoothstep(.0,.05,c.g-c.r)*smoothstep(.12,.55,snow); c=mix(c,vec3(.47,.405,.32)*(.28+dot(c,vec3(.30,.59,.11))*1.5),leaf*.82); // no green leaves and no green grass in winter, only spruce
+      sn=smoothstep(.30,.74,k.r*snow+(n(vP.xz*.55)+n(vP.xz*2.1)*.5-.75)*.16); c=mix(c,vec3(.735,.785,.865)*(1.+g*.04*near+(n(vP.xz*.09)-.5)*.07),sn*.95);
+      float ice=smoothstep(.07,.14,original.b-original.r)*step(original.r,.33); if(ice>.01){ // a frozen river: blue ice where the wind has swept it, pressure cracks, snow drifts between
+        float w=n(vP.xz*.021)*.62+n(vP.xz*.085+3.)*.38, cr=(1.-smoothstep(0.,.030,abs(n(vP.xz*.028+n(vP.xz*.013)*4.)-.5)))*.8+(1.-smoothstep(0.,.022,abs(n(vP.xz*.11+5.)-.5)))*.35*near;
+        c=mix(c,vec3(.44,.57,.67)*(.90+.20*n(vP.xz*.05+9.)),ice*sn*smoothstep(.44,.66,w)*.72); c=mix(c,vec3(.84,.90,.95),ice*sn*cr*.55); }
     float slush=smoothstep(.03,.22,k.r*snow)*(1.-sn)*smoothstep(.2,.6,snow); c=mix(c,vec3(.50,.49,.48),slush*.45); } vec3 L=amb+sunC*(1.-sh); vec3 G=lmAt(vP.xz); L+=mix(vec3(1.32,.88,.46),vec3(1.80,1.36,.82),smoothstep(.15,.85,k.b))*k.b*night*(1.05-.35*sn)*(1.-lmR.w)+G*night*1.75;
     vec3 o=c*L;
     float damp=max(onroad,ondrive*.45)*wet*near*(1.-sn);
@@ -154,10 +159,10 @@ const groundFrag = `uniform sampler2D map, info; uniform float fade, time; varyi
 #endif
       R*=lmR.w; o*=1.-damp*.38; o+=(R*vec3(.66,.62,.56)*(.60+.60*pud)*(.45+1.1*nd(vP.xz*5.1))+sky*(.06+.30*pud*(.25+1.5*nd(vP.xz*3.7))))*damp; }
     if(water>.01){ vec3 V=normalize(eye-vP); float rip=n(vP.xz*.22+time*.35)+n(vP.xz*.7-time*.5)*.6; o=mix(o,sky*(.55+.16*rip),water*(.30+.25*(1.-V.y))); o+=sunC*water*smoothstep(1.05,1.6,rip)*.28; }
-    gl_FragColor=vec4(air(o,vP),fade); }`;
+    vec4 e=mix(vec4(1.),smoothstep(vec4(.01),vec4(.20),vec4(vUv.x,1.-vUv.x,vUv.y,1.-vUv.y)+(n(vP.xz*.05)-.5)*.10),rim); gl_FragColor=vec4(air(o,vP),fade*e.x*e.y*e.z*e.w); }`; // rim: sides where no sharp square follows, so this one melts into the map around it
 const tileGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 function groundTile(x0, y0, size, order) {
-  const mat = new THREE.ShaderMaterial({ vertexShader: groundVert, fragmentShader: groundFrag, uniforms: { ...uni, map: { value: null }, info: { value: null }, fade: { value: 0 } }, transparent: true, depthWrite: false, depthTest: false });
+  const mat = new THREE.ShaderMaterial({ vertexShader: groundVert, fragmentShader: groundFrag, uniforms: { ...uni, map: { value: null }, info: { value: null }, fade: { value: 0 }, rim: { value: new THREE.Vector4(0, 0, 0, 0) } }, transparent: true, depthWrite: false, depthTest: false });
   const m = new THREE.Mesh(tileGeo, mat);
   m.scale.set(size, 1, size); m.position.set(x0 + size / 2, 0, -(y0 + size / 2)); m.renderOrder = order; m.visible = false; m.updateMatrixWorld();
   scene.add(m);
@@ -179,9 +184,9 @@ function loadTile(t, url, done) { // the paint and its light tile (d…) arrive 
     U.map.value = got[0]; U.info.value = got[1]; t.mesh.visible = true; t.state = 2; t.born = performance.now(); dirty = true; done && done();
   }, fail));
 }
-const farTile = groundTile(MIN, MIN, 12288, 0);
+const farTile = groundTile(MIN, MIN, HALF * 2, 0);
 const mids = [], nears = [];
-for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const t = groundTile(MIN + i * 2048, MIN + j * 2048, 2048, 1); t.url = file(`g/m_${i}_${j}.webp`); mids.push(t); }
+for (let i = 0; i < HALF / 1024; i++) for (let j = 0; j < HALF / 1024; j++) { const t = groundTile(MIN + i * 2048, MIN + j * 2048, 2048, 1); t.url = file(`g/m_${i}_${j}.webp`); mids.push(t); }
 
 // Ground layers are see-through and drawn in order, so solid things join the same queue after them.
 const SOLID = { transparent: true, blending: THREE.NoBlending, forceSinglePass: true };
@@ -280,6 +285,7 @@ const treeFrag = `uniform sampler2D map; varying vec2 vUv,vQ; varying vec3 vP; v
    
     vec3 L=amb*1.10+sunC*(.32+.54*lit+.39*smoothstep(.12,.48,l))
           +lmAt(vP.xz)*night*(1.35-.9*vQ.y)+vec3(.05,.06,.05)*night;
+    { float dk=night*(1.-snow), fr=smoothstep(350.,1500.,distance(vP,eye)); c=mix(c,vec3(dot(c,vec3(.30,.59,.11)))*vec3(.72,.98,.70),dk*(.20+.40*fr))*(1.-dk*.36*fr); } // leaves go dark and cool at night, so trees sit in the woods around them
     gl_FragColor=vec4(air(c*L,vP),1.); }`;
 export const carVert = `attribute vec4 inst; attribute vec3 icol; varying vec3 vC,vN,vP,vL; varying float vT; void main(){ float c=cos(inst.z),s=sin(inst.z),t=step(.5,mod(inst.w,2.)); vec3 p=position; vL=p; vT=t;
     if(t>.5){ if(p.x<-1.&&p.y>1.2) p.x=-.55; if(p.x<-1.&&p.y>.9) p.y=1.0; p*=vec3(1.2,1.2,1.07); } // every other one is a pickup
@@ -361,12 +367,14 @@ function detail() { // returns true while there is more to build
 }
 async function start() {
   const ground = new Promise((res) => loadTile(farTile, file('g/far.webp'), () => { bump('ground'); res(); }));
-  const [near, tf, bd, sc] = await Promise.all(['near', 'turf', 'buildings', 'scatter'].map((k) => get(`${k}.json`).then((v) => { bump(k); return v; })));
-  for (const k of near) { const [i, j] = k.split('_').map(Number); const t = groundTile(MIN + i * CHUNK, MIN + j * CHUNK, CHUNK, 2); t.url = file(`g/n_${k}.webp`); nears.push(t); }
+  const [near, tf, bd, sc, pl] = await Promise.all([...['near', 'turf', 'buildings', 'scatter'].map((k) => get(`${k}.json`).then((v) => { bump(k); return v; })), TOWN.place ? get('place.json') : null]), Q = sc.q || 5; // Q: how many steps to the metre trees and cars are packed in
+  if (pl) { setPlace(pl); pins = pl.pins || []; }
+  const sharp = new Set(near);
+  for (const k of near) { const [i, j] = k.split('_').map(Number); const t = groundTile(MIN + i * CHUNK, MIN + j * CHUNK, CHUNK, 2); t.mesh.material.uniforms.rim.value.set(...[[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]].map(([a, b]) => +!sharp.has(`${a}_${b}`))); t.url = file(`g/n_${k}.webp`); nears.push(t); }
   buildTurf(tf); kinds = bd.kinds;
   for (const b of bd.buildings) chunk(b[6][0] / 10, b[6][1] / 10).raw.push(b);
-  const T = new DataView(bytes(sc.trees)); for (let o = 0; o < T.byteLength; o += 6) { const x = T.getInt16(o, true) / 5, y = T.getInt16(o + 2, true) / 5, k = T.getUint8(o + 5); chunk(x, y).trees.push(x, -y, Math.floor(rand(x, y) * 4) + (k ? 8 : 0), T.getUint8(o + 4) / 30); }
-  const C = new DataView(bytes(sc.cars)); for (let o = 0; o < C.byteLength; o += 8) { const x = C.getInt16(o, true) / 5, y = C.getInt16(o + 2, true) / 5, c = chunk(x, y); c.cars.push(x, -y, (C.getUint8(o + 4) / 255) * Math.PI + (rand(x, y) > 0.5 ? Math.PI : 0), rand(y, x) > 0.52 ? 1 : 0); c.ccol.push(C.getUint8(o + 5), C.getUint8(o + 6), C.getUint8(o + 7)); }
+  const T = new DataView(bytes(sc.trees)); for (let o = 0; o < T.byteLength; o += 6) { const x = T.getInt16(o, true) / Q, y = T.getInt16(o + 2, true) / Q, k = T.getUint8(o + 5); chunk(x, y).trees.push(x, -y, Math.floor(rand(x, y) * 4) + (k ? 8 : 0), T.getUint8(o + 4) / 30); }
+  const C = new DataView(bytes(sc.cars)); for (let o = 0; o < C.byteLength; o += 8) { const x = C.getInt16(o, true) / Q, y = C.getInt16(o + 2, true) / Q, c = chunk(x, y); c.cars.push(x, -y, (C.getUint8(o + 4) / 255) * Math.PI + (rand(x, y) > 0.5 ? Math.PI : 0), rand(y, x) > 0.52 ? 1 : 0); c.ccol.push(C.getUint8(o + 5), C.getUint8(o + 6), C.getUint8(o + 7)); }
   bMat = new THREE.ShaderMaterial({ vertexShader: bVert, fragmentShader: bFrag, uniforms: uni, ...SOLID, side: THREE.DoubleSide });
   const atlas = loader.load('trees.webp', () => { dirty = true; }); atlas.colorSpace = THREE.NoColorSpace;
   const tMat = new THREE.ShaderMaterial({ vertexShader: treeVert, fragmentShader: treeFrag, uniforms: { ...uni, map: { value: atlas } }, ...SOLID, side: THREE.DoubleSide });
@@ -374,7 +382,7 @@ async function start() {
   const inst = (base, attrs, mat, c, r) => { const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); for (const [k, a] of attrs) g.setAttribute(k, a); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(c.x, 5, -c.y), r); return solid(new THREE.Mesh(g, mat)); };
   let t0 = performance.now(); await ground;
   const list = [...chunks.values()].sort((a, b) => Math.hypot(a.x - cam.x, a.y - cam.y) - Math.hypot(b.x - cam.x, b.y - cam.y));
-  markers(bMat); fx = createFx({ scene, uni, cam, solid, SOLID, haze: HAZE_GLSL, carVert, carFrag, carGeometry, buildings: bd.buildings, kinds, rand }); fx.load().then(() => { dirty = true; }); look = createLook({ uni, cam, renderer, scene, solid, SOLID, bMat, chunks, hidden });
+  markers(bMat, pl); fx = createFx({ scene, uni, cam, solid, SOLID, haze: HAZE_GLSL, carVert, carFrag, carGeometry, buildings: bd.buildings, kinds, rand }); fx.load().then(() => { dirty = true; }); look = createLook({ uni, cam, renderer, scene, solid, SOLID, bMat, chunks, hidden });
   $('load').hidden = true; ready = true; dirty = true; showLabels();
   for (const c of list) { // nearest streets first, without freezing the phone
     if (c.raw.length) buildChunk(c);
@@ -385,13 +393,13 @@ async function start() {
   }
   window.pcwSetMood = setMood; hooks.ready && hooks.ready(); window.pcwReady = true;
 }
-function markers(mat) { const B = new Builder(); buildMarkers(B); solid(B.mesh(mat)); }
+function markers(mat, pl) { for (const f of HERE === 'lloyd' ? [buildMarkers] : landmarks(HERE, pl?.bridges)) { const B = new Builder(); f(B); const m = solid(B.mesh(mat)); if (f.ice != null) { season.push([m, f.ice]); m.visible = f.ice === mood.s > 0.35; } } } // one mesh each: out of sight costs nothing
 
 // ---------- camera ----------
-const cam = { x: -60, y: 380, d: 640, a: 0 }, goal = { ...cam }, vel = { x: 0, y: 0 }; let ready = false, size = { w: 1, h: 1 };
+const cam = { x: TOWN.cam[0], y: TOWN.cam[1], d: TOWN.cam[2], a: 0 }, goal = { ...cam }, vel = { x: 0, y: 0 }; let ready = false, size = { w: 1, h: 1 };
 export const lim = { min: 170, max: 5600 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-function tidy(c) { c.d = clamp(c.d, lim.min, lim.max); const e = Math.max(0.35, 1 - c.d / 9000); c.x = clamp(c.x, -5200 * e, 5000 * e); c.y = clamp(c.y, -4600 * e, 5200 * e); }
+function tidy(c) { c.d = clamp(c.d, lim.min, lim.max); const e = Math.max(0.35, 1 - c.d / 9000); c.x = clamp(c.x, TOWN.edge[0] * e, TOWN.edge[2] * e); c.y = clamp(c.y, TOWN.edge[1] * e, TOWN.edge[3] * e); }
 function place() {
   const tilt = (45 + 9 * clamp((cam.d - 1500) / 4000, 0, 1)) * (Math.PI / 180), h = Math.sin(tilt) * cam.d, b = Math.cos(tilt) * cam.d;
   camera.position.set(cam.x - Math.sin(cam.a) * b, h, -cam.y + Math.cos(cam.a) * b); camera.lookAt(cam.x, 0, -cam.y);
@@ -451,7 +459,7 @@ for (const p of PLACES) { const b = document.createElement('button'); b.textCont
 const labels = [];
 function showLabels() {
   const add = (txt, x, y, cls, lo, hi, rank) => { const e = document.createElement('div'); e.className = cls; e.textContent = txt; $('names').append(e); labels.push({ e, x, y, lo, hi, rank, on: null, w: e.offsetWidth }); };
-  for (const [n, x, y] of PINS) add(n, x, y, 'pin', 0, 2600, 0);
+  for (const [n, x, y] of pins) add(n, x, y, 'pin', 0, 2600, 0);
   for (const s of turf.sections) if (s.b > 60) add(s.name, s.c[0] / 10, s.c[1] / 10, 'sec', 1300, 1e9, 1e5 - s.b);
   labels.sort((a, b) => a.rank - b.rank);
 }
@@ -486,7 +494,7 @@ function stream(now) {
   for (const c of chunks.values()) { const d = Math.hypot(c.x - E.x, E.y, -c.y - E.z); if (c.b) c.b.visible = d < 6500 && !c.n; if (c.t) c.t.visible = d < 5200; if (c.c) c.c.visible = d < 1250; }
   return detail() || a || b;
 }
-const inTown = () => [[0, 0], [size.w, 0], [0, size.h], [size.w, size.h]].every(([x, y]) => { const g = groundAt(x, y); return g && Math.abs(g.x) < 6144 && Math.abs(g.y) < 6144; });
+const inTown = () => [[0, 0], [size.w, 0], [0, size.h], [size.w, size.h]].every(([x, y]) => { const g = groundAt(x, y); return g && Math.abs(g.x) < HALF && Math.abs(g.y) < HALF; });
 export let look = null; let last = 0, slow = 0, frames = 0, fx = null, drawn = 0, touched = 0;
 for (const e of ['pointerdown', 'wheel', 'keydown']) addEventListener(e, () => { touched = performance.now(); }, { passive: true, capture: true });
 function frame(now) {

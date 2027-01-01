@@ -1,5 +1,6 @@
 // Drawings of the builder's cabin and the decorations in deco.js.
 import { C } from './home-art.js';
+import { id as HERE } from './towns.js';
 const G = { gravel: [150, 134, 104], dirt: [128, 102, 70], worn: [140, 122, 78] },
   STEEL = [196, 202, 206],
   WOOD = [132, 98, 66],
@@ -13,6 +14,44 @@ const tree = (P, u, v, h) => {
     [1, 0.68, 0.98, 1.2],
   ])
     P.tank(u, v, r, h * a, h * b, dim([62, 96, 52], f), 7);
+};
+// the one big thing people put up to show where they are from: Lloyd has its border markers, other towns have their own
+const LOCAL = {
+  fortmac(P) {
+    // a 400-ton mine truck at its real size: 15 m long, 9 m wide, tires twice as tall as you
+    const Y = [226, 172, 44],
+      RUB = [46, 45, 44],
+      BED = [204, 150, 38],
+      SAND = [66, 52, 42];
+    P.soft(0, 0, 9.4, 7.4, G.gravel, 0.9, 2);
+    P.true(() => {
+      P.box(-6, -1.6, 6.2, 1.6, 2, 3.3, C.black);
+      for (const s of [-1, 1]) {
+        P.drum([4.3, 2, s * 2.9], [4.3, 2, s * 4.5], 2, RUB, 14);
+        P.drum([4.3, 2, s * 4.4], [4.3, 2, s * 4.62], 1.05, Y, 8);
+        P.drum([-3.5, 2, s * 1.8], [-3.5, 2, s * 4.6], 2, RUB, 14);
+        P.drum([-3.5, 2, s * 4.5], [-3.5, 2, s * 4.72], 1.05, Y, 8);
+        P.box(3, s * 4.5 - 0.06, 6.7, s * 4.5 + 0.06, 5.75, 5.85, C.white); // railings up on the deck
+        for (const u of [3.1, 4.9, 6.6]) P.box(u - 0.05, s * 4.5 - 0.05, u + 0.05, s * 4.5 + 0.05, 4.9, 5.8, C.white);
+        P.box(6.72, s * 3.2 - 0.5, 6.86, s * 3.2 + 0.5, 3.9, 4.5, [255, 240, 196]);
+      }
+      P.box(2.9, -4.6, 6.7, 4.6, 3.7, 4.9, Y);
+      P.box(6.4, -2.7, 7, 2.7, 1.5, 4.7, [58, 60, 62]);
+      for (let y = 2; y < 4.6; y += 0.5) P.box(7, -2.4, 7.06, 2.4, y, y + 0.16, [92, 96, 98]);
+      P.box(3.5, 1.3, 5.7, 4.2, 4.9, 7, Y); // the cab
+      P.box(3.44, 1.24, 5.76, 4.26, 5.75, 6.7, [58, 84, 102]);
+      for (const v of [-4, -3.1]) P.bar([7.9, 0.1, v], [6.7, 4.9, v], 0.14, C.white);
+      for (let i = 0; i < 9; i++) P.box(7.75 - i * 0.13, -4, 7.95 - i * 0.13, -3.1, 0.3 + i * 0.52, 0.42 + i * 0.52, C.white);
+      P.box(-7.3, -4.5, 2.3, 4.5, 4.5, 7.1, BED); // the box, its ribs, and the lip over the cab
+      for (const s of [-1, 1]) for (let u = -6.6; u < 2; u += 1.7) P.box(u, s * 4.6 - 0.14, u + 0.4, s * 4.6 + 0.14, 4.4, 7.2, dim(BED, 0.84));
+      P.box(-5.8, -3.6, 1.4, 3.6, 3.7, 4.5, dim(BED, 0.74));
+      P.box(2.3, -4.5, 7, 4.5, 7.05, 7.4, BED);
+      P.box(-6.9, -4.1, 2.1, 4.1, 7.1, 7.4, SAND);
+      P.box(-5.2, -2.9, 0.9, 2.9, 7.4, 7.9, dim(SAND, 1.12));
+      P.box(-3.8, -1.6, -0.4, 1.6, 7.9, 8.3, dim(SAND, 1.2));
+    });
+    P.mass(-7.2, -4.5, 6.9, 4.5, 6);
+  },
 };
 export const DECOART = {
   hut(P, l, W, F) {
@@ -124,6 +163,7 @@ export const DECOART = {
     P.box(5, -3, 8.4, 0, 0, 2.6, [122, 88, 66]);
   },
   stakes(P, l, W, F) {
+    if (LOCAL[HERE]) return LOCAL[HERE](P, l, W, F);
     // Lloydminster's border markers: four tall red posts, like the iron stakes surveyors drove in
     P.soft(0, 0, 9.6, 7, [150, 148, 142], 0.9, 1.6, 0.1, 10);
     for (const u of [-7.2, -2.4, 2.4, 7.2]) {
