@@ -88,7 +88,7 @@ function moodStep(dt) { // eased fade, about a second and a half
 // every surface ends with air(): saturation, a soft contrast curve, then distance haze
 const HAZE_GLSL = `
   uniform vec3 haze, eye, amb, sunC, sky; uniform float hazeK, night, snow, thick; uniform vec2 gr; ${LIT}
-  vec3 grade(vec3 c){ float l=dot(c,vec3(.3,.59,.11)); c=max(mix(vec3(l),c,gr.x),0.); vec3 q=min(c,1.); return mix(c,q*q*(3.-2.*q),gr.y); }
+  vec3 grade(vec3 c){ float l=dot(c,vec3(.3,.59,.11)); c=max(mix(vec3(l),c,gr.x),0.); vec3 q=min(c,1.); float m=min(l,1.), k=mix(l,m*m*(3.-2.*m),gr.y)/max(l,.004); return mix(mix(c,q*q*(3.-2.*q),gr.y),c*k,.45); } // half of the contrast goes by brightness alone: paint stays paint, not neon
   vec3 air(vec3 c, vec3 p){ c=grade(c); float d=distance(p,eye); float f=1.-exp(-pow(d*hazeK,1.9)); return mix(c,haze,f*(.46+.5*thick)); }`;
 const NOISE_GLSL = `
   float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -128,13 +128,15 @@ const groundFrag = `uniform sampler2D map, info; uniform float fade, time; unifo
     // Retain broad variations in the baked paint and protect bright markings.
     vec3 lawn=mix(vec3(100.,137.,63.),vec3(115.,137.,63.),
                   smoothstep(-.065,.045,paint.r-paint.g))/255.;
-    lawn*=clamp(1.+(lum-.415)*.88,.80,1.22);
+    vec2 lot; vec3 rz=rdAt(vP.xz,lot);
+    float strip=${TOWN.city ? '0.' : 'rz.z*smoothstep(-9.8,-9.,rz.x)*step(rz.x,0.)*(1.-lot.x)*(1.-neutral*.8)'}; // the grass between a street and the yards: the old paint is smeared there
+    lawn*=mix(clamp(1.+(lum-.415)*.88,.80,1.22),.98,strip);
     vec3 road=vec3(82.,86.,92.)/255.+vec3((lum-.425)*.42);
     vec3 concrete=vec3(143.,137.,126.)/255.+vec3((lum-.56)*.55);
     float dry=smoothstep(.07,.20,(paint.r+paint.g)*.5-paint.b)*mid*blue*(1.-grass)*(1.-neutral);${TOWN.city ? ' dry*=(1.-smoothstep(.14,.22,paint.r-paint.g))*(1.-smoothstep(.30,.40,(paint.r+paint.g)*.5-paint.b));' : ''}
     c=mix(paint,vec3(128.,129.,72.)/255.*clamp(1.+(lum-.45)*.8,.82,1.2),dry*.72);
     float turf=nd(vP.xz*.045)*.6+nd(vP.xz*.19)*.4, blade=nd(vP.xz*4.1); lawn*=mix(vec3(.80,.78,.70),vec3(.72,.64,.62),night)*(.80+turf*.34)*(1.+(blade-.5)*.42*near); lawn=mix(lawn,lawn.grr*vec3(1.05,1.12,.62),smoothstep(.60,.84,nd(vP.xz*.11+7.))*.22);
-    vec2 lot; vec3 rz=rdAt(vP.xz,lot); float yard=lot.y*(1.-lot.x)*(1.-smoothstep(.03,.09,paint.b-paint.r))*(1.-smoothstep(.62,.72,lum)); c=mix(c,lawn,max(grass*.94,yard*.80*(1.-snow)));
+    float yard=max(strip,lot.y*(1.-lot.x)*(1.-smoothstep(.03,.09,paint.b-paint.r))*(1.-smoothstep(.62,.72,lum))); c=mix(c,lawn,max(max(grass*.94,strip*.96),yard*.80*(1.-snow)));
     road*=1.+(nd(vP.xz*5.)-.5)*1.4*.16*near; c=mix(c,mix(road,concrete*.92,paving),neutral*.94*(1.-yard*.85));
     vec3 rs=rz; float px=.10+d*.00035, big=step(.62,lum)*step(chroma,.5), onroad=rs.z*smoothstep(-px,px,rs.x), ondrive=rs.z*smoothstep(-px,px,rs.y)*(1.-smoothstep(-px,px,rs.x));
     if(rs.z>.5&&(rs.x>-4.2||rs.y>-.6)){ float o1=nd(vP.xz*6.), pat=nd(vP.xz*.07+4.), crk=(1.-smoothstep(0.,.012,abs(nd(vP.xz*.31+3.)*.7+nd(vP.xz*1.3)*.3-.5)))*step(.55,nd(vP.xz*.05+9.));
@@ -151,15 +153,13 @@ const groundFrag = `uniform sampler2D map, info; uniform float fade, time; unifo
         c=mix(c,vec3(.44,.57,.67)*(.90+.20*n(vP.xz*.05+9.)),ice*sn*smoothstep(.44,.66,w)*.72); c=mix(c,vec3(.84,.90,.95),ice*sn*cr*.55); }
     float slush=smoothstep(.03,.22,k.r*snow)*(1.-sn)*smoothstep(.2,.6,snow); c=mix(c,vec3(.50,.49,.48),slush*.45); } vec3 L=amb+sunC*(1.-sh); vec3 G=lmAt(vP.xz); L+=mix(vec3(1.32,.88,.46),vec3(1.80,1.36,.82),smoothstep(.15,.85,k.b))*k.b*night*(1.05-.35*sn)*(1.-lmR.w)+G*night*1.75;
     vec3 o=c*L;
-    float damp=max(onroad,ondrive*.45)*wet*near*(1.-sn);
-    if(damp>.02){ vec2 D=normalize(vP.xz-eye.xz); float w=nd(vP.xz*.16)*.45+nd(vP.xz*.6)*.30+nd(vP.xz*2.3)*.25, pud=smoothstep(.40,.66,w), rp=(nd(vP.xz*4.3+time*.12)-.5)*.55; vec2 Q=vP.xz+vec2(-D.y,D.x)*rp; vec3 R=vec3(0.);
-      
-#if LITE
-      { vec4 q=lmRaw(vP.xz+D*5.); R+=q.rgb/(max(q.r,max(q.g,q.b))+.02)*q.a*4.; }
-#else
-      if(night>.05) for(int i=0;i<6;i++){ float t=1.+float(i)*3.4; vec4 q=lmRaw(Q+D*t); R+=q.rgb/(max(q.r,max(q.g,q.b))+.02)*q.a*1.5*(1.-float(i)*.11); }
-#endif
-      R*=lmR.w; o*=1.-damp*.38; o+=(R*vec3(.66,.62,.56)*(.60+.60*pud)*(.45+1.1*nd(vP.xz*5.1))+sky*(.06+.30*pud*(.25+1.5*nd(vP.xz*3.7))))*damp; }
+    float damp=max(onroad,ondrive*.45)*wet*(1.-smoothstep(500.,1400.,d))*(1.-sn);
+    if(damp>.02){ // a wet road: dark, every lamp drawn out into a streak toward you (look.js paints those), and the sky in long thin lines between them
+      float stk=nd(vec2(vP.x*.95,vP.z*.075))*.60+nd(vec2(vP.x*2.7,vP.z*.21+9.))*.40, sheen=smoothstep(.50,.88,stk)*(.30+.70*smoothstep(.35,.70,nd(vP.xz*.038+3.))), tex=.55+.9*nd(vec2(vP.x*5.3,vP.z*2.1));
+      vec4 q=lmRaw(vP.xz+vec2((nd(vec2(vP.x*.7,vP.z*2.3+time*.12))-.5)*.9,0.)); vec3 R=mix(q.rgb/(max(q.r,max(q.g,q.b))+.02),vec3(1.,.90,.74),.30+.40*q.a)*q.a*lmR.w;
+      o*=1.-damp*.50; o+=(R*tex*1.15+sky*(.05+.60*sheen))*damp; }
+    if(wet>.05&&onroad<.5){ vec3 V=normalize(eye-vP), H=normalize(vec3(.30,.52,-.80)+V); float gl=pow(max(H.y,0.),70.); // the moon stands in the north-east: a pale shine on wet grass, high on the right of the screen
+      if(gl>.01) o+=vec3(.50,.62,.86)*.38*(1.1-lum)*gl*wet*(1.-sh*.8)*(1.-sn)*smoothstep(.40,.80,nd(vec2(vP.x*.050,vP.z*.095))*.70+nd(vec2(vP.x*.17,vP.z*.36))*.30)*(.55+.9*nd(vec2(vP.x*1.5,vP.z*3.1))); }
     if(water>.01){ vec3 V=normalize(eye-vP); float rip=n(vP.xz*.22+time*.35)+n(vP.xz*.7-time*.5)*.6; o=mix(o,sky*(.55+.16*rip),water*(.30+.25*(1.-V.y))); o+=sunC*water*smoothstep(1.05,1.6,rip)*.28; }
     vec4 e=mix(vec4(1.),smoothstep(vec4(.01),vec4(.20),vec4(vUv.x,1.-vUv.x,vUv.y,1.-vUv.y)+(n(vP.xz*.05)-.5)*.10),rim); gl_FragColor=vec4(air(o,vP),fade*e.x*e.y*e.z*e.w); }`; // rim: sides where no sharp square follows, so this one melts into the map around it
 const tileGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -219,7 +219,7 @@ const bFrag = `uniform vec3 sun; uniform float tint,wide,war; varying vec3 vC,vN
   vec3 lampTone(float r){ return r<.55?vec3(1.,.80,.50):r<.8?vec3(1.,.70,.38):r<.93?vec3(1.,.90,.72):vec3(.72,.84,1.); }
   // glass: day = sky and dark room by angle, some curtains; night = lit or not by its own seed
   void glass(inout vec3 c,inout vec3 glow,float w,float seed,float part,float fres){ float r=h(vec2(seed*91.7,seed*13.1+2.)), q=h(vec2(seed*37.3+5.,seed*7.7)); vec3 g=mix(vec3(.13,.16,.20),sky*.78,clamp(.20+fres*.55+q*.22,0.,.85)); g=mix(g,vec3(.62,.58,.50),step(.82,q)*.5);
-    c=mix(c,g,w); glow+=lampTone(q)*vec3(1.08,.84,.56)*w*step(r,part+.34*lmR.w)*(.80+.45*h(vec2(seed*3.,9.)))*night; c*=1.-w*night*.35; }
+    c=mix(c,g,w); glow+=lampTone(q)*vec3(1.30,.86,.62)*w*step(r,part+.34*lmR.w)*(.80+.45*h(vec2(seed*3.,9.)))*night; c*=1.-w*night*.35; }
   void main(){ vec3 N=normalize(vN), V=normalize(eye-vP); if(dot(N,V)<0.&&abs(N.y)<.3) N=-N; float s=vA.z,d=distance(vP,eye),near=(1.-smoothstep(250.,900.,d)),aa=clamp(d*.00045,.03,.5); vec3 c=vC, glow=vec3(0.);
     float up=step(.3,N.y), fres=pow(1.-max(dot(N,V),0.),2.), dirt=n(vP.xz*.35)+nd(vP.xz*1.3)*.5-.75, spec=0.;
     float foot=1.-(1.-up)*.37*exp(-max(vP.y,0.)*.76), tid=mod(vA.w,97.)*.13;
@@ -238,8 +238,9 @@ const bFrag = `uniform vec3 sun; uniform float tint,wide,war; varying vec3 vC,vN
     else if(s>12.5){ float yf=mod(vA.y,3.9), sp=1.-smoothstep(.82-aa,.82+aa,yf), mu=(1.-smoothstep(.05,.05+aa,(.5-abs(fract(vA.x/1.6)-.5))*1.6))*near, room=floor(vA.y/3.9), lit=h(vec2(room*3.7+tid*9.,tid)); vec3 tn=c; // a glass tower: bands between the floors, thin bars, whole stretches of a floor lit at night
       vec3 g=tn*.56; glass(g,glow,1.-sp,floor(vA.x/(lit<.3?25.6:lit<.6?9.6:4.8))*.31+room*.47+tid,lit<.16?.62:.20,fres); g=mix(g,g*tn*2.2,.62*(1.-sp)); c=mix(g,tn*1.12,mu*.55); spec=.30; foot=1.; }
     else { float st=nd(vec2(vA.x*2.6,vA.y*.35)); c*=1.+(nd(vA.xy*2.3)-.5)*.12*near+dirt*.10-(1.-up)*smoothstep(.55,.85,st)*.16*near; }
+    if(s<2.5){ float rl=dot(c,vec3(.3,.59,.11)), rq=smoothstep(.16,.42,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b))); c=mix(c,vec3(rl)*vec3(1.06,.98,.93),.34*rq)*(1.-.15*rq); } // weathered roofs: brick red and slate, no toy colours
     // snow settles on everything that looks up
-    float sn=snow*smoothstep(.35,.7,N.y)*step(s,7.5)*smoothstep(.12,.5,snow*.9+dirt*.35); c=mix(c,vec3(.75,.80,.88),sn*.94);
+    float sn=snow*smoothstep(.35,.7,N.y)*step(s,7.5)*smoothstep(.12,.5,snow*.9+dirt*.35); if(vP.y<.12) sn*=.10+.75*smoothstep(.56,.80,nd(vP.xz*.19)*.6+nd(vP.xz*.9)*.4); c=mix(c,vec3(.75,.80,.88),sn*.94); // a guarded yard is kept ploughed
     float l=max(dot(N,sun),0.);
     float side=(1.-up)*(1.-night);
     vec3 Lt=amb*(.80+.24*N.y)*(1.+.10*(1.-up)-.075*side)
@@ -252,7 +253,7 @@ const bFrag = `uniform vec3 sun; uniform float tint,wide,war; varying vec3 vC,vN
     c*=Lt*foot; if(s>2.5&&s<3.5&&up>.5&&vP.y<.5&&wet>.02){ float pd=smoothstep(.50,.72,nd(vP.xz*.33)*.65+nd(vP.xz*1.1)*.35); c+=(lmAt(vP.xz)*.16+sky*.12)*pd*wet; }
     // owned roofs pick up the owner's colour, but stay recognisable
     float lum=dot(c,vec3(.3,.59,.11));
-    float ownerMix=vO.a*tint*mix(.075+.035*war,.16+.065*war,up)*(1.+.55*wide);
+    float ownerMix=vO.a*tint*mix(.075+.035*war,.16+.065*war,up)*(1.+.55*wide)*(1.-sn*.55);
     c=mix(c,vO.rgb*(.35+lum*.95),ownerMix*(1.-step(7.5,s)*step(s,9.5)));
     float nw=war*tint*(1.-vO.a)*step(vA.w,4094.); c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(.94,.98,1.02),.15*nw)*(1.-.035*nw);
     gl_FragColor=vec4(air(c+glow*1.05,vP),1.); }`;
@@ -294,7 +295,7 @@ const treeFrag = `uniform sampler2D map; varying vec2 vUv,vQ; varying vec3 vP; v
     float l=dot(leaf,vec3(.3,.59,.11));
     float relief=clamp(.16+l*2.45,.30,1.75);
     vec3 green=mix(vec3(76.,122.,46.),vec3(46.,98.,58.),vK)/255.;
-    green*=vec3(.96+vS*.40,.72+vS*.14,.74+vS*.20);
+    green*=vec3(.80+vS*.36,.74+vS*.14,.74+vS*.20);
     vec3 c=mix(leaf,green*relief,.79);
     float lit=smoothstep(-.34,.40,vQ.y-vQ.x*.72);
     c*=mix(vec3(.79,.84,.88),vec3(1.13,1.09,.96),lit); { vec2 b2=vQ*2.1; float bz=sqrt(max(0.,1.-dot(b2,b2))), rd2=dot(vec3(b2,bz),vec3(-.46,.68,.57)); c*=mix(vec3(.56,.62,.66)+vec3(.72,.66,.46)*smoothstep(-.25,1.,rd2+(l-.25)*.5),vec3(1.12-.34*smoothstep(.15,.95,fract((.5-vQ.y)*5.6+abs(vQ.x)*1.3))),vK); } // round crowns, and spruce in tiers
@@ -324,7 +325,7 @@ export function carGeometry() { // one side profile, drawn across; glass, wheels
 // ---------- turf tiles ----------
 const turfVert = `attribute vec2 aux; varying vec3 vP; varying float vE; varying vec4 vO; varying float vI; uniform sampler2D owners;
   void main(){ vP=position; vE=aux.y; vI=aux.x; vO=texture2D(owners,vec2((mod(aux.x,64.)+.5)/64.,(floor(aux.x/64.)+.5)/64.)); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
-const turfFrag = `uniform float tint,time,pick,goal,wide,flash,war; varying vec3 vP; varying float vE,vI; varying vec4 vO; ${HAZE_GLSL}
+const turfFrag = `uniform float tint,time,pick,goal,wide,flash,war; varying vec3 vP; varying float vE,vI; varying vec4 vO; ${HAZE_GLSL} ${NOISE_GLSL}
   void main(){ float me=step(abs(vI-pick),.5), nextTile=step(abs(vI-goal),.5), own=vO.a*tint;
     float mine=step(.5,vO.a)*step(vO.b+.12,vO.g)*step(vO.g+.08,vO.r), fill=mix(.05,.035,mine)*(1.-night*.6)+wide*mix(.28,.38,mine)+flash*me*.35;
     float edge=max(vE,0.), line=smoothstep(.64-.25*mine-.16*wide,.82-.22*mine-.12*wide,vE);
@@ -332,7 +333,9 @@ const turfFrag = `uniform float tint,time,pick,goal,wide,flash,war; varying vec3
     if(own<.01){ c=vE<0.?vec3(.28,.31,.33):vec3(.85,.89,.90); a=tint*(vE<0.?.075*war:line*.085); }
     float pulse=.5+.5*sin(time*3.5); a=max(a,me*(vE<0.?.16:(edge*.45+line*.55)*(.65+.35*pulse))); if(me>.5) c=mix(c,vec3(1.),.40+line*.38);
     if(nextTile>.5&&vE>=0.){ float ring=smoothstep(.18,.48,vE); c=mix(c,vec3(1.,.78+.22*pulse,.32+.65*pulse),ring); a=max(a,ring*(.70+.30*pulse)); }
-    c*=mix(1.,.80+.35*min(1.,lmAt(vP.xz).r),night); gl_FragColor=vec4(air(c,vP),a); }`;
+    if(vE>=0.) c*=1.+(nd(vP.xz*.35)*.35+nd(vP.xz*4.7)*.65-.5)*.16*(1.-wide); c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(1.22,.99,.34),mine*(.20+.24*night)*(1.-wide)); c*=mix(1.,.66+.60*min(1.,lmAt(vP.xz).r),night);
+    if(wet>.05&&vE>=0.){ vec4 q=lmRaw(vP.xz); c+=vec3(1.,.90,.70)*q.a*lmR.w*wet*(.30+.6*nd(vec2(vP.x*5.3,vP.z*2.1))); } // the painted line is as wet as the road
+    gl_FragColor=vec4(air(c,vP),a); }`;
 
 let turf, ownerTex, ownerData, ownerOf, chunks = new Map(), dirty = true;
 function setOwner(i, o) {

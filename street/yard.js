@@ -4,11 +4,11 @@ import { lite } from './look.js';
 const WALL = 3, METAL = 7, LAMP = 9, STUCCO = 12, FLOOD = [255, 246, 226], k = (c, f) => c.map((x) => Math.min(255, x * f));
 const CON = [146, 144, 137], DARK = [58, 63, 70], STEEL = [92, 100, 110], YEL = [236, 178, 44], BLK = [34, 35, 38], TAN = [176, 156, 116], BRASS = [196, 150, 62];
 export function yard(P, l, top, W, F, kind) { // before the building: the ground it stands on
-  const f = l / top, S = P.S, c = f > 0.45 ? [86, 88, 90] : f > 0.2 ? [94, 92, 87] : [102, 94, 78]; P.S = P.out.pad; const w = W - 0.5, d = F - 0.5, q = (a, b, e, g, y, col) => P.face([[a, b], [e, b], [e, g], [a, g]].map(([u, v]) => P.p(u, y, v)), P.p(0, -9, 0), col, WALL);
+  const f = (P.f = l / top), S = P.S, c = f > 0.45 ? [112, 112, 109] : f > 0.2 ? [110, 106, 98] : [106, 98, 82]; P.S = P.out.pad; const w = W - 0.5, d = F - 0.5, q = (a, b, e, g, y, col) => P.face([[a, b], [e, b], [e, g], [a, g]].map(([u, v]) => P.p(u, y, v)), P.p(0, -9, 0), col, WALL);
   q(-w, -d, w, d, 0.02, c); const n = 3; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = -w + (2 * w * i) / n, b = -d + (2 * d * j) / n; q(a + 0.07, b + 0.07, a + (2 * w) / n - 0.07, b + (2 * d) / n - 0.07, 0.03, k(c, 1.02 + P.rnd() * 0.14)); }
   for (let i = 0; i < 7; i++) { const u = (P.rnd() - 0.5) * w * 1.6, v = (P.rnd() - 0.5) * d * 1.6, r = 0.6 + P.rnd() * 1.4; q(u - r, v - r * 0.6, u + r, v + r * 0.6, 0.04, k(c, 0.86)); } P.S = S;
   rim(P, W + 0.4, F + 0.4, 1.6, [104, 92, 68], 0.8);
-  flood(P, -W + 0.9, -F + 0.9, 8.4, 1); flood(P, W - 0.9, -F + 0.9, 8.4, -1); const m = P.p(0, 0, 0), L = P.out.lights; L.push([m[0], m[2], 24, 0.30, 0.24, 0.16, 0]); if (f > 0.3) { const a = P.p(0, 0, F * 0.6); L.push([a[0], a[2], 13, 0.42, 0.29, 0.13, 0.1]); }
+  flood(P, -W + 0.9, -F + 0.9, 8.4, 1); flood(P, W - 0.9, -F + 0.9, 8.4, -1); const m = P.p(0, 0, 0), L = P.out.lights; L.push([m[0], m[2], 25, 0.33, 0.28, 0.20, 0]); if (f > 0.3) { const a = P.p(0, 0, F * 0.6); L.push([a[0], a[2], 13, 0.42, 0.29, 0.13, 0.1]); }
   const cast = P.out.shadow; P.out.shadow = () => {}; // small things don't cast shadows: it doubled the work
   // what every guarded yard has: stores against the wall, drums, a sandbag post by the gate
   const e = W - 1.5, g = F - 1.6; for (let i = 0; i < 1 + Math.round(f * 3); i++) P.crate(-e + i * 1.15, g, 1, 0, P.pick([[104, 110, 74], [126, 96, 62], [92, 98, 70]])); if (f > 0.4) P.crate(-e + 0.5, g, 0.9, 0.85, [110, 116, 80]); for (let i = 0; i < 2 + Math.round(f * 2); i++) P.barrel(e - i * 0.95, g + 0.2, P.pick([[176, 62, 44], [70, 92, 116], [196, 150, 50]])); if (f > 0.25) P.bags(e - 0.6, 1.5, 1.3, 1.9, 4.4, 3);
@@ -19,6 +19,19 @@ export function yard(P, l, top, W, F, kind) { // before the building: the ground
   const glowAt = (u, v, r, R, g2, b2, q = 0.4) => { const a = P.p(u, 0, v); L.push([a[0], a[2], r, R, g2, b2, q]); }, lit = (u0, v0, u1, v1, y0, y1) => P.box(u0, v0, u1, v1, y0, y1, [255, 188, 100], LAMP);
   if (kind === 'vault') glowAt(0, 6, 8, 0.6, 0.4, 0.16); if (kind === 'barracks') { glowAt(0, 5, 9, 0.8, 0.5, 0.2); if (l === 4) { lit(-1.7, 2.82, 1.7, 2.9, 0.6, 3.2); for (const u of [-3.6, 3.6]) lit(u - 0.6, 2.62, u + 0.6, 2.7, 1.9, 3); } } if (kind === 'shop' || kind === 'hq') glowAt(0, 4, 11, 0.7, 0.5, 0.24); if (kind === 'yard' && l === 4) for (const u of [-7.8, 0, 7.8]) { lit(u - 0.5, -3.1, u + 0.5, -3.02, 0.5, 2.6); glowAt(u, -2, 5, 0.6, 0.36, 0.14); }
   if (kind === 'yard') { const a = P.p(-3, 0, 2); L.push([a[0], a[2], 11, 0.95, 0.46, 0.14, 0.5]); }
+}
+// Round every guarded yard: a knee-high ring of road barriers, higher and better armed with every level, open on the street side. OURS: it is scenery, like the chain link it replaces. Your crew steps over it, and only the walls you put up yourself stop anyone.
+export function ring(P, a, b, g, v1) {
+  const f = P.f || 0, cast = P.out.shadow, low = lite.value, h = f > 0.6 ? 1.35 : 1.05, hi = f > 0.6, c0 = hi ? [136, 137, 134] : CON; P.out.shadow = () => {};
+  const run = (u0, v0, u1, v1) => { // along u or along v
+    const L = Math.hypot(u1 - u0, v1 - v0); if (L < 1) return; const n = Math.max(1, Math.round(L / (low ? 8 : 4))), x = Math.abs(u1 - u0) > Math.abs(v1 - v0), bx = (t0, t1, w, y0, y1, c, st = STUCCO) => { const A = [u0 + (u1 - u0) * t0, v0 + (v1 - v0) * t0], B = [u0 + (u1 - u0) * t1, v0 + (v1 - v0) * t1], [p0, p1] = [Math.min(A[0], B[0]), Math.max(A[0], B[0])], [q0, q1] = [Math.min(A[1], B[1]), Math.max(A[1], B[1])]; x ? P.box(p0, q0 - w, p1, q1 + w, y0, y1, c, st) : P.box(p0 - w, q0, p1 + w, q1, y0, y1, c, st); };
+    for (let i = 0; i < n; i++) { const t0 = i / n + 0.07 / L, t1 = (i + 1) / n - 0.07 / L, e = 0.95 + P.rnd() * 0.12; if (!low) bx(t0, t1, 0.40, 0, 0.30, k(c0, 0.84 * e)); bx(t0, t1, 0.23, low ? 0 : 0.30, h, k(c0, 1.10 * e)); if (hi && !low) bx(t0, t1, 0.05, h + 0.42, h + 0.50, STEEL, WALL); }
+    if (hi && !low) for (let i = 0; i <= n; i++) bx(i / n - 0.05 / L, i / n + 0.05 / L, 0.05, h, h + 0.5, STEEL, WALL);
+  };
+  run(-a, b, a, b); run(-a, b, -a, v1); run(a, b, a, v1); run(-a, v1, -g, v1); run(g, v1, a, v1);
+  const pier = (u, v, s, H, stripe) => { P.box(u - s, v - s, u + s, v + s, 0, H, k(c0, 0.98), STUCCO); P.box(u - s - 0.1, v - s - 0.1, u + s + 0.1, v + s + 0.1, H, H + 0.18, k(c0, 1.18), STUCCO); if (stripe) { P.box(u - s - 0.03, v - s - 0.03, u + s + 0.03, v + s + 0.03, 0.45, 0.85, YEL); if (!low) for (const e of [-1, 1]) P.box(u + e * s * 0.5 - s * 0.24, v - s - 0.05, u + e * s * 0.5 + s * 0.24, v + s + 0.05, 0.45, 0.85, BLK); } };
+  for (const [u, v] of [[-a, b], [a, b], [-a, v1], [a, v1]]) pier(u, v, hi ? 0.62 : 0.5, h + (hi ? 0.75 : 0.45), true); for (const u of [-g, g]) pier(u, v1, 0.42, h + 0.55, true);
+  P.out.shadow = cast;
 }
 function rim(P, a, b, f, col, al) { // worn earth fading into the lawn, only round the edge: the slab covers the middle
   const S = P.out.soft, c = [[-a, -b], [a, -b], [a, b], [-a, b]], g = c.map(([u, v]) => [u + Math.sign(u) * f, v + Math.sign(v) * f]), put = ([u, v], k) => { const p = P.p(u, 0, v); S.push(p[0], p[2], ...col, k * 255); };

@@ -2,7 +2,7 @@
 // The cannon's levels are in street-art.js. u runs along the street, v toward it, metres.
 import { C } from './home-art.js';
 const FLAT = 2, WALL = 3, METAL = 7, LAMP = 9, TRIM = 10, BRICK = 11, STUCCO = 12, WARM = [255, 214, 140];
-const TIMBER = [132, 98, 66], BROWN = [122, 88, 66], CEDAR = [168, 122, 78], SHAKE = [142, 104, 70], CREAM = [226, 214, 188], SAGE = [158, 168, 140], RED = [178, 84, 52], GREY = [104, 106, 112], SLATE = [70, 78, 92], OL = [98, 108, 66], SD = [186, 166, 122], STONE = [156, 150, 140], CON = [178, 176, 168], BLUE = [84, 112, 142], DARK = [62, 68, 78], IRON = [66, 70, 76], IVORY = [212, 207, 193], GOLD = [218, 168, 58], CASH = [98, 156, 92], RUST = [150, 86, 54];
+const TIMBER = [132, 98, 66], BROWN = [122, 88, 66], CEDAR = [168, 122, 78], SHAKE = [142, 104, 70], CREAM = [226, 214, 188], SAGE = [158, 168, 140], RED = [178, 84, 52], GREY = [104, 106, 112], SLATE = [70, 78, 92], OL = [98, 108, 66], SD = [186, 166, 122], STONE = [156, 150, 140], CON = [178, 176, 168], BLUE = [84, 112, 142], DARK = [62, 68, 78], IRON = [66, 70, 76], IVORY = [182, 182, 176], GOLD = [184, 146, 70], CASH = [98, 156, 92], RUST = [150, 86, 54];
 const G = { gravel: [150, 134, 104], dirt: [128, 102, 70], worn: [140, 122, 78], oil: [96, 86, 72] };
 const k = (c, f) => c.map((x) => Math.min(255, x * f)), TAU = 6.2832;
 
