@@ -852,7 +852,7 @@ const shape = (kind, tier) => {
   }
   if (kind.startsWith('boss')) {
     const t = kit(2);
-    BOSSES[+kind[4] || 0](t);
+    (BOSSES[+kind[4]] || BOSSES[0])(t); // a buddy looks like you, in their own colour
     return t;
   }
   return kind === 'drone' ? drone(tier) : kind === 'pirate' ? quad(tier) : kind === 'ice' ? (tier === 2 ? tank() : truck(tier)) : kind === 'guard' ? guard(tier) : fighter(kind, tier);

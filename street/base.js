@@ -236,7 +236,9 @@ export const clutter = (i) => {
   const L = survey(i);
   return L.reduce((n, b) => n + (/^(tank|unit|stack|rack)$/.test(b.kind) ? 3000 : b.area > 420 ? b.area : 0), 0) + (L.filter((b) => b.kind === 'house').length < 20 ? 18000 : 0);
 };
-export const place = (i, lot) => spotOf(lots(i), lot); // where a building stands. Traps have their own small spots beside the lots
+const fixed = new Map(); // 'street.lot' -> a building of a street that came with a link
+export const fix = (i, L) => L.forEach((b) => fixed.set(`${i}.${b.lot}`, { x: b.x, y: b.y, a: b.a, ...(TRAP[b.k] ? { w: 6.5, d: 6.5, trap: 1 } : LOT) }));
+export const place = (i, lot) => fixed.get(`${i}.${lot}`) || spotOf(lots(i), lot); // where a building stands. Traps have their own small spots beside the lots
 const stand = new Map();
 export function around(all) {
   const list = all.filter((b) => !TRAP[b.k]);
@@ -601,8 +603,8 @@ function posed(S, C, k, l, o) {
   const boss = k === 'boss',
     G = PHOTO[k],
     [how] = LOOK[k],
-    [d, h, up, turned = 0, side = 0] = boss ? PORTRAIT[o] : k === 'ice' && l > 1 ? [15, 1.6, 0.34] : SHOT[k],
-    c = o ? rgb(COL[o]).map((v) => v / 255) : [1, 0.72, 0.13],
+    [d, h, up, turned = 0, side = 0] = boss ? PORTRAIT[o] || PORTRAIT[0] : k === 'ice' && l > 1 ? [15, 1.6, 0.34] : SHOT[k],
+    c = COL[o] === '#ffb21a' ? [1, 0.72, 0.13] : rgb(COL[o]).map((v) => v / 255),
     M = body(how, 1, { pivot: l > 1 ? -0.5 : -1.8 }),
     a = -1.12 + turned,
     at = G.map(([f, s]) => [f * Math.cos(a) - s * Math.sin(a), -(f * Math.sin(a) + s * Math.cos(a))]),

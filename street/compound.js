@@ -2,6 +2,7 @@
 // buildings always give the same walls. Also the lots that carry a bonus, and keeping your wall pieces when the walls move.
 // From Clash (rules.js WALLS, WTOP, WHP, WPAY): how many pieces your house allows, which level, their health and price. One Clash piece is one tile, 8 m here.
 // OURS: where the walls run, which buildings share a room, and every bonus lot.
+import { cos, hypot, sin } from './exact.js'; // the same on every phone, so a buddy's fight plays out the same on yours
 import { WALLS, WPAY, WTOP, builders, hq, wtop } from './rules.js';
 export const PIECE = 8;
 const W = 25,
@@ -40,8 +41,8 @@ const far = (f, w, h) => {
 function squares(L, LINK) {
   // who owns which square of ground. Worked out in line with your own street, so straight streets give straight walls
   const t = ((L[0].a || 0) * Math.PI) / 180,
-    c = Math.cos(t),
-    s = Math.sin(t),
+    c = cos(t),
+    s = sin(t),
     P = L.map((b) => [b.x * c + b.y * s, -b.x * s + b.y * c, ((b.a || 0) * Math.PI) / 180 - t]),
     x0 = Math.floor((Math.min(...P.map((p) => p[0])) - 34 - LINK) / C) * C,
     y0 = Math.floor((Math.min(...P.map((p) => p[1])) - 34 - LINK) / C) * C,
@@ -52,8 +53,8 @@ function squares(L, LINK) {
     l = new Int16Array(w * h),
     edge = new Float32Array(w * h).fill(1e6);
   P.forEach(([X, Y, a], n) => {
-    const ca = Math.cos(a),
-      sa = Math.sin(a),
+    const ca = cos(a),
+      sa = sin(a),
       give = -sa * 0.31 + ca * 0.95 > 0 ? 11 : 0, // the street between two rows belongs to one side, so no wall runs down the middle of a road
       R = Math.max(52, LINK * 1.5 + 20);
     for (let j = Math.max(0, Math.floor((Y - R - y0) / C)); j < Math.min(h, (Y + R - y0) / C); j++)
@@ -62,7 +63,7 @@ function squares(L, LINK) {
           dy = y0 + (j + 0.5) * C - Y,
           u = Math.abs(dx * ca + dy * sa) - W / 2,
           v = Math.abs(-dx * sa + dy * ca) - D / 2,
-          e = u <= 0 && v <= 0 ? Math.max(u, v) : Math.hypot(Math.max(0, u), Math.max(0, v)),
+          e = u <= 0 && v <= 0 ? Math.max(u, v) : hypot(Math.max(0, u), Math.max(0, v)),
           k = j * w + i,
           q = e < 0 ? e - 1000 : e - give;
         d[k] = Math.min(d[k], e);
@@ -147,7 +148,7 @@ const off = (p, a, b) => {
   const x = b[0] - a[0],
     y = b[1] - a[1],
     t = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1)));
-  return Math.hypot(a[0] + x * t - p[0], a[1] + y * t - p[1]);
+  return hypot(a[0] + x * t - p[0], a[1] + y * t - p[1]);
 };
 function plain(L, e = 2.7 / C) {
   // fewer corners (Douglas and Peucker)
@@ -157,7 +158,7 @@ function plain(L, e = 2.7 / C) {
   const n = L.length - 1,
     loop = L[0][0] === L[n][0] && L[0][1] === L[n][1];
   for (let i = 1; i < n; i++) {
-    const d = loop ? Math.hypot(L[i][0] - L[0][0], L[i][1] - L[0][1]) : off(L[i], L[0], L[n]);
+    const d = loop ? hypot(L[i][0] - L[0][0], L[i][1] - L[0][1]) : off(L[i], L[0], L[n]);
     if (d > m) {
       m = d;
       k = i;
@@ -186,7 +187,7 @@ const shut = (g, x, y) => {
 };
 function gaps(p, q, map) {
   // the parts of a straight stretch with no real house on them: a house on the line is part of the wall
-  const L = Math.hypot(q[0] - p[0], q[1] - p[1]),
+  const L = hypot(q[0] - p[0], q[1] - p[1]),
     n = Math.max(1, Math.round(L / 0.75)),
     o = [];
   let a = -1;
@@ -205,7 +206,7 @@ function gaps(p, q, map) {
     .filter(([s, e]) => (e - s) * L > 1.4 || (o.length === 1 && s === 0 && e === 1))
     .map(([s, e]) => [Math.max(0, s - 1 / L), Math.min(1, e + 1 / L), L]);
 }
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a, b) => hypot(a.x - b.x, a.y - b.y);
 export function layout(list, n, map, road) {
   // One wall round your whole section: the widest wrap that takes everything in, with the pieces you have. Bonus lots stay out in the open on purpose.
   const all = list.filter((b) => !b.trap && !b.bo && IMP[b.k] !== undefined && b.k !== 'mine' && b.k !== 'spikes').length;
@@ -428,7 +429,7 @@ export function keep(s, P) {
       let b = -1,
         m = 4;
       old.forEach((q, i) => {
-        const d = q[0] === null ? 9 : Math.hypot(q[0] - x, q[1] - y);
+        const d = q[0] === null ? 9 : hypot(q[0] - x, q[1] - y);
         if (d < m) {
           m = d;
           b = i;
@@ -488,8 +489,8 @@ export function migrate(s) {
 function old12(b) {
   // an old fence round one building as free-standing pieces, for old replays
   const a = ((b.a || 0) * Math.PI) / 180,
-    c = Math.cos(a),
-    s = Math.sin(a),
+    c = cos(a),
+    s = sin(a),
     g = (u, v) => [+(b.x + u * c - v * s).toFixed(1), +(b.y + u * s + v * c).toFixed(1)],
     K = [
       [1, 1],

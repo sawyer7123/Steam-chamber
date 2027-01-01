@@ -2,7 +2,7 @@
 import { THREE, cam, camera, redraw, world } from './map.js';
 import { ARM, BIG, LOOK, PROP, VBIG, body, clock, model, prop } from './people.js';
 import { FLAG, ICON, M, P, banners, batch, drop, floor, send, sparks, twin, view } from './war-art.js';
-import { COL, CREW, MATE, MEN, STEP, shutAt } from './rules.js';
+import { COL, CREW, HOMEFIGHT, MATE, MEN, STEP, shutAt } from './rules.js';
 import { lite } from './look.js';
 import { aim, muzzle, onRoad, turn } from './base.js';
 export const FLY = 13; // how high the drones are drawn
@@ -34,7 +34,7 @@ const PIVOT = [-1.8, -1.8, -0.5], // what the gun of a truck, an armoured truck 
   FEET = { ice: [6, 2.7, 0.6], pirate: [2.2, 1.35, 0.55], drone: [1.7, 1.7, 0.34] }, // the shadow under it: half its length, half its width, how dark
   SUN = 0.611, // which way shadows fall, the same as the houses'
   AURA = 40; // OURS: metres round a Boss where people keep their nerve, when the rules do not say
-const HUE = [...COL, MATE, MATE, MATE, MATE]; // 4 to 7: people of your own squad who came along, in the colour the town map gives them
+const HUE = [...COL, MATE, MATE, MATE]; // 4: a buddy whose street you are on. 5 to 7: people of your own squad who came along, in the colour the town map gives them
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const GOLD = [1, 0.82, 0.26],
   RED = [1, 0.27, 0.16],
@@ -81,7 +81,7 @@ export function open(r) {
     rest: [], // who came to rest this frame
     m: { me: 0, sel: [], all: false, to: null, aim: null, hot: -1 },
     col: HUE.map(hex),
-    coat: HUE.map((c, i) => (i ? hex(c) : [1, 0.73, 0.14])), // gold cloth a little lighter than gold paint, or it goes brown in the shade
+    coat: HUE.map((c) => (c === '#ffb21a' ? [1, 0.73, 0.14] : hex(c))), // gold cloth a little lighter than gold paint, or it goes brown in the shade
     jolt: 0,
     lost: [], // the flags of Bosses who fell, lying where they dropped
     late: [], // mortar shells on their way: where and when they land
@@ -1275,6 +1275,7 @@ function casts(r, now) {
 }
 const mine = (r) => {
   // which side you are on
+  if (HOMEFIGHT) return 1;
   for (const u of r.u) if (own(u) === 0) return u.side || 0;
   return r.o === 0 ? 1 : 0;
 };

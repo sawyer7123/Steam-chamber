@@ -1,4 +1,5 @@
 // What stands on a real Lloydminster block, which buildings fit on its lots, and clearing the old houses away where a base stands.
+import { cos, hypot, sin } from './exact.js'; // the same on every phone, so a buddy's fight plays out the same on yours
 import { inside, chunks, hidden, hooks, buildChunk, redraw, world } from './map.js';
 const trees = new Map();
 function footprints(ring) {
@@ -61,15 +62,15 @@ export function houses(list, C = 3) {
           for (let i = a0; i <= a1; i++) {
             const x = x0 + (i + 0.5) * C,
               y = y0 + (j + 0.5) * C;
-            if (list.some((b) => Math.hypot(b.x - x, b.y - y) < 15)) continue;
-            if (inside(P, x, -y, 0) || edgePts(P).some((p) => Math.hypot(p[0] - x, -p[1] - y) < 1.3)) s[j * w + i] = 1;
+            if (list.some((b) => hypot(b.x - x, b.y - y) < 15)) continue;
+            if (inside(P, x, -y, 0) || edgePts(P).some((p) => hypot(p[0] - x, -p[1] - y) < 1.3)) s[j * w + i] = 1;
           }
       }
   return { x: x0, y: y0, w, h, c: C, s };
 }
 const axes = (a) => {
   const r = (a * Math.PI) / 180;
-  return [Math.cos(r), Math.sin(r)];
+  return [cos(r), sin(r)];
 };
 const corners = (r, g = 0) => {
   const [c, s] = axes(r.a),
@@ -92,7 +93,7 @@ function edgePts(P, step = 2) {
   const o = [];
   P.forEach((p, i) => {
     const q = P[(i + 1) % P.length],
-      n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / step));
+      n = Math.max(1, Math.ceil(hypot(q[0] - p[0], q[1] - p[1]) / step));
     for (let k = 0; k < n; k++) o.push([p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]);
   });
   return o;
@@ -108,13 +109,13 @@ export function under(r) {
   let L = seen.get(key);
   if (L) return L;
   L = [];
-  const R = Math.hypot(r.w, r.d) / 2;
+  const R = hypot(r.w, r.d) / 2;
   for (const c of chunks.values())
     if (c.raw && Math.abs(c.x - r.x) < 340 + R && Math.abs(c.y - r.y) < 340 + R)
       for (const raw of c.raw) {
         const x = raw[6][0] / 10,
           y = raw[6][1] / 10;
-        if (Math.hypot(x - r.x, y - r.y) > R + 60) continue;
+        if (hypot(x - r.x, y - r.y) > R + 60) continue;
         if (inRect(r, x, y, 2)) {
           L.push(raw);
           continue;
@@ -155,7 +156,7 @@ function clearGreen(rects) {
     // the part of the lot to clear, worked out once
     const f = Math.max(0, r.f || 0),
       t = (r.a * Math.PI) / 180;
-    r.R = { x: r.x - (Math.sin(t) * f) / 2, y: r.y + (Math.cos(t) * f) / 2, a: r.a, w: r.w, d: r.d + f, q: Math.max(r.w, r.d + f) + 6 };
+    r.R = { x: r.x - (sin(t) * f) / 2, y: r.y + (cos(t) * f) / 2, a: r.a, w: r.w, d: r.d + f, q: Math.max(r.w, r.d + f) + 6 };
   }
   for (const c of chunks.values()) green(c, rects);
 }

@@ -1,7 +1,7 @@
 // The rules, with no screen in them. Numbers come from clash.js; the few marked OURS are not in that data.
 import { B, COUNT, T } from './clash.js';
 import { DECO } from './deco.js';
-import { id as HERE } from './towns.js';
+import { id as HERE, VISIT } from './towns.js';
 import { FAR, GUN, RANGE, TRAP, crowd, guard, setTraps, spotOf, topAt, trapSpots, versus, wheels } from './guns.js';
 export { B, COUNT, T, DECO, FAR, GUN, RANGE, TRAP, crowd, guard, spotOf, trapSpots, versus, wheels };
 export const NAME = {
@@ -248,7 +248,7 @@ const UP = {
 }; // health and damage a second at each, from the wiki
 export const HP = (k, g) => UP[k][g][0],
   HIT = (k, g) => UP[k][g][1];
-export const gear = (s) => kit(bar(s)),
+export const gear = (s) => s.kit ?? kit(bar(s)), // s.kit, s.slots: the crew a buddy's street lends you (buddy.js)
   crewName = (s, k) => NAMES[k][gear(s)];
 export const RATE = [200, 400, 600, 800, 1000, 1300, 1600, 1900, 2200, 2800],
   HOLD = [1500, 3000, 6000, 12000, 25000, 45000, 100000, 225000, 450000, 850000],
@@ -293,11 +293,23 @@ export const SLOTS = [6, 7, 8, 9, 10, 11],
   WORTH = SLOTS.map((n, i) => (COUNT[i + 1].yard * ROOM[i]) / n); // places a squad stands for at each house level: about 3, 4, 9, 9, 13, 14
 const camps = (s) => s.b.filter((b) => b.k === 'yard').reduce((n, b) => n + (ROOM[b.l - 1] || 0), 0),
   best = (s) => Math.min(6, Math.max(0, ...s.b.filter((b) => b.k === 'yard').map((b) => b.l)));
-export const room = (s) => (s.test ? SLOTS[5] : best(s) ? SLOTS[best(s) - 1] : 0), // how many squads you can take. Testing: as many as there are
+export const room = (s) => s.slots || (s.test ? SLOTS[5] : best(s) ? SLOTS[best(s) - 1] : 0), // how many squads you can take. Testing: as many as there are
   worth = (s, l = 1) => Math.max(best(s) ? camps(s) / SLOTS[best(s) - 1] : 0, s.test ? WORTH[Math.min(6, l) - 1] : 0); // how strong each one is. Testing: never weaker than the street you go for
 const MIX = ['goon', 'ice', 'sparky', 'goon', 'pirate', 'goon', 'wb', 'rocket', 'medic', 'sparky', 'ice'];
 const tally = (L) => L.reduce((a, k) => ((a[k] = (a[k] || 0) + 1), a), none());
 export const fullCrew = (l) => tally(MIX.slice(0, SLOTS[Math.min(6, l) - 1])); // OURS: a good mixed crew for a street of this level
+export function strength(L) {
+  // OURS: how strong a buddy's street really is, 1 to 6: the lowest house level whose full street has about as many guns and as much to wreck. The crew they lend you goes by this, so a big house with one cannon is not guarded by a crew of eleven, and a small one full of guns is still a fair fight
+  const sum = (f) => L.filter((b) => !TRAP[b.k] && !DECO[b.k]).reduce((n, b) => n + f(row(b.k, b.l)), 0),
+    dps = sum((r) => r[3] || 0),
+    hp = sum((r) => r[2]);
+  for (let h = 1; h < 6; h++) {
+    const K = Object.keys(B).filter((k) => !TRAP[k] && !DECO[k] && topAt(k, h)),
+      most = (i) => K.reduce((n, k) => n + (COUNT[h][k] || 0) * (row(k, topAt(k, h))[i] || 0), 0);
+    if (most(3) >= dps * 0.85 && most(2) >= hp * 0.85) return h;
+  }
+  return 6;
+}
 export function shrink(s) {
   // a save from before the strong squads: the same mix, in as many squads as fit now
   if (s.crewv === 2) return;
@@ -425,7 +437,8 @@ const rnd = (i, n) => {
   return v - Math.floor(v);
 };
 export const BOSS = ['Dozer', 'Nikki', 'Duke'],
-  COL = ['#ffb21a', '#e8336d', '#3b8df0', '#9a5cf0'], // whose it is: you, then the three of them
+  HOMEFIGHT = !!VISIT && VISIT.mine && !!VISIT.res, // you are looking at what a buddy did to your own street: then the gold people are the ones at home
+  COL = HOMEFIGHT ? ['#22cdb6', '#e8336d', '#3b8df0', '#9a5cf0', '#ffb21a'] : ['#ffb21a', '#e8336d', '#3b8df0', '#9a5cf0', '#22cdb6'], // whose it is: you, the three of them, and a buddy whose link you opened
   MATE = '#a9d63a'; // the people of your own squad
 export function rival(i, l) {
   // the same street always has the same base
@@ -633,6 +646,16 @@ export function script(r, hit) {
   if (hit.turn && !r.turned && r.time >= hit.turn[0]) {
     r.turned = 1;
     turn(r, hit.turn[1]);
+  }
+}
+export function again(r, T, at, g0) {
+  // a buddy's fight once more: every order at the step it was given. T = what the link brought (buddy-code.js), at = where the house stands, g0 = how many guards stood there
+  for (r.nc ??= 0; r.nc < T.length && T[r.nc][0] <= r.n && !r.over; r.nc++) {
+    const [, k, a, x, y, z] = T[r.nc];
+    if (k === 'd') drop(r, a, at[0] + x, at[1] + y);
+    else if (k === 'c') cast(r, a, at[0] + x, at[1] + y, z, 0);
+    else if (k === 'e') r.over = true;
+    else order(r, Array.from({ length: 12 }, (_, i) => i).filter((i) => (a >> i) & 1).map((i) => i + g0), x.k === 'go' ? { k: 'go', x: at[0] + x.x, y: at[1] + x.y } : x);
   }
 }
 export function defence(list, hit) {
