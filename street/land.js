@@ -143,20 +143,25 @@ export async function tall({ buf }) {
   }
   return [...L.values()].map(({ B, ...c }) => ({ ...c, g: B.done() }));
 }
-export function town({ bd, sc }) {
-  const B = text(bd),
-    S = text(sc),
-    H = heap();
-  for (const b of B.buildings) H.house(b);
-  for (const p of [S, ...(S.more || [])]) {
-    // q: how many steps to the metre trees and cars are packed in. A part that was added later (more) has a middle of its own: x, y
-    const { q = 5, x = 0, y = 0 } = p,
-      T = new DataView(bytes(p.trees)),
-      K = new DataView(bytes(p.cars));
-    for (let o = 0; o < T.byteLength; o += 6) H.tree(x + T.getInt16(o, true) / q, y + T.getInt16(o + 2, true) / q, T.getUint8(o + 4) / 30, T.getUint8(o + 5));
-    for (let o = 0; o < K.byteLength; o += 8) H.car(x + K.getInt16(o, true) / q, y + K.getInt16(o + 2, true) / q, (K.getUint8(o + 4) / 255) * Math.PI, [K.getUint8(o + 5), K.getUint8(o + 6), K.getUint8(o + 7)]);
+export async function piece({ buf }) {
+  // 2 by 2 km of a small town (tools/small/split.py): its squares of 512 m, each with its place in the order of the map, its houses, trees and parked cars
+  const { q: u, k, s } = await unzip(buf).json(),
+    H = heap(),
+    no = new Map();
+  for (const [n, i, j, B, T, K] of s) {
+    no.set(`${i}_${j}`, n);
+    for (const b of B) {
+      for (let p = 0; p < b[4].length; p++) b[4][p] += b[6][p & 1];
+      H.house(b);
+    }
+    let x = i * 512 * u, y = j * 512 * u; // prettier-ignore
+    for (let t = 0; t < T[0].length; t++) H.tree((x += T[0][t]) / u, (y += T[1][t]) / u, T[2][t] / 30, T[3][t]);
+    ((x = i * 512 * u), (y = j * 512 * u));
+    for (let t = 0; t < K[0].length; t++) H.car((x += K[0][t]) / u, (y += K[1][t]) / u, (K[2][t] / 255) * Math.PI, [K[3][t], K[4][t], K[5][t]]);
   }
-  return { ...H.done(), kinds: B.kinds };
+  const r = H.done();
+  for (const c of r.L) c.o = no.get(c.k);
+  return { ...r, kinds: k };
 }
 
 // ---------- street lamps ----------

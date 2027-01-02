@@ -36,6 +36,7 @@ const book = () => (pages ||= fetched('codes.bin').then(unpack)), // every posta
 // ---------- where you are ----------
 export let here = null, // the middle square
   mid = null; // its middle, in city metres: 0, 0 on the map you see
+let moved = false; // you are on your way to another part of the city
 const settled = (async () => {
   let to = null;
   try {
@@ -52,6 +53,7 @@ const settled = (async () => {
   } catch {
     /* no such code, or a private window */
   }
+  moved = !!to;
   const was = get(AT);
   if (!to && Array.isArray(was) && was.length === 2 && was.every(Number.isInteger)) to = fits(was);
   here = to || fits(C.at);
@@ -120,6 +122,12 @@ const over = (x0, y0, x1, y1) => {
 };
 const off = (q, x, y) => Math.hypot(Math.max(q.x - x, 0, x - q.x - S), Math.max(q.y - y, 0, y - q.y - S)); // metres from a spot to a square
 const raw = (q) => (q.buf ||= fetched(`c_${q.i}_${q.j}.bin`).catch((e) => ((q.buf = null), Promise.reject(e))));
+const early = (L) => L.forEach((q) => q && raw(q).catch(() => {})); // on its way before anybody asks for it
+laid.then(() => {
+  // the squares your street stands in come first of all: we know where you were last time
+  const e = VISIT ? [VISIT.base.X - mid[0], VISIT.base.Y - mid[1]] : moved ? null : get(`pcw-eye-${id}`);
+  if (Array.isArray(e) && e.slice(0, 2).every(Number.isFinite)) early(over(e[0] - 700, e[1] - 700, e[0] + 700, e[1] + 700).sort((a, b) => off(a, e[0], e[1]) - off(b, e[0], e[1])).slice(0, 4));
+});
 export const inHand = (...b) => over(...b).every((q) => q.st === 2);
 let guests = null; // blocks with a street that belongs to a square further off: block -> those squares
 index.then((d) => {
@@ -333,9 +341,10 @@ function weigh() {
   for (const q of sections) q.c = q.c.map((v) => Math.round(v / (q.b || 1)));
 }
 const blocks = (async () => {
-  const [L, ix] = await Promise.all([laid, index]),
+  const L = await laid,
     five = L.filter((q) => Math.abs(q.i - here[0]) <= N && Math.abs(q.j - here[1]) <= N),
-    groups = Promise.all(five.map(zone));
+    groups = Promise.all(five.map((q) => fetch(file(`y_${q.k}.bin`)).then((r) => (r.ok ? r.arrayBuffer().then(unpack) : Promise.reject(r.status))).catch(() => zone(q).then((Z) => Z[q.k] || [])))), // these 25 in files of their own: the map can't open without them
+    ix = await index;
   seat = new Map();
   ix.sq.forEach((n, i) => {
     if (n < 0) return;
@@ -355,8 +364,13 @@ const blocks = (async () => {
   ix.sq.forEach((n, i) => n >= 0 && at[i] < 0 && give(i));
   ix.gaps.forEach((_, k) => late.has(k) || gap(k));
   place({ here: { mid, at, O: ix.O } });
+  const mine = VISIT || moved ? null : get(TOWN.save);
+  if (mine && mine.home >= 0 && String(mine.sq) === String(here)) {
+    const n = ix.sq[at.indexOf(mine.home)];
+    if (n >= 0) early([Q.get(`${Math.floor(n / C.ny)}_${n % C.ny}`)]);
+  }
   const G = await groups;
-  five.forEach((q, n) => (G[n][q.k] || []).forEach((z) => fill(z, Math.round(q.x * 10), Math.round(q.y * 10))));
+  five.forEach((q, n) => G[n].forEach((z) => fill(z, Math.round(q.x * 10), Math.round(q.y * 10))));
   close(ix.gaps, []);
   weigh();
   return { tiles, sections };

@@ -2206,6 +2206,8 @@ async function warmUp() {
 async function work() {
   if (busy || !LOAD) return;
   busy = true;
+  const cover = DOC && DOC.getElementById('load'); // the picture over the town while it opens: nothing can be heard before your street is there, so it goes first
+  while (cover && !cover.hidden && !soon.size) await new Promise((ok) => setTimeout(ok, 150));
   while (queue.length) {
     const n = queue.shift();
     if (!warm && !SCREENS.includes(n)) await warmUp();
