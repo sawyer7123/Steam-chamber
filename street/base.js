@@ -1,5 +1,5 @@
 // Draws your base, rival bases and raids on the real Lloyd map.
-import { THREE, cam, camera, hooks, inside, redraw, scene, setOwner, setOutfits, uni, world } from './map.js';
+import { THREE, cam, camera, hooks, inside, redraw, scene, setLand, setOwner, setOutfits, uni, world } from './map.js';
 import { look, setMood, getMood } from './map.js';
 import { drawWalls, drawStreet } from './street-art.js';
 import { clear, houses, survey, under, war } from './lots.js';
@@ -392,13 +392,18 @@ function around1(q, H) {
     }
   return { main, border: Math.abs(q.x - BORDER), shed: Math.min(120, ...H.map((b) => Math.hypot(b.x - q.x, b.y - q.y))) };
 }
-export function show(list, owners, W = []) {
-  // list: [{ i, o, k, l, lot, up, dead }], owners: Map tile -> owner
+export function show(list, owners, W = [], land = null) {
+  // list: [{ i, o, k, l, lot, up, dead }], owners: Map street -> owner, land: which street every block belongs to (lloyd.js)
   if (!world.bMat) return;
-  world.turf.tiles.forEach((_, i) => {
-    const o = owners.has(i) ? owners.get(i) + 1 : 0;
-    if (world.owner(i) !== o) setOwner(i, o);
-  });
+  if (owners) {
+    // without it the blocks keep the colours they have (lloyd-ui.js, paint)
+    setLand(land);
+    world.turf.tiles.forEach((_, n) => {
+      const i = land && land[n] >= 0 ? land[n] : n,
+        o = owners.has(i) ? owners.get(i) + 1 : 0;
+      if (world.owner(n) !== o) setOwner(n, o);
+    });
+  }
   const L = list.map((q) => ({ ...q, r: place(q.i, q.lot) })).filter((q) => q.r);
   walls(W);
   const key = JSON.stringify(L.map((q) => [q.i, q.k, q.l, q.lot, q.up, q.dead, q.gid, Math.round(q.r.x)])) + uni.sun.value.x.toFixed(2);

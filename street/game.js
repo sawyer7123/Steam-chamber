@@ -21,6 +21,7 @@ import * as AW from './away.js';
 import * as HK from './hockey.js';
 import * as CV from './convoy.js';
 import * as SC from './savecode.js';
+import * as MP from './maps.js';
 import { TRAILER } from './convoy-art.js';
 import { BAD, TOWN, TOWNS, VISIT, keep } from './towns.js';
 import { closeDesk, desk, draw as drawDesk, wait, fill, openDesk, pc, reachOf } from './desk.js';
@@ -138,14 +139,12 @@ function paint(force) {
           : b.end
             ? (Math.min(3, Math.floor((4 * (now - b.from)) / Math.max(1, b.end - b.from))) + 0.5) / 4
             : null,
-    })),
-    O = new Map([[s.home, 0], ...s.took.map((i) => [i, 0])]);
+    }));
   const w = my(),
     W = [{ id: 'me', o: 0, P: w.P }],
     Q = open(),
     t = performance.now();
   for (const q of Q) {
-    O.set(q.i, q.o);
     for (const b of seats(q)) if (!R.TRAP[b.k]) L.push({ i: q.i, o: q.o, k: b.k === 'hid' ? 'empty' : b.k, l: b.l, lot: b.lot, up: null }); // what is hidden stays hidden
   }
   const left = Q.filter((q) => foes.has(`${q.i}.${q.l}`) || (performance.now() - t < 25 && foe(q))).length < Q.length; // rivals' walls: a few streets at a time, so nothing stalls
@@ -155,7 +154,8 @@ function paint(force) {
     soon = setTimeout(paint, 60);
   }
   W.push(...theirs);
-  D.show(L, O, W);
+  D.show(L, null, W);
+  LU.paint(s);
   BD.show(PL.boards(s), [s.home, ...Q.map((q) => q.i)]);
   lights(w);
   plates(now);
@@ -605,7 +605,7 @@ function yell(o, text, ms = 3600) {
   const e = $('yell'),
     [who, say, t] = yells.shift();
   e.innerHTML = `<img src="${PH.faceOf(who, who > 3 ? 'calm' : 'mad')}" alt=""><p>${esc(say)}</p>`;
-  e.style.setProperty('--c', ['#ffb21a', '#e8336d', '#3b8df0', '#9a5cf0', '#2fb9a4', '#ff8a3c', '#4fae4a', '#f2c230'][who]);
+  e.style.setProperty('--c', ['#ffb21a', ...R.AI, '#2fb9a4', '#ff8a3c', '#4fae4a', '#f2c230'][who]);
   e.hidden = false;
   yelling = setTimeout(
     () => {
@@ -987,7 +987,7 @@ function who(k) {
 function menu() {
   card(
     'Postal Code Wars',
-    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=school>Play the Fixer’s guide</button><button class=go data-a=home>Go to my street</button><button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class=go data-a=off>${s.off ? 'I’m back' : 'I’m going away'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=sv-open>My save</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo.${TOWN.credit ? ' ' + TOWN.credit : ''}</p>`,
+    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=school>Play the Fixer’s guide</button><button class=go data-a=home>Go to my street</button>${visit ? '' : '<button class=go data-a=maps>Other maps</button>'}<button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class=go data-a=off>${s.off ? 'I’m back' : 'I’m going away'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=sv-open>My save</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo.${TOWN.credit ? ' ' + TOWN.credit : ''}</p>`,
   );
 }
 // ---------- test anything: any building, any crew, any enemy ----------
@@ -1065,7 +1065,7 @@ function benchTap({ f, v }) {
   }
   bench();
 }
-const face = (o) => ['#e8336d', '#3b8df0', '#9a5cf0'][o - 1],
+const face = (o) => R.AI[o - 1],
   // n = what is ticked off in your save, so the order can change
   LESSON = [
     { n: 0, t: 'How a raid works', d: 'One cannon. It stops at every step and tells you what to do.', k: 'cannon', l: 1, guide: 1, gear: 0, crew: { goon: 2, sparky: 1, ice: 1 } },
@@ -1619,6 +1619,7 @@ const looks = (b, n) => {
   if (q.trap) return { k: q.went ? (b.k === 'mine' ? 'crater' : 'pit') : b.k, gone: !raid.h && !q.lit && !(raid.M && raid.M.show) && !(raid.free && raid.free.tape) };
   return { k: q.down && !raid.h && !(raid.free && raid.free.tape) ? 'empty' : b.k, dead: q.hp <= 0 };
 };
+const land = () => (s.L && LL.hasTown() ? LL.land(s) : null);
 function redrawBase() {
   if (raid.h) {
     D.show(
@@ -1633,12 +1634,13 @@ function redrawBase() {
       })),
       new Map([[s.home, 0], ...s.took.map((i) => [i, 0])]),
       [standing()],
+      land(),
     );
     return;
   }
   const { q, r } = raid,
     O = new Map(raid.cv ? [] : [[s.home, 0], ...s.took.map((i) => [i, 0]), [q.i, q.o]]);
-  if (raid.cv) return D.show(s.b.filter((b) => b.l).map((b) => ({ i: s.home, o: 0, k: b.k, l: b.l, lot: b.lot, up: null })), O, [{ id: 'me', o: 0, P: mw.P }]); // only your own street stands there, and no coloured lines run down the road
+  if (raid.cv) return D.show(s.b.filter((b) => b.l).map((b) => ({ i: s.home, o: 0, k: b.k, l: b.l, lot: b.lot, up: null })), O, [{ id: 'me', o: 0, P: mw.P }], land()); // only your own street stands there, and no coloured lines run down the road
   D.show(
     [
       ...s.b.filter((b) => b.l).map((b) => ({ i: s.home, o: 0, k: b.k, l: b.l, lot: b.lot, up: null })),
@@ -1656,6 +1658,7 @@ function redrawBase() {
     ],
     O,
     [{ id: 'me', o: 0, P: mw.P }, standing()],
+    land(),
   );
 }
 let last = null;
@@ -1963,7 +1966,6 @@ hooks.tap = (px, py) => {
     ST.tap(g);
     return true;
   }
-  const i = world.turf.tiles.findIndex((t) => inside(t.ring, g.x, -g.y, 0));
   if (!sheet.hidden) {
     shut();
     refresh();
@@ -2006,7 +2008,8 @@ hooks.tap = (px, py) => {
   sel = best;
   if (best) SND.ui('tap');
   if (!best) {
-    const q = open().find((o) => o.i === i);
+    const i = s.L ? LU.under(s, g.x, -g.y) : -1,
+      q = open().find((o) => o.i === i);
     if (q) {
       scout(q);
       return true;
@@ -2022,6 +2025,8 @@ document.addEventListener('click', (ev) => {
     k = e.dataset.k;
   if (a.startsWith('bud-')) return BU.click(a, e);
   if (a.startsWith('sv-')) return SC.click(a);
+  if (a === 'maps') return MP.open();
+  if (a === 'map-go') return MP.click(e.dataset.k);
   if (visit && a === 'close') return BU.close();
   const q = e.dataset.i && s.home >= 0 && (rivals().find((o) => o.i === +e.dataset.i) || (s.L && LL.target(s, +e.dataset.i)));
   if (a !== 'close' && !a.startsWith('w')) wsel = null;
@@ -2288,6 +2293,8 @@ LU.init({
   fight: (q) => scout(q),
   fresh: () => names.clear(),
   badge: (s, i) => ST.badge(s, i),
+  maps: () => MP.open(),
+  over: () => !sheet.hidden && (shut(), true), // a page on top of the map goes first
 });
 const SKY = ['night', 'day', 'clock'],
   skyKey = 'pcw-sky',
@@ -2434,11 +2441,14 @@ const gate0 = () => {
   flyTo({ x: TOWN.over[0], y: TOWN.over[1], d: TOWN.over[2] });
   ST.open(!!away);
 };
+MP.init({ card: (...a) => card(...a), toast: (t) => toast(t), save: () => save(), here: () => shut() });
 SC.init({ card: (...a) => card(...a), toast: (t) => toast(t), save: () => save(), stop: (v) => (gone = v) });
 ST.init({
   ui: (n) => SND.ui(n),
   save: () => SC.offer(),
   saved: (a) => SC.click(a),
+  maps: () => MP.open(),
+  over: () => !sheet.hidden && (shut(), true),
   toast: (t) => toast(t),
   at: (i) => (i === s.home ? s.at : null), // where your base on a block stands now
   closed: () => {

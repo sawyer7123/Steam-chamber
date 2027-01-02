@@ -31,7 +31,8 @@ const fetched = async (f) => {
   };
 const fits = ([i, j]) => [clamp(i, N, C.nx - 1 - N), clamp(j, N, C.ny - 1 - N)];
 export const cellOf = (x, y) => fits([Math.floor((x - C.gx) / S), Math.floor((y - C.gy) / S)]); // city metres -> square
-const book = fetched('codes.bin').then(unpack);
+const book = fetched('codes.bin').then(unpack),
+  loose = fetch(file('gaps.bin')).then((r) => (r.ok ? r.arrayBuffer().then(unpack) : [])).catch(() => []); // blocks for the houses the city's own blocks left out. prettier-ignore
 
 // ---------- where you are ----------
 export let here = null, // the middle square
@@ -225,6 +226,7 @@ async function build(D) {
         code: z.q,
       });
     }
+  const whole = tiles.length;
   for (const t of tiles) {
     t.nb = t.nb.map((i) => at.get(i)).filter((i) => i != null);
     const q = sections[t.s],
@@ -235,6 +237,22 @@ async function build(D) {
     q.n++;
   }
   for (const q of sections) q.c = q.c.map((v) => Math.round(v / q.b));
+  // They come after all the others, because a saved game counts blocks from the front. No base stands on one; each goes with the land of the street next to it (lloyd.js)
+  const late = new Map(),
+    L = await loose,
+    edge = S * (N + 0.5) * 10,
+    [mx, my] = mid.map((v) => Math.round(v * 10));
+  L.forEach(([p, n, a, c, nb], k) => {
+    const o = tiles[nb.map((i) => at.get(i)).find((i) => i != null)];
+    if (!o || Math.abs(c[0] - mx) > edge || Math.abs(c[1] - my) > edge) return;
+    late.set(k, tiles.length);
+    const ring = steps(p, 0, p.length / 2, -mx, -my);
+    tiles.push({ gap: 1, p: ring, s: o.s, n, a, st: o.st.slice(0, 2), c: [c[0] - mx, c[1] - my], g: [], b: [ring], k: 1, name: o.name, nb: nb.map((i) => at.get(i)).filter((i) => i != null), code: o.code });
+  });
+  for (const [k, i] of late) {
+    for (const j of L[k][5]) if (late.has(j)) tiles[i].nb.push(late.get(j));
+    for (const j of tiles[i].nb) if (!tiles[j].nb.includes(i)) tiles[j].nb.push(i);
+  }
   const buildings = [],
     trees = [],
     cars = [],
@@ -302,12 +320,13 @@ async function build(D) {
   for (const [x, y] of M?.glow || []) lamps.push({ x, z: -y, h: 8, k: 2 });
   const near = [];
   for (let i = 0; i < (2 * N + 1) * 4; i++) for (let j = 0; j < (2 * N + 1) * 4; j++) near.push(`${i}_${j}`);
-  return { near, turf: { tiles, sections }, buildings: { kinds: KIND, buildings }, scatter: { trees, cars, tone: TONE }, roads: { n: nodes, e: edges }, lamps: { list: lamps }, place: { core: core(), bridges: [], pins: M?.pins || [], marks: M?.marks() || [] }, town: (home) => campaign(tiles, sections, home), at };
+  return { near, turf: { tiles, sections }, buildings: { kinds: KIND, buildings }, scatter: { trees, cars, tone: TONE }, roads: { n: nodes, e: edges }, lamps: { list: lamps }, place: { core: core(), bridges: [], pins: M?.pins || [], marks: M?.marks() || [] }, town: (home) => campaign(tiles.slice(0, whole), sections, home), at };
 }
 const core = () => (C.core || []).map(([x, y, r]) => [x - mid[0], y - mid[1], r]).filter(([x, y, r]) => Math.hypot(x, y) < 7600 + r);
 
 // ---------- the 86 streets around your home and their 8 sectors ----------
 export function campaign(T, sections, home) {
+  T = T.map((t) => ({ ...t, nb: t.nb.filter((j) => j < T.length) }));
   const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
     c0 = T[home]?.c || [0, 0],
     dist = (i) => d2(T[i].c, c0),

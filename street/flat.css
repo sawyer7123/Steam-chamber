@@ -705,4 +705,14 @@
   body:not(.ph) #sheet .gm + .duo {
     height: calc(100% - 54px);
   }
+  /* the four towns beside each other */
+  #sheet.mp {
+    width: min(820px, calc(96vw - var(--sl) - var(--sr)));
+  }
+  .mps {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .mpc b {
+    font-size: 17px;
+  }
 }

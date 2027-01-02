@@ -1,5 +1,5 @@
 // The town screen: the real map with who holds what, your squad, influence and the season. Rules are in lloyd.js.
-import { cam, flyTo, hooks, inside, lim, redraw, setOutfits, setOwner, uni, world } from './map.js';
+import { cam, flyTo, hooks, inside, lim, redraw, setLand, setOutfits, setOwner, uni, world } from './map.js';
 import * as L from './lloyd.js';
 import { BOSS, hq } from './rules.js';
 import { COL, MATE, at, setPlates, spot } from './base.js';
@@ -16,6 +16,27 @@ export const ready = () => {
   if (town && world.turf && !L.hasTown()) L.setTown(world.turf.tiles, town);
   return L.hasTown();
 };
+export function paint(S) {
+  // every block in the colour of whoever holds its street. It is called on your own street too, so the land around you looks the same there as on the town map
+  if (!S.L || !L.hasTown()) return;
+  const to = L.land(S),
+    own = S.L.own;
+  setLand(to);
+  for (let i = 0; i < to.length; i++) {
+    const w = to[i] < 0 ? 0 : own[to[i]],
+      o = !w ? 0 : w[0] ? w[0] + 1 : w[1] ? COL.length + 1 : 1;
+    if (world.owner(i) !== o) setOwner(i, o);
+  }
+}
+export const under = (S, x, y) => {
+  // the street whose land this is. A finger on the road between two blocks means the closest one. -1: past the edge of it all
+  for (const r of [0, 14, 28])
+    for (let k = 0; k < (r ? 8 : 1); k++) {
+      const i = world.turf.tiles.findIndex((t) => inside(t.ring, x + r * Math.cos(k * 0.785), y + r * Math.sin(k * 0.785), 0));
+      if (i >= 0) return L.land(S)[i];
+    }
+  return -1;
+};
 // ---------- icons and small pieces ----------
 const svg = (b) =>
   `<svg viewBox="0 0 40 40"><g stroke="#17110b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">${b}</g></svg>`;
@@ -24,7 +45,7 @@ const IC = {
     '<path d="M6 15h8L30 6v26L14 24H6z" fill="#ff9d2e"/><path d="M14 15v9l-1 0" fill="none"/><path d="M9 24l3 11h6l-3-10z" fill="#d8571c"/><path d="M34 13q3 6 0 12" fill="none" stroke="#17110b" stroke-width="6"/><path d="M34 13q3 6 0 12" fill="none" stroke="#ffe071" stroke-width="2.6"/>',
   ),
   town: svg(
-    '<path d="M4 9l10-4 12 4 10-4v26l-10 4-12-4-10 4z" fill="#8fbf5a"/><path d="M14 5v26M26 9v26" fill="none"/><path d="M4 9l10-4v26l-10 4z" fill="#ffb21a"/><path d="M26 9l10-4v26l-10 4z" fill="#e8336d"/>',
+    '<path d="M4 9l10-4 12 4 10-4v26l-10 4-12-4-10 4z" fill="#8fbf5a"/><path d="M14 5v26M26 9v26" fill="none"/><path d="M4 9l10-4v26l-10 4z" fill="#ffb21a"/><path d="M26 9l10-4v26l-10 4z" fill="#8d99a6"/>',
   ),
   back: svg('<path d="M22 6L6 20l16 14v-8h13V14H22z" fill="#fff"/>'),
   win: svg('<path d="M5 30L3 12l9 7 8-13 8 13 9-7-2 18z" fill="#ffd23c"/><path d="M5 30h30v5H5z" fill="#f08a17"/>'),
@@ -73,14 +94,15 @@ export function init(a) {
   document.getElementById('world').after(box);
   lines = box.firstChild;
   box.addEventListener('click', click);
-  const out = () => {
+  const out = (e) => {
     if (!on) return;
+    if (api.over()) return void (e.type === 'popstate' && history.pushState({ town: 1 }, ''));
     shut();
     api.save();
     api.refresh();
   };
   addEventListener('popstate', out);
-  addEventListener('keydown', (e) => e.key === 'Escape' && out());
+  addEventListener('keydown', (e) => e.key === 'Escape' && out(e));
   if (history.state?.town) history.replaceState(null, '');
 }
 const low = () => innerHeight < 520 && innerWidth > innerHeight, // a phone held sideways (flat.css): the panel takes the left side, the bar the rest of the top
@@ -339,14 +361,10 @@ export function draw() {
   const g = L.G(S),
     n = L.held(S).length,
     c = split(S, g.ids);
-  for (let i = 0; i < world.turf.tiles.length; i++) {
-    const w = l.own[i],
-      o = !w ? 0 : w[0] ? w[0] + 1 : w[1] ? 5 : 1;
-    if (world.owner(i) !== o) setOwner(i, o);
-  }
+  paint(S);
   uni.pick.value = view && view.i !== undefined ? view.i : -1;
   box.querySelector('.tt').innerHTML =
-    `<div class=th><button class=bk data-t=back aria-label="Back to my base">${IC.back}<span class=t>My base</span></button><div class=ti><b class=t>${l.half >= 0 && !l.over ? 'Hold on!' : `${n} of ${g.N} streets`}</b><small class=t>${l.over ? 'Season over' : l.half >= 0 ? `${hrs(L.OURS.hold - (l.h - l.half))} until ${HERE.short} is yours` : `${g.need} wins ${HERE.short}`}</small></div><div class=dl><b class=t>${l.over ? 0 : d >= 86400 ? Math.ceil(d / 86400) : Math.ceil(d / 3600)}</b><small class=t>${d >= 86400 ? 'days' : 'hours'} left</small></div><button class=x2 data-t=back aria-label="Close the map">X</button></div>${bar(c, g.N, g.need)}<div class=lgd>${['You', 'Squad', ...BOSS].map((t, j) => `<span class=t>${tok(j > 1 ? j - 1 : 0, j === 1 ? 1 : 0)}${t} ${c[j]}</span>`).join('')}</div>${S.test ? '<div class=tst2><button data-t=skip data-n=6>Skip 6 hours</button><button data-t=skip data-n=24>Skip a day</button><button data-t=skip data-n=999>End the season</button></div>' : ''}`;
+    `<div class=th><button class=bk data-t=back aria-label="Back to my base">${IC.back}<span class=t>My base</span></button><div class=ti><b class=t>${l.half >= 0 && !l.over ? 'Hold on!' : `${n} of ${g.N} streets`}</b><small class=t>${l.over ? 'Season over' : l.half >= 0 ? `${hrs(L.OURS.hold - (l.h - l.half))} until ${HERE.short} is yours` : `${g.need} wins ${HERE.short}`}</small></div><div class=dl><b class=t>${l.over ? 0 : d >= 86400 ? Math.ceil(d / 86400) : Math.ceil(d / 3600)}</b><small class=t>${d >= 86400 ? 'days' : 'hours'} left</small></div><button class=x2 data-t=back aria-label="Close the map">X</button></div>${bar(c, g.N, g.need)}<div class=lgd>${['You', 'Squad', ...BOSS].map((t, j) => `<span class=t>${tok(j > 1 ? j - 1 : 0, j === 1 ? 1 : 0)}${t} ${c[j]}</span>`).join('')}</div><button class=omp data-t=maps>${IC.town}<span class=t>Other maps</span></button>${S.test ? '<div class=tst2><button data-t=skip data-n=6>+6 hours</button><button data-t=skip data-n=24>+1 day</button><button data-t=skip data-n=999>End season</button></div>' : ''}`;
   const P = box.querySelector('.tp'),
     sc = P.querySelector('.ts'),
     top = sc && P.dataset.k === (view ? 'v' : tab) ? sc.scrollTop : 0;
@@ -444,11 +462,15 @@ function edges(S) {
   ek = k;
   F = [];
   B = [];
-  for (const i of g.ids)
-    for (const j of g.nb[i]) {
-      if (!own[i][0] && own[j][0]) F.push(...share(i, j));
-      else if (i < j && g.sec[i] !== g.sec[j]) B.push(...share(i, j));
+  world.turf.tiles.forEach((t, a) => {
+    for (const b of t.nb) {
+      const i = g.land[a],
+        j = g.land[b];
+      if (i < 0 || j < 0 || i === j) continue;
+      if (!own[i][0] && own[j][0]) F.push(...share(a, b));
+      else if (a < b && g.sec[i] !== g.sec[j] && !own[i][0] === !own[j][0]) B.push(...share(a, b));
     }
+  });
 }
 const before = hooks.drawn;
 hooks.drawn = (now) => {
@@ -519,9 +541,10 @@ export function tap(g) {
   // a finger on the map: the street under it
   const S = api.s();
   if (!S.townMet) return;
-  const i = world.turf.tiles.findIndex((t) => inside(t.ring, g.x, -g.y, 0));
-  view = i >= 0 && S.L.own[i] ? { i } : null;
+  const i = under(S, g.x, -g.y);
+  view = i >= 0 ? { i } : null;
   if (!view) big = false;
+  if (i < 0 && HERE.city) api.toast(`Another part of ${HERE.short}. Move your base to fight there.`);
   draw();
 }
 function click(e) {
@@ -541,6 +564,7 @@ function click(e) {
     api.refresh();
     return;
   }
+  if (a === 'maps') return api.maps();
   if (a === 'met') {
     S.townMet = 1;
     key = '';

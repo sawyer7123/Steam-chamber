@@ -3614,3 +3614,61 @@ body:not(.ph) #sheet .gm + .duo {
   width: 34px;
   height: 34px;
 }
+/* the four towns on one page (maps.js) */
+#sheet.mp {
+  width: min(560px, 94vw);
+  z-index: 41; /* over the town map and the first screen */
+}
+.mps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+#sheet .mpc {
+  display: grid;
+  justify-items: center;
+  padding: 0 0 8px;
+  overflow: hidden;
+  border: 3px solid #17110b;
+  border-radius: 14px;
+  background: linear-gradient(#fffaf0, #e2d6bb);
+  color: #2b2118;
+  text-align: center;
+}
+.mpc img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 30 / 19;
+  object-fit: cover;
+  border-bottom: 3px solid #17110b;
+  background: #9db07f;
+}
+.mpc .t {
+  color: #fff;
+}
+.mpc b {
+  margin-top: 4px;
+  font-size: clamp(16px, 4.6vw, 21px);
+  line-height: 1.15;
+}
+.mpc small {
+  font-size: 13px;
+  line-height: 1.2;
+}
+.mpc span {
+  margin-top: 6px;
+  width: calc(100% - 18px);
+  padding: 7px 2px 8px;
+  border: 2px solid #17110b;
+  border-radius: 9px;
+  background: linear-gradient(#7dc45c, #4f9438);
+  box-shadow: inset 0 2px 0 #fff5;
+  font-size: 15px;
+}
+.mpc.on {
+  outline: 3px solid #ffb21a;
+}
+.mpc.on span {
+  background: linear-gradient(#a89a82, #7d6f58);
+}
