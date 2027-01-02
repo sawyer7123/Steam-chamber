@@ -1,11 +1,11 @@
 // Draws your base, rival bases and raids on the real Lloyd map.
 import { THREE, cam, camera, chunks, hooks, inHand, streetsIn, redraw, scene, setLand, setOwner, setOutfits, uni, world } from './map.js';
-import { look, setMood, getMood } from './map.js';
+import { calmFor, look, prime, setMood, getMood } from './map.js';
 import { drawWalls, drawStreet } from './street-art.js';
 import { clear, war } from './lots.js';
 import * as P from './plots.js';
 import { LOT, place, spot, under } from './plots.js';
-import { HAZE, U, hang, mats, solidGeo, trim } from './kit3.js';
+import { HAZE, U, beat, hang, hits, mats, solidGeo, trim, warm } from './kit3.js';
 import { earth, pen, weld } from './pen.js';
 import { order } from './works.js';
 import { lite } from './lite.js';
@@ -138,59 +138,111 @@ export function show(list, owners, W = [], land = null) {
       if (world.owner(n) !== o) setOwner(n, o);
     });
   }
-  const L = list.map((q) => ({ ...q, r: place(q.i, q.lot) })).filter((q) => q.r);
+  const L = list.map((q) => ({ ...q, n: /^r\d/.test(q.gid || '') ? +q.gid.slice(1) : -1, r: place(q.i, q.lot) })).filter((q) => q.r);
   walls(W);
   // a few buildings that stand together are one piece, so one that changes does not redraw the street
   const sun = uni.sun.value.x.toFixed(2),
     want = new Map(),
     home = (list[0] || {}).i;
   for (const q of L) {
-    const id = `${q.i}/${q.i === home ? q.lot >> 3 : ''}`;
+    // in a fight: everything that stands there from start to end is one piece, and what comes up out of the ground or goes off is another, so that one is soon drawn again
+    const id = q.n >= 0 ? `${q.i}/${TRAP[q.k] || LOOSE.has(q.k) ? 'loose' : 'war'}` : `${q.i}/${q.i === home ? q.lot >> 3 : ''}`;
     if (!want.has(id)) want.set(id, []);
     want.get(id).push(q);
   }
+  war3(want);
   let hit = false;
+  const lane = (id) => id.slice(0, id.indexOf('/'));
   for (const [id, q] of sets)
     if (!want.has(id)) {
-      take(q);
+      // what comes in its place is still being made: it stays until that stands there, so a street never blinks
+      if (q.g && [...want.keys()].some((k) => lane(k) === lane(id) && !sets.get(k)?.g)) leaving.push([lane(id), q]);
+      else take(q);
       sets.delete(id);
       hit = true;
     }
+  const bye = () => {
+    for (const q of [...leaving]) {
+      if ([...sets].some(([id, m]) => lane(id) === q[0] && !m.g)) continue;
+      leaving.splice(leaving.indexOf(q), 1);
+      take(q[1]);
+    }
+  };
   for (const [id, Q] of want) {
-    const key = JSON.stringify(Q.map((q) => [q.k, q.l, q.lot, q.o, q.up, q.dead, q.gid, Math.round(q.r.x), Math.round(q.r.y)])) + sun;
+    const war = /\/war$/.test(id) ? 'up' : /\/ruins$/.test(id) ? 'down' : '',
+      key = JSON.stringify(Q.map((q) => [q.k, q.l, q.lot, q.o, q.up, war ? 0 : q.dead, q.gid, Math.round(q.r.x), Math.round(q.r.y)])) + sun;
     let m = sets.get(id);
     if (!m) sets.set(id, (m = { key: '', g: null, hide: [], yards: [], guns: [] }));
     if (m.key === key) continue;
     m.key = key;
     const B = Q.map((q) => {
-      const d = q.dead ? { k: 'rubble', l: 1 } : q,
+      const d = war === 'down' || (q.dead && !war) ? { k: 'rubble', l: 1 } : q,
         r = q.r;
-      return { r, i: q.i, k: d.k, l: d.l, seed: Math.abs(Math.round(r.x * 7 + r.y * 3)) % 997, own: rgb(COL[q.o]), up: q.up, id: q.gid ?? `${q.i}.${q.lot}` };
+      return { r, i: q.i, k: d.k, l: d.l, seed: Math.abs(Math.round(r.x * 7 + r.y * 3)) % 997, own: rgb(COL[q.o]), up: q.up, id: q.gid ?? `${q.i}.${q.lot}`, w: war === 'down' ? -q.n - 1 : q.n };
     });
-    order('base', () => ({ L: B, sun: sunny(), light: lite.value }), () => (m.key === key && sets.get(id) === m ? away(Q[0].r, Q[0].i === home) : null))
+    order('base', () => ({ L: B, sun: sunny(), light: lite.value, war: !!war }), () => (m.key === key && sets.get(id) === m ? away(Q[0].r, Q[0].i === home) : null))
       .then((o) => {
         if (m.key !== key || sets.get(id) !== m) return;
         take(m);
-        m.hide = Q.flatMap((q) => under(q.r));
-        m.yards = Q.map((q) => ({ ...q.r, w: q.r.w - (q.r.trap ? 0 : 2), d: q.r.d - (q.r.trap ? 0 : 3), f: 0 }));
-        m.g = hang(o);
+        m.hide = war === 'down' ? [] : Q.flatMap((q) => under(q.r));
+        m.yards = war === 'down' ? [] : Q.map((q) => ({ ...q.r, w: q.r.w - (q.r.trap ? 0 : 2), d: q.r.d - (q.r.trap ? 0 : 3), f: 0 }));
+        if (war === 'up') Q.forEach((q, i) => q.n < 128 && hits.at(q.n, q.r.x, q.r.y, o.h[i]));
+        m.g = hang(o, war);
         if (o.soft) m.g.add(flat(o.soft, 7.5, soil));
         for (const g of o.guns) {
-          const e = gunMesh(g);
+          const e = gunMesh(g, war ? g.w : undefined);
           scene.add(e);
           guns.set(g.id, e);
           m.guns.push([g.id, e]);
         }
-        glowOf.set(m.g, o.lights);
+        m.lamps = war && { L: o.lights, w: o.lw };
+        glowOf.set(m.g, war ? o.lights.filter((_, i) => !out.has(o.lw[i])) : o.lights);
         scene.add(m.g);
+        bye();
         settle();
       })
       .catch((e) => e && console.warn('base', e));
   }
+  bye();
+  heat();
   fence = W;
   const wkey = W.map((w) => `${w.id}${w.P.length}${(w.P[0] || {}).x1}${(w.P.at(-1) || {}).y2}`).join();
   if (hit || wkey !== wsig) settle();
   wsig = wkey;
+}
+const LOOSE = new Set(['hid', 'empty', 'crater', 'pit']); // a gun that hides, and what traps leave
+const out = new Set(); // buildings that fell in this fight: their lamps are out
+function war3(want) {
+  // the rubble of every building lies ready under it from the start
+  for (const [id, Q] of [...want]) if (/\/war$/.test(id)) want.set(id.replace('war', 'ruins'), Q);
+}
+export const tall = (n) => hits.h[n] || 0;
+export const harm = hits.set; // how each building of a base in a fight is doing (raid-art.js, ruins)
+export function fresh() {
+  // a new fight: everything stands
+  hits.clear();
+  out.clear();
+}
+export function dark(n) {
+  // it fell: no more light from there
+  out.add(n);
+  for (const m of sets.values()) if (m.g && m.lamps) glowOf.set(m.g, m.lamps.L.filter((_, i) => !out.has(m.lamps.w[i])));
+  lamps();
+}
+const leaving = []; // [street, set]: being replaced
+let hot = 0;
+function heat() {
+  // the surfaces of a fight are got ready at a quiet moment long before the first one, one at a time
+  if (hot) return;
+  hot = 1;
+  let L = null;
+  const go = () => {
+    if (calmFor() < 900) return void setTimeout(go, 500);
+    L ||= [...Object.values(warm()), turret([0, 0, 0], 0, 0)];
+    prime(L.shift());
+    if (L.length) setTimeout(go, 220);
+  };
+  setTimeout(go, 5000);
 }
 const sets = new Map(); // 'street/bunch' -> { key, g: its meshes, hide: the real houses it stands on, yards, guns }
 let fence = [],
@@ -219,7 +271,7 @@ function settle() {
     soonTidy = 0;
     war.hide = [];
     war.rects = [];
-    for (const m of sets.values()) {
+    for (const m of [...sets.values(), ...leaving.map((q) => q[1])]) {
       war.hide.push(...m.hide);
       war.rects.push(...m.yards);
     }
@@ -232,19 +284,23 @@ function settle() {
 }
 // ---------- guns turn and kick, so each is its own piece ----------
 const guns = new Map();
-function gunMesh(G) {
-  const e = solidGeo(G.g);
-  const M = Object.assign(world.bMat.clone(), {
+function turret(at, a, w) {
+  const up = w !== undefined, // it shakes and falls with the building it stands on
+    src = up ? warm().solid : world.bMat;
+  const M = Object.assign(src.clone(), {
     uniforms: {
-      ...uni,
-      gp: { value: new THREE.Vector3(...G.at) },
+      ...(up ? { ...src.uniforms, wn: { value: w } } : uni),
+      gp: { value: new THREE.Vector3(...at) },
       gt: { value: 0 },
       gk: { value: 0 },
-      gf: { value: new THREE.Vector2(Math.cos(G.a), -Math.sin(G.a)) },
+      gf: { value: new THREE.Vector2(Math.cos(a), -Math.sin(a)) },
     },
   });
-  M.vertexShader = `uniform vec3 gp; uniform float gt,gk; uniform vec2 gf; vec2 tn(vec2 v){ float c=cos(gt),s=sin(gt); return vec2(v.x*c+v.y*s,-v.x*s+v.y*c); } vec3 gx(){ vec3 p=position; p.xz-=gf*gk; p.xz=tn(p.xz-gp.xz)+gp.xz; return p; }\n${world.bMat.vertexShader.replace('vN=normal', 'vN=vec3(tn(normal.xz),normal.y).xzy').replace('vP=position', 'vP=gx()').replace('vec4(position,1.)', 'vec4(gx(),1.)')}`;
-  const m = new THREE.Mesh(e, M);
+  M.vertexShader = `uniform vec3 gp; uniform float gt,gk; uniform vec2 gf; vec2 tn(vec2 v){ float c=cos(gt),s=sin(gt); return vec2(v.x*c+v.y*s,-v.x*s+v.y*c); } vec3 gx(){ vec3 p=position; p.xz-=gf*gk; p.xz=tn(p.xz-gp.xz)+gp.xz; return p; }\n${src.vertexShader.replace('attribute float wn', 'uniform float wn').replace('knock(position)', 'knock(gx())').replace('vN=normal', 'vN=vec3(tn(normal.xz),normal.y).xzy').replace('vP=position', 'vP=gx()').replace('vec4(position,1.)', 'vec4(gx(),1.)')}`;
+  return M;
+}
+function gunMesh(G, w) {
+  const m = new THREE.Mesh(solidGeo(G.g), turret(G.at, G.a, w));
   m.renderOrder = 10;
   m.frustumCulled = false;
   m.userData = { rest: G.a, want: G.a, now: G.a, kick: 0 };
@@ -258,6 +314,7 @@ export function aim(id, a, fire) {
 }
 export const muzzle = (id) => (guns.has(id) ? guns.get(id).material.uniforms.gp.value : null); // where a turning gun pivots
 export function turn(dt) {
+  beat.value += dt; // what shakes and glows stands still when the fight does
   for (const m of guns.values()) {
     const u = m.userData,
       e = Math.atan2(Math.sin(u.want - u.now), Math.cos(u.want - u.now));

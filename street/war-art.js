@@ -150,7 +150,7 @@ const puffMat = mat(
   MIX,
   `attribute vec4 pa,pv,pc,pk; uniform float now,night,px; uniform vec3 amb,sunC; varying vec2 q; varying vec4 c,d; void main(){ float t=now-pa.w,e=t/pv.w,ty=pk.z; if(t<0.||e>=1.){ gl_Position=vec4(2.,2.,2.,1.); return; }
   float k=(1.-(1.-e)*(1.-e))*pv.w*.6; vec3 p=vec3(pa.x+pv.x*k,pa.y+pv.y*(ty>3.5&&ty<4.5?t:t*(1.-.3*e)),pa.z+pv.z*k); if(ty>3.5&&ty<4.5) p.y=max(.2,p.y-9.8*t*t); if(ty<.5) p.x+=e*e*pv.w*1.1; if(ty>2.5&&ty<3.5) p.x+=sin(now*5.+pk.w*20.)*.35;
-  float s=max(pk.x*(1.+e*pk.y),ty>.5&&ty<3.5?px*1.9:0.); q=position.xy*2.; d=vec4(ty,e,pk.w,0.); c=pc; c.a*=pv.w<.2?1.-e*.6:ty>1.5&&ty<4.5?min(1.,e*12.)*(1.-e*e):min(1.,e*8.)*(1.-e); if(ty<.5||ty>3.5) c.rgb*=mix(vec3(1.),amb*1.15+vec3(.16,.12,.09),night);
+  float s=max(pk.x*(1.+e*pk.y),ty>.5&&ty<3.5?px*2.6:0.); q=position.xy*2.; d=vec4(ty,e,pk.w,0.); c=pc; c.a*=pv.w<.2?1.-e*.6:ty>1.5&&ty<4.5?min(1.,e*12.)*(1.-e*e):min(1.,e*8.)*(1.-e); if(ty<.5||ty>3.5) c.rgb*=mix(vec3(1.),amb*1.15+vec3(.16,.12,.09),night);
   if(ty<.5||(ty>4.5&&ty<5.5)){ float r=pk.w*6.28+e*.7*(pk.w-.5),u=sin(r),v=cos(r); q=vec2(q.x*v-q.y*u,q.x*u+q.y*v); d.w=r; } vec4 V=viewMatrix*vec4(p,1.); V.xy+=position.xy*2.*s; gl_Position=projectionMatrix*V; }`,
   `uniform sampler2D nz; varying vec2 q; varying vec4 c,d; void main(){ float t=d.x,r=length(q),a; if(t>1.5&&t<2.5){ vec2 p=abs(q); float m=min(max(p.x-.86,p.y-.28),max(p.y-.86,p.x-.28)); a=(1.-smoothstep(-.06,.06,m))*c.a; float in1=1.-smoothstep(-.22,-.1,m); gl_FragColor=vec4(mix(vec3(.02,.36,.15),c.rgb,in1)*a,a); return; }
   if(r>1.) discard; if(t<.5||t>4.5&&t<5.5){ float n=texture2D(nz,q*.0125+d.z).r*.6+texture2D(nz,q*.031+d.z*3.1).r*.4; a=smoothstep(1.,.25,r+(n-.5)*.95)*c.a; float u=d.w,up=q.x*sin(u)+q.y*cos(u); vec3 k=c.rgb*(.84+.34*up+.35*(n-.5)); gl_FragColor=vec4(k*a,a); return; }
@@ -162,13 +162,13 @@ const puffMat = mat(
 const streakMat = mat(
   MIX,
   `attribute vec4 sa,sb,sc,sd; uniform float now,px; varying vec2 q; varying vec4 c; void main(){ float t=now-sa.w,T=sb.w; if(t<0.||t>=T){ gl_Position=vec4(2.,2.,2.,1.); return; } float L=max(.01,distance(sa.xyz,sb.xyz)),still=sd.w,e=still>.5?1.:t/T,b=still>.5?0.:max(0.,e-sd.x/L),up=sd.z;
-  vec3 A=mix(sa.xyz,sb.xyz,e),B=mix(sa.xyz,sb.xyz,b); A.y+=up*4.*e*(1.-e); B.y+=up*4.*b*(1.-b); vec4 a=viewMatrix*vec4(A,1.),o=viewMatrix*vec4(B,1.); vec2 d=a.xy-o.xy; float l=length(d); d=l>.001?d/l:vec2(1.,0.); float k=position.x+.5,w=max(sd.y,px*(still>.5&&still<1.5?2.4:1.35)); q=vec2(k,position.y*2.); c=sc; if(still>.5) c.a*=1.-t/T;
+  vec3 A=mix(sa.xyz,sb.xyz,e),B=mix(sa.xyz,sb.xyz,b); A.y+=up*4.*e*(1.-e); B.y+=up*4.*b*(1.-b); vec4 a=viewMatrix*vec4(A,1.),o=viewMatrix*vec4(B,1.); vec2 d=a.xy-o.xy; float l=length(d); d=l>.001?d/l:vec2(1.,0.); float k=position.x+.5,w=max(sd.y,px*(still>.5&&still<1.5?3.2:1.9)); q=vec2(k,position.y*2.); c=sc; if(still>.5) c.a*=1.-t/T;
   vec4 v=mix(o,a,k); v.xy+=vec2(-d.y,d.x)*position.y*2.*(still>1.5?w:still>.5?mix(w,w*.25,k):mix(w*.35,w,k)); if(still>1.5) q.x=.5; gl_Position=projectionMatrix*v; }`,
   `varying vec2 q; varying vec4 c; void main(){ float e=1.-abs(q.y),a=c.a*smoothstep(0.,.6,e)*smoothstep(0.,.35,q.x)*(1.-smoothstep(.94,1.,q.x)*.5); vec3 k=mix(c.rgb,vec3(1.,.98,.88),smoothstep(.45,1.,e)*q.x*.8); gl_FragColor=vec4(k*a*1.15,a*.35); }`,
 );
-const QUICK = 900,
+const QUICK = 1500,
   SLOW = 260, // long smoke has its own room, so a burst of gunfire does not push it out
-  SHOTS = 420;
+  SHOTS = 800;
 export function sparks() {
   const fx = batch(QUAD, { pa: 4, pv: 4, pc: 4, pk: 4 }, QUICK + SLOW, puffMat, 14),
     st = batch(QUAD, { sa: 4, sb: 4, sc: 4, sd: 4 }, SHOTS, streakMat, 15),
@@ -416,6 +416,7 @@ const flagger = () =>
   float box(vec2 q,vec2 h,float r){ vec2 t=abs(q)-h+r; return length(max(t,0.))+min(max(t.x,t.y),0.)-r; } vec4 over(vec4 o,vec3 k,float al){ return vec4(mix(o.rgb,k,al),o.a+al*(1.-o.a)); }
   void main(){ if(d.x>98.){ float y=abs(p.y),al=(1.-smoothstep(.9,1.6,y))*c.a*.9; gl_FragColor=vec4(mix(vec3(.05),c.rgb,1.-smoothstep(.2,.9,y))*al,al); return; }
     float st=floor(d.x/16.+.01),ic=floor(d.x-st*16.+.5),sel=d.y,fire=d.z,hold=step(.5,st)*step(st,1.5),run=step(1.5,st),u=1./max(a.w,.4); vec2 q=p; vec4 o=vec4(0.);
+    if(st>3.5){ q-=vec2(0.,6.); float f=box(q,vec2(17.,3.4),1.6),g=box(q,vec2(15.8,2.2),.7),x=(q.x+15.8)/31.6; o=vec4(.04,.04,.06,(1.-smoothstep(-.5*u,.5*u,f))*.92); vec3 k=e.y>1.5?vec3(.95,.16,.10):vec3(.36,.86,.24); k*=q.y>.5?1.22:.9; o=over(o,x<b.z?k:x<b.w?vec3(1.,.95,.85):vec3(.20,.16,.16),1.-smoothstep(-.5*u,.5*u,g)); gl_FragColor=vec4(o.rgb*o.a*c.a,o.a*c.a); return; }
     if(st>2.5){ q-=vec2(0.,16.); float r=length(q),pu=.5+.5*sin(now*5.); o=vec4(.05,.06,.09,(1.-smoothstep(11.5,11.5+u,r))*.9); o=over(o,mix(vec3(.45,.10,.08),vec3(1.,.30,.20),pu),1.-smoothstep(.7,.7+u,abs(r-10.6))); vec2 t=q/18.; t.y=-t.y; if(max(abs(t.x),abs(t.y))<.5) o=over(o,vec3(1.,.86,.34),texture2D(pic,(vec2(mod(ic,4.),floor(ic/4.+.01))+.5+t*.985)/4.).a*.95);
       float d=abs(q.x+q.y)*.707; if(r<10.6){ o=over(o,vec3(.05,.06,.09),1.-smoothstep(2.1,2.1+u,d)); o=over(o,mix(vec3(.6,.14,.1),vec3(1.,.30,.20),pu),1.-smoothstep(1.,1.+u,d)); } gl_FragColor=vec4(o.rgb*o.a*c.a,o.a*c.a); return; }
     float hang=clamp((32.-q.y)/24.,0.,1.); q.x+=sin(q.y*.28+now*(2.2+5.*fire+6.*run)+e.y*6.3)*hang*(.5+1.3*fire+1.9*run); q.y+=sin(q.x*.35+now*(2.+5.*fire+6.*run))*hang*(.3+.6*fire+.8*run);
@@ -436,7 +437,7 @@ const flagger = () =>
     ),
     {},
   ));
-export function banners(room = 64) {
+export function banners(room = 120) {
   const m = flagger();
   m.uniforms.pic ||= { value: icons() };
   const b = batch(QUAD, { fa: 4, fb: 4, fc: 4, fd: 4, fe: 2 }, room, m, 18);

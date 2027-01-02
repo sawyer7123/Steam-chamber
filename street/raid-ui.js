@@ -130,7 +130,7 @@ function build() {
     };
   box.className = `${side ? 'def' : 'att'}${B.watch ? ' watch' : ''}${n > 6 ? ' two' : ''}`;
   box.innerHTML = `<div class=whead><div class="wfoe t" style="--c:${D.COL[o] || '#ffb21a'}">${H.ic}<div><small>${H.small}</small><b>${H.name}</b><span>${H.sub}</span></div></div><div class="wtime t"><b></b><div class=wst></div></div></div>
-<div class=wloot hidden></div>${raid.eye2 || ''}
+<div class=wloot hidden></div><div class=wstar hidden></div>${raid.eye2 || ''}
 <div class=wbot><div class="wsay t" hidden></div><div class=wrow><div class=wleft><button class="go wend" data-a=quit></button><button class="go red wnext" data-a=nextb hidden>Next street</button><button class="go wfast" data-a=fast hidden></button></div><div class=wright>${
     B.watch
       ? ''
@@ -139,7 +139,7 @@ function build() {
           .join('')}`
   }</div></div>${n ? `<div class=wcards style="--n:${per}">${B.cards.map((c, i) => `<button class=sq data-w=c data-n=${i} aria-label="${crowd(c.k, B.gear)}">${pc('@' + c.k, c.k === 'boss' ? 0 : B.gear)}<b class=t></b><u></u><i class=hb><i></i></i><i class=nb><i></i></i></button>`).join('')}</div>` : ''}</div>`;
   const f = (c) => box.querySelector(c);
-  E = { time: f('.wtime b'), st: f('.wst'), loot: f('.wloot'), say: f('.wsay'), end: f('.wend'), next: f('.wnext'), fast: f('.wfast'), all: f('.all'), pw: Object.fromEntries(Object.keys(POWERS).map((k) => [k, f(`.${k}`)])) };
+  E = { time: f('.wtime b'), st: f('.wst'), loot: f('.wloot'), star: f('.wstar'), say: f('.wsay'), end: f('.wend'), next: f('.wnext'), fast: f('.wfast'), all: f('.all'), pw: Object.fromEntries(Object.keys(POWERS).map((k) => [k, f(`.${k}`)])) };
   box.querySelectorAll('.sq').forEach((e, i) => {
     const c = B.cards[i];
     Object.assign(c, { el: e, n: e.querySelector('b'), ic: e.querySelector('u'), hp: e.querySelector('.hb i'), nv: e.querySelector('.nb i'), was: {} });
@@ -183,15 +183,25 @@ function show(now) {
   } else if (!side && !free) {
     const p = 1 - Math.max(r.pct, (api.s().paid || {})[q.i] || 0) / 100,
       L = R.loot(q.l || 1),
-      X = R.extras(
-        q.l || 1,
-        r.b.map((b) => (b.hp > 0 ? b : {})),
-        (api.s().paidx || {})[q.i],
-      );
-    set(was, 'loot', `<em>${I.cash}${n0(L.cash * p + X.cash)}</em><em>${I.oil}${n0(L.oil * p + X.oil)}</em>`, (v) => {
+      left = (f) => R.extras(q.l || 1, r.b.map((b) => (f(b) ? b : {})), (api.s().paidx || {})[q.i]),
+      X = left((b) => b.hp > 0),
+      all = 1 - ((api.s().paid || {})[q.i] || 0) / 100;
+    // before: what there is to get. Once you are in: what you have got, and it runs up while cash flies out of their walls
+    const G = (B.got ||= { cash: 0, oil: 0, at: 0 }),
+      Y = go && !B.full ? (B.full = left(() => true)) : B.full;
+    let rise = 0;
+    for (const k of ['cash', 'oil']) {
+      const to = Y ? L[k] * (all - p) + Y[k] - X[k] : 0;
+      if (to - G[k] > 1) {
+        rise = 1;
+        G[k] += Math.max(1, (to - G[k]) * 0.3);
+      } else G[k] = to;
+    }
+    set(was, 'loot', go ? `<u class=t>You took</u><em>${I.cash}<b>${n0(G.cash)}</b></em><em>${I.oil}<b>${n0(G.oil)}</b></em>` : `<u class=t>You can take</u><em>${I.cash}${n0(L.cash * p + X.cash)}</em><em>${I.oil}${n0(L.oil * p + X.oil)}</em>`, (v) => {
       E.loot.innerHTML = v;
       E.loot.hidden = false;
     });
+    set(was, 'rise', rise, (v) => E.loot.classList.toggle('rise', !!v));
   }
   if (!B.watch) cards(go);
   say(now);
@@ -257,7 +267,7 @@ function say(now = performance.now()) {
       t = `${crowd(u.k, u.g)}${u.k === 'ice' || u.k === 'boss' ? '' : `, ${R.heads(u)} of ${R.MEN[u.k]} up`}. Tap ${B.side ? 'who to fight' : 'what to attack'}, or a spot to ${B.side ? 'hold' : 'go to'}.`;
     } else if (B.pick >= 0 && !raid.went && raid.cv) t = `Tap beside the bus to send in ${B.cards[B.pick].k === 'boss' ? 'yourself' : `your ${crowd(B.cards[B.pick].k, B.gear)}`}. Hold to send everyone. Then they start driving.`;
     else if (B.pick >= 0 && !raid.went) t = `Tap outside the white line to send in ${B.cards[B.pick].k === 'boss' ? 'yourself' : `your ${crowd(B.cards[B.pick].k, B.gear)}`}. Hold to send everyone.`;
-    else if (B.pick < 0 && raid.went && !B.orders && (api.s().told || 0) < 4 && r.time > 2) t = `They fight on their own. To step in, tap a squad, then tap ${B.side ? 'who to fight' : 'what to attack'}.`;
+    else if (B.pick < 0 && raid.went && !B.orders && (api.s().told || 0) < 4 && r.time > 2 && r.time < 11) t = `They fight on their own. To step in, tap a squad, then tap ${B.side ? 'who to fight' : 'what to attack'}.`;
   }
   set(B.was, 'say', `${c}|${t}`, () => {
     E.say.hidden = !t;
@@ -759,6 +769,29 @@ export function frame(now) {
   }
   show(now);
 }
+const STAR = `<svg viewBox="0 0 100 96" aria-hidden=true><defs><linearGradient id=sg x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color="#fff3a8"/><stop offset=.45 stop-color="#ffd23f"/><stop offset=1 stop-color="#f08a12"/></linearGradient></defs><path d="M50 5 62.5 33 93 36.500 70 57 76.500 87.500 50 72 23.500 87.500 30 57 7 36.500 37.500 33Z" fill="url(#sg)" stroke="#2a1606" stroke-width=7 stroke-linejoin=round /><path d="M50 17 58 36 50 46 41.500 36Z" fill="#fffbe0" opacity=.85 /></svg>`;
+function star(n, t) {
+  // a star in the middle of the screen, as big as it feels, and then it flies to its place in the corner (Clash)
+  const to = E.st.children[n - 1]?.getBoundingClientRect(),
+    w = E.star;
+  if (!to) return;
+  w.hidden = true;
+  w.innerHTML = `<span>${STAR}</span><b class=t>${t}</b>`;
+  const y = innerHeight * (flat() ? 0.36 : 0.34);
+  w.style.cssText = `top:${y}px;--x:${to.x + to.width / 2 - innerWidth / 2}px;--y:${to.y + to.height / 2 - y}px`;
+  void w.offsetWidth; // from the start again, also when the last one is still on its way
+  w.hidden = false;
+  clearTimeout(B.fly);
+  B.fly = setTimeout(() => (w.hidden = true), 1900);
+}
+const seldom = (k, s) => {
+  // the same kind of news at most once in so many seconds
+  const t = B.r.time,
+    q = (B.said ||= {});
+  if (t - (q[k] ?? -99) < s) return false;
+  q[k] = t;
+  return true;
+};
 export function stepped() {
   // what happened in this step, in words
   const { r, raid, side } = B;
@@ -780,8 +813,7 @@ export function stepped() {
     B.home = r.b[0].hp <= 0;
     B.stars = r.stars;
     if (!B.watch) {
-      if (home) news(side ? 'Your house is down. That is a star for them.' : `Their ${raid.sp ? 'vault' : 'house'} is down. That is a star!`, side ? 'bad' : 'good', 2600, 4);
-      else if (first) news(side ? 'Half your base is down. That is a star for them.' : 'Half the base is down. That is a star!', side ? 'bad' : 'good', 2600, 4);
+      star(r.stars, home ? (side ? 'Your house is down' : `Their ${raid.sp ? 'vault' : 'house'} is down`) : first ? (side ? 'Half your base is down' : 'Half the base is down') : side ? 'Everything is down' : 'You wrecked everything');
       if (!side) SND.ui('star', r.stars);
     }
   }
@@ -802,7 +834,8 @@ function event(e) {
   else if (e.k === 'wake' && !us && !B.woke) {
     B.woke = 1;
     news(r.way ? 'The people beside the trucks have seen you.' : 'Their guards are awake and coming for you.', 'bad', 2400, 2);
-  } else if (e.k === 'break') us ? news(`${n} ${is} running away.${horn ? ' Sound the horn!' : ''}`, 'bad', 3000, 3) : news(`${n} ${is} running!`, 'good', 1700, 2);
+  } else if (['break', 'steady', 'down', 'gone', 'flank'].includes(e.k) && !seldom(`${e.k}${us}`, { break: 9, steady: 12, flank: 25 }[e.k] || 7)) return;
+  else if (e.k === 'break') us ? news(`${n} ${is} running away.${horn ? ' Sound the horn!' : ''}`, 'bad', 3000, 3) : news(`${n} ${is} running!`, 'good', 1700, 2);
   else if (e.k === 'steady' && us && !r.ev.some((q) => q.k === 'horn')) news(`${n} turned round and ${is} back in it.`, 'good', 1700, 1);
   else if (e.k === 'down') us ? news(`${n} ${is} out.`, 'bad', 2000, 2) : news(`${n} ${is} out!`, 'good', 1700, 2);
   else if (e.k === 'gone' && us) news(`${n} left the fight.`, 'bad', 2000, 2);

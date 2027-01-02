@@ -103,19 +103,21 @@ export const jobs = {
     job.step();
     return shelve(job.done(), q.x, q.y, true);
   },
-  base({ L, sun, light }) {
-    // L: [{ r, i, k, l, seed, own, up, id }]
+  base({ L, sun, light, war }) {
+    // L: [{ r, i, k, l, seed, own, up, id, w }]. war and w: see weld
     lite.value = light;
     const guns = [],
       lights = [],
+      lw = [], // whose lamp it is
       W = L.map((q) => {
         const out = pen(sun),
           h = drawStreet(out, q.r, q.i, q.k, q.l, q.seed, q.own, q.up);
         lights.push(...out.lights);
-        if (out.gun) guns.push({ id: q.id, g: out.gun.done(), at: out.gunAt, a: ((q.r.a + 90) * Math.PI) / 180 });
-        return { out, h };
+        for (const _ of out.lights) lw.push(q.w);
+        if (out.gun) guns.push({ id: q.id, g: out.gun.done(), at: out.gunAt, a: ((q.r.a + 90) * Math.PI) / 180, w: q.w });
+        return { out, h, w: q.w };
       });
-    return { ...weld(W), lights, guns, h: W.map((q) => q.h) };
+    return { ...weld(W, war), lights, lw, guns, h: W.map((q) => q.h) };
   },
   walls({ P, own, sun, light }) {
     lite.value = light;
