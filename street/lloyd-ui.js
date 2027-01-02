@@ -1,5 +1,5 @@
 // The town screen: the real map with who holds what, your squad, influence and the season. Rules are in lloyd.js.
-import { cam, flyTo, hooks, inside, lim, redraw, setLand, setOutfits, setOwner, uni, world } from './map.js';
+import { cam, flyTo, hooks, inside, lim, redraw, tame, setLand, setOutfits, setOwner, uni, world } from './map.js';
 import * as L from './lloyd.js';
 import { BOSS, hq } from './rules.js';
 import { COL, MATE, at, setPlates, spot } from './base.js';
@@ -108,7 +108,7 @@ export function init(a) {
 const low = () => innerHeight < 520 && innerWidth > innerHeight, // a phone held sideways (flat.css): the panel takes the left side, the bar the rest of the top
   wide = () => innerWidth >= 700 || low(),
   aside = (d) => (low() ? (d * 0.268 * (16 + box.querySelector('.tp').offsetWidth)) / innerHeight : d * 0.2); // how far the picture moves over, so that what you look at is beside the panel
-function whole() {
+export function overall() {
   // the whole town, between the bar on top and the panel
   const g = L.G(api.s()),
     P = g.ids.map((i) => spot(i)),
@@ -120,16 +120,32 @@ function whole() {
     d = Math.max(...y);
   if (low()) {
     const e = Math.min(10400, Math.max(5200, (b - a + 700) / 0.64, (d - c + 700) / 0.6));
-    flyTo({ x: (a + b) / 2 - aside(e) * 1.1, y: (c + d) / 2 + e * 0.045, d: e });
-  } else if (wide()) flyTo({ x: (a + b) / 2 - 1150, y: (c + d) / 2 + 60, d: 10300 });
-  else flyTo({ x: (a + b) / 2, y: (c + d) / 2 - 1500, d: 10400 });
+    return { x: (a + b) / 2 - aside(e) * 1.1, y: (c + d) / 2 + e * 0.045, d: e };
+  }
+  return wide() ? { x: (a + b) / 2 - 1150, y: (c + d) / 2 + 60, d: 10300 } : { x: (a + b) / 2, y: (c + d) / 2 - 1500, d: 10400 };
+}
+const whole = () => flyTo(overall());
+export function people(S) {
+  // who is where, for the globe (who.js): you, your squad, and each gang in the middle of its own land
+  if (!S.L || !L.hasTown()) return [];
+  const P = S.L.squad.map((m, n) => ({ k: n ? 'mate' : 'me', n: m.name, l: n ? 0 : hq(S), s: L.street(S, m.home), ...spot(m.home) }));
+  BOSS.slice(0, 3).forEach((n, o) => {
+    const T = L.G(S).ids.filter((i) => S.L.own[i][0] === o + 1).map(spot);
+    if (!T.length) return;
+    const x = T.reduce((a, p) => a + p.x, 0) / T.length,
+      y = T.reduce((a, p) => a + p.y, 0) / T.length,
+      q = T.reduce((a, p) => (Math.hypot(p.x - x, p.y - y) < Math.hypot(a.x - x, a.y - y) ? p : a));
+    P.push({ k: 'gang', n, l: 1, c: o, m: T.length, x: q.x, y: q.y });
+  });
+  return P;
 }
 const look = (i, d = 1500) => {
   const p = spot(i),
     e = wide() ? 1700 : d;
   flyTo({ x: p.x - (wide() ? aside(e) : 0), y: p.y - e * (low() ? -0.05 : wide() ? 0.04 : 0.17), d: e });
 };
-export function open(at0 = 'next') {
+export function open(at0 = 'next', stay = false) {
+  // stay: you come down from the globe, so the map is where you want it already
   const s = api.s();
   L.tick(s, Date.now());
   on = true;
@@ -142,8 +158,9 @@ export function open(at0 = 'next') {
   box.hidden = false;
   if (!history.state?.town) history.pushState({ town: 1 }, ''); // the browser's or phone's own Back also leaves the map
   setPlates([]);
-  whole();
+  if (!stay) whole();
   draw();
+  if (matchMedia('(pointer:fine)').matches) setTimeout(() => on && api.warm?.(), 1500); // so the globe is there at once when you scroll on
 }
 export function shut(quiet) {
   if (!on) return;

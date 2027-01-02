@@ -40,6 +40,13 @@
   <div id="toast" role="status"></div>
   <div id="load"><b>Postal Code Wars</b><div id="l-msg">Getting your town ready…</div><div class="bar"><i id="bar"></i></div></div>
   <script>
+    try { // you came zooming down from the globe into another town: its last picture waits here until the map is ready (globe.js)
+      const d = JSON.parse(sessionStorage.getItem('pcw-drop')), e = document.getElementById('load');
+      sessionStorage.removeItem('pcw-drop');
+      if (d && Date.now() - d.at < 60000) { window.pcwDrop = d; e.className = 'drop'; e.style.backgroundImage = `url(${d.img})`; }
+    } catch (e) { /* the usual screen */ }
+  </script>
+  <script>
     try {
       const look = location.hash.startsWith('#b=') && !navigator.serviceWorker?.controller; // somebody who only came to raid a buddy does not have to save a whole town
       if (!look && 'serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((r) => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); setInterval(() => r.update().catch(() => {}), 600000); }).catch(() => {});

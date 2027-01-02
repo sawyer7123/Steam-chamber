@@ -4,25 +4,54 @@
 import { TOWNS, id, go, tour } from './towns.js';
 let G; // game.js
 export const init = (g) => (G = g);
+const middle = (t, s) => {
+  // the middle of the map your base in that town stands on, in metres from the town's own zero
+  const c = t.city,
+    q = (c && s?.sq) || c?.at;
+  return c ? [c.gx + (q[0] + 0.5) * 2048, c.gy + (q[1] + 0.5) * 2048] : [0, 0];
+};
 const base = (t) => {
   // your base in that town, or null
   try {
     const s = JSON.parse(localStorage.getItem(t.save)),
-      h = s.home >= 0 && s.b.find((b) => b.k === 'hq');
-    return h ? { l: Math.max(1, h.l | 0), n: s.took.length + 1 } : null;
+      h = s.home >= 0 && s.b.find((b) => b.k === 'hq'),
+      o = middle(t, s);
+    return h ? { l: Math.max(1, h.l | 0), n: s.took.length + 1, o, at: Array.isArray(s.at) ? [s.at[0] + o[0], s.at[1] + o[1]] : o } : null;
   } catch {
     return null;
   }
 };
 let globe = null;
 export const isOn = () => !!globe && globe.isOn();
-export async function open(quiet = false) {
+const get = async () => {
+  if (!globe) {
+    globe = await import('./globe.js');
+    globe.init({
+      base,
+      ui: (n) => G.ui(n),
+      go: (k) => (G.save(), base(TOWNS[k]) ? go(k) : tour(k)),
+      land: (k) => base(TOWNS[k])?.o || [0, 0], // where the globe comes down in another town: over your part of it, or downtown
+      own: (k) => {
+        const b = base(TOWNS[k]);
+        return b && { l: b.l, x: b.at[0], y: b.at[1] };
+      },
+      view: () => G.view(),
+      people: () => G.people(),
+      town: (ask) => G.town(ask),
+      meet: (q) => G.meet(q),
+    });
+  }
+  return globe;
+};
+export const warm = () => get().then((g) => g.warm()).catch(() => {});
+export async function open(hand = false) {
+  // hand: you pulled the town map out further than it goes, so we go on from there. Otherwise we fly up
   if (isOn()) return;
+  const quiet = hand;
   try {
-    globe ||= await import('./globe.js');
-    globe.init({ base, ui: (n) => G.ui(n), go: (k) => (G.save(), base(TOWNS[k]) ? go(k) : tour(k)) });
+    await get();
     G.here();
-    if (await globe.open()) return;
+    if (await globe.open(hand)) return;
   } catch (e) {
     console.warn(e);
   }

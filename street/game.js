@@ -1,5 +1,6 @@
 // Postal Code Wars on your street: screens, taps and saving.
-import { cam, hands, hold, flyTo, groundAt, hooks, inside, setMood, sink, world, THREE, scene, uni } from './map.js';
+import { cam, fall, hands, hold, flyTo, groundAt, hooks, inside, restless, setMood, sink, tame, where, world, THREE, scene, uni } from './map.js';
+import { frame as grid } from './sky.js';
 import { lite } from './look.js';
 import * as W from './weather.js';
 import * as SND from './sound.js';
@@ -23,7 +24,7 @@ import * as CV from './convoy.js';
 import * as SC from './savecode.js';
 import * as MP from './maps.js';
 import { TRAILER } from './convoy-art.js';
-import { BAD, TOWN, TOWNS, VISIT, keep } from './towns.js';
+import { BAD, TOWN, TOWNS, VISIT, book, id, keep } from './towns.js';
 import { closeDesk, desk, draw as drawDesk, wait, fill, openDesk, pc, reachOf } from './desk.js';
 const $ = (id) => document.getElementById(id),
   KEY = TOWN.save,
@@ -987,7 +988,7 @@ function who(k) {
 function menu() {
   card(
     'Postal Code Wars',
-    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=school>Play the Fixer’s guide</button><button class=go data-a=home>Go to my street</button>${visit ? '' : '<button class=go data-a=maps>World map</button>'}<button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class=go data-a=off>${s.off ? 'I’m back' : 'I’m going away'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=sv-open>My save</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo. The globe: NASA and Natural Earth.${TOWN.credit ? ' ' + TOWN.credit : ''}</p>`,
+    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=school>Play the Fixer’s guide</button><button class=go data-a=home>Go to my street</button>${visit ? '' : '<button class=go data-a=maps>World map</button>'}<button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class=go data-a=off>${s.off ? 'I’m back' : 'I’m going away'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=sv-open>My save</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo. The globe: NASA and Natural Earth. The land from above: contains modified Copernicus Sentinel data 2024–2026.${TOWN.credit ? ' ' + TOWN.credit : ''}</p>`,
   );
 }
 // ---------- test anything: any building, any crew, any enemy ----------
@@ -1593,7 +1594,7 @@ addEventListener('keydown', (e) => {
   if (RU.letgo()) return; // first it lets go of whoever you had picked
   if (stop('Press Escape') === 1) (save(), refresh());
 });
-if (history.state && history.state.raid) history.replaceState(null, ''); // the page was loaded again in the middle of one
+if (history.state?.raid || history.state?.globe) history.replaceState(null, ''); // the page was loaded again in the middle of one
 const standing = () => ({ id: 'raid', o: raid.h ? 0 : raid.q.o, P: raid.W.map((p, i) => (raid.r.w[i].hp > 0 ? p : { ...p, l: 0 })) });
 function juicy() {
   // bonus lots a rival is using, shown before you go in
@@ -2294,6 +2295,7 @@ LU.init({
   fresh: () => names.clear(),
   badge: (s, i) => ST.badge(s, i),
   maps: () => MP.open(),
+  warm: () => MP.warm(),
   over: () => !sheet.hidden && (shut(), true), // a page on top of the map goes first
 });
 const SKY = ['night', 'day', 'clock'],
@@ -2441,17 +2443,31 @@ const gate0 = () => {
   flyTo({ x: TOWN.over[0], y: TOWN.over[1], d: TOWN.over[2] });
   ST.open(!!away);
 };
-MP.init({ card: (...a) => card(...a), toast: (t) => toast(t), save: () => save(), here: () => shut(), ui: (n) => SND.ui(n) });
-let far = 0,
-  farAt = 0;
-hooks.far = (n) => {
-  // pulling the town map out further than it goes takes you up to the globe
-  const t = Date.now();
-  far = t - farAt < 900 ? far + n : n;
-  farAt = t;
-  if (far < 5 || raid || !LU.isOn() || MP.isOn()) return;
-  far = 0;
-  MP.open(true);
+MP.init({
+  card: (...a) => card(...a),
+  toast: (t) => toast(t),
+  save: () => save(),
+  here: () => shut(),
+  ui: (n) => SND.ui(n),
+  view: () => tame(s.home >= 0 ? LU.overall() : { x: TOWN.over[0], y: TOWN.over[1], d: 10400 }), // where you come down from the globe
+  people: () => LU.people(s),
+  town: (ask) => {
+    // the town map, as it lies under you right now. ask: is there one?
+    if (ask || LU.isOn()) return s.home >= 0 && !away;
+    LU.open('next', true);
+    return true;
+  },
+  meet: (q) => {
+    if (q.k === 'bud') BU.click('bud-open', { dataset: { f: 'L', n: book().L.findIndex((b) => b.code === q.code) } });
+    else if (LU.isOn()) LU.shut();
+    else home();
+  },
+});
+hooks.far = () => {
+  // pulling the map out further than it goes: from your street you get the town map, from there you rise on into the sky
+  if (raid || visit || away || GD.on() || MP.isOn() || placing || desk || !sheet.hidden || PH.isOn() || ST.isOn()) return;
+  if (LU.isOn()) MP.open(true);
+  else if (s.home >= 0) LU.open('next', true);
 };
 SC.init({ card: (...a) => card(...a), toast: (t) => toast(t), save: () => save(), stop: (v) => (gone = v) });
 ST.init({
@@ -2501,6 +2517,20 @@ ST.init({
     toast(first ? `${ST.codeOf(s, s.home) || street(s.home)} is yours. Hold it.` : `Your base stands on ${street(s.home)} now.`);
   },
 });
+const down = async (d) => {
+  // you came zooming down from the globe: this map goes on where the picture on the screen leaves off (globe.js, land)
+  const f = grid(),
+    o = where(),
+    e = document.getElementById('load');
+  fall({ x: (d.lon - f.lon) * f.kx - o[0], y: (d.lat - f.lat) * f.ky - o[1], d: d.d, a: 0 });
+  for (let n = 0, calm = 0; n < 70 && calm < 3; n++) {
+    await new Promise((r) => setTimeout(r, 60));
+    calm = restless() ? 0 : calm + 1;
+  }
+  e.classList.add('gone');
+  fall.go();
+  setTimeout(() => (e.hidden = true), 900);
+};
 const boot = () => {
   if (!window.pcwReady || !D.ready() || !LU.ready() || (TOWN.city && !city)) {
     setTimeout(boot, 60);
@@ -2540,10 +2570,12 @@ const boot = () => {
   if (up >= 0) s.w.n = up; // you are still going to put them up yourself
   phone();
   keep(city && city.here);
+  const drop = window.pcwDrop && window.pcwDrop.k === id ? window.pcwDrop : null;
+  if (drop) down(drop);
   if (s.home >= 0) {
     D.anchor(s.home, s.at);
     seat();
-    home();
+    drop ? LU.open() : home();
     if (!s.code && !s.gate)
       setTimeout(() => {
         // once, for a base that was there before we asked

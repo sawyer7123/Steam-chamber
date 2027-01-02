@@ -4,6 +4,7 @@ import * as THREE from './three.module.min.js';
 import { createFx } from './fx.js';
 import { createLook, goLight, lite, lookUni, LIT } from './look.js';
 import { data as mapData, file, id as HERE, stuck, TOWN } from './towns.js';
+import * as SKY from './sky.js';
 import { landmarks } from './marks.js';
 import { addBuilding, buildDetail, buildMarkers, inside, rand, setPlace } from './arch.js';
 
@@ -55,6 +56,7 @@ const uni = {
   sun: { value: SUN }, haze: { value: HAZE }, hazeK: { value: 0 }, eye: { value: camera.position },
   amb: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, sky: { value: new THREE.Color() }, night: { value: 0 }, snow: { value: 0 }, thick: { value: 0 }, gr: { value: new THREE.Vector2(1.14, 0.3) },
   owners: { value: null }, tint: { value: 1 }, time: { value: 0 }, tv: { value: 0 }, // tv: 1 when the hockey game is on
+  town: { value: 1 }, rise: { value: 1 }, // town: how much of the map shows over the satellite's picture, rise: how far its towers and houses have grown. Both while you come down from the sky (sky.js)
   pick: { value: -1 }, goal: { value: -1 }, wide: { value: 0 }, flash: { value: 0 }, war: { value: 0 }, ...lookUni(),
 };
 // ---------- light, time of day and snow ----------
@@ -106,7 +108,7 @@ const NOISE_GLSL = `
 const loader = new THREE.TextureLoader();
 const groundVert = `varying vec2 vUv; varying vec3 vP; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
 // map = clean paint without light. info: r = how well snow lies here, g = shadow, b = lamplight
-const groundFrag = `uniform sampler2D map, info; uniform float fade, time; uniform vec4 rim; varying vec2 vUv; varying vec3 vP; ${HAZE_GLSL} ${NOISE_GLSL}
+const groundFrag = `uniform sampler2D map, info; uniform float fade, time, town, rise; uniform vec4 rim; varying vec2 vUv; varying vec3 vP; ${HAZE_GLSL} ${NOISE_GLSL}
   void main(){ vec3 c=texture2D(map,vUv).rgb, k=texture2D(info,vUv).rgb; float d=distance(vP,eye), near=1.-smoothstep(150.,800.,d);
     vec3 paint=c;
     float g=0.; if(near>.01) g=n(vP.xz*4.)+nd(vP.xz*9.)-1.;
@@ -153,7 +155,7 @@ const groundFrag = `uniform sampler2D map, info; uniform float fade, time; unifo
       float ice=smoothstep(.07,.14,original.b-original.r)*step(original.r,.33); if(ice>.01){ // a frozen river: blue ice where the wind has swept it, pressure cracks, snow drifts between
         float w=n(vP.xz*.021)*.62+n(vP.xz*.085+3.)*.38, cr=(1.-smoothstep(0.,.030,abs(n(vP.xz*.028+n(vP.xz*.013)*4.)-.5)))*.8+(1.-smoothstep(0.,.022,abs(n(vP.xz*.11+5.)-.5)))*.35*near;
         c=mix(c,vec3(.44,.57,.67)*(.90+.20*n(vP.xz*.05+9.)),ice*sn*smoothstep(.44,.66,w)*.72); c=mix(c,vec3(.84,.90,.95),ice*sn*cr*.55); }
-    float slush=smoothstep(.03,.22,k.r*snow)*(1.-sn)*smoothstep(.2,.6,snow); c=mix(c,vec3(.50,.49,.48),slush*.45); } vec3 L=amb+sunC*(1.-sh); vec3 G=lmAt(vP.xz); L+=mix(vec3(1.32,.88,.46),vec3(1.80,1.36,.82),smoothstep(.15,.85,k.b))*k.b*night*(1.05-.35*sn)*(1.-lmR.w)+G*night*1.75;
+    float slush=smoothstep(.03,.22,k.r*snow)*(1.-sn)*smoothstep(.2,.6,snow); c=mix(c,vec3(.50,.49,.48),slush*.45); } vec3 L=amb+sunC*(1.-sh); vec3 G=lmAt(vP.xz); L+=mix(vec3(1.32,.88,.46),vec3(1.80,1.36,.82),smoothstep(.15,.85,k.b))*k.b*night*(1.05-.35*sn)*(1.-lmR.w)*(2.1-1.1*rise)+G*night*1.75;
     vec3 o=c*L;
     float damp=max(onroad,ondrive*.45)*wet*(1.-smoothstep(500.,1400.,d))*(1.-sn);
     if(damp>.02){ // a wet road: dark, every lamp drawn out into a streak toward you (look.js paints those), and the sky in long thin lines between them
@@ -163,7 +165,7 @@ const groundFrag = `uniform sampler2D map, info; uniform float fade, time; unifo
     if(wet>.05&&onroad<.5){ vec3 V=normalize(eye-vP), H=normalize(vec3(.30,.52,-.80)+V); float gl=pow(max(H.y,0.),70.); // the moon stands in the north-east: a pale shine on wet grass, high on the right of the screen
       if(gl>.01) o+=vec3(.50,.62,.86)*.38*(1.1-lum)*gl*wet*(1.-sh*.8)*(1.-sn)*smoothstep(.40,.80,nd(vec2(vP.x*.050,vP.z*.095))*.70+nd(vec2(vP.x*.17,vP.z*.36))*.30)*(.55+.9*nd(vec2(vP.x*1.5,vP.z*3.1))); }
     if(water>.01){ vec3 V=normalize(eye-vP); float rip=n(vP.xz*.22+time*.35)+n(vP.xz*.7-time*.5)*.6; o=mix(o,sky*(.55+.16*rip),water*(.30+.25*(1.-V.y))); o+=sunC*water*smoothstep(1.05,1.6,rip)*.28; }
-    vec4 e=mix(vec4(1.),smoothstep(vec4(.01),vec4(.20),vec4(vUv.x,1.-vUv.x,vUv.y,1.-vUv.y)+(n(vP.xz*.05)-.5)*.10),rim); gl_FragColor=vec4(air(o,vP),fade*e.x*e.y*e.z*e.w); }`; // rim: sides where no sharp square follows, so this one melts into the map around it
+    vec4 e=mix(vec4(1.),smoothstep(vec4(.01),vec4(.20),vec4(vUv.x,1.-vUv.x,vUv.y,1.-vUv.y)+(n(vP.xz*.05)-.5)*.10),rim); vec2 za=${HALF.toFixed(1)}-abs(vP.xz); gl_FragColor=vec4(air(o,vP),fade*town*smoothstep(0.,800.,min(za.x,za.y)+(n(vP.xz*.006)+n(vP.xz*.021)*.5-.75)*420.)*e.x*e.y*e.z*e.w); }`; // rim: sides where no sharp square follows, so this one melts into the map around it
 const tileGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 function groundTile(x0, y0, size, order) {
   const mat = new THREE.ShaderMaterial({ vertexShader: groundVert, fragmentShader: groundFrag, uniforms: { ...uni, map: { value: null }, info: { value: null }, fade: { value: 0 }, rim: { value: new THREE.Vector4(0, 0, 0, 0) } }, transparent: true, depthWrite: false, depthTest: false });
@@ -210,8 +212,8 @@ const SOLID = { transparent: true, blending: THREE.NoBlending, forceSinglePass: 
 const solid = (m) => { m.renderOrder = 10; scene.add(m); return m; };
 
 // ---------- buildings ----------
-const bVert = `attribute vec3 color; attribute vec4 aux; varying vec3 vC,vN,vP; varying vec4 vA; varying float vT; uniform sampler2D owners;${CITY ? ' attribute vec2 mid; uniform vec4 duck;' : ''}
-  varying vec4 vO; void main(){ vC=color; vN=normal; vP=position; vA=aux;${CITY ? ' if(duck.w>0.&&vP.y>8.) vP.y=mix(vP.y,8.+(vP.y-8.)*.04,duck.w*(1.-smoothstep(duck.z*.92,duck.z,distance(mid*.25-8192.,duck.xy))));' : ''} vO=texture2D(owners,vec2((mod(aux.w,64.)+.5)/64.,(floor(aux.w/64.)+.5)/64.));
+const bVert = `attribute vec3 color; attribute vec4 aux; varying vec3 vC,vN,vP; varying vec4 vA; varying float vT; uniform sampler2D owners; uniform vec3 eye; uniform float rise;${CITY ? ' attribute vec2 mid; uniform vec4 duck;' : ''}
+  varying vec4 vO; void main(){ vC=color; vN=normal; vP=position; vA=aux;${CITY ? ' if(duck.w>0.&&vP.y>8.) vP.y=mix(vP.y,8.+(vP.y-8.)*.04,duck.w*(1.-smoothstep(duck.z*.92,duck.z,distance(mid*.25-8192.,duck.xy)))); if(mid.x>.5) vP.y*=rise; else if(aux.w<4094.) vP.y*=1.-smoothstep(2700.,3550.,distance(eye,position));' : ' if(aux.w<4094.) vP.y*=1.-smoothstep(4700.,6300.,distance(eye,position));'} vO=texture2D(owners,vec2((mod(aux.w,64.)+.5)/64.,(floor(aux.w/64.)+.5)/64.));
   gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 // aux: u (m along the wall), v (m up), style, tile.  style 0 roof shingle, 1 metal roof, 2 flat roof, 3 plain, 4 house wall, 5 shop wall, 6 apartment wall, 7 metal wall,
 // 8 window pane (u = seed), 9 sign or lamp (own colour, glows at night), 10 painted trim, 11 brick or stone, 12 stucco or plain siding (no shader windows)
@@ -327,7 +329,7 @@ export function carGeometry() { // one side profile, drawn across; glass, wheels
 // ---------- turf tiles ----------
 const turfVert = `attribute vec3 aux; varying vec3 vP; varying float vE; varying vec4 vO; varying float vI; uniform sampler2D owners;
   void main(){ vP=position; vE=aux.y; vI=aux.z; vO=texture2D(owners,vec2((mod(aux.x,64.)+.5)/64.,(floor(aux.x/64.)+.5)/64.)); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
-const turfFrag = `uniform float tint,time,pick,goal,wide,flash,war; varying vec3 vP; varying float vE,vI; varying vec4 vO; ${HAZE_GLSL} ${NOISE_GLSL}
+const turfFrag = `uniform float tint,time,pick,goal,wide,flash,war,town; varying vec3 vP; varying float vE,vI; varying vec4 vO; ${HAZE_GLSL} ${NOISE_GLSL}
   void main(){ float me=step(abs(vI-pick),.5), nextTile=step(abs(vI-goal),.5), own=vO.a*tint;
     float mine=step(.5,vO.a)*step(vO.b+.12,vO.g)*step(vO.g+.08,vO.r), grey=step(max(vO.r,max(vO.g,vO.b))-min(vO.r,min(vO.g,vO.b)),.13), fill=mix(.05,.035,mine)*(1.-night*.6)+wide*mix(.34+.12*grey,.42,mine)+flash*me*.35;
     float edge=max(vE,0.), line=smoothstep(.64-.25*mine-.16*wide,.82-.22*mine-.12*wide,vE);
@@ -337,7 +339,7 @@ const turfFrag = `uniform float tint,time,pick,goal,wide,flash,war; varying vec3
     if(nextTile>.5&&vE>=0.){ float ring=smoothstep(.18,.48,vE); c=mix(c,vec3(1.,.78+.22*pulse,.32+.65*pulse),ring); a=max(a,ring*(.70+.30*pulse)); }
     if(vE>=0.) c*=1.+(nd(vP.xz*.35)*.35+nd(vP.xz*4.7)*.65-.5)*.16*(1.-wide); c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(1.22,.99,.34),mine*(.20+.24*night)*(1.-wide)); c*=mix(1.,.66+.60*min(1.,lmAt(vP.xz).r),night);
     if(wet>.05&&vE>=0.){ vec4 q=lmRaw(vP.xz); c+=vec3(1.,.90,.70)*q.a*lmR.w*wet*(.30+.6*nd(vec2(vP.x*5.3,vP.z*2.1))); } // the painted line is as wet as the road
-    gl_FragColor=vec4(air(c,vP),a); }`;
+    gl_FragColor=vec4(air(c,vP),a*smoothstep(.72,1.,town)); }`;
 
 let turf, turfMesh, landOf = null, ownerTex, ownerData, ownerOf, chunks = new Map(), dirty = true;
 function setOwner(i, o) {
@@ -446,7 +448,8 @@ async function start() {
   let t0 = performance.now(); await ground;
   const list = [...chunks.values()].sort((a, b) => Math.hypot(a.x - cam.x, a.y - cam.y) - Math.hypot(b.x - cam.x, b.y - cam.y));
   markers(bMat, pl); fx = createFx({ scene, uni, cam, solid, SOLID, haze: HAZE_GLSL, carVert, carFrag, carGeometry, buildings: bd.buildings, kinds, rand }); fx.load().then(() => { dirty = true; }); look = createLook({ uni, cam, renderer, scene, solid, SOLID, bMat, chunks, hidden });
-  $('load').hidden = true; ready = true; dirty = true; showLabels();
+  if (CITY) middle = (await CITY).mid; ground2 = SKY.skirt({ THREE, scene, uni, haze: HAZE_GLSL, noise: NOISE_GLSL, mid: () => middle });
+  if (!window.pcwDrop) $('load').hidden = true; ready = true; dirty = true; showLabels(); // pcwDrop: you are coming down from the globe, and its last picture stays up until the map is there (globe.js)
   if (city) {
     for (const c of list) { const L = c.raw.filter((b) => b[2] > HIGH); if (!L.length) continue; const B = new Builder(); for (const b of L) addBuilding(B, kinds, b); c.far = solid(B.mesh(bMat)); if (performance.now() - t0 > 12) { await new Promise((r) => setTimeout(r)); t0 = performance.now(); } }
     stock = { tree: treeMesh, car: carMesh }; look.stale(); dirty = true;
@@ -474,19 +477,26 @@ export const lim = { min: 170, max: 5600 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 function tidy(c) { c.d = clamp(c.d, lim.min, lim.max); const e = Math.max(0.35, 1 - c.d / 9000); c.x = clamp(c.x, TOWN.edge[0] * e, TOWN.edge[2] * e); c.y = clamp(c.y, TOWN.edge[1] * e, TOWN.edge[3] * e); }
 function place() {
-  const tilt = (45 + 9 * clamp((cam.d - 1500) / 4000, 0, 1)) * (Math.PI / 180), h = Math.sin(tilt) * cam.d, b = Math.cos(tilt) * cam.d;
+  const tilt = SKY.lean(cam.d), h = Math.sin(tilt) * cam.d, b = Math.cos(tilt) * cam.d;
   camera.position.set(cam.x - Math.sin(cam.a) * b, h, -cam.y + Math.cos(cam.a) * b); camera.lookAt(cam.x, 0, -cam.y);
   if (hooks.jolt > 0.01) { const t = performance.now() / 1000, j = hooks.jolt * hooks.jolt * cam.d * 0.009; camera.position.x += Math.sin(t * 71) * j; camera.position.z += Math.sin(t * 83 + 1) * j; } // a big blast shakes the ground (raid-art.js says how hard)
-  camera.near = cam.d * 0.2; camera.far = cam.d * 5 + 500; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  camera.near = cam.d * 0.2; camera.far = cam.d * 5 + 500; camera.fov = SKY.lens(cam.d, size.w, size.h); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   uni.hazeK.value = 1 / (cam.d * 1.5 + 2600); uni.wide.value = clamp((cam.d - 900) / 2500, 0, 1);
+  uni.town.value = 1 - SKY.ramp(cam.d, 15e3, 36e3); uni.rise.value = 1 - SKY.ramp(cam.d, 8e3, 26e3);
 }
 function resize() {
-  size = { w: innerWidth, h: innerHeight }; renderer.setPixelRatio(dpr * part); renderer.setSize(size.w, size.h, false); camera.aspect = size.w / size.h;
-  camera.fov = size.w > size.h ? 30 : clamp((2 * Math.atan(Math.tan((13 * Math.PI) / 180) / camera.aspect) * 180) / Math.PI, 30, 46); dirty = true;
+  size = { w: innerWidth, h: innerHeight }; renderer.setPixelRatio(dpr * part); renderer.setSize(size.w, size.h, false); camera.aspect = size.w / size.h; dirty = true;
 }
+SKY.lend({ THREE, renderer }); SKY.onTile(() => { dirty = true; });
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
 function groundAt(px, py) { ray.setFromCamera({ x: (px / size.w) * 2 - 1, y: 1 - (py / size.h) * 2 }, camera); return ray.ray.intersectPlane(plane, hit) ? { x: hit.x, y: -hit.z } : null; }
-function flyTo(p) { vel.x = vel.y = 0; Object.assign(goal, { x: p.x, y: p.y, d: p.d }); tidy(goal); dirty = true; }
+function flyTo(p) { vel.x = vel.y = 0; Object.assign(goal, { x: p.x, y: p.y, d: p.d }); tidy(goal); dirty = true; if (falling) glide(); }
+// coming down out of the sky over a town whose map has only just opened: whatever the game wants to show first, it gets there in one long glide
+let falling = 0, slide = null;
+function glide(ms = 2600) { slide = { from: { ...cam }, t: 0, ms, hands }; }
+export function fall(q) { Object.assign(cam, q); Object.assign(goal, cam); falling = 1; slide = null; dirty = true; } // hang in the air where the globe left off
+fall.go = () => { if (falling) { falling = 2; if (slide) slide.from = { ...cam }; } }; // and down
+export const tame = (p) => { const c = { ...p }; tidy(c); return c; };
 
 export let hands = 0; // goes up whenever somebody moves the map themselves
 const ptr = new Map(); let grip = null, moved = 0, downAt = 0, lastMove = 0;
@@ -501,12 +511,15 @@ canvas.addEventListener('pointermove', (e) => {
   const v = [...ptr.values()], ox = cam.x, oy = cam.y;
   if (p.b === 2) { cam.a += dx * 0.006; cam.d = clamp(cam.d * (1 + dy * 0.004), lim.min, lim.max); }
   else {
-    if (v.length > 1) { const s = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y), a = Math.atan2(v[1].y - v[0].y, v[1].x - v[0].x); cam.d = clamp((grip.d * grip.span) / Math.max(20, s), lim.min, lim.max); if (hooks.far && (grip.d * grip.span) / Math.max(20, s) > lim.max * 1.4) hooks.far(9); let da = a - grip.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > 0.12 || grip.twist) { if (!grip.twist) { grip.twist = true; grip.off = da; } cam.a = grip.a - (da - grip.off); } }
+    if (v.length > 1) { const s = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y), a = Math.atan2(v[1].y - v[0].y, v[1].x - v[0].x); cam.d = clamp((grip.d * grip.span) / Math.max(20, s), lim.min, lim.max); if (hooks.far && (grip.d * grip.span) / Math.max(20, s) > lim.max * 1.03) { hooks.far(9); if (!grip) return; } let da = a - grip.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > 0.12 || grip.twist) { if (!grip.twist) { grip.twist = true; grip.off = da; } cam.a = grip.a - (da - grip.off); } }
     place(); const m = mid(v), g = groundAt(m.x, m.y); if (g && grip.g) { cam.x += grip.g.x - g.x; cam.y += grip.g.y - g.y; }
   }
   tidy(cam); const now = performance.now(), dt = Math.max(8, now - lastMove); lastMove = now; if (v.length === 1) { vel.x = vel.x * 0.6 + ((cam.x - ox) / dt) * 0.4; vel.y = vel.y * 0.6 + ((cam.y - oy) / dt) * 0.4; }
   Object.assign(goal, cam); dirty = true;
 });
+// fingers that are on the screen while the globe takes over go on over there, and the other way round
+export const give = () => { const L = [...ptr].map(([id, p]) => [id, { x: p.x, y: p.y }]); ptr.clear(); grip = null; vel.x = vel.y = 0; return L; };
+export const take = (L) => { for (const [id, p] of L) { try { canvas.setPointerCapture(id); ptr.set(id, { ...p, b: 0 }); } catch { /* lifted just now */ } } moved = 99; held = false; if (ptr.size) regrip(); };
 function up(e) { if (!ptr.delete(e.pointerId)) return; if (!ptr.size) { if (moved < 7 && performance.now() - downAt < 500 && e.type === 'pointerup') tap(e.clientX, e.clientY); if (performance.now() - lastMove > 70) vel.x = vel.y = 0; } else vel.x = vel.y = 0; regrip(); }
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('lostpointercapture', up); canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); hands++; const g = groundAt(e.clientX, e.clientY), k = Math.exp(clamp(e.deltaY, -120, 120) * 0.0022), d = clamp(goal.d * k, lim.min, lim.max), f = d / goal.d; if (g) { goal.x = g.x + (goal.x - g.x) * f; goal.y = g.y + (goal.y - g.y) * f; } goal.d = d; tidy(goal); dirty = true; if (e.deltaY > 0 && goal.d > lim.max * 0.995 && hooks.far) hooks.far(Math.min(120, e.deltaY) / 100); }, { passive: false });
@@ -565,16 +578,20 @@ function stream(now) {
   // paint each piece of ground once: a layer hidden by a finished sharper one is skipped
   const done = (t) => t.state === 2 && t.mesh.material.uniforms.fade.value >= 1; let open = false;
   for (const m of mids) { const seen = see(m); if (seen && !done(m)) open = true; if (m.state !== 2) continue; let n = 0, ok = true; for (const t of nears) if (Math.abs(t.x - m.x) < 1024 && Math.abs(t.y - m.y) < 1024) { n++; if (!done(t) && see(t)) { ok = false; break; } } m.mesh.visible = !(ok && n === 16); }
-  farTile.mesh.visible = farTile.state === 2 && (open || !inTown());
-  for (const c of chunks.values()) { const d = Math.hypot(c.x - E.x, E.y, -c.y - E.z); if (c.b) c.b.visible = d < 6500 && !c.n && !sky; if (c.far) c.far.visible = sky || !c.b; if (c.t) c.t.visible = d < 5200 && !sky; if (c.c) c.c.visible = d < 1250; } // from high up a city is all paint, apart from its towers
-  return (CITY && tend()) || detail() || a || b;
+  const all = inTown(), more = ground2 && ground2.step(cam.d, !all, now); farTile.mesh.visible = farTile.state === 2 && uni.town.value > 0 && (open || !all);
+  for (const c of chunks.values()) { const d = Math.hypot(c.x - E.x, E.y, -c.y - E.z); if (c.b) c.b.visible = d < 6500 && !c.n && !sky; if (c.far) c.far.visible = (sky || !c.b) && uni.rise.value > 0; if (c.t) c.t.visible = d < 5200 && !sky; if (c.c) c.c.visible = d < 1250; } // from high up a city is all paint, apart from its towers
+  return (CITY && tend()) || detail() || a || b || more;
 }
-const inTown = () => [[0, 0], [size.w, 0], [0, size.h], [size.w, size.h]].every(([x, y]) => { const g = groundAt(x, y); return g && Math.abs(g.x) < HALF && Math.abs(g.y) < HALF; });
+const inTown = () => [[0, 0], [size.w, 0], [0, size.h], [size.w, size.h]].every(([x, y]) => { const g = groundAt(x, y); return g && Math.abs(g.x) < HALF - 1100 && Math.abs(g.y) < HALF - 1100; }); // the edge itself melts into the satellite's picture
+let ground2 = null, middle = [0, 0];
 export let look = null; let last = 0, slow = 0, frames = 0, fx = null, drawn = 0, touched = 0;
 for (const e of ['pointerdown', 'wheel', 'keydown']) addEventListener(e, () => { touched = performance.now(); }, { passive: true, capture: true });
 function frame(now) {
-  requestAnimationFrame(frame); if (!ready || hooks.paused || hooks.away) return; const dt = Math.min(50, now - last); last = now;
-  if (!ptr.size) {
+  requestAnimationFrame(frame); if (!ready || hooks.paused || hooks.away) return; const dt = Math.min(slide ? 150 : 50, now - last); last = now;
+  if (falling === 1) dirty = true; else if (slide) { // height by height, and sideways only as far as you have come down
+    const q = slide; q.t = Math.min(1, q.t + dt / q.ms); const k = q.t * q.t * (3 - 2 * q.t), d = Math.exp(Math.log(q.from.d) + (Math.log(goal.d) - Math.log(q.from.d)) * k), m = Math.abs(goal.d - q.from.d) > 500 ? (q.from.d - d) / (q.from.d - goal.d) : k;
+    cam.x = q.from.x + (goal.x - q.from.x) * m; cam.y = q.from.y + (goal.y - q.from.y) * m; cam.a = q.from.a + (goal.a - q.from.a) * k; cam.d = d; dirty = true; if (q.t >= 1 || ptr.size || hands !== q.hands) { slide = null; falling = 0; if (ptr.size) Object.assign(goal, cam); }
+  } else if (!ptr.size) {
     if (Math.hypot(vel.x, vel.y) * 16 > cam.d * 0.0004) { cam.x += vel.x * dt; cam.y += vel.y * dt; const f = Math.exp(-dt / 260); vel.x *= f; vel.y *= f; tidy(cam); goal.x = cam.x; goal.y = cam.y; dirty = true; }
     const k = 1 - Math.exp(-dt / 170); let far = 0; for (const q of ['x', 'y', 'd', 'a']) { const e = goal[q] - cam[q]; if (Math.abs(e) > (q === 'a' ? 0.001 : cam.d * 0.0004)) { cam[q] += e * k; far = 1; } } if (far) dirty = true;
   }
@@ -590,7 +607,12 @@ function frame(now) {
   const want = moving ? soft : 1; if (want !== part) { part = want; resize(); draw(now); }
 }
 let soft = 1, part = 1, still = 0, fresh = true, at = 0;
-function draw(now) { dirty = false; place(); fx && fx.step(Math.min(120, now - drawn), hooks.hush); look && look.step(); drawn = now; if (stream(now)) dirty = true; renderer.render(scene, camera); layoutLabels(); hooks.drawn && hooks.drawn(now); $('b-north').style.setProperty('--r', `${(-cam.a * 180) / Math.PI}deg`); }
+function draw(now, bare = false) { dirty = false; place(); fx && fx.step(Math.min(120, now - drawn), hooks.hush); look && look.step(); drawn = now; if (stream(now)) dirty = true; renderer.render(scene, camera); if (bare) return; layoutLabels(); hooks.drawn && hooks.drawn(now); $('b-north').style.setProperty('--r', `${(-cam.a * 180) / Math.PI}deg`); }
+// the globe has the wheel: the map draws one picture of itself from there, without its names. True when it has more to show by the next one
+export function paint(now, q) { if (moodStep(40)) dirty = true; Object.assign(cam, q); Object.assign(goal, cam); vel.x = vel.y = 0; slide = null; uni.time.value = (now / 1000) % 3600; draw(now, true); return dirty || loading > 0; }
+export const restless = () => dirty || loading > 0;
+export const calm = () => { part = 1; resize(); }; // full sharpness, before somebody else draws
+export const where = () => middle; // the middle of this map, in metres from the town's own zero (sky.js, frame)
 canvas.addEventListener('webglcontextrestored', () => { dirty = true; });
 addEventListener('resize', resize); resize(); tidy(cam); light();
 const redraw = () => { dirty = true; };
