@@ -107,7 +107,7 @@ try {
   /* private window: Lloyd */
 }
 if (VISIT) now = VISIT.base.town;
-export const id = TOWNS[now] ? now : 'lloyd',
+export const id = Object.keys(TOWNS).includes(now) ? now : 'lloyd',
   TOWN = TOWNS[id],
   file = (f) => TOWN.dir + f;
 // a town's map files, read once each; a city puts them together from the squares around you (city.js)

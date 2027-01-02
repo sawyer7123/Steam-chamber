@@ -20,6 +20,7 @@ import * as GD from './guide.js';
 import * as AW from './away.js';
 import * as HK from './hockey.js';
 import * as CV from './convoy.js';
+import * as SC from './savecode.js';
 import { TRAILER } from './convoy-art.js';
 import { BAD, TOWN, TOWNS, VISIT, keep } from './towns.js';
 import { closeDesk, desk, draw as drawDesk, wait, fill, openDesk, pc, reachOf } from './desk.js';
@@ -34,6 +35,7 @@ let s,
   city = null, // the map of a big city, kept in squares (city.js)
   away = null, // your real game, while you look at a street in a far part of the city to move to
   own = null, // your real game, while the Fixer shows you round on a copy (school)
+  gone = false, // another save is taking over (savecode.js), so this one is not written any more
   visit = null, // the street of a buddy whose link you opened (buddy.js). Your own game is not loaded then, and nothing is saved
   sel = null,
   placing = null,
@@ -47,7 +49,7 @@ const phone = () => {
   return p;
 };
 const save = () => {
-  if (away || visit || own) return; // nothing is settled yet, or this is not your street
+  if (away || visit || own || gone) return; // nothing is settled yet, or this is not your street
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
     const d = new Date().toISOString().slice(0, 10);
@@ -985,7 +987,7 @@ function who(k) {
 function menu() {
   card(
     'Postal Code Wars',
-    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=school>Play the Fixer’s guide</button><button class=go data-a=home>Go to my street</button><button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class=go data-a=off>${s.off ? 'I’m back' : 'I’m going away'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=reset>Start over</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo.${TOWN.credit ? ' ' + TOWN.credit : ''}</p>`,
+    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=school>Play the Fixer’s guide</button><button class=go data-a=home>Go to my street</button><button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class=go data-a=off>${s.off ? 'I’m back' : 'I’m going away'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=sv-open>My save</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo.${TOWN.credit ? ' ' + TOWN.credit : ''}</p>`,
   );
 }
 // ---------- test anything: any building, any crew, any enemy ----------
@@ -2019,6 +2021,7 @@ document.addEventListener('click', (ev) => {
   const a = e.dataset.a,
     k = e.dataset.k;
   if (a.startsWith('bud-')) return BU.click(a, e);
+  if (a.startsWith('sv-')) return SC.click(a);
   if (visit && a === 'close') return BU.close();
   const q = e.dataset.i && s.home >= 0 && (rivals().find((o) => o.i === +e.dataset.i) || (s.L && LL.target(s, +e.dataset.i)));
   if (a !== 'close' && !a.startsWith('w')) wsel = null;
@@ -2242,6 +2245,8 @@ document.addEventListener('click', (ev) => {
     }
   } else if (a === 'reset') {
     if (e.dataset.sure) {
+      save();
+      SC.mark(); // so you can go back to it
       s = C.migrate({ ...R.fresh(Date.now()), test: s.test });
       sel = null;
       names.clear();
@@ -2429,8 +2434,11 @@ const gate0 = () => {
   flyTo({ x: TOWN.over[0], y: TOWN.over[1], d: TOWN.over[2] });
   ST.open(!!away);
 };
+SC.init({ card: (...a) => card(...a), toast: (t) => toast(t), save: () => save(), stop: (v) => (gone = v) });
 ST.init({
   ui: (n) => SND.ui(n),
+  save: () => SC.offer(),
+  saved: (a) => SC.click(a),
   toast: (t) => toast(t),
   at: (i) => (i === s.home ? s.at : null), // where your base on a block stands now
   closed: () => {
