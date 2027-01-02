@@ -5,7 +5,7 @@
 // and buddy.js checks it against the rules of the game once more.
 const VERSION = 1,
   // only ever add to the end of these lists: old links count from the front
-  TOWN = ['lloyd', 'fortmac', 'calgary', 'edmonton'],
+  TOWN = ['lloyd', 'fortmac', 'calgary', 'edmonton', 'country'],
   KIND = ['hq', 'shop', 'pump', 'vault', 'tank', 'yard', 'barracks', 'cannon', 'tower', 'coil', 'mg', 'hid', 'mine', 'spikes', 'hut', 'park', 'bins', 'fleet', 'light', 'rig', 'stakes'],
   BONUS = ['oil', 'corner', 'border', 'rail', 'hut', 'hill'],
   CREW = ['goon', 'sparky', 'ice', 'wb', 'pirate', 'drone', 'rocket', 'medic', 'boss'],
@@ -109,7 +109,9 @@ function stream(from) {
 
 // ---------- what is in it ----------
 function base(S, q = {}) {
-  const o = { town: S.one(TOWN, q.town, 4), X: S.sgn(S.from ? 0 : Math.round(q.X * GRID), 19) / GRID, Y: S.sgn(S.from ? 0 : Math.round(q.Y * GRID), 19) / GRID },
+  const town = S.one(TOWN, q.town, 4),
+    far = town === 'country' ? [23, 28] : [19, 19], // the country is two provinces wide
+    o = { town, X: S.sgn(S.from ? 0 : Math.round(q.X * GRID), far[0]) / GRID, Y: S.sgn(S.from ? 0 : Math.round(q.Y * GRID), far[1]) / GRID },
     w = S.bit(!S.from && q.b.some((b) => Math.abs(b.x) > 255 || Math.abs(b.y) > 255)) ? 12 : 10,
     n = S.num(S.from ? 0 : q.b.length, 7);
   let a = 0;

@@ -4,7 +4,7 @@
 import { blockAt, cam, flyTo, inHand, world } from './map.js';
 import * as D from './base.js';
 import { AREA, PROV } from './areas.js';
-import { TOWN, TOWNS, carried, data, go, id, touring, townOf } from './towns.js';
+import { TOWN, TOWNS, carried, data, go, id, inCountry, touring, townOf } from './towns.js';
 
 let H = null, // what the game lets us do
   C = null, // the town's codes
@@ -65,6 +65,8 @@ function read(c) {
   const a = c.slice(0, 3),
     t = townOf(a);
   if (t) return { ok: t === id ? 'here' : 'town', t, say: TOWNS[t].areas[a] };
+  if (inCountry(a) && AREA[a]) return { ok: 'land', say: `${AREA[a][0].toUpperCase()}${AREA[a].slice(1)}` };
+  if (a[0] === 'V' && AREA[a] !== '') return { ok: 'none', say: 'British Columbia. We are not over the mountains yet, it is next on the list. Pick any place in Alberta or Saskatchewan until then.' };
   const n = AREA[a] || (/[TS]/.test(a[0]) ? '' : PROV[a[0]]);
   return n ? { ok: 'none', say: `${n[0].toUpperCase()}${n.slice(1)}. There is no map there yet.` } : { ok: 'none', say: `Nobody lives in ${a}. Check the first three.` };
 }
@@ -99,7 +101,7 @@ function near(x, y, n = 8) {
 }
 export function streets(t) {
   // '36', '36 st' or '5012 36 st' -> the streets or the one house it can be
-  const w = t.toLowerCase().replace(/[.,#]/g, ' ').replace(/\b(\d+)(st|nd|rd|th)\b/g, '$1').split(/\s+/).filter(Boolean);
+  const w = t.toLowerCase().replace(/[.,#]/g, ' ').replace(/\b(rr|rge|range)\s*(rd|road)?\s*(?=\d)/g, 'range road ').replace(/\b(tr|twp|township)\s*(rd|road)?\s*(?=\d)/g, 'township road ').replace(/\b(\d+)(st|nd|rd|th)\b/g, '$1').split(/\s+/).filter(Boolean);
   if (!w.length || !C) return [];
   const full = { st: 'street', str: 'street', ave: 'avenue', av: 'avenue', cl: 'close', cres: 'crescent', cr: 'crescent', dr: 'drive', rd: 'road', pl: 'place', crt: 'court', ct: 'court', hwy: 'highway', blvd: 'boulevard', tr: 'trail', ln: 'lane' },
     fit = (v) => {
@@ -119,7 +121,7 @@ export function streets(t) {
       return L.sort((a, b) => a.s - b.s || a.n.localeCompare(b.n, 'en', { numeric: true }));
     };
   const O = [];
-  if (w.length > 1 && /^\d{2,5}$/.test(w[0])) {
+  if (w.length > 1 && /^\d{2,6}$/.test(w[0])) {
     // a house number first
     const no = +w[0];
     for (const q of fit(w.slice(1)).slice(0, 4)) {
@@ -153,7 +155,7 @@ function status() {
   if (!e) return;
   e.textContent = r.say;
   e.className = `gs t ${r.ok === 'none' ? 'no' : r.ok ? 'yes' : ''}`;
-  b.textContent = r.ok === 'none' ? `Fight for ${TOWN.short} instead` : r.ok === 'town' ? `Go to ${TOWNS[r.t].short}` : 'Find my block';
+  b.textContent = r.ok === 'land' ? (typed.length < 6 ? 'Show me that area' : 'Find my place') : r.ok === 'none' ? `Fight for ${TOWN.short} instead` : r.ok === 'town' ? `Go to ${TOWNS[r.t].short}` : 'Find my block';
   b.classList.toggle('off', !r.ok);
   const p = typed[0] || 'T';
   l.className = `lp ${p === 'T' ? 'ab' : p === 'S' ? 'sk' : 'ot'}`;
@@ -188,7 +190,7 @@ function draw() {
     box.innerHTML = `<div class="gc top">${X}<b class=t>${tour() ? TOWN.name : 'Tap your street'}</b><p>${tour() ? 'Look around. To start a base here, tap a street.' : 'Your base goes up right where you tap.'}</p>${move ? '' : MAPS.replace('lk t', 'go')}</div>`;
   else {
     const q = list[at];
-    box.innerHTML = `<div class=gc>${X}<div class=gn><span class="lpm ${q.code[0] === 'S' ? 'sk' : 'ab'}">${nice(q.code)}</span><b class=t>${esc(q.st)}</b></div><p>${q.moved ? 'There is no room for a base right at your door, so this is the closest spot that fits. ' : ''}${move ? 'Your whole base moves here. The town map starts fresh around it.' : 'Your base goes up right here. Nobody can ever take this block from you.'}</p><div class=gb>${list.length > 1 ? `<button class=ar data-g=prev aria-label="The block before">${ARROW}</button>` : ''}<button class="go big" data-g=yes>${move ? 'Move my base here' : 'This is my block'}</button>${list.length > 1 ? `<button class="ar nx" data-g=next aria-label="The next block">${ARROW}</button>` : ''}</div><small class=t>Not it? Tap your street on the map.</small></div>`;
+    box.innerHTML = `<div class=gc>${X}<div class=gn><span class="lpm ${q.code[0] === 'S' ? 'sk' : 'ab'}">${nice(q.code)}</span><b class=t>${esc(q.st && id === 'country' && q.lo && q.lo === q.hi ? `${q.lo} ${q.st}` : q.st)}</b></div><p>${id === 'country' && many > 12 && !q.own ? `This code covers ${many} places. Not yours? Type your road, or tap your yard on the map.</p><p>` : ''}${q.moved ? 'There is no room for a base right at your door, so this is the closest spot that fits. ' : ''}${move ? 'Your whole base moves here. The town map starts fresh around it.' : 'Your base goes up right here. Nobody can ever take this block from you.'}</p><div class=gb>${list.length > 1 ? `<button class=ar data-g=prev aria-label="The block before">${ARROW}</button>` : ''}<button class="go big" data-g=yes>${move ? 'Move my base here' : 'This is my block'}</button>${list.length > 1 ? `<button class="ar nx" data-g=next aria-label="The next block">${ARROW}</button>` : ''}</div>${id === 'country' ? '<button class="lk t" data-g=street>Type my road instead</button>' : '<small class=t>Not it? Tap your street on the map.</small>'}</div>`;
   }
   if (mode === 'code') status();
   if (mode === 'street') hits();
@@ -241,10 +243,50 @@ function find() {
   if (r.ok === 'town') return void go(r.t, typed);
   if (r.ok === 'none') return turn('street');
   const L = by.get(typed);
+  if (r.ok === 'land' && !(id === 'country' && L && (L.some((q) => !far(q)) || arrived === typed))) return void wander(typed);
+  if (L && id === 'country') {
+    // out here one code can cover a whole village and every farm round it: the door closest to the middle of this map comes first
+    const c = landed_ || { x: 0, y: 0 },
+      S = [...L].sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y));
+    many = L.length;
+    return show(S.filter((q, n) => !n || S.slice(0, n).every((o) => Math.hypot(o.x - q.x, o.y - q.y) > 45)).slice(0, 60), 0);
+  }
   if (L) return show([...L, ...near(L[0].x, L[0].y, 9).filter((q) => q.code !== typed)], 0);
   H.toast(typed.length < 6 ? 'Type all six to land on your block, or pick your street.' : 'That one is not on the list. Pick your street instead.');
   side(typed.slice(0, 3));
   turn('street');
+}
+let arrived = '', // the code this part of the country was opened for
+  landed_ = null,
+  many = 0; // how many doors share the code you typed
+const books = new Map(); // first three characters -> where every code of theirs is
+async function wander(c) {
+  // a code out in the country: look up where it is, then open the map there
+  const a = c.slice(0, 3),
+    b = box.querySelector('[data-g=find]');
+  b.textContent = 'Looking it up…';
+  b.disabled = true;
+  try {
+    if (!books.has(a)) {
+      const r = await fetch(`towns/country/codes/${a}.json`);
+      if (!r.ok && r.status !== 404) throw new Error(r.status);
+      books.set(a, r.ok ? await r.json() : null);
+    }
+    const B = books.get(a),
+      q = B && (B.c[c.slice(3)] || null);
+    if (!B || (c.length === 6 && !q)) {
+      H.toast(B ? 'That code is not on the list. Opening the area it starts with, then tap your place on the map.' : 'Nobody seems to live there. Check the first three.');
+      if (!B) return void status();
+    }
+    const [X, Y, n] = q || B.m;
+    sessionStorage.setItem('pcw-spot', JSON.stringify({ X, Y, st: '', code: q ? c : '', by: n || '', t: 'country' }));
+    setTimeout(() => go('country', q ? c : ''), B && !q && c.length === 6 ? 1800 : 0);
+  } catch {
+    H.toast('No signal. That part of the country is not on your phone yet.');
+    status();
+  } finally {
+    b.disabled = false;
+  }
 }
 function signs() {
   // looking for your street on the map: the real street names around the middle of the screen
@@ -335,8 +377,8 @@ export function tap(g) {
   if (city && Math.max(Math.abs(g.x), Math.abs(g.y)) > city.REACH && L) return show([L], 0); // near the edge of this map: move the map there first
   const close = L && Math.hypot(L.x - g.x, L.y - g.y) < 140,
     tile = i < 0 ? L.i : i;
-  if (best(g.x, g.y, tile).d > 1e8) return H.toast('Not enough houses there for a base. Try the next street over.');
-  const q = { code: close ? L.code : codeAt(tile), x: Math.round(g.x), y: Math.round(g.y), i: tile, st: close ? L.st : (world.turf.tiles[tile].st || [])[0] || world.turf.tiles[tile].name };
+  if (best(g.x, g.y, tile).d > 1e8) return H.toast(id === 'country' ? 'No room for a base right there. Try a spot next to it.' : 'Not enough houses there for a base. Try the next street over.');
+  const q = { own: 1, code: close ? L.code : codeAt(tile), x: Math.round(g.x), y: Math.round(g.y), i: tile, st: close ? L.st : (world.turf.tiles[tile].st || [])[0] || world.turf.tiles[tile].name };
   H.ui('tap');
   show([q], 0);
 }
@@ -402,6 +444,16 @@ export function open(again = false) {
   Promise.all([loaded(), TOWN.city ? import('./city.js') : 0]).then(() => {
     const p = city && city.landed(); // the street you picked before this map opened around it
     if (!mode) return;
+    if (p && id === 'country' && !p.st) {
+      // you typed a postal code out in the country, or only its first three
+      landed_ = p;
+      arrived = p.code;
+      if (p.code) {
+        typed = p.code;
+        return find();
+      }
+      return turn('map');
+    }
     if (p) {
       const S = along(rows.filter((q) => q.st === p.st)),
         n = S.reduce((b, q, k) => (Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(S[b].x - p.x, S[b].y - p.y) ? k : b), 0),

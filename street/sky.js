@@ -20,7 +20,7 @@ export const lens = (d, w = innerWidth, h = innerHeight) => {
   return a + (30 - a) * ramp(d, 2e4, 5e5);
 };
 // the middle of a town's pictures on Earth, and of its map: metres there = degrees here
-export const SPOT = { lloyd: [-110.005, 53.278], fortmac: [-111.38, 56.727], calgary: [-114.07, 51.045], edmonton: [-113.49, 53.545] };
+export const SPOT = { lloyd: [-110.005, 53.278], fortmac: [-111.38, 56.727], calgary: [-114.07, 51.045], edmonton: [-113.49, 53.545], country: TOWNS.country.city.mid };
 export const scale = (lat) => [111320 * Math.cos((lat * PI) / 180), 111260];
 export const frame = (k = id) => {
   const t = TOWNS[k],
@@ -70,7 +70,7 @@ export function tile(k, n) {
     const f = n === 'r' ? 'sky-region.webp' : `${TOWNS[k].dir}sky-${n}.webp`,
       go = () => {
         q.busy = true;
-        (small && n !== 'n' ? load(f, n === 'r' ? 2048 : 1024) : load(f)).then(
+        (k === 'country' && n !== 'r' ? (n === 'b' ? around(k) : new Promise(() => {})) : small && n !== 'n' ? load(f, n === 'r' ? 2048 : 1024) : load(f)).then(
           (t) => ((q.t = t), (q.at = performance.now()), hear.forEach((f) => f())),
           () => ((q.sad = performance.now()), hear.forEach((f) => f())),
         ).finally(() => (q.busy = false));
@@ -80,6 +80,33 @@ export function tile(k, n) {
   } else if (!q.t && !q.busy && performance.now() - q.sad > 5000) q.go(); // no signal a moment ago
   q.used = performance.now();
   return q.t ? q : null;
+}
+async function around(k) {
+  // the country has no picture of its own for every spot: the same ground out of the picture of the whole region
+  const r = await fetch('sky-region.webp');
+  if (!r.ok) throw new Error('region');
+  const m = await createImageBitmap(await r.blob()),
+    c = document.createElement('canvas'),
+    g = c.getContext('2d'),
+    [lon, lat] = SPOT[k],
+    f = frame(k),
+    w = B / f.kx,
+    h = B / f.ky,
+    N = (c.width = c.height = 1024),
+    sx = N / (2 * w), // dots to a degree
+    sy = N / (2 * h);
+  g.fillStyle = '#6a7352';
+  g.fillRect(0, 0, N, N);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(m, (-117.5 - lon + w) * sx, (lat + h - 58.2) * sy, 16 * sx, 8.6 * sy);
+  m.close();
+  const { THREE, renderer } = T,
+    t = new THREE.Texture(c);
+  t.flipY = false;
+  t.colorSpace = THREE.NoColorSpace;
+  t.needsUpdate = true;
+  renderer.initTexture(t);
+  return t;
 }
 const hear = new Set(); // who wants to know when one has come
 export const onTile = (f) => hear.add(f);

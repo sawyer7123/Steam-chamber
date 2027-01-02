@@ -2,7 +2,7 @@
 // One small read after the map has opened, at most every half hour. Without a signal the last one counts for three hours. What they do to a fight is OURS.
 import * as W from './weather.js';
 import { TOWN, id as HERE } from './towns.js';
-import { frame } from './sky.js';
+import { SPOT, frame } from './sky.js';
 import { AURORA } from './places-art.js';
 const URL_ = 'https://services.swpc.noaa.gov/json/ovation_aurora_latest.json',
   KEY = 'pcw-lights',
@@ -45,9 +45,9 @@ async function get() {
     for (let a = 1; a <= 6; a++) for (let b = -4; b <= 4; b += 2) n = Math.max(n, at(la + a, lo + b));
     return [Math.max(at(la, lo), at(la + 0.5, lo), at(la - 0.5, lo)), n];
   };
-  for (const k of ['lloyd', 'fortmac', 'calgary', 'edmonton']) {
-    const f = frame(k);
-    p[k] = one(f.lat, (f.lon + 360) % 360);
+  for (const k in SPOT) {
+    const [lon, lat] = SPOT[k];
+    p[k] = one(lat, (lon + 360) % 360);
   }
   now_ = { at: Date.now(), t: J['Forecast Time'], p, m };
   try {

@@ -26,6 +26,7 @@ const make = (w, h = w) => {
 };
 export async function unpack(buf) {
   // a square as it comes off the net: gzip, then json
+  if (new Uint8Array(buf, 0, 2)[0] !== 31) return new Response(buf).json(); // the country comes unpacked
   return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
 }
 
@@ -158,8 +159,74 @@ export class Painter {
     c.L = pts(d.L);
     c.P = pts(d.C);
     if (d.I) await this.tone(c, d.I);
+    if (d.V) this.farms(c, d.N, d.V);
     this.C.set(id, c);
     return d;
+  }
+  farms(c, N, V) {
+    // farm country: every field in the colour of its crop, with the woods, bush and sloughs of the land cover laid over them (66 by 66 dots of 32 m, one more on each side)
+    const n = 704, // dots of 3 m
+      m = 2112,
+      a = make(n),
+      g = a.getContext('2d'),
+      s = n / m / 10;
+    g.fillStyle = 'rgb(142,138,96)';
+    g.fillRect(0, 0, n, n);
+    const dot = make(66),
+      k = dot.getContext('2d'),
+      im = k.createImageData(66, 66),
+      lay = (pick) => {
+        for (let i = 0; i < V.length; i++) {
+          const q = pick[V[i]] || [0, 0, 0, 0];
+          for (let j = 0; j < 4; j++) im.data[i * 4 + j] = q[j];
+        }
+        // dots of other ground next to it keep the colour, so edges fade instead of going dark
+        k.putImageData(im, 0, 0);
+        g.imageSmoothingEnabled = true;
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(dot, 0, 0, n, n);
+      };
+    lay({ 2: [126, 130, 80, 255], 3: [118, 122, 72, 255], 4: [92, 100, 58, 255], 5: [104, 112, 66, 255], 6: [158, 150, 124, 255], 7: [132, 134, 98, 255] });
+    g.setTransform(s, 0, 0, s, 320 * s, 320 * s);
+    g.lineJoin = 'round';
+    for (const [t, P] of N) {
+      if (t < 0) continue;
+      const C = Painter.CROP[t];
+      g.beginPath();
+      for (let i = 0; i < P.length; i += 2) i ? g.lineTo(P[i], P[i + 1]) : g.moveTo(P[i], P[i + 1]);
+      g.closePath();
+      g.globalAlpha = t > 6 ? 0.6 : 0.94;
+      g.fillStyle = `rgb(${C})`;
+      g.fill();
+      if (t < 7) {
+        // the rows of the drill, and one pass of the machine round the edge
+        g.save();
+        g.clip();
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; // prettier-ignore
+        for (let i = 0; i < P.length; i += 2) ((x0 = Math.min(x0, P[i])), (x1 = Math.max(x1, P[i])), (y0 = Math.min(y0, P[i + 1])), (y1 = Math.max(y1, P[i + 1])));
+        const up = (t >> 1) & 1;
+        g.beginPath();
+        if (up) for (let x = x0; x < x1; x += 300) (g.moveTo(x, y0), g.lineTo(x, y1));
+        else for (let y = y0; y < y1; y += 300) (g.moveTo(x0, y), g.lineTo(x1, y));
+        g.globalAlpha = 0.1;
+        g.lineWidth = 140;
+        g.strokeStyle = t & 1 ? '#3c3210' : '#fff4c8';
+        g.stroke();
+        g.globalAlpha = 0.16;
+        g.lineWidth = 260;
+        g.strokeStyle = '#4a4420';
+        g.beginPath();
+        for (let i = 0; i < P.length; i += 2) i ? g.lineTo(P[i], P[i + 1]) : g.moveTo(P[i], P[i + 1]);
+        g.closePath();
+        g.stroke();
+        g.restore();
+      }
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = 1;
+    lay({ 3: [112, 118, 68, 150], 4: [80, 90, 50, 245], 5: [98, 110, 64, 220] });
+    c.base = a;
+    c.N = N;
   }
   async tone(c, b64) {
     // the tiny picture: how light, how sunny and how green the open ground is, 16 m a dot
@@ -302,6 +369,32 @@ export class Painter {
       },
       all = (f) => C.forEach(f);
     all((c) => c.base && g.drawImage(c.base, c.X - 320, c.Y - 320, 132 * 160, 132 * 160));
+    // ---- close up you can see the rows in a field, and where the sprayer drove
+    if (r < 1.7)
+      all((c) => {
+        for (const [t, P] of c.N || []) {
+          if (t < 0 || t > 6) continue;
+          let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; // prettier-ignore
+          for (let i = 0; i < P.length; i += 2) ((x0 = Math.min(x0, P[i])), (x1 = Math.max(x1, P[i])), (y0 = Math.min(y0, P[i + 1])), (y1 = Math.max(y1, P[i + 1])));
+          const up = (t >> 1) & 1,
+            [u0, u1, v0, v1] = [Math.max(x0 + c.X, b[0], c.X), Math.min(x1 + c.X, b[2], c.X + 20480), Math.max(y0 + c.Y, b[1], c.Y), Math.min(y1 + c.Y, b[3], c.Y + 20480)];
+          if (u0 >= u1 || v0 >= v1) continue;
+          g.save();
+          g.beginPath();
+          for (let i = 0; i < P.length; i += 2) i ? g.lineTo(P[i] + c.X, P[i + 1] + c.Y) : g.moveTo(P[i] + c.X, P[i + 1] + c.Y);
+          g.closePath();
+          g.clip();
+          for (const [gap, w, k, col, two] of [[near ? 22 : 66, near ? 9 : 30, 0.15, t & 1 ? '#3c3210' : '#4b4a1c', 0], [near ? 22 : 66, near ? 4 : 14, 0.12, '#fff0b8', near ? 11 : 33], [360, 7, 0.3, '#5a4d2c', 0], [360, 7, 0.3, '#5a4d2c', 19]]) { // prettier-ignore
+            g.beginPath();
+            for (let p = Math.ceil((up ? u0 : v0) / gap) * gap + two; p < (up ? u1 : v1); p += gap) up ? (g.moveTo(p, v0), g.lineTo(p, v1)) : (g.moveTo(u0, p), g.lineTo(u1, p));
+            g.globalAlpha = k;
+            g.lineWidth = w;
+            g.strokeStyle = col;
+            g.stroke();
+          }
+          g.restore();
+        }
+      });
     // ---- lawns: one tone for every real lot, and the strip of grass out to the street
     all((c) => {
       stroke(c.F, 130, 'rgb(118,128,76)', null, null, true);
@@ -344,7 +437,8 @@ export class Painter {
     all((c) => {
       stroke(c.G.wat, 90, 'rgba(132,122,90,.55)', null, null, true);
       stroke(c.G.wat, 46, 'rgba(130,122,84,.8)', null, null, true);
-      stroke(c.W.str, 24, 'rgba(62,84,88,.8)', 0.8);
+      if (c.N) stroke(c.W.str, 90, 'rgba(74,98,46,.6)', 0.8); // a creek through a field has bush along it
+      stroke(c.W.str, c.N ? 32 : 24, c.N ? 'rgb(54,104,118)' : 'rgba(62,84,88,.8)', c.N ? 0.4 : 0.8);
     });
     all((c) => fill(c.G.wat, 'rgb(46,76,90)', 0.8));
     all((c) => {
@@ -365,8 +459,8 @@ export class Painter {
       stroke(G.lot, 14, 'rgba(182,178,166,.8)', 0.7, null, true);
       fill(G.grav, 'rgb(158,149,130)', 0.7);
       stroke(c.W.trk, 30, 'rgba(166,150,118,.8)', 0.7);
-      stroke(c.W.sv, 62, 'rgba(178,174,162,.55)');
-      stroke(c.W.sv, 52, 'rgb(120,121,115)', 0.3);
+      stroke(c.W.sv, c.N ? 48 : 62, c.N ? 'rgba(118,122,74,.5)' : 'rgba(178,174,162,.55)');
+      stroke(c.W.sv, c.N ? 36 : 52, c.N ? 'rgb(168,156,126)' : 'rgb(120,121,115)', c.N ? 0.6 : 0.3); // lanes and lease roads in the country are gravel
       fill(G.lot, 'rgb(116,116,110)', 0.47);
       fill(G.pthg, 'rgb(176,160,128)', 0.5);
       fill(G.pth, 'rgb(150,148,140)', 0.42);
@@ -398,12 +492,14 @@ export class Painter {
       g.setLineDash([]);
       stroke(c.W.run, 3, 'rgba(226,188,80,.8)', null, (v) => v === 160);
     });
+    // ---- gravel roads: a grassy ditch, a pale crown and two wheel tracks
+    for (const [w, col, sn] of [[90, 'rgba(112,118,70,.55)', null], [8, 'rgba(150,140,108,.9)', 0.7], [0, 'rgb(172,160,130)', 0.6], [-44, 'rgba(146,134,106,.55)', 0.45], [-64, 'rgb(178,167,138)', 0.6]]) for (const v of [70, 84, 86, 90, 106]) all((c) => stroke(c.E, v + w, col, sn, (q) => q[3] & 8 && !(q[3] & 4) && q[2] === v));
     // ---- streets: sidewalk, kerb, road, all of one kind at a time so corners join up
     const W = new Map();
-    all((c) => c.E.each(b, (i) => (c.E.V[i][3] & 4 || W.set(c.E.V[i][2], 1))));
+    all((c) => c.E.each(b, (i) => (c.E.V[i][3] & 12 || W.set(c.E.V[i][2], 1))));
     const wide = [...W.keys()].sort((a, d) => a - d),
       road = (over, col, sn, pick, lay = 0) => {
-        for (const w of wide) all((c) => stroke(c.E, (typeof over === 'function' ? over(w) : w + over), col, sn, (v) => v[2] === w && !(v[3] & 4) && !!(v[3] & 2) === !!lay && (!pick || pick(v))));
+        for (const w of wide) all((c) => stroke(c.E, (typeof over === 'function' ? over(w) : w + over), col, sn, (v) => v[2] === w && !(v[3] & 12) && !!(v[3] & 2) === !!lay && (!pick || pick(v))));
       };
     for (const lay of [0, 1]) {
       // what runs over a bridge comes last
@@ -602,7 +698,7 @@ export class Painter {
   }
   marks(g, C, b, lay, stroke) {
     // lane lines: yellow down the middle of a two-way street, white dashes between lanes
-    const on = (v) => !!(v[3] & 2) === !!lay && !(v[3] & 4);
+    const on = (v) => !!(v[3] & 2) === !!lay && !(v[3] & 12);
     for (const c of C) {
       stroke(c.E, 5, 'rgb(236,192,84)', null, (v) => on(v) && v[0] > 1 && !v[1]);
       g.setLineDash([30, 60]);
@@ -885,3 +981,5 @@ export class Painter {
     h.fill('nonzero');
   }
 }
+// fields, from canola to stubble, then pasture
+Painter.CROP = ['196,176,96', '206,186,70', '170,150,98', '118,136,66', '182,164,112', '140,120,86', '150,154,84', '128,134,80', '138,138,88', '120,128,74'];

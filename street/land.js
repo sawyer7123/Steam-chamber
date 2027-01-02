@@ -12,7 +12,7 @@ const C = TOWN.city,
   STACK = 9,
   TONE = [[232, 232, 230], [226, 227, 228], [196, 199, 202], [150, 154, 158], [86, 90, 95], [58, 62, 68], [50, 54, 60], [120, 34, 32], [44, 66, 104], [98, 82, 64], [62, 80, 72]], // prettier-ignore
   SIGHTS = { calgary: () => import('./marks-calgary.js'), edmonton: () => import('./marks-edmonton.js') }[id],
-  unzip = (b) => new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))),
+  unzip = (b) => new Uint8Array(b, 0, Math.min(2, b.byteLength))[0] !== 31 ? new Response(b) : new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))),
   text = (b) => JSON.parse(new TextDecoder().decode(b)),
   bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
 let here = { mid: [0, 0], at: null, O: null }, // the middle of this map in city metres, block of the city -> its number on this map, the outlines landmarks stand in for

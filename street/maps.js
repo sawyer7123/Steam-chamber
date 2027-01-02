@@ -1,7 +1,7 @@
 // The way to the other towns. Asked for by Sawyer, Jan 1, 2027: "How do I go see the other maps?", and then: zoom out to a globe (globe.js).
 // The page with the four towns in here is what you get when the globe can't be drawn or its pictures can't be fetched.
 // Every town keeps its own base, each in its own save (towns.js), so nothing is lost by looking round.
-import { TOWNS, id, go, tour } from './towns.js';
+import { SHOWN, TOWNS, id, go, tour } from './towns.js';
 let G; // game.js
 export const init = (g) => (G = g);
 const middle = (t, s) => {
@@ -60,7 +60,7 @@ export async function open(hand = false) {
 function page() {
   G.card(
     'World map',
-    `<div class=mps>${Object.entries(TOWNS)
+    `<div class=mps>${SHOWN.map((k) => [k, TOWNS[k]])
       .map(([k, t]) => {
         const b = base(t),
           here = k === id;

@@ -63,6 +63,7 @@ export function survey(i) {
   return L;
 }
 export function houses(list, C = 3) {
+  if (!list.length) return { x: 0, y: 0, w: 1, h: 1, c: C, s: new Uint8Array(1) }; // nobody there yet
   // the houses still standing around a base, as squares nobody can walk through
   const x0 = Math.min(...list.map((b) => b.x)) - 90,
     x1 = Math.max(...list.map((b) => b.x)) + 90,

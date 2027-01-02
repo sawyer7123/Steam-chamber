@@ -7,6 +7,7 @@
 // - From our own first plan: your home can't be taken, a day to answer an attack, more than one way to come back, a cap on what you can lose in a day.
 // Every number in OURS below is ours, tuned with the pace test (casual, regular and heavy players).
 import { cap, hq } from './rules.js';
+import { id as TOWN_ID, TOWN as HERE } from './towns.js';
 export const OURS = {
   days: 14, // a season
   hold: 24, // hours you must keep more than half the town
@@ -113,7 +114,7 @@ function chain(i, set) {
 }
 // Every block belongs to a street: the blocks nobody fights over by themselves go with the closest street you can take, so there is no house in town that is just scenery.
 // The fight, the pay and how many streets win the town stay the same. OURS.
-const REACH = 700; // metres. The land of the streets at the edge stops here, and what lies past it has streets of its own (annex)
+const REACH = TOWN_ID === 'country' ? 1500 : 700; // metres. The land of the streets at the edge stops here, and what lies past it has streets of its own (annex)
 function spread(ids) {
   // block -> its street, -1 when it is past the edge
   const N = TILES.length,
@@ -195,7 +196,7 @@ export function geo(x, out = []) {
   const used = new Set(),
     name = {};
   for (const i of ids) {
-    const n = (TILES[i].st || []).filter((q) => !/Ray Nelson/.test(q)).find((q) => !used.has(q)) || TOWN.name[i] || TILES[i].name;
+    const n = (TILES[i].farm ? [] : TILES[i].st || []).filter((q) => !/Ray Nelson/.test(q)).find((q) => !used.has(q)) || TOWN.name[i] || TILES[i].name;
     used.add(n);
     name[i] = n;
   }
@@ -216,7 +217,7 @@ export function geo(x, out = []) {
 // It joins the map the moment you tap it, under the gang that runs that part of town. It pays like any other street, and once you know the streets round it, it can be lost like any other.
 // It does not count for winning the town, so that stays the same race for everybody, however far you wander.
 const cells = (t) => (t.room ??= t.g.reduce((a, g) => a + g[7].split('1').length - 1, 0)),
-  fit = (i) => !TILES[i].void && TILES[i].n >= 4 && cells(TILES[i]) >= 14; // houses, and room for a base
+  fit = (i) => !TILES[i].void && (TILES[i].n >= 4 || TILES[i].farm) && cells(TILES[i]) >= 14; // houses, and room for a base
 function belongs(b) {
   // the street a block out there goes with: itself, or the closest one with room for a base
   if (fit(b)) return b;
@@ -249,7 +250,7 @@ function wider(g0, out) {
   for (const i of out) {
     TILES.forEach((t, a) => g.land[a] === i && t.nb.forEach((b) => g.land[b] >= 0 && g.land[b] !== i && tie(i, g.land[b])));
     g.sec[i] = g0.sec[near(i, TOWN.ids)];
-    const n = (TILES[i].st || []).find((q) => !used.has(q)) || TILES[i].name;
+    const n = (TILES[i].farm ? [] : TILES[i].st || []).find((q) => !used.has(q)) || TILES[i].name;
     used.add(n);
     g.name[i] = n;
   }
@@ -429,7 +430,7 @@ export const sector = (s, k) => {
 };
 export const sectors = (s) => G(s).S.map((q) => sector(s, q.k));
 const plain = (s) => 1 + s.L.perk.pay * 0.1 + Math.min(5, s.L.past.filter((p) => p.win).length) * OURS.title,
-  boost = (s) => plain(s) * (hook.pay ? hook.pay(s, s.L.at + s.L.h * HOUR) : 1);
+  boost = (s) => plain(s) * (HERE.far || 1) * (hook.pay ? hook.pay(s, s.L.at + s.L.h * HOUR) : 1);
 export const streetPay = (s, i, k = boost(s)) => Math.round(OURS.pay * s.L.lv[i] * k);
 export function pay(s, by = 0, k = boost(s)) {
   // an hour, in cash and the same in oil

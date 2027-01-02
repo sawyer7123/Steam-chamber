@@ -81,7 +81,49 @@ export const TOWNS = {
     year: [[-5.5, 7], [-4, 8], [1, 9], [11.3, 11], [18.5, 11], [22.4, 10], [24.5, 10], [23.7, 10], [18.1, 11], [11.1, 10], [0.6, 8], [-4.8, 7]], // prettier-ignore
     city: { gx: -16384, gy: -20480, nx: 16, ny: 20, at: [7, 10], lon: -113.49, lat: 53.545, kx: 66288.8, ky: 111297, core: [[-650, -3000, 750], [-3090, 500, 700], [900, 2880, 700], [-640, -150, 380], [160, 600, 400], [-8950, 9850, 300], [3400, 1790, 260], [-6300, -380, 500]] },
   },
+  // everywhere else in Alberta and Saskatchewan (country.js). What it is called and which part of it is on the map depend on where you live, see below
+  country: {
+    name: 'Farm country',
+    short: 'the country',
+    dir: 'towns/country/',
+    team: 'E',
+    save: 'pcw-country.v1',
+    at: [53.35, -110.85],
+    areas: {},
+    half: 5120,
+    edge: [-4300, -4300, 4300, 4300],
+    cam: [0, 0, 640],
+    over: [0, 0, 2300],
+    plate: 'T0B 0A0',
+    ask: 'Range Road 53, or 50 Avenue',
+    credit: 'Map of the country: Overture Maps Foundation, OpenStreetMap contributors (ODbL), Microsoft, Esri, ESA WorldCover. Addresses: Statistics Canada, National Address Register.',
+    city: null,
+  },
 };
+// The country is measured in bands of one degree of latitude, each with a thousand squares of 2 km of its own on the way north, so that a metre is a metre and north is up everywhere
+const KY = 111260,
+  LOW = 16384, // every band starts this much early, so it joins up with the one below
+  bandX = (b) => 111320 * Math.cos(((49.5 + b) * Math.PI) / 180),
+  bandY = (b) => 49 + b - (LOW + b * 2048000) / KY;
+export const toCountry = (lon, lat) => {
+  const b = Math.floor(lat) - 49;
+  return [(lon + 110) * bandX(b), (lat - bandY(b)) * KY];
+};
+export const fromCountry = (X, Y) => {
+  const b = Math.floor(Y / 2048000);
+  return [-110 + X / bandX(b), bandY(b) + Y / KY];
+};
+function settle([I, J], name) {
+  // lays the map round one square of the country: seven squares more each way
+  const T = TOWNS.country,
+    b = Math.floor(J / 1000),
+    [lon, lat] = fromCountry((I - 1087.5) * 2048, (J + 0.5) * 2048);
+  T.city = { gx: -1088 * 2048, gy: 0, i0: I - 7, j0: J - 7, nx: 15, ny: 15, at: [I, J], lon: -110, lat: bandY(b), kx: bandX(b), ky: KY, mid: [lon, lat] };
+  T.at = [lat, lon];
+  T.team = lat < 52.1 && lon < -110 ? 'C' : 'E';
+  if (name) T.name = T.short = name;
+}
+settle([1060, 4027]); // Vermilion, until we know better
 // ---------- a buddy's link: you see their street instead of your own, for as long as you are there. Your own game is not touched (buddy.js) ----------
 export const BOOK = 'pcw-buddies'; // on this phone: your first name, the streets you were sent, and who raided yours
 export const book = () => {
@@ -115,10 +157,30 @@ try {
   /* private window */
 }
 if (VISIT) now = VISIT.base.town;
+if (typeof localStorage !== 'undefined')
+  try {
+    // where in the country: a buddy's street, the place you just picked, or where you live
+    const p = now === 'country' && JSON.parse(sessionStorage.getItem('pcw-spot') || 'null'),
+      q = VISIT && now === 'country' ? VISIT.base : p && p.t === 'country' ? p : null,
+      at = q ? [Math.floor(q.X / 2048) + 1088, Math.floor(q.Y / 2048)] : JSON.parse(localStorage.getItem('pcw-country.at'));
+    if (Array.isArray(at) && at.length === 2 && at.every(Number.isInteger)) settle(at, q ? String(q.by || '').slice(0, 40) : (localStorage.getItem('pcw-country.nm') || '').replace(/[<>&"]/g, ''));
+  } catch {
+    /* private window */
+  }
 if (typeof document === 'undefined' && typeof self !== 'undefined' && self.name) now = self.name; // one of the works' threads: the page says which town (works.js)
 export const id = Object.keys(TOWNS).includes(now) ? now : 'lloyd',
   TOWN = TOWNS[id],
   file = (f) => TOWN.dir + f;
+export const grab = (f) => (id === 'country' ? import('./country.js').then((m) => m.grab(f)) : fetch(file(f))); // any file of this town. The country puts its own together
+export const SHOWN = Object.keys(TOWNS).filter((k) => {
+  // the towns on the world map: the country is one of them once you live there
+  if (k !== 'country' || id === k) return true;
+  try {
+    return !!localStorage.getItem(TOWNS[k].save);
+  } catch {
+    return false;
+  }
+});
 // a town's map files, read once each; a city puts them together from the squares around you (city.js)
 const had = new Map();
 export const data = (f) => {
@@ -161,6 +223,7 @@ export function stuck() {
   document.querySelector('#load .bar').hidden = true;
   e.after(box);
 }
+export const inCountry = (area) => /^[TS]\d[A-Z]$/.test(area) && !townOf(area); // Alberta and Saskatchewan, outside the towns with a map of their own
 export const townOf = (area) => Object.keys(TOWNS).find((k) => TOWNS[k].areas[area]);
 export function go(to, code = '') {
   // another town is another map, so the page opens again over there

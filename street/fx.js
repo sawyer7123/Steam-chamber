@@ -2,6 +2,7 @@
 // Three or four draw calls in all. Everything here follows uni.night / uni.snow, so map.js setMood() drives it.
 import * as THREE from './three.module.min.js';
 import * as ST from './streets.js';
+import { id as TOWN } from './towns.js';
 
 const CARS = 36, still = matchMedia('(prefers-reduced-motion: reduce)');
 const PAINT = [[232, 232, 230], [226, 227, 228], [196, 199, 202], [150, 154, 158], [86, 90, 95], [58, 62, 68], [50, 54, 60], [128, 34, 32], [44, 70, 112], [110, 90, 66]];
@@ -33,7 +34,7 @@ export function createFx({ scene, uni, cam, solid, SOLID, haze, carVert, carFrag
   const reach = () => Math.min(760, 130 + cam.d * 0.75);
   function spawn(c, first) { // put a car on a street near the view, out at the edge unless the view has just jumped
     const R = reach(), near = close(R);
-    if (c.l) c.l.cars.splice(c.l.cars.indexOf(c), 1); c.l = null; if (!near.length) return;
+    if (c.l) c.l.cars.splice(c.l.cars.indexOf(c), 1); c.l = null; if (!near.length || (TOWN === 'country' && near.sum < 900 * cars.filter((o) => o.l).length)) return; // a grid road sees one truck, not a line of them
     for (let k = 0; k < 14; k++) {
       let s = near.sum * Math.random(), i = 0; while (i < near.length - 1 && (s -= near[i].len * (near[i].v > 10 ? 2.6 : 1)) > 0) i++;
       const l = near[i], q = Math.random() * l.len; if (l.cars.some((o) => Math.abs(o.s - q) < 14)) continue; at(l, q, T); const d = Math.hypot(T.x - cam.x, T.y - cam.y); if (d > R * 1.1 || (!first && d < R * 0.72 && k < 12)) continue;

@@ -4,7 +4,7 @@ import * as THREE from './three.module.min.js';
 import { createFx } from './fx.js';
 import { createLook, goLight, lite, lookUni, LIT } from './look.js';
 import { full as LOOK_FULL } from './lite.js';
-import { data as mapData, file, id as HERE, stuck, TOWN, VISIT } from './towns.js';
+import { data as mapData, file, grab, id as HERE, stuck, TOWN, VISIT } from './towns.js';
 import * as SKY from './sky.js';
 export { inside };
 import { inside, rand } from './geo.js';
@@ -39,7 +39,7 @@ const PLACES = [
   { name: 'Whole town', x: -500, y: -500, d: 5200 },
 ];
 
-let pins = [
+let pins = HERE !== 'lloyd' ? [] : [
   ['City Hall', -18, 8], ['Border Markers', 56, -84], ['Costco', -2948, -3000], ['Cenovus Energy Hub', 2205, -566], ['Atrium Centre', -38, 449], ['Lloyd Mall', -410, -235],
   ['Bud Miller Park', -1950, -1980], ['Lakeland College', -1850, -2070], ['Husky refinery', -1000, 1260],
   ['Heavy oil upgrader', 3950, -1470], ['Airport', -3900, 3480], ['Hospital', 1125, -700], ['Golf course', 1500, 1500], ['Servus Sports Centre', -190, -3110],
@@ -243,7 +243,7 @@ function ground(near) {
     layers = [new Layer(2048, 2, 14, 9000, net, (t, done) => pictureTile(t, file(`g/m_${t.i}_${t.j}.webp`), done)), last]; }
 }
 const wideGround = () => { if (farTile.state) return; farTile.state = 1; loading++; const done = () => { loading--; if (!farTile.state) setTimeout(wideGround, 4000); }; if (!CITY) return pictureTile(farTile, file('g/far.webp'), done);
-  Promise.all(['far.webp', 'dfar.webp'].map((f) => fetch(file(f)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(f)))).then((b) => createImageBitmap(b)))).then((p) => put(5, () => shown(farTile, ...p.map(canvasTex), done))).catch((e) => sorry(farTile, done, e)); };
+  Promise.all(['far.webp', 'dfar.webp'].map((f) => grab(f).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(f)))).then((b) => createImageBitmap(b)))).then((p) => put(5, () => shown(farTile, ...p.map(canvasTex), done))).catch((e) => sorry(farTile, done, e)); };
 
 // Ground layers are see-through and drawn in order, so solid things join the same queue after them.
 const SOLID = { transparent: true, blending: THREE.NoBlending, forceSinglePass: true };
@@ -508,7 +508,7 @@ const tMat = new THREE.ShaderMaterial({ vertexShader: treeVert, fragmentShader: 
 const cMat = new THREE.ShaderMaterial({ vertexShader: carVert, fragmentShader: carFrag.replace('MOVING', '0.'), uniforms: uni, ...SOLID, side: THREE.DoubleSide }), cGeo = carGeometry(), quad = new THREE.PlaneGeometry(1, 1);
 prime(bMat, tMat, cMat, turfMat);
 async function start() {
-  town = CITY && (await CITY); let near = null; const later = (f, ms) => setTimeout(() => f().catch((e) => console.warn(e)), ms), buf = (f) => fetch(file(f)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(f))));
+  town = CITY && (await CITY); let near = null; const later = (f, ms) => setTimeout(() => f().catch((e) => console.warn(e)), ms), buf = (f) => grab(f).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(f))));
   const inst = (base, attrs, mat, c, r) => { const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); for (const [k, a] of attrs) g.setAttribute(k, a); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(c.x, 5, -c.y), r); const m = solid(new THREE.Mesh(g, mat)); m.matrixAutoUpdate = false; return m; };
   green = (c) => { // a city keeps them for the next time you come by
     if (c.trees.length && !c.t) c.t = inst(quad, [['inst', new THREE.InstancedBufferAttribute(c.trees.slice(), 4)]], tMat, c, 390);
