@@ -5,7 +5,7 @@ import { heads } from './pack.js';
 import * as ST from './streets.js';
 import { houses } from './plots.js';
 import { place } from './base.js';
-import { TOWN, file, id } from './towns.js';
+import { TOWN, grab, id } from './towns.js';
 import * as R from './rules.js';
 const LONG = 320, // metres of road a convoy needs
   BUS = 178, // how far along it your people parked the bus
@@ -14,7 +14,7 @@ const LONG = 320, // metres of road a convoy needs
 let big = null; // the main roads: { E: every way you can drive one, O: what starts at a corner, X: all crossings }
 const SOAK = 32, // metres of the squares a river is laid out in
   key = (x, y) => (Math.floor(x / SOAK) + 2048) * 4096 + Math.floor(y / SOAK) + 2048,
-  water = id === 'lloyd' ? Promise.resolve([]) : fetch(file('wet.json')).then((r) => (r.ok ? r.json() : [])).catch(() => []), // prettier-ignore. Lloyd has no river
+  water = id === 'lloyd' ? Promise.resolve([]) : grab('wet.json').then((r) => (r.ok ? r.json() : [])).catch(() => []), // prettier-ignore. Lloyd has no river
   middle = TOWN.city ? import('./city.js').then((m) => m.pins()) : [0, 0], // a city's map counts its metres from the square you live in
   ready = Promise.all([ST.home.then(ST.whole), water, middle])
     .then(([d, w, o]) => (big = { ...net(d), wet: soak(w, o) }))
@@ -206,7 +206,7 @@ export function find(home, L) {
 // ---------- what is on the road right now ----------
 const HOUR = 3600e3;
 export const EVERY = 4 * HOUR; // OURS: a new one every four hours
-const LOADS = { lloyd: ['jack', 'pipe'], fortmac: ['tire', 'pipe'], calgary: ['beef', 'beam'], edmonton: ['pipe', 'beam'] }[id] || ['pipe', 'beam'],
+const LOADS = { lloyd: ['jack', 'pipe'], fortmac: ['tire', 'pipe'], calgary: ['beef', 'beam'], edmonton: ['pipe', 'beam'], country: ['jack', 'pipe'] }[id] || ['pipe', 'beam'],
   GOODS = {
     // what it is called, and what you hear when you tap the truck
     cash: ['Cash', 'Everything they collected this week, behind welded steel.'],

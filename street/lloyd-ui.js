@@ -332,7 +332,7 @@ const intro = (S) => {
   // once, the first time the town opens
   const g = L.G(S);
   return `<h2 class=t>Take over ${HERE.short}</h2>${[
-    [I.sword, 'Take streets', 'Attack next to your own land. Every street you hold pays you by the hour.'],
+    [I.sword, 'Take streets', `Attack next to your own land. Every street you hold pays you by the hour.${HERE.far > 1 ? ` Out here it pays ${Math.round(HERE.far * 100 - 100)}% more than in the city, because there is less around.` : ''}`],
     [I.crew, 'You have a squad', 'Three locals fight in their own part of town. Hold most of a sector together and everyone gets paid.'],
     [IC.grip, 'They hit back', 'Gangs move in on your streets. You have a day to throw them out. Your home street is always safe.'],
     [

@@ -101,6 +101,16 @@ export const TOWN = {
     medic: ['Med Student', 'Field Medic', 'Combat Medic'],
   },
 };
+TOWN.country = {
+  goon: ['Rural Watch', 'Home Guard', 'Infantry'],
+  sparky: ['Coyote Hunter', 'Marksman', 'Sniper'],
+  ice: ['Grain Truck', 'Armoured Truck', 'Tank'],
+  wb: ['Stump Blaster', 'Seismic Blaster', 'Combat Engineer'],
+  pirate: ['Quad Scout', 'Armed Quad', 'Strike Quad'],
+  drone: ['Crop Drone', 'Armed Drone', 'Strike Drone'],
+  rocket: ['Pipe Launcher', 'Rocket Crew', 'Missile Team'],
+  medic: ['First Aider', 'Field Medic', 'Combat Medic'],
+};
 export const NAMES = TOWN[HERE] || TOWN.lloyd; // what your crew is called here
 // what you call them when there is more than one
 const MANY = {
@@ -297,7 +307,7 @@ export const room = (s) => s.slots || (s.test ? SLOTS[5] : best(s) ? SLOTS[best(
   worth = (s, l = 1) => Math.max(best(s) ? camps(s) / SLOTS[best(s) - 1] : 0, s.test ? WORTH[Math.min(6, l) - 1] : 0); // how strong each one is. Testing: never weaker than the street you go for
 const MIX = ['goon', 'ice', 'sparky', 'goon', 'pirate', 'goon', 'wb', 'rocket', 'medic', 'sparky', 'ice'];
 const tally = (L) => L.reduce((a, k) => ((a[k] = (a[k] || 0) + 1), a), none());
-export const fullCrew = (l) => tally(MIX.slice(0, SLOTS[Math.min(6, l) - 1])); // OURS: a good mixed crew for a street of this level
+export const fullCrew = (l, less = 0) => tally(MIX.slice(0, SLOTS[Math.min(6, l) - 1] - less)); // OURS: a good mixed crew for a street of this level
 export function strength(L) {
   // OURS: how strong a buddy's street really is, 1 to 6: the lowest house level whose full street has about as many guns and as much to wreck. The crew they lend you goes by this, so a big house with one cannon is not guarded by a crew of eleven, and a small one full of guns is still a fair fight
   const sum = (f) => L.filter((b) => !TRAP[b.k] && !DECO[b.k]).reduce((n, b) => n + f(row(b.k, b.l)), 0),

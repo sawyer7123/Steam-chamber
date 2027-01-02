@@ -3,7 +3,7 @@
 // Where they come from: Overture Maps, one small file for a whole town (places.json), so it all works without a signal. Only storefronts, no homes and no names of people.
 import * as M from './map.js';
 import { frame } from './sky.js';
-import { TOWN, file } from './towns.js';
+import { TOWN, grab } from './towns.js';
 import * as SND from './sound.js';
 import { KIND, PLAY, ORDER, ICON, PIN, EYE, STATE, sheet as atlas } from './places-art.js';
 const { THREE, cam, camera, hooks, redraw, scene, uni, where, world, flyTo, groundAt } = M;
@@ -62,7 +62,7 @@ const idle = () => new Promise((r) => setTimeout(r, 16));
 export async function load() {
   // only once the map is open and quiet: nothing may make the start slower
   if (ready) return;
-  const r = await fetch(file('places.json'));
+  const r = await grab('places.json');
   if (!r.ok) return;
   const J = await r.json(),
     [mx, my] = where(),

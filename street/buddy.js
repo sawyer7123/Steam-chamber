@@ -1,11 +1,12 @@
 // Raid a buddy with a link: you send your street, they raid it on their own phone, and they send you back what happened. No server and no account: everything is in the
 // link (buddy-code.js). It works like Clash's friendly challenge: nothing is won and nothing is lost. What is OURS: everybody gets the same crew for the same street, as
-// strong as that street is (rules.js, strength), so two buddies can compare their stars. The weather stays out of it, and whoever lives there stands guard as the Boss.
+// strong as that street is (rules.js, strength), so two buddies can compare their stars. Only a long drive counts against you, and against them on the way back just the same (trip). The weather stays out of it, and whoever lives there stands guard as the Boss.
 import { GRID, MAXNAME, clean, find, mark, pack, read } from './buddy-code.js';
 import { BOOK, TOWN, TOWNS, VISIT, book, id } from './towns.js';
 import * as R from './rules.js';
 import * as C from './compound.js';
 import * as D from './base.js';
+import { frame } from './sky.js';
 import { blockAt, calmFor, world } from './map.js';
 import { pc } from './desk.js';
 import { I } from './icons.js';
@@ -60,6 +61,16 @@ const half = (v) => Math.round(v * GRID) / GRID,
       [[], { ...R.COUNT[6] }],
     )[0],
   walls = (L, n) => (n ? C.layout(L, n, D.around(L), D.onRoad).P : []);
+const trip = (q) => {
+  // OURS: how far the drive is from your own street, and how many squads stay home to watch it: none within 25 km, one up to 150 km, two beyond. The same both ways
+  const my = book().my,
+    ll = (b) => ((f) => [f.lon + b.X / f.kx, f.lat + b.Y / f.ky])(frame(b.town));
+  if (!my || (VISIT.mine && !VISIT.res)) return { km: 0, less: 0 };
+  const [a, b] = ll(my.base),
+    [c, d] = ll(q),
+    km = Math.round(Math.hypot((c - a) * 111.3 * Math.cos(((b + d) / 360) * Math.PI), (d - b) * 111.3));
+  return { km, less: km > 150 ? 2 : km > 25 ? 1 : 0 };
+};
 function block(list, P, n, mid) {
   const h = list.find((b) => b.k === 'hq');
   if (!h) return null;
@@ -247,20 +258,20 @@ export function arrive(mid) {
   const L = ground(q, mid, i);
   if (!L.length) return null;
   D.fix(i, L);
-  V = { i, L, W: walls(L, q.w.length && q.n).map((p, n) => ({ ...p, l: q.w[Math.min(n, q.w.length - 1)] })), lv: R.strength(L), h: L[0].l, at: [X, Y] };
+  V = { i, L, W: walls(L, q.w.length && q.n).map((p, n) => ({ ...p, l: q.w[Math.min(n, q.w.length - 1)] })), lv: R.strength(L), h: L[0].l, at: [X, Y], ...trip(q) };
   R.BOSS[3] = VISIT.mine && !VISIT.res ? 'Your double' : first(owner(), 'Your buddy');
   const r = VISIT.res;
   if (r) seen = check();
   keep((B) => {
-    const base = { code: VISIT.code, n0: VISIT.me, st: G.street(i), town: TOWN.short, at: Date.now() };
+    const base = { code: VISIT.code, n0: VISIT.me, st: G.street(i), town: TOWN.short, t: id, at: Date.now() };
     if (r) B.R = [{ ...base, ...(B.R.find((o) => o.code === VISIT.code) || {}), s: r.s, p: r.p, mine: !!VISIT.mine, h: mark(q), own: !!r.own, n: VISIT.me }, ...B.R.filter((o) => o.code !== VISIT.code)].slice(0, 20);
     else if (!VISIT.mine) {
-      const same = (o) => o.X === q.X && o.Y === q.Y && o.town === TOWN.short,
+      const same = (o) => o.X === q.X && o.Y === q.Y && (o.t ? o.t === id : o.town === TOWN.short),
         old = B.L.find(same);
       B.L = [{ ...base, l: V.h, X: q.X, Y: q.Y, h: mark(q), best: old && old.h === mark(q) ? old.best : null }, ...B.L.filter((o) => !same(o))].slice(0, 20);
     }
   });
-  return { ...V, s: { ...R.fresh(Date.now()), test: true, own: 1, home: i, gate: 1, slots: R.SLOTS[V.lv - 1], kit: R.tier(V.lv), crew: R.fullCrew(V.lv) } };
+  return { ...V, s: { ...R.fresh(Date.now()), test: true, own: 1, home: i, gate: 1, slots: R.SLOTS[V.lv - 1] - V.less, kit: R.tier(V.lv), crew: R.fullCrew(V.lv, V.less) } };
 }
 const arena = (crew) =>
   R.raid(V.L, { ...crew, boss: 1 }, R.tier(V.lv), V.W, {
@@ -304,7 +315,7 @@ export function dare() {
     mine ? 'Your own street' : `${first(o, 'A buddy')} dares you`,
     `<div class=btop>${pc('hq', V.h, 4)}<div><h3>${esc(G.street(V.i))}</h3><small>${TOWN.name}</small>${facts()}</div></div><p>${
       mine ? 'This is what your buddies are up against. You get the same crew as they do.' : 'Raid it, for free. You are lent a crew as strong as this street, and nobody wins or loses anything.'
-    }</p><div class=bcrew><div class=pors>${G.troops(G.s().crew, R.tier(V.lv))}</div><button class="go grey" data-a=bud-crew>Change</button></div>${b ? `<p class=bbest>To beat: <b>${first(b.n, 'a buddy')}</b> ${trio(b.s)} ${b.p}%</p>` : ''}${my ? `<p class=bbest>Your best: ${trio(my.s)} ${my.p}%</p>` : ''}<button class="go red big" data-a=bud-go>${I.sword}Raid it</button>${back()}${phoneNote()}`,
+    }</p>${V.less ? `<p class=bsmall>${o ? first(o) : 'This street'} is ${V.km.toLocaleString('en-CA')} km from you. On a drive that long ${V.less > 1 ? 'two squads stay' : 'one squad stays'} home to watch your street. It works the same for them.</p>` : ''}<div class=bcrew><div class=pors>${G.troops(G.s().crew, R.tier(V.lv))}</div><button class="go grey" data-a=bud-crew>Change</button></div>${b ? `<p class=bbest>To beat: <b>${first(b.n, 'a buddy')}</b> ${trio(b.s)} ${b.p}%</p>` : ''}${my ? `<p class=bbest>Your best: ${trio(my.s)} ${my.p}%</p>` : ''}<button class="go red big" data-a=bud-go>${I.sword}Raid it</button>${back()}${phoneNote()}`,
     'bud',
   );
 }

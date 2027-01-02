@@ -1,16 +1,16 @@
 // A city is too big for one map in one go, so it is kept in squares of 2 km (city.js). The map runs over the whole city, and its squares come in as you get near them and go
 // again when you are far away. The ground is painted on the phone itself (paint.js). The 86 streets you fight over are picked around your home.
-import { TOWN, VISIT, file, id } from './towns.js';
+import { TOWN, VISIT, file, grab, id } from './towns.js';
 import { order, place } from './works.js';
 
 const C = TOWN.city,
   S = 2048,
-  N = 2, // squares each way round the middle one: the blocks in there are numbered first, and saved games count on those numbers
+  N = id === 'country' ? 3 : 2, // squares each way round the middle one: the blocks in there are numbered first, and saved games count on those numbers
   AT = `pcw-${id}.at`;
 const fetched = async (f) => {
     for (let t = 0; ; t++)
       try {
-        const r = await fetch(file(f));
+        const r = await grab(f);
         if (!r.ok) throw new Error(`${f} ${r.status}`);
         return await r.arrayBuffer();
       } catch (e) {
@@ -18,7 +18,9 @@ const fetched = async (f) => {
         await new Promise((r) => setTimeout(r, 600 * (t + 1)));
       }
   },
-  unpack = (b) => new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).json(),
+  I0 = C.i0 || 0, // the first square of this map: in the country the map is a window on both provinces
+  J0 = C.j0 || 0,
+  unpack = (b) => (new Uint8Array(b, 0, 2)[0] !== 31 ? new Response(b).json() : new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).json()),
   clamp = (v, a, b) => Math.min(b, Math.max(a, v)),
   get = (k) => {
     try {
@@ -27,7 +29,7 @@ const fetched = async (f) => {
       return null;
     }
   };
-const fits = ([i, j]) => [clamp(i, N, C.nx - 1 - N), clamp(j, N, C.ny - 1 - N)];
+const fits = ([i, j]) => [clamp(i, I0 + N, I0 + C.nx - 1 - N), clamp(j, J0 + N, J0 + C.ny - 1 - N)];
 export const cellOf = (x, y) => fits([Math.floor((x - C.gx) / S), Math.floor((y - C.gy) / S)]); // city metres -> square
 let pages = null;
 const book = () => (pages ||= fetched('codes.bin').then(unpack)), // every postal code of the city, only when somebody asks
@@ -69,6 +71,7 @@ export const stay = (at = here) => {
   }
 };
 export const there = async (q) => {
+  if (id === 'country') return (await import('./country.js')).there(q.x + mid[0], q.y + mid[1]);
   // can we go there? With no signal only the parts of the city you have been to are on the phone
   const [i, j] = cellOf(q.x + mid[0], q.y + mid[1]);
   try {
@@ -80,7 +83,7 @@ export const there = async (q) => {
 export function hop(q) {
   // a street too far from the middle of this map: open the map again around it
   try {
-    sessionStorage.setItem('pcw-spot', JSON.stringify({ X: q.x + mid[0], Y: q.y + mid[1], st: q.st, code: q.code }));
+    sessionStorage.setItem('pcw-spot', JSON.stringify({ X: q.x + mid[0], Y: q.y + mid[1], st: q.st, code: q.code, t: id }));
   } catch {
     return false;
   }
@@ -92,7 +95,7 @@ export function landed() {
   try {
     const p = JSON.parse(sessionStorage.getItem('pcw-spot') || 'null');
     sessionStorage.removeItem('pcw-spot');
-    return p && { x: Math.round(p.X - mid[0]), y: Math.round(p.Y - mid[1]), st: String(p.st || ''), code: String(p.code || '') };
+    return p && (!p.t || p.t === id) && { x: Math.round(p.X - mid[0]), y: Math.round(p.Y - mid[1]), st: String(p.st || ''), code: String(p.code || '') };
   } catch {
     return null;
   }
@@ -105,10 +108,10 @@ let hold = [0, 0], // your home: the squares round it always stay
   ring = 0,
   arrive = () => {},
   leave = () => {};
-export const bounds = () => [C.gx - mid[0], C.gy - mid[1], C.gx + C.nx * S - mid[0], C.gy + C.ny * S - mid[1]]; // west, south, east, north of the whole city on this map
+export const bounds = () => [C.gx + I0 * S - mid[0], C.gy + J0 * S - mid[1], C.gx + (I0 + C.nx) * S - mid[0], C.gy + (J0 + C.ny) * S - mid[1]]; // west, south, east, north of the whole city on this map
 const laid = settled.then(() => {
   const L = [];
-  for (let i = 0; i < C.nx; i++) for (let j = 0; j < C.ny; j++) L.push({ i, j, k: `${i}_${j}`, x: C.gx + i * S - mid[0], y: C.gy + j * S - mid[1], st: 0, buf: null, used: 0 });
+  for (let i = I0; i < I0 + C.nx; i++) for (let j = J0; j < J0 + C.ny; j++) L.push({ i, j, k: `${i}_${j}`, x: C.gx + i * S - mid[0], y: C.gy + j * S - mid[1], st: 0, buf: null, used: 0 });
   L.sort((a, b) => Math.hypot(a.i - here[0], a.j - here[1]) - Math.hypot(b.i - here[0], b.j - here[1]));
   L.forEach((q, n) => ((q.rank = n), Q.set(q.k, q)));
   return L;
@@ -117,7 +120,7 @@ const over = (x0, y0, x1, y1) => {
   // the squares in there
   const o = [],
     [X, Y] = bounds();
-  for (let i = Math.max(0, Math.floor((x0 - X) / S)); i < C.nx && X + i * S < x1; i++) for (let j = Math.max(0, Math.floor((y0 - Y) / S)); j < C.ny && Y + j * S < y1; j++) o.push(Q.get(`${i}_${j}`));
+  for (let i = Math.max(0, Math.floor((x0 - X) / S)); i < C.nx && X + i * S < x1; i++) for (let j = Math.max(0, Math.floor((y0 - Y) / S)); j < C.ny && Y + j * S < y1; j++) o.push(Q.get(`${I0 + i}_${J0 + j}`));
   return o;
 };
 const off = (q, x, y) => Math.hypot(Math.max(q.x - x, 0, x - q.x - S), Math.max(q.y - y, 0, y - q.y - S)); // metres from a spot to a square
@@ -252,7 +255,7 @@ export async function paint(...a) {
     });
   return (await self()).paint(...a);
 }
-export const view = (I, J, pri) => fetched(`v_${I}_${J}.bin`).then((buf) => order('view', () => ({ buf }), pri)); // 3 by 3 squares from high up
+export const view = (I, J, pri) => id === 'country' ? import('./country.js').then((m) => m.view(I, J)) : fetched(`v_${I}_${J}.bin`).then((buf) => order('view', () => ({ buf }), pri)); // 3 by 3 squares from high up
 export const from = (f) => fetched(f);
 
 // ---------- the blocks ----------
@@ -298,6 +301,7 @@ function fill(z, X, Y) {
     s: area(z.s),
     n: z.h,
     a: z.a,
+    farm: z.f, // about a quarter section instead of a block
     st: z.t,
     c: [z.c[0] + X, z.c[1] + Y],
     g: z.g.map((g) => [g[0] + X / 10, g[1] + Y / 10, ...g.slice(2)]),
@@ -340,15 +344,22 @@ function weigh() {
   }
   for (const q of sections) q.c = q.c.map((v) => Math.round(v / (q.b || 1)));
 }
+const quiet = id !== 'country' ? null : import('./country.js').then((m) => m.who()).then((o) => {
+  // what it is called round here, and what a street pays: up to half as much again where there is little else to live from (ours)
+  TOWN.name = TOWN.short = o.name.replace(/[<>&"]/g, '');
+  TOWN.far = o.far;
+  if (!VISIT && !moved) localStorage.setItem('pcw-country.nm', TOWN.name);
+}).catch((e) => console.warn('country', e)); // prettier-ignore
 const blocks = (async () => {
+  await quiet;
   const L = await laid,
     five = L.filter((q) => Math.abs(q.i - here[0]) <= N && Math.abs(q.j - here[1]) <= N),
-    groups = Promise.all(five.map((q) => fetch(file(`y_${q.k}.bin`)).then((r) => (r.ok ? r.arrayBuffer().then(unpack) : Promise.reject(r.status))).catch(() => zone(q).then((Z) => Z[q.k] || [])))), // these 25 in files of their own: the map can't open without them
+    groups = Promise.all(five.map((q) => grab(`y_${q.k}.bin`).then((r) => (r.ok ? r.arrayBuffer().then(unpack) : Promise.reject(r.status))).catch(() => zone(q).then((Z) => Z[q.k] || [])))), // these 25 in files of their own: the map can't open without them
     ix = await index;
   seat = new Map();
   ix.sq.forEach((n, i) => {
     if (n < 0) return;
-    const k = `${Math.floor(n / C.ny)}_${n % C.ny}`;
+    const k = `${I0 + Math.floor(n / C.ny)}_${J0 + (n % C.ny)}`;
     seat.has(k) ? seat.get(k).push(i) : seat.set(k, [i]);
   });
   // the numbers of the blocks: those in the 25 squares round the middle, the closest square first, then the ones in between there, then the rest of the city
@@ -367,7 +378,7 @@ const blocks = (async () => {
   const mine = VISIT || moved ? null : get(TOWN.save);
   if (mine && mine.home >= 0 && String(mine.sq) === String(here)) {
     const n = ix.sq[at.indexOf(mine.home)];
-    if (n >= 0) early([Q.get(`${Math.floor(n / C.ny)}_${n % C.ny}`)]);
+    if (n >= 0) early([Q.get(`${I0 + Math.floor(n / C.ny)}_${J0 + (n % C.ny)}`)]);
   }
   const G = await groups;
   five.forEach((q, n) => G[n].forEach((z) => fill(z, Math.round(q.x * 10), Math.round(q.y * 10))));
@@ -410,7 +421,7 @@ export function campaign(T, sections, home) {
     c0 = T[home]?.c || [0, 0],
     dist = (i) => d2(T[i].c, c0),
     room = T.map((t) => t.g.reduce((a, g) => a + g[7].split('1').length - 1, 0)),
-    ok = (i) => T[i].n >= 12 && room[i] >= 14,
+    ok = (i) => (T[i].farm ? room[i] >= 20 : T[i].n >= 12 && room[i] >= 14),
     ids = T.map((_, i) => i),
     best = (L, f) => L.reduce((a, b) => (f(b) < f(a) ? b : a)),
     pick = new Set([T[home] ? home : best(ids.filter(ok), dist)]);
@@ -462,7 +473,8 @@ export function campaign(T, sections, home) {
         n = new Map();
       for (const i of m) n.set(T[i].s, (n.get(T[i].s) || 0) + T[i].n + 1);
       const o = [...n].sort((a, b) => b[1] - a[1]).map(([s]) => sections[s].name),
-        name = o.find((v) => !used.has(v)) || `${o[0]} ${['North', 'South', 'East', 'West'][k % 4]}`;
+        way = ['east', 'northeast', 'north', 'northwest', 'west', 'southwest', 'south', 'southeast'][Math.round(Math.atan2(cent[k][1] - c0[1], cent[k][0] - c0[0]) / (Math.PI / 4) + 8) % 8],
+        name = o.find((v) => !used.has(v) && !(id === 'country' && / farms$/.test(v))) || (id === 'country' && [way, `far ${way}`, `further ${way}`].map((w) => `${o[0].replace(/ farms$/, '')}, ${w}`).find((v) => !used.has(v))) || `${o[0]} ${['North', 'South', 'East', 'West'][k % 4]}`;
       used.add(name);
       return { name, landmark: best(m, (i) => -T[i].n - T[i].a / 1e3) };
     }),

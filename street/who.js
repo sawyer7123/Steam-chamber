@@ -1,7 +1,7 @@
 // Who is where: you, the buddies whose links you opened, your squad and the gangs, on the globe (globe.js). Asked for by Sawyer, Jan 1, 2027: "As it gets small, you can just
 // have the players on the cities, but as you zoom in and you get closer, then you start to see where they are in the city."
 // There is no server, so the real people in here are you and everybody who sent you a link. A bright colour always means a real person (rules.js, AI).
-import { TOWNS, book, id } from './towns.js';
+import { SHOWN, TOWNS, book, fromCountry, id } from './towns.js';
 import { frame, ramp } from './sky.js';
 import { MATE } from './base.js';
 import { AI, COL } from './rules.js';
@@ -45,12 +45,12 @@ export function meet(P) {
   const q = note(P);
   L = [];
   let n = 0;
-  for (const k in TOWNS) {
+  for (const k of SHOWN) {
     const f = frame(k),
       T = Array.isArray(q[k]) ? q[k] : [];
     const me = k === id || T.length ? null : G.own?.(k); // a base from before we kept a list
     if (me) T.unshift({ k: 'me', n: 'You', l: me.l, lon: f.lon + me.x / f.kx, lat: f.lat + me.y / f.ky });
-    const B = book().L.filter((b) => b.town === TOWNS[k].short).map((b) => ({ k: 'bud', n: b.n0 || 'Buddy', l: b.l, s: b.st, code: b.code, lon: f.lon + b.X / f.kx, lat: f.lat + b.Y / f.ky, c: HUE[n++ % HUE.length] }));
+    const B = book().L.filter((b) => (b.t ? b.t === k : b.town === TOWNS[k].short)).map((b) => ({ k: 'bud', n: b.n0 || 'Buddy', l: b.l, s: b.st, code: b.code, ...(k === 'country' ? (([lon, lat]) => ({ lon, lat }))(fromCountry(b.X, b.Y)) : { lon: f.lon + b.X / f.kx, lat: f.lat + b.Y / f.ky }), c: HUE[n++ % HUE.length] }));
     for (const p of [...T.filter((p) => p.k === 'me'), ...B, ...T.filter((p) => p.k !== 'me')]) L.push({ ...p, t: k, p: null, e: null, xy: null });
   }
   for (const p of L) p.p = new G.V3().copy(point(p));

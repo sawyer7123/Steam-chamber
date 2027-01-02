@@ -2,7 +2,7 @@
 // Colours: NASA's Blue Marble and Black Marble. Hills, lakes, borders and names: Natural Earth, all in the public domain. Alberta and the towns up close: see sky.js.
 // It is drawn by the map's own renderer. Close to the ground the map itself draws (map.js, paint), high up the Earth in here does, and in between one lies over the other.
 import { THREE, cam as below, fall, flyTo, give, grade, hooks, paint, redraw, renderer, restless, take, uni as ground, where as middle } from './map.js';
-import { TOWNS, id } from './towns.js';
+import { SHOWN, TOWNS, id } from './towns.js';
 import { KM, LAND, R, SEAM, SPOT, TOP, B as WIDE, C as CLOSE, frame as grid, lean, lens, load as picture, onTile, ramp, scale, shown, sweep, tile } from './sky.js';
 import * as folk from './who.js';
 const { PI, abs, atan2, cos, exp, hypot, log, max, min, sin, sqrt, tan } = Math,
@@ -11,7 +11,7 @@ const { PI, abs, atan2, cos, exp, hypot, log, max, min, sin, sqrt, tan } = Math,
   NEAR = 230, // kilometres round a town from where zooming in brings you to it
   GO = 12900, // metres above another town where its own map takes over
   FOV = 30;
-const SIDE = { lloyd: 'e', fortmac: 'n', calgary: 's', edmonton: 'w' }; // which side a town's name hangs on, so that four names never cover each other from far up
+const SIDE = { lloyd: 'e', fortmac: 'n', calgary: 's', edmonton: 'w', country: 'e' }; // which side a town's name hangs on, so that four names never cover each other from far up
 const clip = (v, a, b) => (v < a ? a : v > b ? b : v),
   ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2),
   wrap = (d) => ((((d + 180) % 360) + 360) % 360) - 180,
@@ -363,7 +363,7 @@ const PINS = {},
 function pins() {
   const P = box.querySelector('.glp');
   P.innerHTML = '';
-  for (const k in TOWNS) {
+  for (const k of SHOWN) {
     const [lon, lat] = SPOT[k],
       side = SIDE[k],
       b = G.base(TOWNS[k]),
@@ -424,7 +424,7 @@ const flat = (k) => {
 };
 function nearest() {
   away = 1e9;
-  for (const k in TOWNS) {
+  for (const k of SHOWN) {
     const d = hypot(...flat(k));
     if (d < away) ((away = d), (close1 = k));
   }
@@ -754,7 +754,7 @@ function press(e) {
   const b = e.target.closest('[data-g]');
   if (!b || busy) return;
   const a = b.dataset.g,
-    L = Object.keys(TOWNS);
+    L = SHOWN;
   if (PINS[a]) return void (e.detail || pin(a)); // a finger or a mouse was dealt with when it lifted, this is the Enter key
   G.ui(a === 'x' ? 'shut' : 'tap');
   if (a === 'x') return void close();
@@ -803,7 +803,7 @@ const spots = (v) => {
   // where you come down in each town: here on the view of the town map, elsewhere over the part your base is in
   const f = grid(),
     o = middle();
-  for (const k in TOWNS) {
+  for (const k of SHOWN) {
     const q = k === id ? null : G.land(k),
       g = grid(k);
     LAND_AT[k] = k === id ? [f.lon + (v.x + o[0]) / f.kx, f.lat + (v.y + o[1]) / f.ky] : [g.lon + q[0] / g.kx, g.lat + q[1] / g.ky];
