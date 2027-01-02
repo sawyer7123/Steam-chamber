@@ -7,6 +7,19 @@
     padding: 6px 13px;
     font-size: 15.5px;
   }
+  /* while you pick a spot the line stands beside Cancel, and not on top of the spots */
+  body:has(#ui [data-a='cancel']) #hint {
+    left: calc(10px + var(--sl));
+    top: auto;
+    bottom: 12px;
+    max-width: calc(50vw - 84px - var(--sl));
+    transform: none;
+    text-align: left;
+  }
+  /* which walls: two short lines each, so the row stays clear of the phone */
+  .wseg button {
+    width: min-content;
+  }
   /* somebody calls while you look at a building: between the two top corners */
   body:not(.ph, .inphone):has(#ui .panel) #ring {
     left: calc(50vw - min(200px, 50vw - 180px));

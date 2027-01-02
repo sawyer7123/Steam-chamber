@@ -169,6 +169,27 @@
   background: #2b2118d9;
   color: #ffe071;
   font-size: 13px;
+  position: relative;
+}
+/* drawn small, so the map stays readable, but a finger gets 44 px. Only on things that are positioned themselves, or the finger area covers the whole bar */
+.sc::after,
+.hm::after,
+.fg::after,
+.nx2::after,
+.tp > .x2::after,
+.tst2 button::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+.tp > .x2::after {
+  inset: -6px;
+}
+.sc::after {
+  inset: -4px 0;
+}
+.tst2 button::after {
+  inset: -10px -5px;
 }
 .tt,
 .tp {
@@ -386,6 +407,7 @@
   z-index: 2;
 }
 .tp .go {
+  min-height: 44px;
   color: #fff;
   flex: none;
   margin: 0;
@@ -819,7 +841,7 @@
 .tp .btns .go {
   flex: 1;
 }
-.bon {
+.pays {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -829,13 +851,13 @@
   padding: 5px 9px;
   margin-bottom: 5px;
 }
-.bon.on {
+.pays.on {
   background: linear-gradient(#ffe9a6, #f6c14a);
 }
-.bon b {
+.pays b {
   font-weight: 400;
 }
-.bon small {
+.pays small {
   display: block;
   font-size: 13.5px;
 }

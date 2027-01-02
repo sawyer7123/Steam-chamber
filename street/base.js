@@ -829,8 +829,30 @@ hooks.drawn = (now) => {
         under = bars.some((q) => x - w < q.right && x + w > q.left && y - h + 5 < q.bottom && y - 5 > q.top);
       if (under !== !!p.under) p.e.classList.toggle('under', (p.under = under));
     }
+    p.X = on ? x : NaN;
+    p.Y = y;
   }
+  roomy();
 };
+function roomy() {
+  // what a spot is good for is written out where there is room. Where two labels, or a label and a green plus, would run into each other it shows the picture and the number only
+  const done = [];
+  for (const p of plates) {
+    if (p.cls !== 'bo' || !(p.X >= 0 && p.X <= innerWidth)) continue;
+    const side = (w) => Math.max(w / 2 + 6, Math.min(innerWidth - w / 2 - 6, p.X)), // and it stays on the screen
+      x = side(p.w),
+      bare = plates.some((q) => q !== p && q.w && Math.abs((q.X || -999) - x) < (q.w + p.w) / 2 - 4 && p.Y - p.hi < q.Y - 4 && p.Y - 4 > q.Y - q.hi);
+    if (bare !== !!p.bare) p.e.classList.toggle('bare', (p.bare = bare));
+    const w = bare ? (p.bw ||= p.e.offsetWidth) : p.w,
+      h = bare ? (p.bh ||= p.e.offsetHeight) : p.hi,
+      cx = side(w);
+    let y = p.Y;
+    for (const q of done) if (Math.abs(q.x - cx) < (q.w + w) / 2 + 2 && y - h < q.y + 2 && y > q.y - q.h - 2) y = q.y - q.h - 3; // two numbers on top of each other: one moves up
+    done.push({ x: cx, y, w, h });
+    const go = `translate(${(cx - p.X).toFixed(1)}px,${(y - p.Y).toFixed(1)}px)`;
+    if (go !== p.go) p.e.firstElementChild.style.transform = p.go = go;
+  }
+}
 
 // ---------- the crew in a raid: see raid-art.js ----------
 export { open, close, dust, boom, fall, shot, draw, marks, ev, kick, who } from './raid-art.js';
