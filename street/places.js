@@ -67,6 +67,7 @@ export async function load() {
   if (!r.ok) return;
   const J = await r.json(),
     [mx, my] = where(),
+    ids = new Set(),
     A = [];
   for (const k of ORDER) {
     if (!J.k[k]) continue;
@@ -78,7 +79,13 @@ export async function load() {
       n = t || n;
       x += d[2 * i];
       y += d[2 * i + 1];
-      A.push({ id: `${x}_${y}`, k, n, ax: x, ay: y, x: x - mx, y: y - my, near: 0, b: undefined, st: 0, i: 0 });
+      // several in one building: each has a name of its own in the save, and they stand side by side
+      let id = `${x}_${y}`,
+        w = 0;
+      while (ids.has(id)) id = `${x}_${y}_${++w}`;
+      ids.add(id);
+      const ax = x + 9 * w;
+      A.push({ id, k, n, ax, ay: y, x: ax - mx, y: y - my, near: 0, b: undefined, st: 0, i: 0 });
     });
   }
   L = A;
@@ -95,6 +102,7 @@ export async function load() {
   // how far to the nearest place that matters more. Zoomed out only those with room around them show (Pokémon GO hides the small ones the same way)
   let t = performance.now();
   const grid = new Map(),
+    far = [], // the ones with a lot of room around them: they show from the very top
     g = 400;
   for (const p of L) {
     const a = Math.floor(p.x / g),
@@ -106,6 +114,11 @@ export async function load() {
           const c = grid.get(`${a + i},${b + j}`);
           if (c) for (const q of c) m = Math.min(m, Math.hypot(q.x - p.x, (q.y - p.y) * 0.72));
         }
+    if (m >= 1600) {
+      m = 5000;
+      for (const q of far) m = Math.min(m, Math.hypot(q.x - p.x, (q.y - p.y) * 0.72));
+      far.push(p);
+    }
     p.near = m;
     const k = `${a},${b}`;
     grid.has(k) ? grid.get(k).push(p) : grid.set(k, [p]);
@@ -167,7 +180,7 @@ function blockOf(p) {
 }
 
 // ---------- the pins: one drawing for all of them ----------
-const top = 2700;
+const top = 11200; // higher up the globe takes over
 async function draw() {
   const c = await atlas(),
     T = new THREE.CanvasTexture(c),
@@ -193,8 +206,8 @@ async function draw() {
     depthTest: false,
     depthWrite: false,
     vertexShader: `attribute vec4 q; uniform float gap,px,h,dpr,show,wide,one,hot,t; varying vec2 vC; varying float vA;
-      void main(){ vC=q.xz; bool mine=q.z>1.5&&q.z<2.5||q.z>3.5, big=mine||q.x<.5;
-        float on=mine?1.:smoothstep(gap,gap*1.3,q.y); on*=big?smoothstep(6400.,5600.,wide):smoothstep(2700.,2100.,wide);
+      void main(){ vC=q.xz; bool mine=q.z>1.5&&q.z<2.5||q.z>3.5;
+        float on=mine?1.:smoothstep(gap,gap*1.3,q.y); on*=smoothstep(12000.,11000.,wide);
         if(one>-.5) on=abs(q.w-one)<.5?1.25:0.; if(hot>-.5&&abs(q.w-hot)<.5) on=1.3; on*=show; vA=min(1.,on);
         float hop=(q.z>3.5||abs(q.w-hot)<.5)?abs(sin(t*3.2+q.w))*.16:0., s=px*on*(mine?1.18:1.);
         vec4 p=projectionMatrix*viewMatrix*vec4(position,1.); p.y+=s*(.47+hop)*2./h*p.w; gl_Position=s<5.?vec4(2.,2.,2.,1.):p; gl_PointSize=s*dpr; }`,
@@ -219,11 +232,13 @@ async function draw() {
 const scale = () => {
   // how many metres one pin takes up at this height, and how big it is on the screen
   const m = (2 * cam.d * Math.tan((camera.fov * Math.PI) / 360)) / innerHeight,
-    px = Math.max(36, Math.min(58, 60 - (cam.d - 300) / 75));
-  return { m, px, gap: m * px * 0.72 };
+    px = Math.max(36, Math.min(58, 60 - (cam.d - 300) / 75)),
+    up = Math.min(1, Math.max(0, (cam.d - 1500) / 2500)), // from high up they stand further apart, so the map stays readable
+    town = G.town();
+  return { m, px, gap: m * px * (0.72 + 1.1 * up + (town ? 0.5 : 0)), hit: town ? 21 : 30 };
 };
 const shown = () => ready && (G.raid ? !!only : !G.hide());
-const sees = (p, o = scale()) => mine(p) || p === hot || (p.near > o.gap * 1.14 && (p.k === 'btc' ? cam.d < 5800 : cam.d < top));
+const sees = (p, o = scale()) => mine(p) || p === hot || (p.near > o.gap * 1.14 && cam.d < top);
 function paintOne(p, v) {
   if (p.st === v) return false;
   p.st = v;
@@ -310,7 +325,7 @@ function under(px, py) {
   const o = scale(),
     R = Math.min(1500, o.m * 130 + 30);
   let best = null,
-    m = 30;
+    m = o.hit;
   for (const p of around(g.x, g.y, R)) {
     if (!sees(p, o)) continue;
     const [x, y] = screen(p),
@@ -536,6 +551,14 @@ export function pick(px, py) {
   hot = null;
   const s = G.s,
     o = st(s).own[p.id];
+  if (G.town()) {
+    // from the town map: down to it first, then its card
+    SND.ui('tap');
+    G.leave();
+    go(p);
+    setTimeout(() => hot === p && G.calm() && !G.raid && show(p), 900);
+    return true;
+  }
   if (o && !o.g && waiting(s, p) >= 0.05) {
     // like Clash's collectors: the first tap brings it in
     const v = collect(s, [p]);
@@ -923,12 +946,11 @@ export function init(g) {
     },
     true,
   );
-  // after the map has opened and gone quiet
-  let n = 0;
+  // as soon as the map is open. One small file, worked through a few thousandths of a second at a time
   const go = () => {
-    if (G.s && !M.restless() && !G.raid && ++n > 2) return void load().catch((e) => console.warn('places', e));
-    setTimeout(go, 500);
+    if (G.s && window.pcwReady && !G.raid) return void setTimeout(() => load().catch((e) => console.warn('places', e)), 300);
+    setTimeout(go, 200);
   };
-  setTimeout(go, 1500);
+  go();
 }
 export const peek = () => ({ n: L.length, ready, scale: scale(), screen, sees, under, holder, level, hourly, visitPay, OURS, claim, collect, load_ });
