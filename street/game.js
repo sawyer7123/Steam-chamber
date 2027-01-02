@@ -2375,6 +2375,8 @@ PH.init({
   home: () => home(),
   refresh: () => refresh(),
   fight: (q) => scout(q),
+  // the closest street to attack: one of a gang's, any (o = 0), or this very one
+  spot: (g) => (raid || !s.b.some((b) => b.l) ? null : open().find((q) => (g.i !== undefined ? q.i === g.i : !q.def && (!g.o || q.o === g.o)))) || null,
   flyTo,
   ui: (n, o) => SND.ui(n, o),
 });

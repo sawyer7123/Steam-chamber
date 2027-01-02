@@ -97,6 +97,7 @@ function weigh(P, A, w) {
 //   j job, of job offer, dn jobs done, rat until, fav favours, bd billboards, ev what goes on in town, en the next one,
 //   fx one-shot effects on your next raid (o = 0: on your own base), way who is coming, pl what somebody is planning, bad the last nasty surprise,
 //   sx secrets somebody could tell, mo the one who leaks, sb who got into your place, bt a bet, dr a dare, pr a promise, fo who else the Fixer works for,
+//   ls your last calls: { t when, o who, y what you said, w did it work, L [what for, 1 good or -1 bad, words], m [who, how much they liked you before, and now] },
 //   cn how often each call came, one digit each, al = the last call was about something you did, st counters: how you play }
 const start = (s, now) => {
   const sd = (Math.floor(now / 1000) ^ Math.imul((s.home || 0) + 7, 0x9e3779b1)) | 0;
@@ -170,6 +171,7 @@ const start = (s, now) => {
     se: 0,
     sn: 0,
     dy: [0, 0],
+    ls: [],
     fi: null,
     st: { l: 0, r: 0, x: 0, i: 0, n: 0, h: 0, lv: 0, kept: 0, broke: 0, fa: 0 },
   };
@@ -216,6 +218,7 @@ function mend(P, F) {
   o.fx = keep(o.fx, (f) => isO(f) && typeof f.k === 'string' && nums(f, 'o', 'n', 'to')).slice(0, 12);
   o.bd = keep(o.bd, (b) => isO(b) && nums(b, 'i', 'by', 'on', 'at', 'to') && sign(o, b)).slice(0, 6);
   o.dn = keep(o.dn, (d) => isO(d) && W.JOB[d.id] && nums(d, 'at', 'c', 'f')).slice(0, 5);
+  o.ls = keep(o.ls, (q) => isO(q) && nums(q, 't', 'o') && q.o > 0 && q.o < 8 && Array.isArray(q.L) && Array.isArray(q.m) && q.L.every((a) => a.length === 3 && typeof a[2] === 'string') && q.m.every((a) => a[0] > 0 && a[0] < 8)).slice(0, KEEP.l);
   o.sx = keep(o.sx, (q) => isO(q) && W.SECRET[q.k]).slice(0, 3);
   for (const k of ['j', 'of']) if (o[k] && !(W.JOB[o[k].id] && nums(o[k], 'to', 'h', 'n', 'c', 'f', 'fr'))) o[k] = null;
   if (o.c && !(CALLS[o.c.id] && isO(o.c.d) && nums(o.c, 'o', 'at', 'un', 'v'))) o.c = null;
@@ -277,10 +280,10 @@ const curl = (t) => String(t).replace(/'/g, '’'),
 
 // ---------- one thing that happens, and everything that comes of it ----------
 // c = { s, P, now, o who it is about, d the details, up gains, dn costs, lk feelings changed, N news, go who is coming now }
-const ctx = (s, now, o = 0, d = {}) => ({ s, P: s.P, now: Math.round(now), o, d, up: [], dn: [], lk: {}, N: [], go: null });
+const ctx = (s, now, o = 0, d = {}) => ({ s, P: s.P, now: Math.round(now), o, d, up: [], dn: [], lk: {}, N: [], go: null, l0: s.P ? s.P.w.map((w) => w.l) : [] });
 const plus = (c, k, t) => c.up.some((q) => q.t === t) || c.up.push({ k, t }),
   minus = (c, k, t) => c.dn.some((q) => q.t === t) || c.dn.push({ k, t });
-const KEEP = { h: 22, f: 10, b: 5700 }; // how many texts, how much news, and how many bytes in all we keep
+const KEEP = { h: 22, f: 10, l: 4, b: 6400 }; // how many texts, how much news, how many calls with what came of them, and how many bytes in all we keep
 const small = (d) => {
   // only what the words need, so the save stays small
   const o = {};
@@ -678,6 +681,7 @@ function askThem(c, x) {
     bad = !!((d && goesBad(c.s, d)) || (c.P.pl && c.P.pl.o === x));
   if (d) d.ad = num(d.ad) - (bad ? 0.1 : 0.03); // now they know that you know
   like(c, x, bad ? -1 : 3, 'nerve', 'askme');
+  c.tip = ['You asked straight out', `How did ${W.WHO[x].he[0]} say it? If it sounded off, get your base ready.`];
   return { t: vary(c, `a${x}${bad ? 'b' : 'g'}`, W.TELLING.ask[x][bad ? 'bad' : 'ok']) };
 }
 function lieTo(c, x, ok) {
@@ -809,7 +813,7 @@ const CALLS = {
     if: (c) => rich(c.s),
     d: (c) => ({ n: round2(Math.min(c.s.cash * 0.1, unit(c.s) * 0.8)) }),
     a: [
-      A('', (c) => (spend(c, c.d.n), later(c, 'stash', { m: round2(c.d.n * 1.15) }, c.s.test ? 200 : 900, 1), 'bury'), { n: 'n' }),
+      A('', (c) => (spend(c, c.d.n), plus(c, 'cash', 'Buried, not gone'), later(c, 'stash', { m: round2(c.d.n * 1.15) }, c.s.test ? 200 : 900, 1), 'bury'), { n: 'n' }),
       A('r', (c) => (fx(c, 'guards', 0, 125), (c.P.eye = 1), 'come')),
       A('x', (c, ok) => (ok ? ((c.P.po = Math.round(c.now + T(c.s, 'truce') * 1000)), plus(c, 'eye', 'Nobody thinks you are worth robbing'), 'broke') : (GANGS.forEach((o) => like(c, o, -2)), 'nobody')), { p: 0.55 }),
     ],
@@ -2284,6 +2288,7 @@ export function call(s) {
     o: q.o,
     face: q.o > 3 ? 'calm' : K.f || face(P, q.o),
     text: fill(list(C[0])[q.v] || list(C[0])[0], s, q.d),
+    about: W.PLAIN[q.id] ? fill(W.PLAIN[q.id], s, q.d) : '', // the same in plain words
     at: q.at,
     until: q.un,
     opts: C[1].map(([t, say], i) => {
@@ -2300,6 +2305,99 @@ export function call(s) {
   };
 }
 const odds = (p) => (p >= 0.9 ? 'Sure' : p >= 0.58 ? 'Likely' : p >= 0.37 ? 'Toss-up' : 'Long shot');
+function mean(c, t) {
+  // what a gain or a cost means for you, in plain words
+  for (const [re, say] of W.MEANS) {
+    const m = re.exec(t);
+    if (!m) continue;
+    const g = (W.WHO.find((q) => q.short === (m[1] || m[2])) || {}).he || ['he', 'him', 'his'],
+      B = { he: g[0], him: g[1], his: g[2], He: g[0][0].toUpperCase() + g[0].slice(1), cash: cash(c.s.cash), oil: n0(c.s.oil), fav: some(num(c.P.fav), 'favour') };
+    return curl(say.replace(/\$(\d)/g, (_, n) => m[n] || '').replace(/\{(\w+)\}/g, (_, k) => B[k]));
+  }
+  return '';
+}
+function next(c) {
+  // the one thing you can go and do about it now: { k raid or jobs, o whose street, i which street }
+  for (const { t } of c.up) {
+    const x = / against (\w+)$|^Next (\w+) street|^Beat (him|her) next time|^Attack (\w+)/.exec(t);
+    if (x) {
+      const o = x[3] ? c.o : GANGS.find((q) => who(q) === (x[1] || x[2] || x[4]));
+      if (o) return { k: 'raid', o };
+    }
+    if (/^Tanya is counting/.test(t)) return { k: 'raid', i: c.d.i };
+    if (/^Next raid|extra squads? |squads next raid|^Win one without/.test(t)) return { k: 'raid', o: 0 };
+    if (/ in your jobs$|a secret job$/.test(t)) return { k: 'jobs' };
+  }
+  return null;
+}
+const feels = (o, v) => curl((o === 4 ? W.MOOD_FIXER : o > 4 ? W.MOOD_MATE : W.MOOD).find((q) => Math.round(v) >= q[0])[1]);
+function offNow(c) {
+  // somebody who is on the way to your base has no truce with you any more
+  const d = c.go && word(c.P, c.go.o);
+  if (!d) return;
+  end(c.P, d);
+  minus(c, 'truce', `Your deal with ${who(c.go.o)} is off`);
+}
+function keepCall(c, r, you) {
+  // what came of this call, so you can look it up again
+  const P = c.P;
+  P.ls = [{ t: Math.round((c.now - P.b) / 1000), o: c.o, y: String(you).slice(0, 60), ...(r.won === undefined ? {} : { w: r.won ? 1 : 0 }), L: r.rows.slice(0, 4).map((q) => [q.k, q.up, q.t]), m: r.folk.slice(0, 3).map((q) => [q.o, Math.round(q.from), Math.round(q.to)]) }, ...P.ls].slice(0, KEEP.l);
+  return r;
+}
+export function calls(s) {
+  // your last calls and what came of them, for the phone
+  const P = ensure(s, s.t);
+  return P.ls.map((q) => ({ at: P.b + q.t * 1000, o: q.o, you: q.y, won: q.w, rows: q.L.map(([k, up, t]) => ({ k, up, t })), folk: q.m.map(([o, from, to]) => ({ o, from, to, now: feels(o, to) })) }));
+}
+export function running(s) {
+  // everything that goes on for you right now: { k what for, o who (0 = nobody), t what, w what it means, left seconds, up 1 good, 0 neither, -1 bad, go what you can do about it }
+  const P = ensure(s, s.t),
+    now = P.t,
+    L = [],
+    add = (k, o, t, w, to, up, go) => L.push({ k, o, t: curl(t), w: curl(w), left: to ? Math.max(1, Math.round((to - now) / 1000)) : 0, up, go }),
+    he = (o) => W.WHO[o].he,
+    at = (o) => (o > 0 ? `On your next ${who(o)} street.` : 'On your next raid.'),
+    raid = (o) => ({ k: 'raid', o });
+  if (P.way) add('fight', P.way.o, `${who(P.way.o)} is coming`, 'Your base gets attacked when the time is up.', P.way.at, -1);
+  if (here(s)) for (const q of LL.near(s)) if (q.def) add('map', q.o, `${who(q.o)} wants ${LL.street(s, q.i)}`, 'It is your street. Win the fight there to keep it.', 0, -1, { k: 'raid', i: q.i });
+  if (P.rat > now) add('rat', 0, 'The town calls you a rat', 'You broke your word. Everybody says no to you more often.', P.rat, -1);
+  for (const d of P.dl) {
+    const n = who(d.o),
+      [q, m, h] = he(d.o);
+    if (d.to <= now) continue;
+    if (d.k === 'truce') add('truce', d.o, `Truce with ${n}`, `No raids between you two. Attack ${m} first and you are a rat.`, d.to, 1);
+    if (d.k === 'prot') add('cash', d.o, `You pay ${n} ${cash(d.n)}`, `Every ${span(d.e)}, and ${q} leaves you alone.`, d.to, 0, { k: 'who', o: d.o });
+    if (d.k === 'shake') add('cash', d.o, `${n} pays you ${cash(d.n)}`, `Every ${span(d.e)}. ${q === 'she' ? 'She' : 'He'} doesn't like it.`, d.to, 1);
+    if (d.k === 'gang') add('ally', d.o, `${some(d.n, `${n} squad`)}`, `They join your next raid on ${who(d.x)}, if ${q} keeps ${h} word.`, d.to, 1, raid(d.x));
+    if (d.k === 'hire') add('ally', d.o, `${some(d.n, `${n} squad`)}`, `They join your next raid, if ${q} keeps ${h} word.`, d.to, 1, raid(0));
+    if (d.k === 'loan') add('late', d.o, `You owe ${n} ${cash(d.m)}`, `Call ${m} and pay it back before the time is up.`, d.to, -1, { k: 'who', o: d.o });
+    if (d.k === 'owe') add('cash', d.o, `${n} owes you ${cash(d.m)}`, `Call ${m} and ask for it.`, d.to, 1, { k: 'who', o: d.o });
+  }
+  for (const f of P.fx) {
+    if (f.to <= now) continue;
+    const go = raid(Math.max(0, f.o)),
+      own = f.o === 0;
+    if (f.k === 'crew') own ? add('ally', f.f || 0, `${some(f.n, 'squad')} at your gate`, 'They help you hold your base.', f.to, 1) : add('ally', f.f || 0, `${some(f.n, 'extra squad')}`, f.u > 1 ? `They join your next ${f.u} raids.` : 'They join your next raid.', f.to, 1, go);
+    else if (f.k === 'key') add('dark', 0, 'You have a key', `The guns on ${LL.street(s, f.i)} start dark for you.`, f.to, 1, { k: 'raid', i: f.i });
+    else if (f.k === 'dark') add('dark', own ? 0 : Math.max(0, f.o), own ? 'Your own guns start dark' : `Guns dark for ${f.n} seconds`, own ? 'The next time somebody attacks your base.' : at(f.o), f.to, own ? -1 : 1, own ? undefined : go);
+    else if (f.k === 'blind') add('dark', own ? 0 : Math.max(0, f.o), own ? `${some(f.n, 'gun')} of yours off` : `${some(f.n, 'gun')} switched off`, own ? 'The next time somebody attacks your base.' : at(f.o), f.to, own ? -1 : 1, own ? undefined : go);
+    else if (f.k === 'show') add('eye', Math.max(0, f.o), 'You see every trap', at(f.o), f.to, 1, go);
+    else if (f.k === 'late') add('late', Math.max(0, f.o), 'The guards start late', at(f.o), f.to, 1, go);
+    else if (f.k === 'noboss') add('late', Math.max(0, f.o), 'The Boss is away', at(f.o), f.to, 1, go);
+    else if (f.k === 'guards' && own && f.n > 100 && !ready(P, now)) add('shield', 0, 'Your guards are stronger', 'The next time somebody attacks your base.', f.to, 1);
+    else if (f.k === 'guards' && !own) f.n < 100 ? add('late', Math.max(0, f.o), 'Fewer guards', at(f.o), f.to, 1, go) : add('shield', Math.max(0, f.o), 'More guards', at(f.o), f.to, -1);
+  }
+  if (P.sh > now) add('shield', 0, 'Nobody raids you', 'Your base is safe until the time is up.', P.sh, 1);
+  if (ready(P, now)) add('shield', 0, 'Guns and guards ready', 'Your base is stronger, and nobody can switch your guns off.', P.rdy, 1);
+  for (const o of GANGS) if (num(P.w[o].z) > now) add('shield', o, `${who(o)} stays away`, `${he(o)[0] === 'she' ? 'She' : 'He'} doesn't attack your base until then.`, P.w[o].z, 1);
+  if (P.bt && P.bt.to > now) add('sword', P.bt.o, `Your bet with ${who(P.bt.o)}`, `Win your next raid on ${he(P.bt.o)[1]} and get ${cash(P.bt.w)}.`, P.bt.to, 0, raid(P.bt.o));
+  if (P.dr && P.dr.to > now) add('sword', 2, 'Nikki dared you', `Win one raid without your powers for ${cash(P.dr.n)}.`, P.dr.to, 0, raid(0));
+  if (P.jd && P.jd.to > now) add('cash', P.jd.x, `${cash(P.jd.n)} from Duke`, `He pays it when you break your truce with ${who(P.jd.x)}.`, P.jd.to, 0);
+  if (P.j) add('job', 0, 'Your secret job', ask(s, P.j), P.j.to, 0, { k: 'jobs' });
+  else if (P.of && P.of.to > now) add('job', 0, 'A secret job for you', 'Read the note, then take it or burn it.', P.of.to, 0, { k: 'jobs' });
+  if (P.ev && P.ev.to > now) add('ev', 0, W.EVENT[P.ev.k][0], fill(W.EVENT[P.ev.k][2], s, { x: P.ev.x }), P.ev.to, 0);
+  return L.sort((a, b) => (b.up < 0) - (a.up < 0) || (a.left || 1e9) - (b.left || 1e9));
+}
 function finish(c, t) {
   // everything that came of it, in one answer
   const raw = String(t || ''),
@@ -2319,6 +2417,14 @@ function finish(c, t) {
     text: fill(raw.replace(/^[+-]/, ''), c.s, c.d),
     gains: [...c.up, ...up].slice(0, 4),
     costs: [...c.dn, ...dn].slice(0, 4),
+    // the same for the call screen, one by one and with what it means
+    rows: [...c.up.map((q) => ({ ...q, up: 1, w: mean(c, q.t) })), ...c.dn.map((q) => ({ ...q, up: -1, w: mean(c, q.t) })), ...(c.tip ? [{ k: 'eye', up: 0, t: c.tip[0], w: c.tip[1] }] : [])],
+    folk: c.P.w
+      .map((w, o) => ({ o, from: num(c.l0[o]), to: w.l }))
+      .filter((q) => q.o && Math.abs(q.to - q.from) >= 1)
+      .sort((a, b) => (b.o === c.o) - (a.o === c.o) || Math.abs(b.to - b.from) - Math.abs(a.to - a.from))
+      .map((q) => ({ ...q, was: feels(q.o, q.from), now: feels(q.o, q.to) })),
+    next: next(c),
     ...(m ? { mood: m } : {}),
     ...(c.go ? { fight: c.go } : {}),
   };
@@ -2343,7 +2449,10 @@ export function answer(s, i, now) {
   rest(c);
   P.h = [...P.h, [Math.round((now - P.b) / 1000), q.o, '#', q.id, q.v, i, isO(r) ? '' : r, small(c.d)]].slice(-KEEP.h);
   saw('answer', { id: q.id, i, ok, r: isO(r) ? 'tell' : r, c });
-  return finish(c, t);
+  offNow(c);
+  const R = finish(c, t);
+  if (a.p !== undefined && !a.hid) R.won = ok;
+  return keepCall(c, R, fill(rawCall(q.id)[1][i][0], s, q.d));
 }
 export function hold(s, now) {
   // you picked up and you are still listening: they do not hang up on you. The call screen says so once a second
@@ -3644,7 +3753,12 @@ export function propose(s, o, id, arg, now = s.t) {
   if (no) return { ...finish(c, no), short: 1 };
   const q = chance(c, id, K),
     ok = rnd(P) < q.p,
-    Y = W.DEAL[id];
+    Y = W.DEAL[id],
+    done = (r) => {
+      // did they say yes, and a note of it for later
+      if (q.p < 1) Object.assign(r, { won: ok, asked: 1 });
+      return keepCall(c, r, `${fill(Y.name, s, c.d)}${K.pick && x ? `: ${who(x)}` : ''}`);
+    };
   P.t = Math.max(P.t, now);
   saw('propose', { o, id, ok });
   if (cost && (ok || id === 'pin' || id === 'scout')) {
@@ -3653,22 +3767,22 @@ export function propose(s, o, id, arg, now = s.t) {
     if (cost.favour) fav(c, -Math.min(P.fav, cost.favour));
   }
   if (ok || K.say) play(c, K.st, K.st === 'l' ? 0.25 : 0.8);
-  if (K.say) return finish(c, K.say(c, ok));
+  if (K.say) return done(finish(c, K.say(c, ok)));
   if (ok) {
     P.ask = null;
     K.go(c);
-    return finish(c, vary(c, `${id}${o}`, Y.yes[o] || Y.yes[4] || ''));
+    return done(finish(c, vary(c, `${id}${o}`, Y.yes[o] || Y.yes[4] || '')));
   }
   const n = P.ask && P.ask.id === `${o}${id}` && P.ask.to > now ? P.ask.n + 1 : 1;
   P.ask = { id: `${o}${id}`, to: until(c, 'half'), n: Math.min(3, n) };
   if (K.miss) K.miss(c);
   else if (o < 4) like(c, o, -1.5);
-  if (Y.no && Y.no[o]) return finish(c, vary(c, `${id}${o}n`, Y.no[o]));
+  if (Y.no && Y.no[o]) return done(finish(c, vary(c, `${id}${o}n`, Y.no[o])));
   if (q.why === 'hit') c.d.i = c.hitAt;
   if (q.why === 'rat') c.d.x = ratFor(P) || other(c, o);
   const r = finish(c, vary(c, `${q.why}${o}n`, W.NO[q.why][o]));
   r.why = q.why;
-  return r;
+  return done(r);
 }
 const ratFor = (P) => GANGS.find((x) => P.w[x].m.some((m) => m[0] === 'rat'));
 
@@ -3711,6 +3825,8 @@ export function people(s) {
       line: curl(q.line),
       face: face(P, o),
       mood: moodOf(P, o),
+      feels: feels(o, w.l), // the same without the truce
+      means: curl((o === 4 ? W.TRUST_FIXER : o > 4 ? W.TRUST_MATE : W.TRUST).find((a) => Math.round(w.l) >= a[0])[1].replace(/\{(\w+)\}/g, (_, k) => ({ he: q.he?.[0], him: q.he?.[1], his: q.he?.[2], He: q.he && q.he[0][0].toUpperCase() + q.he[0].slice(1) })[k])),
       truce: t ? Math.max(0, Math.round((t.to - now) / 1000)) : 0,
       tags,
       why: w.m.slice(0, 3).map(([k, , i, x]) => fill(W.MEM[k] || '', s, { i, x })),
