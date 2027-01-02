@@ -1025,7 +1025,7 @@ function bench() {
         '',
       )}</div><div class=ln><span>Gear</span><span class=seg>${R.GEAR.map((g, i) => `<button class="${i === tb.gear ? 'on' : ''}" data-a=bb data-f=gear data-v=${i}>${g.split(' ')[0]}</button>`).join('')}</span></div><button class="go red big" data-a=bb data-f=go>Start the fight</button></div>
 <div class=bx><h3>Your base</h3><p>Tap any building, then Info, to set it to any level. Or fill the whole street at once.</p><div class=ln><span>House level</span>${step2('h', tb.h)}</div><button class="go big" data-a=bb data-f=fill>Build a full level ${tb.h} street</button></div>
-<div class=bx><h3>Get attacked</h3><p>Your guards, your guns and you against a gang. You give the orders.</p><div class=ln><span>Attacker level</span>${step2('al', tb.al)}</div><button class="go red big" data-a=bb data-f=come>Send them at me</button></div><div class=bx><h3>Real places</h3><p>While testing, every place lets you in again at once.</p><div class=chips2><button class=go data-a=bb data-f=pl data-v=sats>Get 10,000 sats</button><button class=go data-a=bb data-f=pl data-v=belt>Every boost for the next fight</button><button class=go data-a=bb data-f=pl data-v=fill>Fill up my places</button><button class=go data-a=bb data-f=pl data-v=trouble>Trouble at one of them</button><button class=go data-a=bb data-f=pl data-v=lights>${AU.forced() ? 'Northern lights off' : 'Northern lights on'}</button></div></div>${speedBox()}<button class="go grey" data-a=test>Back to my real game</button>`,
+<div class=bx><h3>Get attacked</h3><p>Your guards, your guns and you against a gang. You give the orders.</p><div class=ln><span>Attacker level</span>${step2('al', tb.al)}</div><button class="go red big" data-a=bb data-f=come>Send them at me</button></div><div class=bx><h3>Real places</h3><p>While testing, every place lets you in again at once.</p><div class=chips2><button class=go data-a=bb data-f=pl data-v=belt>Every boost for the next fight</button><button class=go data-a=bb data-f=pl data-v=fill>Fill up my places</button><button class=go data-a=bb data-f=pl data-v=trouble>Trouble at one of them</button><button class=go data-a=bb data-f=pl data-v=lights>${AU.forced() ? 'Northern lights off' : 'Northern lights on'}</button></div></div>${speedBox()}<button class="go grey" data-a=test>Back to my real game</button>`,
   );
   sheet.querySelector('.in').scrollTop = top;
 }
@@ -1045,7 +1045,7 @@ function benchTap({ f, v }) {
   else if (f === 'al') tb.al = lim2(tb.al + +v, 1, 6);
   else if (f === 'pl') {
     if (v === 'lights') toast(AU.test() ? 'Look at your map.' : 'Back to the real ones.');
-    else if (RP.test(v) && v !== 'trouble') toast({ sats: '10,000 sats in your pocket.', belt: 'You are ready for your next fight.', fill: 'They are all full. Go and collect.' }[v]);
+    else if (RP.test(v) && v !== 'trouble') toast({ belt: 'You are ready for your next fight.', fill: 'They are all full. Go and collect.' }[v]);
     if (v === 'trouble' || v === 'lights') return void (shut(), refresh());
   }
   else if (f.startsWith('c-')) {
