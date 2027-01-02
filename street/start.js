@@ -157,6 +157,8 @@ function status() {
   e.className = `gs t ${r.ok === 'none' ? 'no' : r.ok ? 'yes' : ''}`;
   b.textContent = r.ok === 'land' ? (typed.length < 6 ? 'Show me that area' : 'Find my place') : r.ok === 'none' ? `Fight for ${TOWN.short} instead` : r.ok === 'town' ? `Go to ${TOWNS[r.t].short}` : 'Find my block';
   b.classList.toggle('off', !r.ok);
+  const m = box.querySelector('.mv');
+  if (m) m.textContent = r.ok === 'town' || (r.ok === 'land' && id !== 'country') ? `Your base in ${TOWN.short} stays. You start another one there. ` : 'Your whole base moves there. ';
   const p = typed[0] || 'T';
   l.className = `lp ${p === 'T' ? 'ab' : p === 'S' ? 'sk' : 'ot'}`;
   l.querySelector('small').textContent = p === 'T' ? 'Alberta' : p === 'S' ? 'Saskatchewan' : 'Out of province';
@@ -183,7 +185,7 @@ function draw() {
   }
   const sv = mode === 'code' && !move && H.save();
   if (mode === 'code')
-    box.innerHTML = `${X}<div class=gt>${move ? '' : '<h1 class=t>Postal Code Wars</h1>'}<h2 class=t>What’s your postal code?</h2>${plate(typed)}<p class="gs t" aria-live=polite></p><button class="go big" data-g=find>Find my block</button><div class=lks><button class="lk t" data-g=street>I don’t know it</button>${move ? '' : MAPS}${sv ? `<button class="lk t" data-g=save data-v=${sv[0]}>${sv[1]}</button>` : ''}</div><p class="gp t">${move ? 'Your whole base moves there. ' : ''}Your postal code stays on this ${Math.min(innerWidth, innerHeight) < 600 ? 'phone' : 'computer'}.</p></div>`;
+    box.innerHTML = `${X}<div class=gt>${move ? '' : '<h1 class=t>Postal Code Wars</h1>'}<h2 class=t>What’s your postal code?</h2>${plate(typed)}<p class="gs t" aria-live=polite></p><button class="go big" data-g=find>Find my block</button><div class=lks><button class="lk t" data-g=street>I don’t know it</button>${move ? '' : MAPS}${sv ? `<button class="lk t" data-g=save data-v=${sv[0]}>${sv[1]}</button>` : ''}</div><p class="gp t">${move ? '<span class=mv>Your whole base moves there. </span>' : ''}Your postal code stays on this ${Math.min(innerWidth, innerHeight) < 600 ? 'phone' : 'computer'}.</p></div>`;
   else if (mode === 'street')
     box.innerHTML = `${X}<div class=gt><h2 class=t>What street are you on?</h2><input id=g-st type=text value="${esc(asked)}" placeholder="${TOWN.ask}" autocomplete=off autocorrect=off spellcheck=false enterkeyhint=search aria-label="Your street"><div class=rs></div><button class="lk t" data-g=map>Show me the map, I’ll tap it</button></div>`;
   else if (mode === 'map')
