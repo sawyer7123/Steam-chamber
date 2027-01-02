@@ -9,7 +9,8 @@ import { addBuilding, buildDetail, buildMarkers, inside, rand, setPlace } from '
 
 const $ = (id) => document.getElementById(id);
 // home.js fills these in: tap(px,py) -> true when it handled the tap, card(i) -> true when it filled the card, drawn(now) after every frame, zones = [x0,y0,x1,y1] boxes of the screen that names keep out of
-export const hooks = { jolt: 0, hush: 0, tap: null, card: null, drawn: null, ready: null, paused: false, zones: [], grab: null, move: null };
+export const hooks = { jolt: 0, hush: 0, tap: null, card: null, drawn: null, ready: null, paused: false, away: false, far: null, only: null, zones: [], grab: null, move: null };
+for (const k of ['popstate', 'keydown']) addEventListener(k, (e) => { if (hooks.only && hooks.only(e)) e.stopImmediatePropagation(); }, true); // the globe has the keys and the phone's Back to itself. Here, because a window asks its listeners in the order they came
 const CITY = TOWN.city ? import('./city.js') : null; // a city paints its own ground and only keeps the houses near you standing (city.js)
 const CHUNK = 512, HALF = TOWN.half, MIN = -HALF, SUN = new THREE.Vector3(-1.40, 1, 0.98).normalize(); // low warm sun in the south-west; x/y and z/y match SUN in scripts/bake.py
 const HAZE = new THREE.Color(0xd7dfdf);
@@ -500,7 +501,7 @@ canvas.addEventListener('pointermove', (e) => {
   const v = [...ptr.values()], ox = cam.x, oy = cam.y;
   if (p.b === 2) { cam.a += dx * 0.006; cam.d = clamp(cam.d * (1 + dy * 0.004), lim.min, lim.max); }
   else {
-    if (v.length > 1) { const s = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y), a = Math.atan2(v[1].y - v[0].y, v[1].x - v[0].x); cam.d = clamp((grip.d * grip.span) / Math.max(20, s), lim.min, lim.max); let da = a - grip.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > 0.12 || grip.twist) { if (!grip.twist) { grip.twist = true; grip.off = da; } cam.a = grip.a - (da - grip.off); } }
+    if (v.length > 1) { const s = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y), a = Math.atan2(v[1].y - v[0].y, v[1].x - v[0].x); cam.d = clamp((grip.d * grip.span) / Math.max(20, s), lim.min, lim.max); if (hooks.far && (grip.d * grip.span) / Math.max(20, s) > lim.max * 1.4) hooks.far(9); let da = a - grip.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > 0.12 || grip.twist) { if (!grip.twist) { grip.twist = true; grip.off = da; } cam.a = grip.a - (da - grip.off); } }
     place(); const m = mid(v), g = groundAt(m.x, m.y); if (g && grip.g) { cam.x += grip.g.x - g.x; cam.y += grip.g.y - g.y; }
   }
   tidy(cam); const now = performance.now(), dt = Math.max(8, now - lastMove); lastMove = now; if (v.length === 1) { vel.x = vel.x * 0.6 + ((cam.x - ox) / dt) * 0.4; vel.y = vel.y * 0.6 + ((cam.y - oy) / dt) * 0.4; }
@@ -508,7 +509,7 @@ canvas.addEventListener('pointermove', (e) => {
 });
 function up(e) { if (!ptr.delete(e.pointerId)) return; if (!ptr.size) { if (moved < 7 && performance.now() - downAt < 500 && e.type === 'pointerup') tap(e.clientX, e.clientY); if (performance.now() - lastMove > 70) vel.x = vel.y = 0; } else vel.x = vel.y = 0; regrip(); }
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('lostpointercapture', up); canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); hands++; const g = groundAt(e.clientX, e.clientY), k = Math.exp(clamp(e.deltaY, -120, 120) * 0.0022), d = clamp(goal.d * k, lim.min, lim.max), f = d / goal.d; if (g) { goal.x = g.x + (goal.x - g.x) * f; goal.y = g.y + (goal.y - g.y) * f; } goal.d = d; tidy(goal); dirty = true; }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); hands++; const g = groundAt(e.clientX, e.clientY), k = Math.exp(clamp(e.deltaY, -120, 120) * 0.0022), d = clamp(goal.d * k, lim.min, lim.max), f = d / goal.d; if (g) { goal.x = g.x + (goal.x - g.x) * f; goal.y = g.y + (goal.y - g.y) * f; } goal.d = d; tidy(goal); dirty = true; if (e.deltaY > 0 && goal.d > lim.max * 0.995 && hooks.far) hooks.far(Math.min(120, e.deltaY) / 100); }, { passive: false });
 addEventListener('keydown', (e) => { const s = goal.d * 0.12, c = Math.cos(goal.a), n = Math.sin(goal.a), k = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (e.target !== document.body && e.target !== canvas) return; if (k) { goal.x += (k[0] * c + k[1] * n) * s; goal.y += (k[1] * c - k[0] * n) * s; } else if (e.key === '+' || e.key === '=') goal.d /= 1.25; else if (e.key === '-') goal.d *= 1.25; else if (e.key === 'Escape') select(-1); else return; hands++; tidy(goal); dirty = true; });
 
 // ---------- card ----------
@@ -572,7 +573,7 @@ const inTown = () => [[0, 0], [size.w, 0], [0, size.h], [size.w, size.h]].every(
 export let look = null; let last = 0, slow = 0, frames = 0, fx = null, drawn = 0, touched = 0;
 for (const e of ['pointerdown', 'wheel', 'keydown']) addEventListener(e, () => { touched = performance.now(); }, { passive: true, capture: true });
 function frame(now) {
-  requestAnimationFrame(frame); if (!ready || hooks.paused) return; const dt = Math.min(50, now - last); last = now;
+  requestAnimationFrame(frame); if (!ready || hooks.paused || hooks.away) return; const dt = Math.min(50, now - last); last = now;
   if (!ptr.size) {
     if (Math.hypot(vel.x, vel.y) * 16 > cam.d * 0.0004) { cam.x += vel.x * dt; cam.y += vel.y * dt; const f = Math.exp(-dt / 260); vel.x *= f; vel.y *= f; tidy(cam); goal.x = cam.x; goal.y = cam.y; dirty = true; }
     const k = 1 - Math.exp(-dt / 170); let far = 0; for (const q of ['x', 'y', 'd', 'a']) { const e = goal[q] - cam[q]; if (Math.abs(e) > (q === 'a' ? 0.001 : cam.d * 0.0004)) { cam[q] += e * k; far = 1; } } if (far) dirty = true;
@@ -593,7 +594,7 @@ function draw(now) { dirty = false; place(); fx && fx.step(Math.min(120, now - d
 canvas.addEventListener('webglcontextrestored', () => { dirty = true; });
 addEventListener('resize', resize); resize(); tidy(cam); light();
 const redraw = () => { dirty = true; };
-export { THREE, Builder, addBuilding, inside, scene, camera, cam, chunks, chunk, hidden, buildChunk, setOwner, setLand, flyTo, groundAt, select, redraw, ray, uni, setMood, getMood, sink };
+export { THREE, renderer, Builder, addBuilding, inside, scene, camera, cam, chunks, chunk, hidden, buildChunk, setOwner, setLand, flyTo, groundAt, select, redraw, ray, uni, setMood, getMood, sink };
 export const world = { get turf() { return turf; }, get bMat() { return bMat; }, get kinds() { return kinds; }, get picked() { return picked; }, get size() { return size; }, owner: (i) => ownerOf[i] };
 window.pcw = { scene, camera, redraw, owner: (i) => ownerOf[i], cam, goal, draw, uni, renderer, stop() { ready = false; }, idle: () => !loading && !dirty, places: PLACES, select, turf: () => turf, setMood, getMood, fx: () => fx };
 requestAnimationFrame(frame);

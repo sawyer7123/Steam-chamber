@@ -584,7 +584,7 @@ function atGate(now) {
   const w = PL.wants(s, now);
   if (!w || w.secs > 0) return void (gate = 0);
   gate ||= now;
-  if (raid || placing || desk || !sheet.hidden || PH.isOn() || LU.isOn() || !s.b.some((b) => b.l)) {
+  if (raid || placing || desk || !sheet.hidden || PH.isOn() || LU.isOn() || MP.isOn() || !s.b.some((b) => b.l)) {
     if (now - gate < 45e3) return;
     const [h, L] = come(whose(w.o), now); // you kept them waiting
     PH.news(L);
@@ -676,7 +676,7 @@ function refresh() {
   if (!s || raid) return;
   if (visit) return void phone();
   if (ST.isOn()) return void (phone(), hud()); // nothing else goes on while you pick your block
-  if (window.pcwNew && !placing && !desk && sheet.hidden && !own) {
+  if (window.pcwNew && !placing && !desk && sheet.hidden && !own && !MP.isOn()) {
     window.pcwNew = false;
     save();
     location.reload();
@@ -987,7 +987,7 @@ function who(k) {
 function menu() {
   card(
     'Postal Code Wars',
-    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=school>Play the Fixer’s guide</button><button class=go data-a=home>Go to my street</button>${visit ? '' : '<button class=go data-a=maps>Other maps</button>'}<button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class=go data-a=off>${s.off ? 'I’m back' : 'I’m going away'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=sv-open>My save</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo.${TOWN.credit ? ' ' + TOWN.credit : ''}</p>`,
+    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=school>Play the Fixer’s guide</button><button class=go data-a=home>Go to my street</button>${visit ? '' : '<button class=go data-a=maps>World map</button>'}<button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class=go data-a=off>${s.off ? 'I’m back' : 'I’m going away'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=sv-open>My save</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo. The globe: NASA and Natural Earth.${TOWN.credit ? ' ' + TOWN.credit : ''}</p>`,
   );
 }
 // ---------- test anything: any building, any crew, any enemy ----------
@@ -2376,7 +2376,7 @@ GD.init({
     sel: sel ? sel.k : '',
     phone: PH.isOn(),
     town: LU.isOn(),
-    busy: !!raid || !!desk || PH.isOn() || LU.isOn() || ST.isOn() || !!visit,
+    busy: !!raid || !!desk || PH.isOn() || LU.isOn() || ST.isOn() || MP.isOn() || !!visit,
   }),
   cover: (k) => {
     // whatever you are short of for this one, he puts on the table. True when he had to
@@ -2441,7 +2441,18 @@ const gate0 = () => {
   flyTo({ x: TOWN.over[0], y: TOWN.over[1], d: TOWN.over[2] });
   ST.open(!!away);
 };
-MP.init({ card: (...a) => card(...a), toast: (t) => toast(t), save: () => save(), here: () => shut() });
+MP.init({ card: (...a) => card(...a), toast: (t) => toast(t), save: () => save(), here: () => shut(), ui: (n) => SND.ui(n) });
+let far = 0,
+  farAt = 0;
+hooks.far = (n) => {
+  // pulling the town map out further than it goes takes you up to the globe
+  const t = Date.now();
+  far = t - farAt < 900 ? far + n : n;
+  farAt = t;
+  if (far < 5 || raid || !LU.isOn() || MP.isOn()) return;
+  far = 0;
+  MP.open(true);
+};
 SC.init({ card: (...a) => card(...a), toast: (t) => toast(t), save: () => save(), stop: (v) => (gone = v) });
 ST.init({
   ui: (n) => SND.ui(n),
@@ -2536,7 +2547,7 @@ const boot = () => {
     if (!s.code && !s.gate)
       setTimeout(() => {
         // once, for a base that was there before we asked
-        if (raid || desk || placing || !sheet.hidden || LU.isOn() || PH.isOn() || ST.isOn()) return;
+        if (raid || desk || placing || !sheet.hidden || LU.isOn() || PH.isOn() || ST.isOn() || MP.isOn()) return;
         s.gate = 1;
         save();
         card(
