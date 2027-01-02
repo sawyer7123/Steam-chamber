@@ -39,6 +39,7 @@ export const OURS = {
   job: [840, 1.5 * D],
   note: [480, D], // a job offer waits this long
   jobs: [[240, 480], [1.5 * H, 4 * H]], // from the end of one job to the next offer
+  look: 330, // seconds of play after the guide until a newcomer's first visit sets off
   way: [75, 150], // from "they are coming" to your gate
   calm: [720, 21 * H], // the least time between two nasty surprises
   lead: [42, 240], // you get at least this long between a tell and the knife, with the game open
@@ -531,7 +532,7 @@ const spare = (c, o, secs) => {
 function reason(c, o) {
   // why they come to your base: one of W.COMES
   const w = c.P.w[o];
-  if (c.y && (c.o === o || c.y === 'deal' || c.y === 'lights')) return c.y;
+  if (c.y && (c.o === o || c.y === 'deal' || c.y === 'lights' || c.y === 'look')) return c.y;
   return w.l < 0 && w.m.some((m) => W.SORE.has(m[0])) ? 'old' : full(c.s) > 0.5 ? 'rich' : 'bored';
 }
 const sore = (s, o) => {
@@ -2731,6 +2732,20 @@ function attack(c, o) {
   if (o !== 1 && P.w[1].l > 42 && !P.c && !P.lo.slice(0, 12).includes('friend1') && rnd(P) < 0.7) later(c, 'friend1', { x: o }, 0, 5);
   else come(c, o);
 }
+function look(c) {
+  // the first visit a newcomer gets: one of the gangs next door sends a few people (rules.js, FEW) to see what is there. Only once, and early, so it is not a stranger with a whole army an hour in
+  const { s, P } = c;
+  if (P.lk || s.test || P.on < OURS.look) return;
+  if (R.seen(s) > 0) return void (P.lk = 1);
+  if (P.way || P.c || P.pl || !s.took.length || (s.shield || 0) > c.now) return;
+  const o = GANGS.filter((q) => free(c, q)).sort((a, b) => P.w[a].l - P.w[b].l)[0];
+  if (!o) return;
+  P.lk = 1;
+  P.bad = c.now;
+  c.y = 'look';
+  come(c, o);
+  c.y = '';
+}
 function moods(c, dt) {
   // the ones who can't stand you, and Nikki when she is bored
   const { s, P, now } = c,
@@ -3056,6 +3071,7 @@ export function tick(s, now) {
     if (Math.floor(P.on / 15) !== min) {
       // the slow things, four times a minute
       while (P.h.length > 10 && JSON.stringify(P).length > KEEP.b) P.h.shift(); // the save stays small, whatever happens
+      look(c);
       moods(c, 15);
       offers(c);
       mole(c);

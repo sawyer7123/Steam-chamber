@@ -4,7 +4,7 @@ import * as THREE from './three.module.min.js';
 import { createFx } from './fx.js';
 import { createLook, goLight, lite, lookUni, LIT } from './look.js';
 import { full as LOOK_FULL } from './lite.js';
-import { data as mapData, file, grab, id as HERE, stuck, TOWN, VISIT } from './towns.js';
+import { data as mapData, file, grab, id as HERE, stuck, TOWN, VISIT, lull } from './towns.js';
 import * as SKY from './sky.js';
 export { inside };
 import { inside, rand } from './geo.js';
@@ -58,7 +58,7 @@ renderer.setTransparentSort((a, b) => a.groupOrder - b.groupOrder || turn(a) - t
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 5, 20000);
 
-const uni = {
+const uni = { calm: { value: 0.58 },
   duck: { value: new THREE.Vector4(0, 0, 1, 0) }, // x, z, how far around, how deep: where high-rises sink into the street (sink)
   sun: { value: SUN }, haze: { value: HAZE }, hazeK: { value: 0 }, eye: { value: camera.position },
   amb: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, sky: { value: new THREE.Color() }, night: { value: 0 }, snow: { value: 0 }, thick: { value: 0 }, gr: { value: new THREE.Vector2(1.14, 0.3) },
@@ -255,14 +255,14 @@ const bVert = `attribute vec3 color; attribute vec4 aux; varying vec3 vC,vN,vP; 
   gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 // aux: u (m along the wall), v (m up), style, tile.  style 0 roof shingle, 1 metal roof, 2 flat roof, 3 plain, 4 house wall, 5 shop wall, 6 apartment wall, 7 metal wall,
 // 8 window pane (u = seed), 9 sign or lamp (own colour, glows at night), 10 painted trim, 11 brick or stone, 12 stucco or plain siding (no shader windows)
-const bFrag = `uniform vec3 sun; uniform float tint,wide,war,tv,time; varying vec3 vC,vN,vP; varying vec4 vA,vO; ${HAZE_GLSL} ${NOISE_GLSL}
+const bFrag = `uniform vec3 sun; uniform float tint,wide,war,tv,time,calm; varying vec3 vC,vN,vP; varying vec4 vA,vO; ${HAZE_GLSL} ${NOISE_GLSL}
   float win(float u,float v,float pitch,float w,float floorH,float lo,float hi,float aa){ float x=abs(fract(u/pitch)-.5)*pitch; float y=mod(v,floorH);
     return (1.-smoothstep(w-aa,w+aa,x))*smoothstep(lo-aa,lo+aa,y)*(1.-smoothstep(hi-aa,hi+aa,y)); }
   vec3 lampTone(float r){ return r<.55?vec3(1.,.80,.50):r<.8?vec3(1.,.70,.38):r<.93?vec3(1.,.90,.72):vec3(.72,.84,1.); }
   // glass: day = sky and dark room by angle, some curtains; night = lit or not by its own seed
   void glass(inout vec3 c,inout vec3 glow,float w,float seed,float part,float fres){ seed=floor(seed*256.+.5)/256.; float r=h(vec2(seed*91.7,seed*13.1+2.)), q=h(vec2(seed*37.3+5.,seed*7.7)); vec3 g=mix(vec3(.13,.16,.20),sky*.78,clamp(.20+fres*.55+q*.22,0.,.85)); g=mix(g,vec3(.62,.58,.50),step(.82,q)*.5);
     c=mix(c,g,w); vec3 lit=mix(lampTone(q)*vec3(1.30,.86,.62),vec3(.50,.74,1.40)*(.78+.34*sin(time*(3.1+4.*q)+seed*90.)*sin(time*1.7+seed*31.)),tv*step(.46,h(vec2(seed*5.3+1.,2.)))); glow+=lit*w*step(r,part+.34*lmR.w+.20*tv)*(.80+.45*h(vec2(seed*3.,9.)))*night; c*=1.-w*night*.35; }
-  void main(){ vec3 N=normalize(vN), V=normalize(eye-vP); if(dot(N,V)<0.&&abs(N.y)<.3) N=-N; float s=vA.z,d=distance(vP,eye),near=(1.-smoothstep(250.,900.,d)),aa=clamp(d*.00045,.03,.5); vec3 c=vC, glow=vec3(0.);
+  void main(){ vec3 N=normalize(vN), V=normalize(eye-vP); if(dot(N,V)<0.&&abs(N.y)<.3) N=-N; float s=vA.z,d=distance(vP,eye),near=(1.-smoothstep(250.,900.,d)),aa=clamp(d*.00045,.03,.5); vec3 c=mix(vC,vec3(dot(vC,vec3(.30,.59,.11)))*vec3(1.01,1.,.97),calm)*(1.-calm*.10), glow=vec3(0.);
     float up=step(.3,N.y), fres=pow(1.-max(dot(N,V),0.),2.), dirt=n(vP.xz*.35)+nd(vP.xz*1.3)*.5-.75, spec=0.;
     float foot=1.-(1.-up)*.37*exp(-max(vP.y,0.)*.76), tid=mod(vA.w,97.)*.13;
     if(s<.5){ float cr=fract(vA.y*2.6); c*=1.+dirt*.16+(smoothstep(0.,.35,cr)-.8)*.12*near+(h(floor(vec2(vA.x*1.9+floor(vA.y*2.6)*.5,vA.y*2.6)))-.5)*.16*near; c*=.93+.10*smoothstep(0.,1.6,vA.y); }
@@ -535,11 +535,12 @@ async function start() {
     const q = town ? town.upTo(here.x, here.y, 700) : based ? 1 - pieces.filter((q) => q.st !== 2 && !away(q, here.x - 700, here.y - 700, here.x + 700, here.y + 700)).length / 9 : 0; fill((q - p) * 0.4); p = q; if (q === 1) break; await new Promise((r) => setTimeout(r, 25)); if (performance.now() - t0 > 2e4 && !navigator.onLine) throw new Error('no signal'); }
   window.pcwSetMood = setMood; hooks.ready && hooks.ready(); window.pcwReady = true;
   // the rest comes in while you play
+  const sure = (f, t = 0) => (town ? town.from(f, true) : buf(f).catch((e) => (t > 99 ? Promise.reject(e) : lull().then(() => sure(f, t + 1))))); // the signal can go: then it waits for it
   await opened; if (!town) wideGround();
   order('sightseeing', () => ({ bridges: TOWN.place && !town ? placed.bridges : [] }), () => 3e3).then(({ L, pins: P }) => { for (const g of L) put(mbs(g), () => { const m = mesh(g); if (g.ice != null) { season.push([m, g.ice]); m.visible = g.ice === mood.s > 0.35; } }); if (P.length) { pins = P; showLabels(); } }).catch((e) => e && console.warn('landmarks', e));
-  later(() => buf(town ? 'lamps.bin' : 'lamps.json').then((b) => order('lamps', () => ({ buf: b }), () => 2e3)).then((l) => { ST.light(l); look.stale(); dirty = true; }), 50);
+  later(() => sure(town ? 'lamps.bin' : 'lamps.json').then((b) => order('lamps', () => ({ buf: b }), () => 2e3)).then((l) => { ST.light(l); look.stale(); dirty = true; }), 50);
   if (town) {
-    later(() => buf('tall.bin').then((b) => order('tall', () => ({ buf: b }), () => 2500)).then((L) => { for (const q of L) put(mbs(q.g), () => { const m = mesh(q.g); m.visible = false; far.set(q.k, m); }); }), 400);
+    later(() => sure('tall.bin').then((b) => order('tall', () => ({ buf: b }), () => 2500)).then((L) => { for (const q of L) put(mbs(q.g), () => { const m = mesh(q.g); m.visible = false; far.set(q.k, m); }); }), 400);
     { let t = 0; const pause = () => (performance.now() - t < 5 ? 0 : new Promise((r) => setTimeout(() => { t = performance.now(); r(); }, 12))); later(() => town.rest(pause, (L, all) => { moreTurf(L); hooks.more && hooks.more(all); all && showLabels(); }, () => cam), 1500); }
     later(async () => wideGround(), 1500);
   }

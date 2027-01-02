@@ -193,8 +193,8 @@ function show(now) {
     });
   } else if (!side && !free) {
     const p = 1 - Math.max(r.pct, (api.s().paid || {})[q.i] || 0) / 100,
-      L = R.loot(q.l || 1),
-      left = (f) => R.extras(q.l || 1, r.b.map((b) => (f(b) ? b : {})), (api.s().paidx || {})[q.i]),
+      L = R.loot(q.x ?? (q.l || 1)),
+      left = (f) => R.extras(q.x ?? (q.l || 1), r.b.map((b) => (f(b) ? b : {})), (api.s().paidx || {})[q.i]),
       X = left((b) => b.hp > 0),
       all = 1 - ((api.s().paid || {})[q.i] || 0) / 100;
     // before: what there is to get. Once you are in: what you have got, and it runs up while cash flies out of their walls

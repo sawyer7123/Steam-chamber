@@ -9,6 +9,7 @@ export const COMES = {
   miss: 'You didn’t pick up when {he} called.',
   hung: 'You hung up on {him}.',
   deal: '{He} broke the deal you two had.',
+  look: '{He} heard about your new place and sends a few people to see what you have there.',
   lights: '{He} messed with your guns first, and now {he} wants to use that.',
   old: '{He} hasn’t forgotten this: “{m}.”',
   rich: '{He} saw how much cash you keep at home.',

@@ -10,7 +10,7 @@ import { earth, pen, weld } from './pen.js';
 import { order } from './works.js';
 import { lite } from './lite.js';
 import { model, body, instanced, prop, LOOK } from './people.js';
-import { COL, MATE, TRAP, spotOf } from './rules.js';
+import { AI, COL, MATE, TRAP, spotOf } from './rules.js';
 import { TOWN } from './towns.js';
 import { parts as streets } from './streets.js';
 export { COL, MATE };
@@ -126,6 +126,60 @@ export function glow(L) {
   if (S.length) glowG.add(groundMesh(S, 8.7, ringMat));
   redraw();
 }
+// Every base stands on a plate in its owner's colour, with a bright rim round all of it. From close by you hardly notice, from high up it is what you see first.
+// OURS: in Clash a base has the whole map to itself, here it stands between real houses
+const floors = new Map(); // street -> { key, m }
+function bare(p) {
+  if (!p.m) return;
+  scene.remove(p.m);
+  p.m.geometry.dispose();
+  p.m.material.uniforms.map.value.dispose();
+}
+function plate(L) {
+  const by = new Map();
+  for (const q of L) if (q.n < 0 && !q.r.trap && !LOOSE.has(q.k)) by.has(q.i) ? by.get(q.i).push(q) : by.set(q.i, [q]);
+  for (const [i, p] of floors)
+    if (!by.has(i)) {
+      bare(p);
+      floors.delete(i);
+    }
+  for (const [i, Q] of by) {
+    const key = Q[0].o + Q.map((q) => `${Math.round(q.r.x)},${Math.round(q.r.y)}`).join();
+    let p = floors.get(i);
+    if (p?.key === key) continue;
+    if (!p) floors.set(i, (p = { key, m: null }));
+    p.key = key;
+    const mine = !AI.includes(COL[Q[0].o]),
+      own = rgb(COL[Q[0].o]).map((v) => v / 255);
+    order('plate', () => ({ L: Q.map(({ r }) => ({ x: r.x, y: r.y, a: r.a, w: r.w, d: r.d })) }), () => (p.key === key && floors.get(i) === p ? away(Q[0].r, mine) + 1 : null))
+      .then(({ D, N, x, y, w, h }) => {
+        if (p.key !== key || floors.get(i) !== p) return;
+        bare(p);
+        const t = new THREE.DataTexture(D, N, N, THREE.RedFormat),
+          g = new THREE.BufferGeometry();
+        t.magFilter = t.minFilter = THREE.LinearFilter;
+        t.needsUpdate = true;
+        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([x, 0, -y, x + w, 0, -y, x + w, 0, -y - h, x, 0, -y - h]), 3));
+        g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2));
+        g.setIndex([0, 1, 2, 0, 2, 3]);
+        p.m = new THREE.Mesh(g, Object.assign(plateMat.clone(), { uniforms: { map: { value: t }, c1: { value: new THREE.Vector3(...own) }, c2: { value: new THREE.Vector3(...(mine ? [0.2, 0.1, 0] : [1, 1, 1])) } } }));
+        p.m.renderOrder = 7.2;
+        scene.add(p.m);
+        redraw();
+      })
+      .catch((e) => e && console.warn('plate', e));
+  }
+}
+const plateMat = new THREE.ShaderMaterial({
+  uniforms: { map: { value: null }, c1: { value: null }, c2: { value: null } },
+  transparent: true,
+  depthTest: false,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  vertexShader: 'varying vec2 q; varying float k; void main(){ q=uv; vec4 p=viewMatrix*vec4(position,1.); k=-p.z; gl_Position=projectionMatrix*p; }',
+  fragmentShader:
+    'uniform sampler2D map; uniform vec3 c1,c2; varying vec2 q; varying float k; void main(){ float d=texture2D(map,q).r*63.75-20.-4.6, f=smoothstep(120.,900.,k), px=max(fwidth(d),.02), w=max(1.1,px*(2.2+1.3*f)), o=max(.5,px*1.3), e=px*.7; float in1=1.-smoothstep(-e,e,d), line=in1*smoothstep(-w-e,-w+e,d), rim=(1.-smoothstep(o-e,o+e,d))*(1.-in1), halo=step(0.,d)*exp(-d/(5.+9.*f))*(.30+.35*f); vec3 c=mix(c1,c2,rim); float a=max(max(line,rim*.9),max(in1*mix(.28,.62,f),halo)); gl_FragColor=vec4(c,a); }',
+});
 export function show(list, owners, W = [], land = null) {
   // list: [{ i, o, k, l, lot, up, dead }], owners: Map street -> owner, land: which street every block belongs to (lloyd.js)
   if (!world.bMat) return;
@@ -140,6 +194,7 @@ export function show(list, owners, W = [], land = null) {
   }
   const L = list.map((q) => ({ ...q, n: /^r\d/.test(q.gid || '') ? +q.gid.slice(1) : -1, r: place(q.i, q.lot) })).filter((q) => q.r);
   walls(W);
+  plate(L);
   // a few buildings that stand together are one piece, so one that changes does not redraw the street
   const sun = uni.sun.value.x.toFixed(2),
     want = new Map(),
@@ -289,7 +344,7 @@ function turret(at, a, w) {
     src = up ? warm().solid : world.bMat;
   const M = Object.assign(src.clone(), {
     uniforms: {
-      ...(up ? { ...src.uniforms, wn: { value: w } } : uni),
+      ...(up ? { ...src.uniforms, wn: { value: w } } : { ...uni, calm: { value: 0 } }),
       gp: { value: new THREE.Vector3(...at) },
       gt: { value: 0 },
       gk: { value: 0 },

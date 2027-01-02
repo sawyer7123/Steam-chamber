@@ -61,11 +61,11 @@ function town(ring) {
   }
   return { land, road, drop };
 }
-export function plan(i, l = 0) {
+export function plan(i, l = 0, x = l) {
   // street i, and the gang of level l on it. Resolves when it is filed
   if (!P.sure(i)) return Promise.resolve(false);
   const own = P.mine(i),
-    k = `${i}.${l}.${own || ''}`;
+    k = `${i}.${x}.${own || ''}`;
   let p = asked.get(k);
   if (p) return p;
   hire();
@@ -74,11 +74,11 @@ export function plan(i, l = 0) {
     const t = P.here.tile(i);
     wait.set(++n, (o) => {
       asked.delete(k);
-      if (o) F.file(i, l, o);
-      else if (!off) l ? F.foe({ i, l }) : P.lots(i); // it could not: here then
+      if (o) F.file(i, l, o, x);
+      else if (!off) l ? F.foe({ i, l, x }) : P.lots(i); // it could not: here then
       ok(!!o);
     });
-    w.postMessage({ n, i, l, own, tile: { ring: t.ring, g: t.g, c: t.c }, kinds: [...P.here.kinds], ...town(t.ring) });
+    w.postMessage({ n, i, l, x, own, tile: { ring: t.ring, g: t.g, c: t.c }, kinds: [...P.here.kinds], ...town(t.ring) });
   });
   asked.set(k, p);
   return p;
