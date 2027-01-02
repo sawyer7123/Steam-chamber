@@ -3501,3 +3501,37 @@ body:not(.ph) #sheet .gm + .duo {
   color: #fff;
   font-size: 16px;
 }
+
+/* convoys you can rob (convoy.js): on the map, and at the top of the Battle list */
+.sign.cvs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+.cvs svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
+.crow.cvy {
+  background: linear-gradient(#ffd27a, #e0902c);
+}
+.crow.cvy .pc {
+  background: linear-gradient(#8fb7da, #6b7480 62%, #3c424b 63%);
+}
+.crow .nu {
+  background: #2f9a2a;
+  margin: 0;
+}
+#sheet .cvw {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+}
+.cvw svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
+}

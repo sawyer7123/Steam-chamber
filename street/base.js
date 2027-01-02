@@ -4,7 +4,7 @@ import { look, setMood, getMood } from './map.js';
 import { drawWalls, drawStreet } from './street-art.js';
 import { clear, houses, survey, under, war } from './lots.js';
 import { HAZE, pen, seal, mats, trim, join, U } from './kit3.js';
-import { model, body, instanced, LOOK } from './people.js';
+import { model, body, instanced, prop, LOOK } from './people.js';
 import { COL, MATE, TRAP, spotOf } from './rules.js';
 import { TOWN, data } from './towns.js';
 export { COL, MATE };
@@ -22,13 +22,14 @@ data('roads').then((d) => {
     roads = new Map();
     const N = d.n,
       put = (x, y, X, Y, h) => {
-        const s = [x / 10, y / 10, X / 10, Y / 10, h],
-          n = Math.ceil(Math.hypot(X - x, Y - y) / 400) || 1,
+        // roads.json is in fifths of a metre
+        const s = [x / 5, y / 5, X / 5, Y / 5, h],
+          n = Math.ceil(Math.hypot(X - x, Y - y) / 200) || 1,
           seen = new Set();
         for (let i = 0; i <= n; i++)
           for (let a = -1; a < 2; a++)
             for (let b = -1; b < 2; b++) {
-              const k = `${Math.floor((x + ((X - x) * i) / n) / 600) + a}_${Math.floor((y + ((Y - y) * i) / n) / 600) + b}`;
+              const k = `${Math.floor((x + ((X - x) * i) / n) / 300) + a}_${Math.floor((y + ((Y - y) * i) / n) / 300) + b}`;
               if (seen.has(k)) continue;
               seen.add(k);
               if (!roads.has(k)) roads.set(k, []);
@@ -625,6 +626,24 @@ function posed(S, C, k, l, o) {
   C.lookAt(side, h, 0);
   return [m.geometry, M];
 }
+function parked(S, C, load, o) {
+  // one of their trucks with its trailer, seen from the front corner
+  const c = COL[o] === '#ffb21a' ? [1, 0.72, 0.13] : rgb(COL[o]).map((v) => v / 255),
+    a = -0.95,
+    M = prop();
+  const L = [
+    ['semi', 8.2],
+    [load, -2.7],
+  ].map(([k, f]) => {
+    const m = new THREE.Mesh(instanced(model(k), { at: [[Math.cos(a) * f, 0, -Math.sin(a) * f, 1], 4], rot: [[a, 0, 0, 0], 4], icol: [[...c, 0], 4] }), M);
+    m.frustumCulled = false;
+    S.add(m);
+    return m.geometry;
+  });
+  C.position.set(13, 16, 44);
+  C.lookAt(0.6, 3.2, 1);
+  return [...L, M];
+}
 const pics = new Map(),
   W2 = 224;
 let target = null;
@@ -643,7 +662,8 @@ export function pic(kind, l, o = 0) {
   if (kind.startsWith('@')) {
     // the whole squad in its ranks, in its owner's colour, close enough to fill a card
     kill = posed(S, C, kind.slice(1), l, o);
-  } else {
+  } else if (kind.startsWith('#')) kill = parked(S, C, kind.slice(1), o);
+  else {
     const fe = kind === 'fence',
       r = { x: 0, y: 0, a: 180, ...LOT },
       out = pen();
@@ -765,6 +785,13 @@ export function setPlates(L) {
     return { ...q, e };
   });
   redraw();
+}
+export function ride(L) {
+  // labels on something that moves: only written again when their words change, otherwise they just go along
+  const key = `ride${JSON.stringify(L.map((q) => [q.html, q.cls]))}`;
+  if (box.dataset.key === key) return L.forEach((q, i) => Object.assign(plates[i], { x: q.x, y: q.y }));
+  setPlates(L);
+  box.dataset.key = key;
 }
 const before = hooks.drawn;
 let bars = [], // where the buttons and the counters stand, looked up twice a second

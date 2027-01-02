@@ -9,7 +9,7 @@ import { addBuilding, buildDetail, buildMarkers, inside, rand, setPlace } from '
 
 const $ = (id) => document.getElementById(id);
 // home.js fills these in: tap(px,py) -> true when it handled the tap, card(i) -> true when it filled the card, drawn(now) after every frame, zones = [x0,y0,x1,y1] boxes of the screen that names keep out of
-export const hooks = { jolt: 0, tap: null, card: null, drawn: null, ready: null, paused: false, zones: [], grab: null, move: null };
+export const hooks = { jolt: 0, hush: 0, tap: null, card: null, drawn: null, ready: null, paused: false, zones: [], grab: null, move: null };
 const CITY = TOWN.city ? import('./city.js') : null; // a city paints its own ground and only keeps the houses near you standing (city.js)
 const CHUNK = 512, HALF = TOWN.half, MIN = -HALF, SUN = new THREE.Vector3(-1.40, 1, 0.98).normalize(); // low warm sun in the south-west; x/y and z/y match SUN in scripts/bake.py
 const HAZE = new THREE.Color(0xd7dfdf);
@@ -475,6 +475,7 @@ const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 
 function groundAt(px, py) { ray.setFromCamera({ x: (px / size.w) * 2 - 1, y: 1 - (py / size.h) * 2 }, camera); return ray.ray.intersectPlane(plane, hit) ? { x: hit.x, y: -hit.z } : null; }
 function flyTo(p) { vel.x = vel.y = 0; Object.assign(goal, { x: p.x, y: p.y, d: p.d }); tidy(goal); dirty = true; }
 
+export let hands = 0; // goes up whenever somebody moves the map themselves
 const ptr = new Map(); let grip = null, moved = 0, downAt = 0, lastMove = 0;
 function regrip() {
   const v = [...ptr.values()]; if (!v.length) { grip = null; return; }
@@ -483,7 +484,7 @@ function regrip() {
 const mid = (v) => (v[1] ? { x: (v[0].x + v[1].x) / 2, y: (v[0].y + v[1].y) / 2 } : v[0]);
 canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); if (!ptr.size) { moved = 0; downAt = performance.now(); } else moved = Math.max(moved, 7); if (!ptr.size) held = !!(hooks.grab && hooks.grab(e.clientX, e.clientY)); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button }); vel.x = vel.y = 0; regrip(); }); let held = false; export function hold() { held = true; moved = 99; } // the finger now belongs to the game, not the map
 canvas.addEventListener('pointermove', (e) => {
-  const p = ptr.get(e.pointerId); if (!p || !grip) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy); p.x = e.clientX; p.y = e.clientY; if (held && ptr.size === 1) { hooks.move(p.x, p.y); moved = 99; return; } if (moved < 7) return;
+  const p = ptr.get(e.pointerId); if (!p || !grip) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy); p.x = e.clientX; p.y = e.clientY; if (held && ptr.size === 1) { hooks.move(p.x, p.y); moved = 99; return; } if (moved < 7) return; hands++;
   const v = [...ptr.values()], ox = cam.x, oy = cam.y;
   if (p.b === 2) { cam.a += dx * 0.006; cam.d = clamp(cam.d * (1 + dy * 0.004), lim.min, lim.max); }
   else {
@@ -495,8 +496,8 @@ canvas.addEventListener('pointermove', (e) => {
 });
 function up(e) { if (!ptr.delete(e.pointerId)) return; if (!ptr.size) { if (moved < 7 && performance.now() - downAt < 500 && e.type === 'pointerup') tap(e.clientX, e.clientY); if (performance.now() - lastMove > 70) vel.x = vel.y = 0; } else vel.x = vel.y = 0; regrip(); }
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('lostpointercapture', up); canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); const g = groundAt(e.clientX, e.clientY), k = Math.exp(clamp(e.deltaY, -120, 120) * 0.0022), d = clamp(goal.d * k, lim.min, lim.max), f = d / goal.d; if (g) { goal.x = g.x + (goal.x - g.x) * f; goal.y = g.y + (goal.y - g.y) * f; } goal.d = d; tidy(goal); dirty = true; }, { passive: false });
-addEventListener('keydown', (e) => { const s = goal.d * 0.12, c = Math.cos(goal.a), n = Math.sin(goal.a), k = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (e.target !== document.body && e.target !== canvas) return; if (k) { goal.x += (k[0] * c + k[1] * n) * s; goal.y += (k[1] * c - k[0] * n) * s; } else if (e.key === '+' || e.key === '=') goal.d /= 1.25; else if (e.key === '-') goal.d *= 1.25; else if (e.key === 'Escape') select(-1); else return; tidy(goal); dirty = true; });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); hands++; const g = groundAt(e.clientX, e.clientY), k = Math.exp(clamp(e.deltaY, -120, 120) * 0.0022), d = clamp(goal.d * k, lim.min, lim.max), f = d / goal.d; if (g) { goal.x = g.x + (goal.x - g.x) * f; goal.y = g.y + (goal.y - g.y) * f; } goal.d = d; tidy(goal); dirty = true; }, { passive: false });
+addEventListener('keydown', (e) => { const s = goal.d * 0.12, c = Math.cos(goal.a), n = Math.sin(goal.a), k = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (e.target !== document.body && e.target !== canvas) return; if (k) { goal.x += (k[0] * c + k[1] * n) * s; goal.y += (k[1] * c - k[0] * n) * s; } else if (e.key === '+' || e.key === '=') goal.d /= 1.25; else if (e.key === '-') goal.d *= 1.25; else if (e.key === 'Escape') select(-1); else return; hands++; tidy(goal); dirty = true; });
 
 // ---------- card ----------
 let picked = -1;
@@ -576,7 +577,7 @@ function frame(now) {
   const want = moving ? soft : 1; if (want !== part) { part = want; resize(); draw(now); }
 }
 let soft = 1, part = 1, still = 0, fresh = true, at = 0;
-function draw(now) { dirty = false; place(); fx && fx.step(Math.min(120, now - drawn)); look && look.step(); drawn = now; if (stream(now)) dirty = true; renderer.render(scene, camera); layoutLabels(); hooks.drawn && hooks.drawn(now); $('b-north').style.setProperty('--r', `${(-cam.a * 180) / Math.PI}deg`); }
+function draw(now) { dirty = false; place(); fx && fx.step(Math.min(120, now - drawn), hooks.hush); look && look.step(); drawn = now; if (stream(now)) dirty = true; renderer.render(scene, camera); layoutLabels(); hooks.drawn && hooks.drawn(now); $('b-north').style.setProperty('--r', `${(-cam.a * 180) / Math.PI}deg`); }
 canvas.addEventListener('webglcontextrestored', () => { dirty = true; });
 addEventListener('resize', resize); resize(); tidy(cam); light();
 const redraw = () => { dirty = true; };

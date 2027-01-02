@@ -833,6 +833,7 @@ const PROPS = {
     t.on(0);
   },
 };
+export const props = (o) => Object.assign(PROPS, o); // more of them, from another file (convoy-art.js)
 // kind: one of the eight, 'guard', 'boss0' to 'boss3' (whose boss), or something a power brings. Made the first time it is needed, then kept
 const memo = new Map();
 export const model = (kind, tier = 0, light = false) => {
@@ -902,7 +903,7 @@ const body = (how, size, { big = { value: 1 }, pivot = 0, now = clock } = {}) =>
 ${HEAD}\n${how === 'walk' ? WALK : how === 'roll' ? ROLL : HOVER}${TAIL}`,
     fragmentShader: unitFrag,
   });
-// planes, bombs, crates: at = place and size, rot = heading, nose up, rolled over, and how far it has opened or folded up (0 to 1)
+// planes, bombs, crates: at = place and size, rot = heading, nose up, rolled over, and how far it has opened or folded up (0 to 1). icol.a = glow, or burnt out when it is below zero
 const PROP = { at: 4, rot: 4, icol: 4 };
 const prop = () =>
   (prop.m ||= new THREE.ShaderMaterial({
@@ -916,8 +917,8 @@ const prop = () =>
     else if(b>2.5&&b<3.5){ float e=p.y/1.8; p.y*=1.-.9*o; p.xz*=1.+(.05*sin(now*3.+p.x*2.)+.25*o*e); p.x-=o*o*2.2*e; }
     else if(b>3.5&&b<7.5){ bool x=b<5.5; float s=mod(b,2.)<.5?1.:-1.,k=min(1.,o*3.); k*=k*1.52; vec2 v=rt(vec2((x?p.x:p.z)-s*.78,p.y-.04),-s*k)+vec2(s*.78,.04),m=rt(vec2(x?q.x:q.z,q.y),-s*k); p.y=v.y; q.y=m.y; if(x){ p.x=v.x; q.x=m.x; } else { p.z=v.x; q.z=m.x; } }
     else if(b>7.5){ float e=min(1.,o*1.6); p.xy=rt(p.xy-vec2(0.,1.3),-e*2.9)+vec2(0.,1.3); p.x+=e*2.3; p.y+=4.5*e*(1.-e)-e*1.22; }
-    c=tint.a>.75?icol.rgb*tint.r*1.08:tint.rgb; p.zy=rt(p.zy,rot.z); q.zy=rt(q.zy,rot.z); p.xy=rt(p.xy,rot.y); q.xy=rt(q.xy,rot.y); p*=at.w; float s=sin(rot.x),k=cos(rot.x);
-    w=vec3(p.x*k+p.z*s+at.x,p.y+at.y,-p.x*s+p.z*k+at.z); n=vec3(q.x*k+q.z*s,q.y,-q.x*s+q.z*k); g=vec2(icol.a,0.); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
+    c=tint.a>.75?icol.rgb*tint.r*1.08:tint.rgb; float dd=max(-icol.a,0.); c=mix(c,c*.12+vec3(dot(c,vec3(.3,.5,.2)))*(.10+.16*fract(sin(dot(floor(position*1.3),vec3(12.9,78.2,37.7)))*437.)),dd); p.zy=rt(p.zy,rot.z); q.zy=rt(q.zy,rot.z); p.xy=rt(p.xy,rot.y); q.xy=rt(q.xy,rot.y); p*=at.w; float s=sin(rot.x),k=cos(rot.x);
+    w=vec3(p.x*k+p.z*s+at.x,p.y+at.y,-p.x*s+p.z*k+at.z); n=vec3(q.x*k+q.z*s,q.y,-q.x*s+q.z*k); g=vec2(max(icol.a,0.),dd); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
     fragmentShader: unitFrag,
   }));
 // how big they are, in metres to one of the model's own units, and how they move

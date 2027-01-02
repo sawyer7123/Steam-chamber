@@ -4,7 +4,7 @@ import { atan2, cos, hypot, sin } from './exact.js'; // the same on every phone,
 import { T } from './clash.js';
 import { CREW, HIT, HP, WHP, reach, row } from './rules.js';
 import { arm, fire, wheels } from './guns.js';
-export const RULES = 1; // one higher whenever the same orders could end differently from now on: a buddy's fight from before that can't be shown any more (buddy.js)
+export const RULES = 2; // one higher whenever the same orders could end differently from now on, also when buildings move: a buddy's fight from before that can't be shown any more (buddy.js). 2 = bases keep clear of the real width of the streets
 export const TILE = 8, // one Clash tile in metres on our streets
   TIME = 180,
   STEP = 0.1;
@@ -100,7 +100,7 @@ function terrain(r, map) {
     o = { x: g.x, y: g.y, w: g.w, h: g.h, c: g.c, s: new Uint8Array(N), k: new Int16Array(N) }; // s: 1 house, 2 building; k: wall number + 1
   if (g.s) for (let i = 0; i < N; i++) o.s[i] = g.s[i] ? 1 : 0;
   r.g = o;
-  for (const b of r.b) if (!b.trap) stamp(o, b, 2);
+  if (!r.way) for (const b of r.b) if (!b.trap) stamp(o, b, 2);
   r.w.forEach((w, n) => {
     const L = hypot(w.x2 - w.x1, w.y2 - w.y1),
       m = Math.max(1, Math.ceil(L / 0.6));
@@ -317,6 +317,7 @@ export function raid(list, crew, gear = 0, walls = null, x = {}) {
       time: 0,
       n: 0,
       over: false,
+      way: x.way ? paved(x.way) : null, // the road, when it is trucks you are after
       stars: 0,
       pct: 0,
       healed: 0,
@@ -331,7 +332,7 @@ export function raid(list, crew, gear = 0, walls = null, x = {}) {
       nf: 0,
       ver: 0,
       b: list.map((q, n) => {
-        const L = row(q.k, q.l) || [0, 0, 1, 0];
+        const L = q.tough ? [0, 0, q.tough, 0] : row(q.k, q.l) || [0, 0, 1, 0]; // tough: a truck's own health
         return {
           n,
           k: q.k,
@@ -352,6 +353,7 @@ export function raid(list, crew, gear = 0, walls = null, x = {}) {
         };
       }),
     };
+  if (r.way) return escort(r, x);
   terrain(r, GROUND ? GROUND(list) : null);
   const mid = list.reduce((p, b) => [p[0] + b.x / list.length, p[1] + b.y / list.length], [0, 0]);
   r.mid = mid;
@@ -442,9 +444,14 @@ export const inZone = (Z, x, y) =>
 export function drop(r, k, x, y, o = r.by) {
   // one squad goes in. o = whose, when somebody fights beside you
   if (r.over || (o === r.by && !r.left[k])) return 'None left. Pick someone else.';
-  if (r.zone ? inZone(r.zone, x, y) : r.b.some((b) => b.hp > 0 && hypot(b.x - x, b.y - y) < 21))
-    return 'Not inside the red area. Start from outside their base.';
-  if (!r.b.some((b) => hypot(b.x - x, b.y - y) < 150)) return 'Too far away. Tap closer to their street.';
+  if (r.way) {
+    if (r.b.some((b) => stands(b) && hypot(b.x - x, b.y - y) < WAY.near)) return 'That is right under their wheels. Tap a bit farther away.';
+    if (!r.way.P.some((p) => hypot(p[0] - x, p[1] - y) < WAY.far)) return 'Too far away. Tap closer to the road.';
+  } else {
+    if (r.zone ? inZone(r.zone, x, y) : r.b.some((b) => b.hp > 0 && hypot(b.x - x, b.y - y) < 21))
+      return 'Not inside the red area. Start from outside their base.';
+    if (!r.b.some((b) => hypot(b.x - x, b.y - y) < 150)) return 'Too far away. Tap closer to their street.';
+  }
   let X = x,
     Y = y;
   for (let i = 0; i < 20 && !T[k].air; i++) {
@@ -867,7 +874,7 @@ function duty(r, u, q) {
       q.flk = r.time;
       say(r, 'flank', q);
     }
-  } else if (q.side && !q.turned && q.st !== 'go' && u.k !== 'rocket' && q.k !== 'boss' && !T[q.k].air) m *= OURS.dug;
+  } else if (q.side && !r.way && !q.turned && q.st !== 'go' && u.k !== 'rocket' && q.k !== 'boss' && !T[q.k].air) m *= OURS.dug;
   return m;
 }
 function land(r, q) {
@@ -1123,6 +1130,7 @@ function medic(r, u, S, stay) {
 }
 function siege(r, u, S) {
   // at the buildings: on foot to a spot in reach of the nearest one, through the wall if that is quicker
+  if (r.way) return chase(r, u, S);
   if (!u.t || !stands(u.t)) {
     u.t = pick(r, u);
     u.X = undefined;
@@ -1312,6 +1320,12 @@ function obey(r, u, S) {
       u.set = 0;
     }
     u.foe = -1;
+    if (r.way) {
+      // on a truck: whoever walks beside it and is in reach goes first, so sending everybody after the trucks is never a trap
+      const q = threat(r, u, S, grip(r, S));
+      u.foe = q ? q.id : -1;
+      if (q && duel(r, u, S, q, 0)) return true;
+    }
     siege(r, u, S);
     return true;
   }
@@ -1421,12 +1435,14 @@ function lead(r, u, S) {
 }
 function guard(r, u, S) {
   // stands by its camp until somebody comes close, fights them, and goes back
-  const loose = u.turned; // somebody who changed sides has no post
+  const loose = u.turned, // somebody who changed sides has no post
+    O = r.way ? WAY : OURS;
   if (!u.up) {
-    const near = (r.time >= r.late && r.u.some((q) => q.side !== u.side && here(q) && hypot(q.x - u.bx, q.y - u.by) < OURS.wake * TILE)) || r.time - u.ouch < 0.5,
+    const near = (r.time >= r.late && r.u.some((q) => q.side !== u.side && here(q) && hypot(q.x - u.bx, q.y - u.by) < O.wake * TILE)) || r.time - u.ouch < 0.5,
       hit = r.time >= r.late && r.b.some((b) => r.time - b.hit < 0.5 && hypot(b.x - u.bx, b.y - u.by) < 44);
     if (!near && !hit && !u.ord) {
       u.st = 'post';
+      if (r.way) stroll(r, u, S);
       return;
     }
     u.wk ||= r.time + 0.3 + (u.id % 3) * 0.3;
@@ -1443,7 +1459,7 @@ function guard(r, u, S) {
   }
   let q = r.u[u.foe];
   if (!q || !may(u, q) || (u.id + r.n) % 4 === 0) {
-    q = threat(r, u, S, 1e9, loose ? 1e9 : OURS.leash * TILE * (u.k === 'boss' ? 0.8 : 1));
+    q = threat(r, u, S, 1e9, loose ? 1e9 : O.leash * TILE * (u.k === 'boss' ? 0.8 : 1));
     u.foe = q ? q.id : -1;
   }
   if (q) {
@@ -1456,6 +1472,7 @@ function guard(r, u, S) {
 function back(r, u, S) {
   u.home ||= r.time + 1; // look round for a moment first
   if (r.time < u.home) return halt(u);
+  if (r.way) return stroll(r, u, S);
   const d = hypot(u.bx - u.x, u.by - u.y);
   if (d < 3 || (u.jam > 12 && d < 12)) {
     halt(u);
@@ -1572,6 +1589,7 @@ export function step(r) {
   r.ev.splice(0, r.seen || 0); // what was ordered since the last step stays in for this one
   powers(r);
   spirit(r);
+  if (r.way) roll(r);
   for (const u of r.u) {
     u.net = hypot(u.x - u.px, u.y - u.py);
     u.px = u.x;
@@ -1592,6 +1610,7 @@ export function step(r) {
     });
   fire(r);
   apart(r);
+  if (r.way) return tally(r);
   let all = 0,
     gone = 0;
   for (const b of r.b)
@@ -1608,4 +1627,183 @@ export function step(r) {
   )
     r.over = true;
   r.seen = r.ev.length;
+}
+
+// ---------- OURS: a convoy. Total War's ambush, where they are strung out along the road and you stand where you like ----------
+// Three trucks drive down a road with squads walking beside them. Your people have parked a bus across it. Every truck you stop is a star, and what gets past the end of the road is gone.
+export const WAY = {
+  long: 25, // a truck with its trailer, in metres
+  gap: 35, // from one truck to the next
+  pace: 6, // metres a second on a dry road
+  hold: 26, // seconds it takes them to push the bus out of the way
+  jam: 7, // seconds before a driver dares to squeeze past a wreck
+  swing: 8.5, // how far he swings out for that
+  side: 10, // metres from a truck to the people walking beside it
+  wake: 7, // tiles at which they grab their guns, and how far they go from their truck
+  leash: 9,
+  near: 17, // metres round a truck where you cannot drop anybody, and how far from the road you can
+  far: 80,
+  // by level: how much a truck can take, who walks beside them, and how strong those are next to everybody else there
+  tough: [4400, 7600, 18000, 21000, 34000, 37000],
+  who: [
+    ['goon', 'goon'],
+    ['goon', 'pirate', 'goon'],
+    ['pirate', 'goon', 'sparky', 'goon'],
+    ['pirate', 'goon', 'sparky', 'ice', 'goon'],
+    ['pirate', 'goon', 'sparky', 'ice', 'rocket', 'goon'],
+    ['pirate', 'goon', 'sparky', 'ice', 'rocket', 'goon', 'medic'],
+  ],
+  keen: 0.92,
+};
+function paved(x) {
+  // x: P = [[x, y]] down the middle of the road, bus = how far along it stands, lane = metres to the right that they drive
+  const D = [0];
+  for (let i = 1; i < x.P.length; i++) D.push(D[i - 1] + hypot(x.P[i][0] - x.P[i - 1][0], x.P[i][1] - x.P[i - 1][1]));
+  return { P: x.P, D, L: D[D.length - 1], bus: x.bus, lane: x.lane || 0, half: x.half || 9, hold: x.hold ?? WAY.hold, hold0: x.hold ?? WAY.hold, pace: x.pace || WAY.pace, push: 0 };
+}
+export function along(W, s, off = 0) {
+  // a place on the road: metres from where it starts and metres to the right of its middle. Gives x, y and which way it runs there
+  const { P, D } = W;
+  let i = 1;
+  while (i < P.length - 1 && D[i] < s) i++;
+  const [x, y] = P[i - 1],
+    dx = P[i][0] - x,
+    dy = P[i][1] - y,
+    t = (s - D[i - 1]) / (D[i] - D[i - 1] || 1),
+    a = atan2(dy, dx);
+  return [x + dx * t + sin(a) * off, y + dy * t - cos(a) * off, a];
+}
+function escort(r, x) {
+  // everybody in their place at the start of the road: the first truck in front, squads on both sides
+  const W = r.way;
+  let map = x.way.map || (GROUND && GROUND(W.P.map((p) => ({ x: p[0], y: p[1], k: 'haul' }))));
+  if (!map) {
+    const X = W.P.map((p) => p[0]),
+      Y = W.P.map((p) => p[1]),
+      x0 = Math.min(...X) - 110,
+      y0 = Math.min(...Y) - 110;
+    map = { x: x0, y: y0, c: CELL, w: Math.ceil((Math.max(...X) + 110 - x0) / CELL), h: Math.ceil((Math.max(...Y) + 110 - y0) / CELL), s: null };
+  }
+  r.b.forEach((b, n) => Object.assign(b, { s: WAY.long / 2 + (r.b.length - 1 - n) * WAY.gap, off: 0, v: 0, wait: 0 }, spot(W, WAY.long / 2 + (r.b.length - 1 - n) * WAY.gap, W.lane)));
+  r.zone = zone(r.b, 9);
+  terrain(r, map);
+  r.mid = along(W, W.bus).slice(0, 2);
+  for (const q of x.guards || []) {
+    const [X, Y, a] = along(W, r.b[q.n].s + q.lag, W.lane + q.sd);
+    Object.assign(enlist(r, q.k, 1, r.o, X, Y, q.w, r.gd, a), { rig: q.n, lag: q.lag, sd: q.sd });
+  }
+  return r;
+}
+const spot = (W, s, off) => {
+  const [x, y, a] = along(W, s, off);
+  return { x, y, a };
+};
+function roll(r) {
+  // one step down the road
+  const W = r.way,
+    v = W.pace * r.heavy;
+  W.push = 0;
+  for (const b of r.b) {
+    if (!stands(b)) continue;
+    b.ps = b.s; // where he was a moment ago, for the drawing
+    b.po = b.off;
+    let top = v,
+      off = 0;
+    if (W.hold > 0 && b.s < W.bus) {
+      const e = W.bus - 4 - WAY.long / 2 - b.s;
+      top = Math.min(top, Math.max(0, e * 0.9));
+      if (e < 1) W.push = 1;
+    }
+    for (const q of r.b) {
+      if (q === b || q.out) continue;
+      const e = q.s - b.s - WAY.long; // the room between them
+      if (q.hp > 0) {
+        if (q.s > b.s) top = Math.min(top, Math.max(0, (e - 4) * 0.8));
+      } else if (b.past === q.n) {
+        if (q.s > b.s - WAY.long) ((off = WAY.swing), (top *= 0.6));
+      } else if (q.s > b.s && e < 30) {
+        // a wreck in the way: he stops, has a look, and then squeezes past
+        top = Math.min(top, Math.max(0, (e - 3) * 0.8));
+        if (e < 5 && (b.wait += STEP) > WAY.jam) {
+          b.wait = 0;
+          b.past = q.n;
+          say(r, 'past', null, { x: b.x, y: b.y, n: b.n });
+        }
+      }
+    }
+    b.v = Math.max(0, b.v + Math.max(-9 * STEP, Math.min(2.5 * STEP, top - b.v)));
+    b.s += b.v * STEP;
+    b.off += Math.max(-4 * STEP, Math.min(4 * STEP, off - b.off)) * Math.min(1, b.v / 2);
+    Object.assign(b, spot(W, b.s, W.lane + b.off));
+    if (b.s - WAY.long / 2 > W.L) {
+      b.out = b.down = 1; // gone for good
+      say(r, 'away', null, { x: b.x, y: b.y, n: b.n });
+    }
+  }
+  if (W.push && (W.hold -= STEP) <= 0) {
+    const [x, y] = along(W, W.bus);
+    say(r, 'bus', null, { x, y });
+  }
+  for (const u of r.u) {
+    // the people beside them keep up. When their truck is gone they go with the next one
+    if (u.rig === undefined || !here(u)) continue;
+    let b = r.b[u.rig];
+    if (!stands(b)) {
+      b = r.b.find(stands);
+      if (!b) continue;
+      u.rig = b.n;
+    }
+    [u.bx, u.by] = along(W, b.s + u.lag, W.lane + u.sd);
+  }
+}
+function stroll(r, u, S) {
+  if (hypot(u.bx - u.x, u.by - u.y) < 1.2) return halt(u);
+  march(r, u, S, `b${u.id}`, u.bx, u.by);
+}
+function chase(r, u, S) {
+  // at the trucks. They do not stand still, so nobody gets a spot of their own: close enough, shoot, and after them
+  if (!u.t || !stands(u.t)) {
+    u.t = pick(r, u);
+    u.wx = undefined;
+    u.jam = 0;
+  }
+  const t = u.t;
+  if (!t) {
+    halt(u);
+    u.st = 'hold';
+    return;
+  }
+  const d = hypot(t.x - u.x, t.y - u.y);
+  if (d < (EDGE + S.range * TILE - 1) * (u.go ? 0.9 : 1) && (S.air || HIGH(S) || sight(r.g, u.x, u.y, t.x, t.y))) {
+    halt(u);
+    u.jam = 0;
+    u.st = 'fight';
+    if (face(u, t.x, t.y, u.k === 'ice' ? 0.25 : 0.5) && u.cool <= 0) {
+      u.cool = S.gap;
+      bang(r, u, S, t);
+    }
+    return;
+  }
+  u.st = 'go';
+  march(r, u, S, `t${t.n}`, t.x, t.y);
+}
+function tally(r) {
+  const got = r.b.filter((b) => b.hp <= 0).length,
+    out = r.b.filter((b) => b.out).length;
+  r.stars = got;
+  r.pct = Math.floor((100 * got) / r.b.length);
+  if (
+    got + out === r.b.length ||
+    r.time >= TIME ||
+    (!r.u.some((u) => !u.side && here(u) && u.k !== 'medic') && !r.fly.length && !r.cast.some((q) => q.k === 'strike' && !q.side && q.n < 5) && !Object.keys(r.left).some((k) => r.left[k] && k !== 'medic'))
+  )
+    r.over = true;
+  r.seen = r.ev.length;
+}
+export function left(r) {
+  // seconds until the last truck is out of reach, if nothing else gets in its way
+  const W = r.way;
+  let t = 0;
+  for (const b of r.b) if (stands(b)) t = Math.max(t, (W.L + WAY.long / 2 - b.s) / (W.pace * r.heavy) + (b.s < W.bus ? Math.max(0, W.hold) : 0));
+  return t;
 }

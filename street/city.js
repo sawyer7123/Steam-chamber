@@ -294,7 +294,7 @@ async function build(D) {
       const n = a[i + 4],
         P = steps(a, i + 5, n, X, Y),
         e = P.length;
-      if (!(a[i + 2] & 4)) edges.push([node(P[0], P[1]), node(P[e - 2], P[e - 1]), a[i], P.slice(2, e - 2).map((v) => Math.round(v / 2)), a[i + 1], a[i + 2] & 1]);
+      if (!(a[i + 2] & 4)) edges.push([node(P[0], P[1]), node(P[e - 2], P[e - 1]), a[i], P.slice(2, e - 2).map((v) => Math.round(v / 2)), a[i + 1], a[i + 2] & 1, a[i + 2] & 2]);
       i += 5 + n * 2;
     }
     await rest();

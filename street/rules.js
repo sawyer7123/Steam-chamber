@@ -529,6 +529,18 @@ import { raid, drop, step, zone, inZone, order, cast, turn } from './sim.js';
 const share = (p) => (p <= 0 ? 0 : Math.min(1, p <= 50 ? p * 0.016 : 0.8 + (p - 50) * 0.01)); // Clash: the win bonus is 80% at half the base and all of it from 70%
 const bonus = (l) => Math.round((loot(l).cash * 0.2) / 10) * 10; // OURS: a fifth of what the street holds, in cash and in oil. Paid once per street, topped up when you do better. It fits even when your vault is full (Clash keeps it apart, in the Treasury)
 const fallen = (r) => r.b.map((b) => (b.hp <= 0 ? b : {}));
+export function haul(s, cash, oil) {
+  // off the back of their trucks (convoy.js): as much as you have room for. lost = everything that was full
+  const g = { cash: add(s, 'cash', cash), oil: add(s, 'oil', oil) };
+  g.lost = [g.cash < cash - 1 && 'cash vault', g.oil < oil - 1 && 'oil tank'].filter(Boolean);
+  return g;
+}
+export function rush(s, h, now) {
+  // a truck full of parts: hours off everything that is being built. Gives how many buildings that helped
+  const L = s.b.filter((b) => b.end > now);
+  for (const b of L) b.end = Math.max(now + 1000, b.end - h * HOUR);
+  return L.length;
+}
 export const spoil = (l, r) => {
   const P = loot(l),
     d = r.pct / 100,
@@ -688,7 +700,7 @@ export function onYou(s, who, list, now, n, lv, walls = [], x = {}) {
   if (x.ally) pals(x.ally.o, h, x.ally.n).forEach((k, i) => G.push({ k, n: post[i % post.length], w, o: x.ally.o })); // somebody who has your back sent people to your gate
   return {
     z: 1,
-    e: 4,
+    e: 5, // one more whenever an old replay would not fit any more: the buildings stand elsewhere, or the same fight ends differently
     at: now,
     i: who.i,
     o: who.o,
