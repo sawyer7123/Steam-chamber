@@ -130,7 +130,7 @@ function build() {
     };
   box.className = `${side ? 'def' : 'att'}${B.watch ? ' watch' : ''}${n > 6 ? ' two' : ''}`;
   box.innerHTML = `<div class=whead><div class="wfoe t" style="--c:${D.COL[o] || '#ffb21a'}">${H.ic}<div><small>${H.small}</small><b>${H.name}</b><span>${H.sub}</span></div></div><div class="wtime t"><b></b><div class=wst></div></div></div>
-<div class=wloot hidden></div>
+<div class=wloot hidden></div>${raid.eye2 || ''}
 <div class=wbot><div class="wsay t" hidden></div><div class=wrow><div class=wleft><button class="go wend" data-a=quit></button><button class="go red wnext" data-a=nextb hidden>Next street</button><button class="go wfast" data-a=fast hidden></button></div><div class=wright>${
     B.watch
       ? ''
@@ -167,11 +167,17 @@ function show(now) {
     E.fast.hidden = !v;
     E.fast.innerHTML = `${v}x<small>speed</small>`;
   });
+  if (raid.went && raid.eye2) (box.querySelector('.weye')?.remove(), (raid.eye2 = '')); // no time for a look around now
   if (raid.cv) {
     // what is still on the trucks you can get
     const all = (k) => n0(raid.cv.L.reduce((n, L, i) => n + (r.b[i].out || r.b[i].hp <= 0 ? 0 : L[k]), 0));
     set(was, 'loot', `<em>${I.cash}${all('cash')}</em><em>${I.oil}${all('oil')}</em>`, (v) => {
       E.loot.innerHTML = v;
+      E.loot.hidden = false;
+    });
+  } else if (raid.sp) {
+    set(was, 'loot', raid.sp.left(r), (v) => {
+      E.loot.innerHTML = v; // what is still in the safe of that place
       E.loot.hidden = false;
     });
   } else if (!side && !free) {
@@ -774,7 +780,7 @@ export function stepped() {
     B.home = r.b[0].hp <= 0;
     B.stars = r.stars;
     if (!B.watch) {
-      if (home) news(side ? 'Your house is down. That is a star for them.' : 'Their house is down. That is a star!', side ? 'bad' : 'good', 2600, 4);
+      if (home) news(side ? 'Your house is down. That is a star for them.' : `Their ${raid.sp ? 'vault' : 'house'} is down. That is a star!`, side ? 'bad' : 'good', 2600, 4);
       else if (first) news(side ? 'Half your base is down. That is a star for them.' : 'Half the base is down. That is a star!', side ? 'bad' : 'good', 2600, 4);
       if (!side) SND.ui('star', r.stars);
     }
