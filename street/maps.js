@@ -1,4 +1,5 @@
-// The four towns on one page: where you have a base, where you are, and a way over there. Asked for by Sawyer, Jan 1, 2027: "How do I go see the other maps?"
+// The way to the other towns. Asked for by Sawyer, Jan 1, 2027: "How do I go see the other maps?", and then: zoom out to a globe (globe.js).
+// The page with the four towns in here is what you get when the globe can't be drawn or its pictures can't be fetched.
 // Every town keeps its own base, each in its own save (towns.js), so nothing is lost by looking round.
 import { TOWNS, id, go, tour } from './towns.js';
 let G; // game.js
@@ -13,9 +14,23 @@ const base = (t) => {
     return null;
   }
 };
-export function open() {
+let globe = null;
+export const isOn = () => !!globe && globe.isOn();
+export async function open(quiet = false) {
+  if (isOn()) return;
+  try {
+    globe ||= await import('./globe.js');
+    globe.init({ base, ui: (n) => G.ui(n), go: (k) => (G.save(), base(TOWNS[k]) ? go(k) : tour(k)) });
+    G.here();
+    if (await globe.open()) return;
+  } catch (e) {
+    console.warn(e);
+  }
+  if (!quiet) page();
+}
+function page() {
   G.card(
-    'Other maps',
+    'World map',
     `<div class=mps>${Object.entries(TOWNS)
       .map(([k, t]) => {
         const b = base(t),

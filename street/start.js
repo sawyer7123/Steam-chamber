@@ -137,7 +137,7 @@ export function streets(t) {
 
 // ---------- the screens ----------
 const X = '<button class="x gx" data-g=x aria-label="Close">X</button>',
-  MAPS = '<button class="lk t" data-g=maps>Other maps</button>', // maps.js
+  MAPS = '<button class="lk t" data-g=maps>World map</button>', // maps.js
   tour = () => !move && touring(); // you came to look round a town where you have no base
 function plate(c) {
   const p = c[0] || 'T';
