@@ -22,6 +22,8 @@ import * as AW from './away.js';
 import * as HK from './hockey.js';
 import * as CV from './convoy.js';
 import * as SC from './savecode.js';
+import * as RP from './places.js';
+import * as AU from './aurora.js';
 import * as MP from './maps.js';
 import { TRAILER } from './convoy-art.js';
 import { BAD, TOWN, TOWNS, VISIT, book, id, keep } from './towns.js';
@@ -706,6 +708,7 @@ function refresh() {
   }
   PH.ring(T ? null : s);
   PH.draw();
+  if (!T) RP.tick(s, Date.now());
   if (LU.isOn()) {
     LU.draw();
     return;
@@ -757,6 +760,7 @@ function hud() {
       h += s.off
         ? `<button class="btn atk isb" data-a=isback>${I.home}<span class=t>I’m back</span></button>`
         : `<div class="tab t" style="left:14px">${I.crew}${s.test ? 'Ready' : `${R.used(s)}/${R.room(s)}`}</div><button class="btn atk" data-a=raid>${I.sword}<span class=t>Battle</span>${rev ? '<i class=dot>!</i>' : ''}</button>${PH.button(s)}${LU.button(s, ph)}`;
+      if (!s.off && !GD.on()) h += RP.button(s);
       h += `<div class="tab t" style="right:14px">${I.hammer}${R.builders(s)}/2</div><button class="btn shop" data-a=shop>${I.hammer}<span class=t>Build</span></button>`;
       if (sel) {
         const b = sel,
@@ -988,7 +992,7 @@ function who(k) {
 function menu() {
   card(
     'Postal Code Wars',
-    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=school>Play the Fixer’s guide</button><button class=go data-a=home>Go to my street</button>${visit ? '' : '<button class=go data-a=maps>World map</button>'}<button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class=go data-a=off>${s.off ? 'I’m back' : 'I’m going away'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=sv-open>My save</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo. The globe: NASA and Natural Earth. The land from above: contains modified Copernicus Sentinel data 2024–2026.${TOWN.credit ? ' ' + TOWN.credit : ''}</p>`,
+    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=school>Play the Fixer’s guide</button><button class=go data-a=home>Go to my street</button>${visit ? '' : '<button class=go data-a=maps>World map</button>'}<button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class=go data-a=off>${s.off ? 'I’m back' : 'I’m going away'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=sv-open>My save</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo. Northern lights by NOAA. The globe: NASA and Natural Earth. The land from above: contains modified Copernicus Sentinel data 2024–2026.${TOWN.credit ? ' ' + TOWN.credit : ''}</p>`,
   );
 }
 // ---------- test anything: any building, any crew, any enemy ----------
@@ -1029,7 +1033,7 @@ function bench() {
         '',
       )}</div><div class=ln><span>Gear</span><span class=seg>${R.GEAR.map((g, i) => `<button class="${i === tb.gear ? 'on' : ''}" data-a=bb data-f=gear data-v=${i}>${g.split(' ')[0]}</button>`).join('')}</span></div><button class="go red big" data-a=bb data-f=go>Start the fight</button></div>
 <div class=bx><h3>Your base</h3><p>Tap any building, then Info, to set it to any level. Or fill the whole street at once.</p><div class=ln><span>House level</span>${step2('h', tb.h)}</div><button class="go big" data-a=bb data-f=fill>Build a full level ${tb.h} street</button></div>
-<div class=bx><h3>Get attacked</h3><p>Your guards, your guns and you against a gang. You give the orders.</p><div class=ln><span>Attacker level</span>${step2('al', tb.al)}</div><button class="go red big" data-a=bb data-f=come>Send them at me</button></div><button class="go grey" data-a=test>Back to my real game</button>`,
+<div class=bx><h3>Get attacked</h3><p>Your guards, your guns and you against a gang. You give the orders.</p><div class=ln><span>Attacker level</span>${step2('al', tb.al)}</div><button class="go red big" data-a=bb data-f=come>Send them at me</button></div><div class=bx><h3>Real places</h3><p>While testing, every place lets you in again at once.</p><div class=chips2><button class=go data-a=bb data-f=pl data-v=sats>Get 10,000 sats</button><button class=go data-a=bb data-f=pl data-v=belt>Every boost for the next fight</button><button class=go data-a=bb data-f=pl data-v=fill>Fill up my places</button><button class=go data-a=bb data-f=pl data-v=trouble>Trouble at one of them</button><button class=go data-a=bb data-f=pl data-v=lights>${AU.forced() ? 'Northern lights off' : 'Northern lights on'}</button></div></div><button class="go grey" data-a=test>Back to my real game</button>`,
   );
   sheet.querySelector('.in').scrollTop = top;
 }
@@ -1041,6 +1045,11 @@ function benchTap({ f, v }) {
   else if (f === 'w') tb.w = lim2(tb.w + +v, 0, 6);
   else if (f === 'h') tb.h = lim2(tb.h + +v, 1, 6);
   else if (f === 'al') tb.al = lim2(tb.al + +v, 1, 6);
+  else if (f === 'pl') {
+    if (v === 'lights') toast(AU.test() ? 'Look at your map.' : 'Back to the real ones.');
+    else if (RP.test(v) && v !== 'trouble') toast({ sats: '10,000 sats in your pocket.', belt: 'You are ready for your next fight.', fill: 'They are all full. Go and collect.' }[v]);
+    if (v === 'trouble' || v === 'lights') return void (shut(), refresh());
+  }
   else if (f.startsWith('c-')) {
     const k = f.slice(2);
     if (+v > 0 && many() >= TOP) return toast(`${TOP} squads is the most a camp holds. Take one out first.`);
@@ -1113,7 +1122,7 @@ function targets() {
         ['def', 'Defence log'],
         ['att', 'Attack log'],
       ]) +
-        `<div class=scr>${lg === 'def' ? (H.length ? H.map(row).join('') : '<p>Nobody has raided you yet. Once you hold a second street, rivals come while you are away, and your guns and traps fight for you.</p>') : M.length ? M.map((m) => `<div class=lg><div class=lt><b class=t>${m.cv ? `${R.BOSS[m.o - 1]}’s convoy` : `${R.BOSS[m.o - 1]}, level ${m.l}`}</b><small>${ago(m.at)} ago, ${m.cv ? `level ${m.l}, on the main road` : `${esc(street(m.i))} ${ST.codeOf(s, m.i)}`}</small></div>${spoils(m.cash, m.oil)}<div class=pors>${m.crew ? troops(m.crew, m.gear) : ''}</div><div class="ls ${m.stars ? 'good' : 'bad'}"><b>${m.cv ? `${m.stars} of 3` : `${m.pct}%`}</b>${starsOf(m.stars)}</div><div class=lb>${open().some((q) => q.i === m.i) ? `<button class="go red" data-a=scout data-i=${m.i}>Again</button>` : ''}</div></div>`).join('') : '<p>You have not raided anyone yet.</p>'}</div>`,
+        `<div class=scr>${lg === 'def' ? (H.length ? H.map(row).join('') : '<p>Nobody has raided you yet. Once you hold a second street, rivals come while you are away, and your guns and traps fight for you.</p>') : M.length ? M.map((m) => `<div class=lg><div class=lt><b class=t>${m.sp ? m.sp : m.cv ? `${R.BOSS[m.o - 1]}’s convoy` : `${R.BOSS[m.o - 1]}, level ${m.l}`}</b><small>${ago(m.at)} ago, ${m.cv ? `level ${m.l}, on the main road` : `${esc(street(m.i))} ${ST.codeOf(s, m.i)}`}</small></div>${spoils(m.cash, m.oil)}<div class=pors>${m.crew ? troops(m.crew, m.gear) : ''}</div><div class="ls ${m.stars ? 'good' : 'bad'}"><b>${m.cv ? `${m.stars} of 3` : `${m.pct}%`}</b>${starsOf(m.stars)}</div><div class=lb>${open().some((q) => q.i === m.i) ? `<button class="go red" data-a=scout data-i=${m.i}>Again</button>` : ''}</div></div>`).join('') : '<p>You have not raided anyone yet.</p>'}</div>`,
       'full log',
     );
     return;
@@ -1123,7 +1132,7 @@ function targets() {
   else if (at === 'prac')
     h = `<p class=wp>Practice is free. You are lent a crew, and nothing is won or lost.</p><div class=les>${LESSON.map(({ n, t, d, k, l }, i) => `<button class=crow data-a=lesson data-n=${i}><span class=ci>${pc(k || 'hq', l, 1)}<b>${l}</b></span><b class="cn t">${t}</b><span class=cr>${(s.lesson || []).includes(n) || (!n && s.learned) ? '<i class="t done">Done</i>' : ''}</span><small>${d}</small></button>`).join('')}</div>`;
   else
-    h = `${GD.on() ? '' : gameDay()}${s.learned || GD.on() ? '' : `<button class=lead data-a=learn>${pc('cannon', 1, 1)}<span>New to this? Do a practice raid first.<small>One minute, free crew, nothing to lose. It shows you how a raid works.</small></span></button>`}<div class=duo><div class=hero>${`<button class="ib" data-a=log aria-label="Battle log">${I.log}${rev ? '<i class=dot>!</i>' : ''}</button>`}<div class=art>${pc('hq', open()[0] ? open()[0].l : 1, open()[0] ? open()[0].o : 1)}${['sparky', 'ice', 'goon', 'goon', 'goon'].map((k, i) => `<span class=f${i}>${pc('@' + k, R.gear(s))}</span>`).join('')}</div><b class="hn t">Battle</b>${have || GD.lead() ? `<button class="go red big" data-a=scout data-i=${(open()[0] || {}).i}>Find a street<small>Start with the easiest</small></button>` : '<button class="go big" data-a=army>Pick a crew first<small>They are free</small></button>'}</div><div class=near>${wayCard()}<h3>Streets next to you</h3>${open()
+    h = `${GD.on() ? '' : RP.belt(s) + gameDay()}${s.learned || GD.on() ? '' : `<button class=lead data-a=learn>${pc('cannon', 1, 1)}<span>New to this? Do a practice raid first.<small>One minute, free crew, nothing to lose. It shows you how a raid works.</small></span></button>`}<div class=duo><div class=hero>${`<button class="ib" data-a=log aria-label="Battle log">${I.log}${rev ? '<i class=dot>!</i>' : ''}</button>`}<div class=art>${pc('hq', open()[0] ? open()[0].l : 1, open()[0] ? open()[0].o : 1)}${['sparky', 'ice', 'goon', 'goon', 'goon'].map((k, i) => `<span class=f${i}>${pc('@' + k, R.gear(s))}</span>`).join('')}</div><b class="hn t">Battle</b>${have || GD.lead() ? `<button class="go red big" data-a=scout data-i=${(open()[0] || {}).i}>Find a street<small>Start with the easiest</small></button>` : '<button class="go big" data-a=army>Pick a crew first<small>They are free</small></button>'}</div><div class=near>${wayCard()}<h3>Streets next to you</h3>${open()
       .map((q) => {
         const L = R.loot(q.l),
           p = 1 - ((s.paid || {})[q.i] || 0) / 100;
@@ -1214,19 +1223,20 @@ function practice(o) {
 const air = () => {
   // what the weather over town does to a fight, as long as you play under the real sky
   const e = sky === 'clock' && W.effects();
-  return e && e.word ? { a: [e.speed, e.heavy, e.range, e.lob], say: e.word } : null;
+  return AU.air(e && e.word ? { a: [e.speed, e.heavy, e.range, e.lob], say: e.word } : null);
 };
-function fight(q, free, easy) {
-  // free = practice, or a buddy's street. easy = a real raid on a street that is easier than it will be later (lead)
+function fight(q, free, easy, sp) {
+  // free = practice, or a buddy's street. easy = a real raid on a street that is easier than it will be later (lead). sp = it is about one real place (places.js, brawl)
   shut();
   sel = null;
   const set = free || easy,
     l = Math.min(6, q.l || 1),
     crew = { ...(set ? set.crew : s.crew), boss: 1 }, // you always come along
     gear = set ? set.gear : s.test ? Math.max(R.gear(s), R.tier(l)) : R.gear(s),
-    { L: list, W: walls } = set || foe(q),
-    M = set ? null : PL.mods(s, q, Date.now()),
-    w = set ? null : air();
+    { L: list, W: walls } = set || sp || foe(q),
+    M = set ? null : sp ? PL.escort(s, q.o, Date.now()) : PL.mods(s, q, Date.now()),
+    up = set ? null : RP.lift(s),
+    w = set ? null : lifted(air(), up);
   raid = {
     q,
     list,
@@ -1235,22 +1245,25 @@ function fight(q, free, easy) {
     crew,
     gear,
     M,
-    head: free && free.head,
+    up,
+    sp,
+    head: sp ? sp.head : free && free.head,
     lead: !!easy, // the Fixer talks you through this one
     rec: free && free.buddy && !free.tape ? [] : null, // a buddy gets to see every order you gave
     r: (free && free.r) || R.raid(list, crew, gear, walls, {
-      w: set ? R.WORTH[l - 1] : R.worth(s, l),
+      w: set ? R.WORTH[l - 1] : R.worth(s, l) * up.w,
       by: 0,
       o: q.o,
-      guards: R.guards(list, l, { i: q.i, share: M ? M.guards : 1, boss: set ? set.boss : M.boss }).filter((g) => !set || set.gd || g.k === 'boss'),
+      guards: R.guards(list, l, { i: q.i, share: M ? M.guards * up.guards : 1, boss: set ? set.boss : M.boss }).filter((g) => !set || set.gd || g.k === 'boss'),
       gd: R.tier(l),
       late: M ? M.late : 0,
       mad: M && M.mad,
-      pow: [R.powers(set ? 1 : R.hq(s), s.test && !(set && set.guide)), { rally: 1 }],
+      pow: [plus(R.powers(set ? 1 : R.hq(s), s.test && !(set && set.guide)), up), { rally: 1 }],
       me: 0,
       air: w && w.a,
     }),
-    more: !set && open().length > 1,
+    more: !set && !sp && open().length > 1,
+    eye2: set ? '' : RP.eye(...(sp ? [sp.p.x, sp.p.y] : ((b) => [b.x, b.y])(list[0]))), // the real thing, in Street View. Never for a buddy's street
     go: begin,
     speed: 1,
     acc: 0,
@@ -1260,14 +1273,16 @@ function fight(q, free, easy) {
   raid.g0 = raid.r.u.length;
   quiet();
   if (M) {
-    R.lightsOut(raid.r, M.dark, M.blind);
+    R.lightsOut(raid.r, Math.max(M.dark, up.dark), M.blind);
+    if (sp) RP.fighting(sp.p);
     if (M.warn) yell(4, M.warn, 7000);
   }
   D.glow([]);
   ui.hidden = hint.hidden = true;
   seen = '';
   juicy();
-  stage(q.i, list, (phone() ? 270 : 210) * (set && set.guide ? 1.3 : 1), set && set.guide);
+  if (sp) fit([...list.map((b) => D.place(q.i, b.lot)).filter(Boolean), sp.p].flatMap((b) => [{ x: b.x - 16, y: b.y - 16 }, { x: b.x + 16, y: b.y + 16 }]), RU.flat() ? 66 : phone() ? 118 : 96, innerHeight - (RU.flat() ? 100 : phone() ? 290 : 200), phone() ? 270 : 210, 900); // the place itself has to be in the picture
+  else stage(q.i, list, (phone() ? 270 : 210) * (set && set.guide ? 1.3 : 1), set && set.guide);
   D.open(raid.r);
   if (free && free.tape) raid.went = 1;
   else D.zone(raid.r.zone);
@@ -1278,8 +1293,62 @@ function fight(q, free, easy) {
   step2back();
   if (raid.rec) RU.news('Look around first. The clock starts when your first squad goes in.', 'tip', 4500, 2);
   else if (free && free.tip) RU.news(free.tip, 'tip', 7000, 2);
-  else if (w) RU.news(w.say, 'tip', 4500, 2);
+  else if (sp || (w && w.say)) RU.news((w && w.say) || sp.tip, 'tip', 5200, 2);
   requestAnimationFrame(loop);
+}
+const plus = (p, up) => (up ? Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v + (up.pow[k] || 0)])) : p),
+  lifted = (w, up) => {
+    // the weather and what you picked up on your rounds, together (places.js, lift)
+    if (!up || !up.n) return w;
+    const a = w ? w.a : [1, 1, 1, 1];
+    return { a: [a[0] * up.foot, a[1] * up.wheel, a[2], a[3]], say: up.say };
+  };
+function brawl(p, o) {
+  // a gang runs a real place and you want it: they make a stand on the lots right next to it
+  if (s.off) return void AW.ask();
+  if (GD.early() || GD.lead()) return void toast('Not yet. One thing at a time.');
+  const c = RP.camp(s, p);
+  if (!c) return void toast('There is no room for a fight there. Drop in instead.');
+  ready(c.l);
+  if (!Object.values(s.crew).some(Boolean)) {
+    at = 'army';
+    targets();
+    toast('Pick a crew first. They are free.');
+    return;
+  }
+  fight({ i: c.i, o, l: c.l }, null, null, {
+    p,
+    L: placed(c.i, c.L),
+    W: [],
+    tip: 'Wreck the cash vault and half of the rest, and the place is yours.',
+    head: { small: `${R.BOSS[o - 1]} runs it`, name: esc(p.n), sub: `Level ${c.l}, ${esc(street(c.i))}`, ic: RP.icon(p) },
+    left: (r) => RP.left(p, r),
+  });
+}
+function grabbed({ r, sp, q, crew: C, gear, M }) {
+  // whose place it is now
+  const now = Date.now(),
+    n = r.stars,
+    { won, v, lost } = RP.taken(s, sp.p, r);
+  SND.scene(n ? 'win' : 'lose');
+  if (s.P) {
+    s.P.fi = null; // that fight is over, and they do not like you any better for it
+    s.P.hm = s.P.on;
+    if (n && s.P.w && s.P.w[q.o]) s.P.w[q.o].l = Math.max(-100, s.P.w[q.o].l - (won ? 7 : 4));
+  }
+  s.log = [{ sp: esc(sp.p.n), i: q.i, o: q.o, l: q.l, stars: n, pct: r.pct, cash: v.cash, oil: v.oil, crew: Object.fromEntries(Object.keys(C).map((k) => [k, C[k] - r.left[k]])), gear, at: now }, ...(s.log || [])].slice(0, 10);
+  save();
+  refresh();
+  const W = r.b.filter((b) => !b.trap),
+    f = W.filter((b) => b.hp <= 0).length,
+    st = (on, t, x) => `<div class="${on ? 'yes' : ''}"><i>${on ? '★' : '☆'}</i><span>${t}<small>${on ? 'Done' : x}</small></span></div>`;
+  result(r, 0, n ? 'Victory' : 'Defeat', {
+    why: `<div class=ew>${st(r.pct >= 50, 'Half of it', `${Math.ceil(W.length / 2) - f} more to wreck`)}${st(r.b[0].hp <= 0, 'Their vault', `${Math.ceil((100 * r.b[0].hp) / r.b[0].max)}% left standing`)}${st(r.pct === 100, 'Everything', `${W.length - f} still standing`)}</div>`,
+    got: part(won ? `${esc(sp.p.n)} is yours` : n ? 'You won' : 'You got away with', `${RP.loot(v)}${lost.length ? `<p>${brim(lost, 'some of it was left behind')}</p>` : ''}${won ? '<p>It earns for you from now on. Tap its pin to collect.</p>' : '<p>Two stars and the place is yours.</p>'}`),
+    word: lastWord(M.taunts, n ? 'win' : 'lose', q.o, n),
+    next: won ? 'Three of the same kind all pay half more.' : 'Go for the vault first. That is a star on its own.',
+    btns: `<button class="go red" data-a=pl-open>${won ? 'See your new place' : 'Try again'}</button><button class="go grey" data-a=pl-page>All places</button><button class=go data-a=home>Return home</button>`,
+  });
 }
 // ---------- robbing a convoy (convoy.js). The same fight, only that what you are after is driving past. OURS, after Total War's ambush ----------
 function ambush(c) {
@@ -1299,7 +1368,8 @@ function ambush(c) {
     gear = s.test ? Math.max(R.gear(s), R.tier(c.l)) : R.gear(s),
     list = CV.trucks(c),
     M = PL.escort(s, c.o, Date.now()),
-    w = air();
+    up = RP.lift(s),
+    w = lifted(air(), up);
   raid = {
     q: { i: -1, o: c.o, l: c.l },
     cv: c,
@@ -1308,17 +1378,18 @@ function ambush(c) {
     crew,
     gear,
     M,
+    up,
     head: { small: 'Ambush', name: `${R.BOSS[c.o - 1]}’s convoy`, sub: `Level ${c.l}, three trucks`, ic: `<img src="${PH.faceOf(c.o, M.face || 'calm')}" alt="">` },
     r: R.raid(list, crew, gear, [], {
-      w: R.worth(s, c.l),
+      w: R.worth(s, c.l) * up.w,
       by: 0,
       o: c.o,
       gd: R.tier(c.l),
       mad: M.mad,
-      pow: [R.powers(R.hq(s), s.test), { rally: 1 }],
+      pow: [plus(R.powers(R.hq(s), s.test), up), { rally: 1 }],
       me: 0,
       air: w && w.a,
-      ...CV.plan(c, M.guards),
+      ...CV.plan(c, M.guards * up.guards),
     }),
     more: false,
     go: begin,
@@ -1491,7 +1562,8 @@ function begin() {
   // the first squad is on the ground: that is when a promise is broken and a favour is used up
   raid.went = 1;
   if (!raid.M) return;
-  PH.news(raid.cv ? PL.ambushed(s, raid.q.o, Date.now()) : PL.began(s, raid.q, Date.now()));
+  if (raid.up && raid.up.n) RP.spend(s);
+  PH.news(raid.cv || raid.sp ? PL.ambushed(s, raid.q.o, Date.now()) : PL.began(s, raid.q, Date.now()));
   quiet();
   taunt('start');
   if (raid.M.ally) friends(raid.M.ally);
@@ -1515,6 +1587,7 @@ function friends(A) {
 function leave() {
   // everything about the battle comes off the map
   raid = null;
+  RP.fighting(null);
   if (history.state && history.state.raid) history.back();
   quiet();
   RU.close();
@@ -1849,6 +1922,7 @@ function finish() {
     was = raid;
   leave();
   if (was.cv) return looted(was);
+  if (was.sp) return grabbed(was);
   if (F && F.buddy) {
     yard();
     if (!F.tape) SND.scene(r.stars ? 'win' : 'lose');
@@ -1983,6 +2057,7 @@ hooks.tap = (px, py) => {
       best = b;
     }
   }
+  if ((!best || m > 9) && RP.pick(px, py)) return true;
   if (best && best.got >= 20 && !best.end) take(best);
   wsel = null;
   if (!best || Math.hypot(D.lots(s.home)[best.lot].x - g.x, D.lots(s.home)[best.lot].y - g.y) > 10.5) {
@@ -2026,6 +2101,8 @@ document.addEventListener('click', (ev) => {
     k = e.dataset.k;
   if (a.startsWith('bud-')) return BU.click(a, e);
   if (a.startsWith('sv-')) return SC.click(a);
+  if (a.startsWith('pl-')) return RP.click(a, e);
+  if (a === 'au-card') return AU.card();
   if (a === 'maps') return MP.open();
   if (a === 'map-go') return MP.click(e.dataset.k);
   if (visit && a === 'close') return BU.close();
@@ -2469,6 +2546,33 @@ hooks.far = () => {
   if (LU.isOn()) MP.open(true);
   else if (s.home >= 0) LU.open('next', true);
 };
+RP.init({
+  card: (...a) => card(...a),
+  shut: () => shut(),
+  toast: (t) => toast(t),
+  save: () => save(),
+  refresh: () => refresh(),
+  street: (i) => street(i),
+  brawl: (p, o) => brawl(p, o),
+  aurora: () => AU.on(),
+  lights: () => AU.line(),
+  face: (o) => face(o),
+  mug: (o) => PH.faceOf(o, 'calm'),
+  hide: () => visit || own || away || !s || s.home < 0 || GD.on() || LU.isOn() || ST.isOn() || MP.isOn() || !!placing || !!desk, // not the moment for pins
+  calm: () => sheet.hidden && !PH.isOn(),
+  still: () => !raid && sheet.hidden && !s.off && !GD.at() && !placing && !desk && !PH.isOn() && !document.hidden,
+  get s() {
+    return s;
+  },
+  get raid() {
+    return raid;
+  },
+  R,
+  D,
+  LL,
+  I,
+});
+AU.init({ card: (...a) => card(...a), live: () => sky === 'clock', hide: () => LU.isOn() || ST.isOn() || MP.isOn() || visit || (!raid && !sheet.hidden), get raid() { return raid; } });
 SC.init({ card: (...a) => card(...a), toast: (t) => toast(t), save: () => save(), stop: (v) => (gone = v) });
 ST.init({
   ui: (n) => SND.ui(n),
@@ -2607,6 +2711,8 @@ addEventListener('resize', () => {
   if (!raid) refresh();
 });
 window.game = {
+  RP,
+  AU,
   ST,
   BU,
   GD,
