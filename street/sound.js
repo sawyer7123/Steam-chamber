@@ -1768,6 +1768,90 @@ Object.assign(BANK, {
       g.gain.linearRampToValueAtTime(0, 3);
     },
   },
+  airhorn: {
+    d: 1.9,
+    n: 2,
+    at: -13,
+    ch: 2,
+    hp: 110,
+    make(k, v) {
+      // the horns on the roof of a big truck, straight off the air tank. 0 = get that bus out of here, 1 = so long
+      const to = k.space('street', 0.55, k.drive(1.4, k.gain(0.8))),
+        pipe = k.filt('peaking', 900, 0.9, k.filt('lowpass', 3600, 0.6, to), 6);
+      for (const [at, len] of [[[0.004, 0.17], [0.31, 0.92]], [[0.004, 0.14], [0.27, 0.24]]][v]) // prettier-ignore
+        for (const [hz, lv] of [[185, 1], [233.1, 0.9], [277.2, 0.6]]) { // prettier-ignore
+          const g = k.gain(0, pipe),
+            d = k.drive(2.6, g);
+          for (const c of [-6, 5]) {
+            const s = k.tone('sawtooth', hz, at, len + 0.5, k.gain(0.4, d));
+            s.detune.setValueAtTime(c - 75, at);
+            s.detune.linearRampToValueAtTime(c, at + 0.07);
+            s.detune.setValueAtTime(c, at + len);
+            s.detune.linearRampToValueAtTime(c - 110, at + len + 0.16);
+          }
+          k.hit(g.gain, at, lv * 0.34, 0.03, 0.05, len);
+        }
+    },
+  },
+  brakes: {
+    d: 2.5,
+    n: 2,
+    at: -16,
+    hp: 150,
+    make(k, v) {
+      // forty tonnes standing on the brakes: the tires howl, the trailer groans, and when it stands still the air lets go
+      const to = k.space('street', 0.45),
+        g = k.gain(0, k.filt('peaking', 1150, 1.1, to, 5)),
+        m = [1, 0.93][v];
+      for (const hz of [590, 655, 742, 905, 1130]) {
+        const s = k.tone('sawtooth', hz * m, 0, 1.4, k.filt('bandpass', hz * 1.15 * m, 3.5, k.gain(0.5, g)));
+        k.noise('brown', 0, 1.4, k.gain(110, s.detune), 1.5);
+        s.frequency.setValueAtTime(hz * m, 0.5);
+        s.frequency.linearRampToValueAtTime(hz * m * 0.86, 1.25);
+      }
+      k.noise('pink', 0, 1.4, k.filt('bandpass', 1500, 0.8, k.gain(0.9, g)));
+      k.hit(g.gain, 0.004, 0.5, 0.14, 0.12, 0.72);
+      creak(k, 0.3, 0.9, 96 * m, 62 * m, 0.7, to);
+      k.drum(1.2, { hz: [120, 60, 0.07], lv: 0.5, tau: 0.08, to }); // and it rocks back on its springs
+      k.burst(1.34, { type: 'highpass', f: [2400, 1700, 0.5], lv: 1, up: 0.004, tau: 0.17, hold: 0.1, to });
+      k.burst(1.86, { type: 'highpass', f: [3000], lv: 0.5, up: 0.003, tau: 0.05, to });
+    },
+  },
+  shove: {
+    d: 1.9,
+    n: 3,
+    at: -16,
+    hp: 85,
+    make(k, v) {
+      // a truck that leans on a school bus: the bumper hits, tin folds, tires get dragged sideways
+      const to = k.space('street', 0.45, k.drive(1.4));
+      k.drum(0.003, { hz: [170, 66, 0.07], lv: 0.8, tau: 0.09, to });
+      sheet(k, 0.003, [228, 204, 251][v], 1.1, 0.8, to);
+      creak(k, 0.1, 0.8, [120, 104, 136][v], [82, 90, 76][v], 0.9, to);
+      sheet(k, [0.44, 0.36, 0.52][v], [412, 366, 455][v], 0.5, 0.6, to);
+      k.burst(0.1, { kind: 'pink', type: 'bandpass', f: [1000, 560, 0.9], q: 0.7, lv: 0.9, up: 0.16, tau: 0.2, hold: 0.4, to });
+    },
+  },
+  rigs: {
+    lo: 1,
+    d: 3,
+    n: 1,
+    at: -19,
+    avg: 1,
+    loop: 0.3,
+    hp: 60,
+    make(k) {
+      // three big diesels in low gear, none of them turning over quite like the next, and the rumble of fifty tires
+      const d = k.drive(2.3, k.filt('lowpass', 1700, 0.7));
+      for (const [hz, v] of [[31, 1], [34.3, 0.8], [28.6, 0.7]]) { // prettier-ignore
+        for (const [m, q] of [[1, 0.35], [1.5, 0.22], [2, 0.3], [3, 0.24]]) k.tone('sawtooth', hz * m, 0, 3.5, k.filt('peaking', 310, 0.9, k.gain(v * q * 0.4, d), 9)); // prettier-ignore
+        const n = k.gain(0, k.filt('bandpass', 1150, 0.7, k.gain(1.2 * v, d)));
+        k.noise('white', 0, 3.5, n);
+        k.tone('sawtooth', hz * 3, 0, 3.5, k.gain(0.5, n.gain));
+      }
+      k.noise('brown', 0, 3.5, k.filt('lowpass', 260, 0.7, k.gain(0.7, d)));
+    },
+  },
   lark: {
     d: 3.2,
     n: 2,
@@ -2479,6 +2563,7 @@ function wrecks(r) {
   }
   for (const b of r.fell || []) {
     const p = where(b.x, b.y);
+    if (b.load) boom(b.x, b.y, b.load === 'oil' ? 2 : 1, 0.06, 1.1); // a truck
     play(PANES[b.k] ? 'fallglass' : PLANK[b.k] || (b.k === 'tower' && b.l < 4) ? 'fallwood' : 'fallsteel', { k: 'boom', to: 'boom', g: loudness(p.near) * (b.k === 'hq' ? 1.25 : 1), near: p.near, pan: p.pan, rate: b.k === 'hq' ? 0.86 : any(0.95, 1.06) }); // prettier-ignore
     F.noise += 0.5;
     duck(0.45, 0.16, 0.25);
@@ -2488,6 +2573,30 @@ const MINE = (r, e) => {
   const u = e.u !== undefined && (r.u || [])[e.u];
   return (e.o ?? (u ? u.o : 0)) === 0;
 };
+function road(r) {
+  // a convoy. The engines are in engines(): this is what the drivers do about the bus in their way
+  const W = r.way,
+    b = W && !r.over && (r.b || []).find((q) => q.hp > 0 && !q.out); // the one in front
+  if (!b || W.hold <= 0) return;
+  const t = now(),
+    p = where(b.x, b.y),
+    o = { g: loudness(p.near), near: p.near, pan: p.pan },
+    q = (F.road ||= { horn: t + 1, shove: 0, on: -1 }),
+    room = W.bus - 16 - b.s;
+  if (q.on !== b.n && room < 9 && b.v > 1) {
+    q.on = b.n;
+    play('brakes', o);
+    q.horn = t + 1.5;
+  }
+  if (t > q.horn) {
+    play('airhorn', { ...o, v: q.on < 0 ? 1 : 0 });
+    q.horn = t + any(5, 10);
+  }
+  if (W.push && t > q.shove) {
+    play('shove', { ...o, k: 'hit', g: o.g * 0.8 });
+    q.shove = t + any(1.8, 3.6);
+  }
+}
 const WHAT = {
   // what else can happen, and what it sounds like. p = where it is, me = one of yours
   drop: (r, e, p, me) => {
@@ -2555,6 +2664,17 @@ const WHAT = {
     }
   },
   bomb: (r, e) => boom(e.x, e.y, 2, any(0, 0.03)),
+  bus: (r, e, p) => {
+    // out of the way with it
+    play('shove', { ...p, g: p.g * 1.2, rate: 0.86 });
+    play('fallsteel', { ...p, k: 'boom', to: 'boom', g: p.g * 0.9, at: 0.35 });
+    play('airhorn', { ...p, v: 1, at: 1 });
+  },
+  past: (r, e, p) => play('shove', { ...p, g: p.g * 0.8 }),
+  away: (r, e, p) => {
+    play('airhorn', { ...p, v: 1 });
+    play('groan', { k: 'crowd', g: 0.6, at: 0.35 });
+  },
   crate: (r, e, p) => !gone('crate', 1) && play('crate', { ...p, near: 1, g: 1, from: 0.9, rate: 1 }), // somebody gave no warning: only the landing
 };
 function events(r) {
@@ -2589,6 +2709,7 @@ function engines(r) {
   const L = { quads: [0, 0, 0], diesel: [0, 0, 0], tracks: [0, 0, 0], props: [0, 0, 0] };
   let fight = 0,
     all = 0;
+  if (r.way) L.rigs = [0, 0, 0];
   for (const u of r.u || []) {
     if (!u || u.hp <= 0 || u.st === 'gone' || u.st === 'down') continue;
     all++;
@@ -2605,6 +2726,15 @@ function engines(r) {
     put(L[n], g);
     if (n === 'diesel' && (u.g ?? r.gear ?? 0) > 1 && v > 0.05) put(L.tracks, g);
   }
+  if (r.way)
+    for (const b of r.b) {
+      // three big trucks: they pull hard, and idle while the bus is in the way
+      if (b.hp <= 0 || b.out) continue;
+      const p = where(b.x, b.y),
+        g = loudness(p.near) * (0.45 + 0.55 * clamp(b.v / r.way.pace));
+      L.rigs[0] += g;
+      if (g > L.rigs[2]) [L.rigs[1], L.rigs[2]] = [p.pan, g];
+    }
   for (const n in L) {
     const [sum, pan, most] = L[n];
     bed(n, r.over ? 0 : Math.min(1, most * 0.75 + sum * 0.14), { to: 'loop', tau: 0.18, pan, rate: n === 'tracks' ? 1 : 0.84 + 0.3 * clamp(most) });
@@ -2631,6 +2761,7 @@ function hear(r) {
   wrecks(r);
   guns(r);
   engines(r);
+  road(r);
 }
 export function battle(r) {
   // once a step while a fight runs
@@ -2812,6 +2943,8 @@ const SCREENS = ['tap', 'open', 'shut', 'no', 'buy', 'coin', 'build', 'star', 't
     'murmur', 'rattle', 'roar', 'fold', 'flee', 'boss', 'bossdown', 'gallop', 'horns', 'war', 'steelg', 'twang', 'duster', 'jets', 'crate', 'groan', 'steady', 'lost', 'ping', 'zing', 'pit',
     'arm', 'rise', 'patch', 'flank', 'upagain', 'dark', 'light', 'turncoat', 'order',
   ]; // prettier-ignore. What is not in these lists (rain, a blizzard, the train, the birds) is made when it is first wanted
+const ROAD = ['airhorn', 'brakes', 'shove', 'rigs'];
+export const hauling = () => need(ROAD, 1); // somebody is about to rob a convoy
 const settle = (p) => p && p.catch && p.catch(() => {});
 function fade(to, s) {
   bus.all.gain.setTargetAtTime(to, now(), s / 3);

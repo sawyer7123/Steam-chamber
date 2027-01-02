@@ -5,6 +5,7 @@ import { FLAG, ICON, M, P, banners, batch, drop, floor, send, sparks, twin, view
 import { COL, CREW, HOMEFIGHT, MATE, MEN, STEP, shutAt } from './rules.js';
 import { lite } from './look.js';
 import { aim, muzzle, onRoad, turn } from './base.js';
+import { trucks } from './convoy-art.js';
 export const FLY = 13; // how high the drones are drawn
 let army = null;
 const TAU = 6.28319;
@@ -1506,6 +1507,7 @@ export function draw(r, dt, k) {
   for (const b of A.props.values()) b.n = 0;
   A.floor.begin();
   for (const u of r.u) squad(u, know(u), dt, k, now);
+  if (r.way) trucks(A, r, dt, k, { thing, shade, blast, after, ringOut });
   settle();
   plates(r, dt);
   glims();

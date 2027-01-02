@@ -676,3 +676,26 @@
   vertical-align: middle;
   margin-right: 6px;
 }
+
+/* an ambush: what is on every truck, above it (convoy.js) */
+.plate.wy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  transition: none;
+}
+.wyt {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 3px solid #17110b;
+  border-radius: 10px;
+  background: linear-gradient(#fff3d2, #d9bf86);
+  box-shadow: 0 3px 0 #0005;
+}
+.wyt svg {
+  width: 25px;
+  height: 25px;
+}

@@ -2142,6 +2142,7 @@ export const NO = {
 // ---------- what they remember about you, in their own words ----------
 export const MEM = {
   hi: 'You said hello. Nobody does that',
+  road: 'You robbed my trucks',
   toll: 'You paid the toll',
   mouth: 'You told me to come and get it',
   race: 'You beat me light to light',
@@ -2492,6 +2493,20 @@ export const TEXT = {
     [6, "Duke says “my friend” when he's got the knife out. Yep."],
     [5, "If the Fixer's busy, he's busy with somebody's money. Just so you know."],
   ],
+  // after you robbed their trucks, after you tried to, and when new ones are on their way
+  way: {
+    1: ["That was three trucks of MY stuff. You have to give the bus back. It's a school bus.", "Kyle walked home. Eleven blocks. In slippers.", "You could've just asked. I would've said no. But you could've asked.", "I told Mom the trucks are at the shop. Don't tell Mom."],
+    2: ['You robbed MY convoy? With a BUS? I am so mad and so impressed.', "I wrote “don't stop for school buses” on my hand.", 'Those trucks had my good sunglasses in them. Check the visor.', "Okay, new rule. I do the robbing. You do the being robbed."],
+    3: ['You will find an invoice on the windshield of the bus.', 'My drivers tell me there was a bus. I have asked them to draw it.', 'I had that load insured. By you, as of this morning.', 'Three trucks, one bus. I am told it was quite a sight. Kindly pay for it.'],
+  },
+  waymiss: {
+    1: ["You parked a bus in front of my trucks. My trucks won. TRUCKS.", "Kyle says thanks for the bus. He's living in it."],
+    2: ['Beep beep! That was us. Going past you.', "Nice bus. We scratched it. You're welcome."],
+    3: ['On time and in full. I do hope the children got their bus back.', 'My drivers send their regards. They did not slow down for long.'],
+  },
+  wayup: {
+    4: ["{x}'s got three trucks coming down the main road. I know a guy with a school bus. You didn't hear it from me. Battle, top of the list.", "Heard {x}'s moving stuff through town. Three trucks, big ones. The bus is where you left it. Don't thank me. Well. Thank me a bit.", "{x}'s trucks again. Same road, different road, I don't know, it's a road. Look under Battle. Bring people."],
+  },
   // things that arrive by text
   miss: {
     1: ["I called. It rang. You didn't do the next part.", 'You were supposed to pick up. That\'s how phones go.', "Phone's for talking. I'm not gonna write it all down. My thumbs are big."],
@@ -2534,6 +2549,14 @@ export const NEWS = {
     'You and {x} have a truce. Half the town has a bet on how long.',
     'You and {x} shook on it. Somebody took a picture, for evidence.',
     "Your truce with {x} is up on the rink scoreboard. Nobody clapped, but everybody read it.",
+  ],
+  robbed: [
+    '{x} sent three trucks across town. {w} made it. Somebody had parked a school bus.',
+    'Three of {x}\'s trucks left the yard. {w} got home. The school board wants to know about the bus.',
+  ],
+  slipped: [
+    "Somebody parked a school bus in front of {x}'s trucks. The trucks won.",
+    "{x}'s whole convoy got through. There is a yellow bus in the ditch with a very flat nose.",
   ],
   trucend: [
     'Your deal with {x} held to the last minute. Half the town lost money on that. You had {n} on it.',
@@ -2842,6 +2865,14 @@ export const TAUNT = {
     boss: ["Fine. I'll do it myself.", 'Move. I got this.', "Hi. It's me.", 'Big guy coming through.', 'My turn. No bats. Okay, one bat.'],
     win: ["Good one. I'm gonna lie down.", 'I was tired.', "Don't tell Mom.", 'Keep the shed. You earned the shed.', "My back's out. It's been out since May.", 'You got lucky. Like five times.', "I let you. Ask Kyle. Don't ask Kyle."],
     lose: ["That's it? Go home. Drink water.", "Nice try. Truck's that way.", 'You forgot a guy. Two guys.', 'I put my good boots on for THAT?', 'Come back with more guys. And lunch.', "I didn't even finish my coffee. Kyle did."],
+    way: {
+      start: ["That's not a bus stop. I know ALL the bus stops.", 'Nobody said there was a bus! KYLE!', 'Why is there a bus? Honk at it. HONK.', "It's a school bus! Everybody stop! It's the LAW!"],
+      bus: ['PUSH! Kyle, get out and push!', "It's MOVING! I am so strong!"],
+      past: ['Go AROUND! Okay. He went around.', 'Left! LEFT! Other left!'],
+      away: ["One got through! Kyle drove it! KYLE!", "That one's home for supper!"],
+      win: ["Mom's good casserole dish was in there.", 'I still owe money on those trucks.', 'You can keep the bus. I hate the bus.'],
+      lose: ['You brought a BUS to a TRUCK fight!', "Trucks beat bus. Everybody knows that."],
+    },
     dark: ['Who turned the lights off? KYLE?', "I can't see. Doesn't matter. Swinging.", 'Ow. That was my own truck.', 'Say something so I know where you are.'],
     defend: ["Knock knock!", '{code}! Kyle, this is it. I think this is it.', "I typed {code} in the GPS. It said turn back. Ha!", 'I brought the loader!', 'Nice fence. Was.', "I'll be quick. I'm double-parked.", "Where's the vault? Just point.", 'Kyle, get the door. Get ALL the doors.'],
     beat: ["I'll fix that step. Later.", 'Good fence. Bad everything else.', "Tell Murray it wasn't the gate.", 'You had leftovers. HAD.', 'I wiped my feet. On the couch.'],
@@ -2856,6 +2887,14 @@ export const TAUNT = {
     boss: ["Hi! It's the girl with the ladder.", "Fine. I'll come down.", 'Hold my flashlight.', "I wasn't hiding. I was lurking.", 'Me? Again? You must really like me.'],
     win: ['I let you. Happy birthday.', 'Enjoy it. I kept the keys.', "Well. That's going in the notebook.", 'Keep it. The basement floods.', 'Good one! I have your hubcaps.', 'You win. Check your pockets.'],
     lose: ['Aw. Drive safe!', 'Same time tomorrow?', "You left a glove. It's mine now.", 'That was adorable. Do it again.', 'Need a ride home? I have your truck.', "I didn't even put my chips down."],
+    way: {
+      start: ['A school bus? I skipped school.', "Ooh, a roadblock. Who's the birthday girl?", 'That bus was not there this morning. I check.', 'Is this a robbery? I LOVE robberies. Wait.'],
+      bus: ["Push, ladies! It's just a big lunch box!", 'Beep beep. We are leaving.'],
+      past: ['Scooch. Scooch. And we are through!', "I can fit through anything. Ask your basement window."],
+      away: ["Bye! I'll send a postcard!", "One's home free! I'm calling that a win!"],
+      win: ['Those trucks were borrowed. From you, I think.', 'I had that truck for ONE day.', 'Fine. But I want the bus.'],
+      lose: ['Thanks for the wave!', 'You robbed the AIR. Nice air, though.'],
+    },
     dark: ["Hey! That's MY move!", 'Lights out? I INVENTED lights out.', "Joke's on you. I LIVE like this.", 'Nobody step on the cat. Any of the cats.'],
     beat: ['Love what you had here.', "I'll lock up. Ha! With what?", 'Same time next week? Leave the key.', "I took the remote. You'll notice at nine.", 'Lovely visit. The host was very slow.'],
     defend: ['Is anybody home? I hope so!', '{code}. I wrote it on my hand.', "{code}! It's cuter than the picture.", 'I like what you did with the gate.', 'Nobody move. Except the vault.', "Don't get up. I know where it is.", 'Surprise! Well. For you.', "I'd say sorry, but I've been planning this."],
@@ -2870,6 +2909,14 @@ export const TAUNT = {
     boss: ['I dislike doing this in person.', 'My hat, please.', 'Gentlemen. Allow me.', 'I have a bad knee and a good memory.', 'Very well. Hold the umbrella.'],
     win: ["Well played. I'll be raising the rent.", "I'd like a receipt.", 'Enjoy it. It leaks.', 'Take it. The taxes on it are terrible.', 'I was going to sell it to you anyway.', "Congratulations. I'll see you at the auction."],
     lose: ['Thank you for your visit.', 'The exit is also a door.', "You've lost your deposit, I'm afraid.", "We'll mail you your boots.", 'Do try again. I charge by the visit.', "I didn't have to stand up."],
+    way: {
+      start: ['Somebody has parked very badly.', "There is a bus on my road. I'd like it gone.", 'We have a schedule. You are not on it.', 'I do hope that bus is insured.'],
+      bus: ['Push, gentlemen. From the knees.', 'There. That was not so hard.'],
+      past: ['Drive on. Mind the mirrors.', 'We go round. One always goes round.'],
+      away: ['One has arrived. Early, I might add.', "That one was the good one."],
+      win: ["You've signed for it now.", "That was a delivery. It wasn't for you.", "I'll have the bill sent to your bus."],
+      lose: ['On time, as ever.', 'Do return the bus. Children need it.'],
+    },
     dark: ['I PAY that power bill.', 'Somebody fetch a candle. A cheap one.', 'I can count in the dark, you know.', "Whoever did that owes me a fuse."],
     beat: ["I'll see myself out. With this.", 'A pleasure doing business in your house.', "You'll find a receipt where the vault was.", "I've left the lights on. You'll get the bill.", 'You should lock that. What is left of it.'],
     defend: ["I'm here about the property.", '{code}. A pleasant little corner of my town.', "I've had my mail sent to {code}. As of tonight.", 'Lovely place. I\'ll take it.', 'We can do this the quick way.', "Don't mind us. We're measuring.", "I've brought the papers and some large men.", "Please don't get up. Really. Don't."],
@@ -2913,6 +2960,7 @@ export const TAUNT = {
 export const WARN = {
   truce: 'You have a truce with {x}. Hit this street and the whole town calls you a rat.',
   prot: '{x} pays you to stay away. Hit this street and the whole town calls you a rat.',
+  way: 'You gave {x} your word. Rob {his} trucks and the whole town calls you a rat.',
   sold: 'You sold this street to {x}. Taking it back makes you a rat.',
   shaky: '{x} said yes very fast. Maybe too fast.',
   boss: '{x} is here in person, and in a mood.',

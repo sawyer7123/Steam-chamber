@@ -7,6 +7,7 @@ import * as SND from './sound.js';
 import { I } from './icons.js';
 import { fill, pc, reachOf } from './desk.js';
 import { faceOf } from './phone.js';
+import { goods } from './convoy.js';
 const $ = (id) => document.getElementById(id),
   box = $('war'),
   canvas = $('map'),
@@ -158,15 +159,22 @@ function show(now) {
     { q, h, free } = raid,
     go = !!raid.went,
     pace = raid.speed || 1;
-  set(was, 't', clock(R.TIME - r.time), (v) => (E.time.textContent = v));
-  set(was, 's', `${r.stars}|${r.pct}`, () => (E.st.innerHTML = `${[1, 2, 3].map((n) => `<i class="${n <= r.stars ? 'on' : ''}">★</i>`).join('')}<b>${r.pct}%</b>`));
+  set(was, 't', clock(r.way ? R.left(r) : R.TIME - r.time), (v) => (E.time.textContent = v)); // on the road: until the last truck is gone
+  set(was, 's', `${r.stars}|${r.pct}`, () => (E.st.innerHTML = `${[1, 2, 3].map((n) => `<i class="${n <= r.stars ? 'on' : ''}">★</i>`).join('')}<b>${r.way ? `${r.stars}/3` : `${r.pct}%`}</b>`));
   set(was, 'end', B.watch ? (raid.head && raid.head.end) || 'Return home' : side ? 'Skip' : go ? 'End battle' : 'Leave', (v) => (E.end.textContent = v));
   set(was, 'next', !go && !side && !free && raid.more, (v) => (E.next.hidden = !v));
   set(was, 'fast', go && raid.g === undefined ? pace : 0, (v) => {
     E.fast.hidden = !v;
     E.fast.innerHTML = `${v}x<small>speed</small>`;
   });
-  if (!side && !free) {
+  if (raid.cv) {
+    // what is still on the trucks you can get
+    const all = (k) => n0(raid.cv.L.reduce((n, L, i) => n + (r.b[i].out || r.b[i].hp <= 0 ? 0 : L[k]), 0));
+    set(was, 'loot', `<em>${I.cash}${all('cash')}</em><em>${I.oil}${all('oil')}</em>`, (v) => {
+      E.loot.innerHTML = v;
+      E.loot.hidden = false;
+    });
+  } else if (!side && !free) {
     const p = 1 - Math.max(r.pct, (api.s().paid || {})[q.i] || 0) / 100,
       L = R.loot(q.l || 1),
       X = R.extras(
@@ -241,7 +249,8 @@ function say(now = performance.now()) {
     else if (B.sel.length) {
       const u = r.u[B.sel[0]];
       t = `${crowd(u.k, u.g)}${u.k === 'ice' || u.k === 'boss' ? '' : `, ${R.heads(u)} of ${R.MEN[u.k]} up`}. Tap ${B.side ? 'who to fight' : 'what to attack'}, or a spot to ${B.side ? 'hold' : 'go to'}.`;
-    } else if (B.pick >= 0 && !raid.went) t = `Tap outside the white line to send in ${B.cards[B.pick].k === 'boss' ? 'yourself' : `your ${crowd(B.cards[B.pick].k, B.gear)}`}. Hold to send everyone.`;
+    } else if (B.pick >= 0 && !raid.went && raid.cv) t = `Tap beside the bus to send in ${B.cards[B.pick].k === 'boss' ? 'yourself' : `your ${crowd(B.cards[B.pick].k, B.gear)}`}. Hold to send everyone. Then they start driving.`;
+    else if (B.pick >= 0 && !raid.went) t = `Tap outside the white line to send in ${B.cards[B.pick].k === 'boss' ? 'yourself' : `your ${crowd(B.cards[B.pick].k, B.gear)}`}. Hold to send everyone.`;
     else if (B.pick < 0 && raid.went && !B.orders && (api.s().told || 0) < 4 && r.time > 2) t = `They fight on their own. To step in, tap a squad, then tap ${B.side ? 'who to fight' : 'what to attack'}.`;
   }
   set(B.was, 'say', `${c}|${t}`, () => {
@@ -258,6 +267,21 @@ const house = (g) => {
     o = null;
   for (const b of B.r.b) {
     if (b.hp <= 0 || b.trap || b.down) continue;
+    if (B.r.way) {
+      // a truck is long: anywhere between its bumpers counts, and so does its roof
+      const C = Math.cos(b.a),
+        N = Math.sin(b.a);
+      for (const up of [0, 5]) {
+        const dx = g.x - b.x,
+          dy = g.y - up - b.y,
+          e = Math.hypot(Math.max(0, Math.abs(dx * C + dy * N) - 12), dy * C - dx * N);
+        if (e < Math.min(m, 10)) {
+          m = e;
+          o = b;
+        }
+      }
+      continue;
+    }
     const e = Math.min(Math.hypot(b.x - g.x, b.y - g.y), Math.hypot(b.x - g.x, b.y - g.y + 13) * 1.1);
     if (e < m) {
       m = e;
@@ -455,7 +479,11 @@ function use(k, x, y, a) {
   return !e;
 }
 function heading(x, y) {
-  // without a drag: in over your own people
+  // without a drag: in over your own people, and on a road along it, over as many trucks as it can
+  if (B.r.way) {
+    const b = B.r.b.filter((b) => b.hp > 0 && !b.out).sort((p, q) => Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y))[0];
+    if (b) return b.a;
+  }
   const L = B.r.u.filter(live);
   if (!L.length) return Math.atan2(B.r.mid[1] - y, B.r.mid[0] - x) || 0;
   return Math.atan2(y - L.reduce((n, u) => n + u.y / L.length, 0), x - L.reduce((n, u) => n + u.x / L.length, 0));
@@ -476,7 +504,7 @@ hooks.grab = (px, py) => {
     return true;
   }
   if (B.raid.g !== undefined || B.all) return false;
-  if (B.pick >= 0 && !B.sel.length && !R.inZone(B.r.zone, g.x, g.y)) return false; // still sending people in: that tap is for the next squad
+  if (B.pick >= 0 && !B.sel.length && !R.inZone(B.r.zone, g.x, g.y) && !(B.r.way && D.who(px, py, (u) => live(u) && u.st !== 'run', -1e9) >= 0)) return false; // still sending people in: that tap is for the next squad
   let id = D.who(px, py, (u) => live(u) && u.st !== 'run', -1e9);
   if (id < 0) id = D.who(px, py, (u) => live(u) && u.st !== 'run', 10);
   if (id < 0) return false;
@@ -623,6 +651,12 @@ export function tap(px, py) {
   }
   const b = house(g),
     out = !R.inZone(B.r.zone, g.x, g.y);
+  if (b && B.raid.cv) {
+    const q = B.raid.cv.L[b.n],
+      [n, t] = goods(q.k);
+    SND.ui('tap');
+    return news(`${n}. ${t}`, 'tip', 3600, 2);
+  }
   if (B.pick >= 0 && out) return void send(g.x, g.y);
   if (b && !B.side) {
     look(b);
@@ -723,6 +757,16 @@ export function stepped() {
   // what happened in this step, in words
   const { r, raid, side } = B;
   for (const e of r.ev) event(e);
+  if (r.way) {
+    if (r.stars > B.stars) {
+      const b = r.b.find((b) => b.hp <= 0 && !b.told);
+      B.stars = r.stars;
+      if (b) b.told = 1;
+      news(r.stars > 2 ? 'That was the last one. Nothing got past you!' : `${b ? goods(raid.cv.L[b.n].k)[0] : 'That truck'} is yours! That is ${r.stars} of 3.`, 'good', 2600, 4);
+      SND.ui('star', r.stars);
+    }
+    return;
+  }
   if (r.stars > B.stars || r.pct >= 50 !== !!B.half || r.b[0].hp <= 0 !== !!B.home) {
     const first = r.pct >= 50 && !B.half,
       home = r.b[0].hp <= 0 && !B.home;
@@ -739,16 +783,19 @@ export function stepped() {
 }
 function event(e) {
   if (B.watch) return;
-  const { r, side } = B,
+  const { r, raid, side } = B,
     u = e.u === undefined ? null : r.u[e.u],
     us = u && mine(u),
     pal = u && !us && u.side === side,
     [n, is] = u ? name(u) : [],
     horn = r.pow[side].rally > 0 && r.boss[side] && R.here(r.boss[side]) && r.boss[side].o === 0;
   if (pal && e.k !== 'turn') return;
-  if (e.k === 'wake' && !us && !B.woke) {
+  if (e.k === 'bus') news('They pushed the bus out of the way!', 'bad', 2600, 3);
+  else if (e.k === 'past') news('One of them squeezes past the wreck.', 'bad', 2200, 2);
+  else if (e.k === 'away') news(`${goods(raid.cv.L[e.n].k)[0]} got away.`, 'bad', 2600, 3);
+  else if (e.k === 'wake' && !us && !B.woke) {
     B.woke = 1;
-    news('Their guards are awake and coming for you.', 'bad', 2400, 2);
+    news(r.way ? 'The people beside the trucks have seen you.' : 'Their guards are awake and coming for you.', 'bad', 2400, 2);
   } else if (e.k === 'break') us ? news(`${n} ${is} running away.${horn ? ' Sound the horn!' : ''}`, 'bad', 3000, 3) : news(`${n} ${is} running!`, 'good', 1700, 2);
   else if (e.k === 'steady' && us && !r.ev.some((q) => q.k === 'horn')) news(`${n} turned round and ${is} back in it.`, 'good', 1700, 1);
   else if (e.k === 'down') us ? news(`${n} ${is} out.`, 'bad', 2000, 2) : news(`${n} ${is} out!`, 'good', 1700, 2);

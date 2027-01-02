@@ -3103,6 +3103,60 @@ function betray(c, o, d, q) {
   if (P.j && P.j.id === 'judas' && P.j.x === o) jobStep(c, 1);
   else if (P.j && P.j.id === 'truce') P.j.g = 0;
 }
+// ---------- a gang's convoy on the main road (convoy.js). OURS ----------
+export function escort(s, o, now) {
+  // what mods() is for a street: how many walk beside the trucks, what gets shouted, and the one thing to know before you go
+  const M = none(),
+    P = ensure(s, now);
+  if (!P) return M;
+  const d = word(P, o),
+    n = P.st.n + num(P.st.cv),
+    B = W.TAUNT[o],
+    say = (at, A, k) => M.taunts.push({ at, o, text: fill(pickLine(A, n, k * 8 + o), s, {}) });
+  weather(P, M);
+  M.guards = clamp(Math.round(M.guards * (d ? 0.7 : 1) * 100) / 100, 0.3, 1.2);
+  Object.assign(M, { dark: 0, blind: 0, late: 0, truce: !!d, mad: P.w[o].l < -55, face: face(P, o), mood: moodOf(P, o).t });
+  say('start', d ? B.rat : B.way.start, 0);
+  ['bus', 'past', 'away', 'win', 'lose'].forEach((k, i) => say(k, B.way[k], i + 1));
+  if (d) M.warn = fill(W.WARN.way, s, { x: o });
+  return M;
+}
+export function ambushed(s, o, now) {
+  // the first squad is on the ground. If you gave that gang your word, this is where you break it
+  const P = ensure(s, now);
+  if (!P) return [];
+  const c = ctx(s, now, o),
+    d = word(P, o);
+  P.fi = { at: now, i: -1, o };
+  if (P.c) P.c.un += 240e3;
+  if (d) betray(c, o, d);
+  return c.N;
+}
+export function robbed(s, o, got, now) {
+  // it is over, and so many of their three trucks are yours
+  const P = ensure(s, now);
+  if (!P) return [];
+  const c = ctx(s, now, o),
+    fi = P.fi || { at: now };
+  P.fi = null;
+  P.on += clamp((now - fi.at) / 1000, 0, 300);
+  P.t = Math.max(P.t, now);
+  P.hm = P.on;
+  P.st.cv = num(P.st.cv) + 1;
+  if (!fi.rat) like(c, o, got ? -3 - 2 * got : 1, got ? 'fight' : 'nerve', got ? 'road' : 0);
+  for (const x of GANGS) if (x !== o && got && bond(P, o, x) < -20) like(c, x, 3, '', 'friendof', undefined, o);
+  news(c, got ? 'robbed' : 'slipped', { x: o, w: ['Three', 'Two', 'One', 'None'][got] }, 'ev');
+  if (rnd(P) < 0.75) text(c, o, `${got ? 'way' : 'waymiss'}.${o}`);
+  return c.N;
+}
+export function rolling(s, o, now) {
+  // new trucks are on their way: the Fixer lets you know
+  const P = ensure(s, now);
+  if (!P) return [];
+  const c = ctx(s, now, 4);
+  text(c, 4, 'wayup.4', { x: o });
+  return c.N;
+}
 export function facts(r) {
   // what after() wants to know about a fight, read from the raid itself
   const F = { won: r.stars > 0, stars: r.stars, pct: r.pct, secs: Math.round(r.time || 0), fell: {} };

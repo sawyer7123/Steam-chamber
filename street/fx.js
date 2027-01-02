@@ -103,8 +103,8 @@ export function createFx({ scene, uni, cam, solid, SOLID, haze, carVert, carFrag
       if (l) makeLamps(l); if (r) { net = readNet(r); for (const c of cars) spawn(c, true); write(); }
     },
     busy: () => !still.matches && !document.hidden && ((net && cam.d < 1900) || plumesNear()),
-    step(ms) { // once before every drawn frame
-      if (mesh) { mesh.visible = !!net && cam.d < 2300; beams.visible = mesh.visible; if (net && mesh.visible) drive(still.matches ? 0 : Math.min(0.1, ms / 1000)); }
+    step(ms, hush) { // once before every drawn frame. hush = no other traffic, there is a convoy on the road
+      if (mesh) { mesh.visible = !!net && cam.d < 2300 && !hush; beams.visible = mesh.visible; if (net && mesh.visible) drive(still.matches ? 0 : Math.min(0.1, ms / 1000)); }
       if (plume) plume.visible = !still.matches && plumesNear(); if (lamps) { lamps.visible = uni.night.value > 0.02; lamps.material.uniforms.px.value = innerHeight * Math.min(2, devicePixelRatio || 1); }
     },
     cars, get net() { return net; }, get sites() { return sites; },
