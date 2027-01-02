@@ -181,10 +181,20 @@ export const SHOWN = Object.keys(TOWNS).filter((k) => {
     return false;
   }
 });
+export const lull = () =>
+  new Promise((ok) => {
+    // no signal: try again in a few seconds, or the moment it is back
+    const go = () => (clearTimeout(t), removeEventListener('online', go), ok()),
+      t = setTimeout(go, 6000);
+    addEventListener('online', go);
+  });
 // a town's map files, read once each; a city puts them together from the squares around you (city.js)
 const had = new Map();
 export const data = (f) => {
-  if (!had.has(f)) had.set(f, TOWN.city ? import('./city.js').then((m) => m.data(f)) : fetch(file(`${f}.json`)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${f} ${r.status}`)))));
+  if (!had.has(f)) {
+    had.set(f, TOWN.city ? import('./city.js').then((m) => m.data(f)) : fetch(file(`${f}.json`)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${f} ${r.status}`)))));
+    had.get(f).catch(() => had.delete(f)); // no signal: the next one who asks tries again
+  }
   return had.get(f);
 };
 if (typeof document !== 'undefined') {

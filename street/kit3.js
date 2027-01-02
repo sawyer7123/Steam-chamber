@@ -33,13 +33,13 @@ const KNOCK = `attribute float wn; uniform highp sampler2D hits; uniform float b
   vB=vec2(b.x,f); if(f>.999) return vec3(a.x,-9.,a.y); float y=max(p.y,0.),s=a.z,sd=wn*1.7; p.xz+=vec2(sin(beat*67.+sd),cos(beat*59.+sd*2.))*s*(.05+y*.05); p.y*=1.-s*.05*(1.+sin(beat*43.+sd));
   if(f>0.){ float e=f*f*(1.5-.5*f); p.xz+=b.yz*y*e*.5+vec2(sin(p.y*3.1+p.x),cos(p.y*2.7+p.z))*min(f*3.,1.)*.5*min(y,1.); p.y-=e*(b.w+2.5); } return p; }
   vec3 lie(vec3 p){ vec4 a,b; row(a,b); float k=wn<-.5?smoothstep(.35,.9,a.w):1.-a.w; return vec3(mix(a.xy,p.xz,k),p.y).xzy; }\n`;
-let wars = null;
+let wars = null, loud = null; // loud: what somebody built keeps its full colours, the town's own houses are a shade calmer (calm in map.js), so you see at once which is which
 function warm() { // the surfaces of a base in a fight
   if (wars) return wars; mats(); const B = world.bMat, u = { ...uni, hits: { value: hitTex }, beat }, make = (m, o) => Object.assign(m.clone(), { uniforms: u, ...o });
   // burnt: soot eats its way in from the edges, the windows go dark and the rim of every hole still glows
   const SOOT = 'if(vB.x>.02){ float hu=vB.x,m=n(vec2(vQ.x+vQ.z*.6,vQ.y*1.5+vQ.z*.4)*.34)*.62+n(vec2(vQ.z-vQ.y,vQ.x+vQ.y)*.95)*.38,ed=.80-hu*.46,b=smoothstep(ed-.10,ed+.10,m),hot=n(vec2(vQ.x-vQ.z,vQ.y+vQ.z)*.16+beat*.12); c=mix(c*(1.-.22*hu),vec3(.085,.072,.064)*(.6+.8*m),b*.9); glow*=1.-max(b,step(.3,hu)); glow+=vec3(1.,.34,.06)*(1.-smoothstep(0.,.04,abs(m-ed-.03)))*smoothstep(.2,.6,hu)*smoothstep(.5,.72,hot)*(.7+.3*sin(beat*6.+m*50.)); } ';
   const frag = (f) => `varying vec3 vQ; varying vec2 vB; uniform float beat;\n${f.replace('void main(){ vec3 N=', 'void main(){ if(vB.y>0.&&vP.y<-.02) discard; vec3 N=').replace('c*=Lt*foot;', `${SOOT}c*=Lt*foot;`)}`, vert = (v, from) => KNOCK + v.replace(`vP=${from};`, `vQ=position; vP=knock(${from});`);
-  wars = { solid: make(B, { vertexShader: vert(B.vertexShader, 'position'), fragmentShader: frag(B.fragmentShader) }), move: make(moveMat, { vertexShader: vert(moveMat.vertexShader, 'rock()'), fragmentShader: frag(B.fragmentShader) }),
+  u.calm = { value: 0 }; wars = { solid: make(B, { vertexShader: vert(B.vertexShader, 'position'), fragmentShader: frag(B.fragmentShader) }), move: make(moveMat, { vertexShader: vert(moveMat.vertexShader, 'rock()'), fragmentShader: frag(B.fragmentShader) }),
     shade: make(shadeMat, { vertexShader: KNOCK + shadeMat.vertexShader.replace('vec4(position,1.)', 'vec4(lie(position),1.)') }), puff: make(puffMat, { vertexShader: KNOCK + puffMat.vertexShader.replace('q=position.xy*2.;', 'q=position.xy*2.; { vec4 a,b; row(a,b); r*=wn<-.5?step(.6,a.w):1.-step(.05,a.w); }') }) };
   wars.pad = make(padMat, { vertexShader: wars.solid.vertexShader, fragmentShader: wars.solid.fragmentShader }); return wars;
 }
@@ -49,7 +49,7 @@ function trim() { // how much of each piece of a base is worth drawing from here
   for (const m of cells) { if (!m.parent) { cells.delete(m); continue; } const b = m.geometry.boundingSphere, d = Math.max(60, b.center.distanceTo(E) - b.radius); m.geometry.setDrawRange(0, m.userData.rungs[least(d * k * 1.6)] * 3); }
 }
 function hang(o, war) { // a few buildings that stand together (pen.js, weld) become one set of meshes. war: 'up' for a base in a fight, 'down' for the rubble under it
-  mats(); const S = war ? warm() : { solid: world.bMat, shade: shadeMat, move: moveMat, puff: puffMat }, g = new THREE.Group(), add = (e, mat, order, s) => { const m = new THREE.Mesh(e, mat); m.renderOrder = order; m.matrixAutoUpdate = false; if (s) e.boundingSphere = s; g.add(m); return m; }, all = sphere(o.s, 45);
+  mats(); const S = war ? warm() : { solid: (loud ||= Object.assign(world.bMat.clone(), { uniforms: { ...uni, calm: { value: 0 } } })), shade: shadeMat, move: moveMat, puff: puffMat }, g = new THREE.Group(), add = (e, mat, order, s) => { const m = new THREE.Mesh(e, mat); m.renderOrder = order; m.matrixAutoUpdate = false; if (s) e.boundingSphere = s; g.add(m); return m; }, all = sphere(o.s, 45);
   for (const [q, mat, order] of [[o.pad, war === 'down' ? S.pad : padMat, 8], [o.solid, S.solid, 10]]) if (q.n) { const m = add(solidGeo(q), mat, order); m.userData.rungs = q.rungs; cells.add(m); }
   if (o.sh.length) { const s = new THREE.BufferGeometry(); s.setAttribute('position', new THREE.BufferAttribute(o.sh, 3).onUpload(gone)); if (war) s.setAttribute('wn', new THREE.BufferAttribute(o.shw, 1).onUpload(gone)); add(s, S.shade, 9, all); }
   if (o.move) { const e = solidGeo(o.move); e.setAttribute('piv', new THREE.BufferAttribute(o.move.piv, 3).onUpload(gone)); e.setAttribute('ax', new THREE.BufferAttribute(o.move.ax, 3).onUpload(gone)); add(e, S.move, 10, all); }

@@ -196,7 +196,7 @@ function paint(force) {
     D2 = (q) => Math.hypot(D.spot(q.i).x - cam.x, D.spot(q.i).y - cam.y);
   if (Q.length < A.length) {
     if (PN.off) again();
-    else for (const q of A.filter((q) => !Q.includes(q)).sort((a, b) => D2(a) - D2(b)).slice(0, 2)) PN.plan(q.i, q.l).then(again); // the closest first
+    else for (const q of A.filter((q) => !Q.includes(q)).sort((a, b) => D2(a) - D2(b)).slice(0, 2)) PN.plan(q.i, q.l, q.x).then(again); // the closest first
   }
   D.show(L, null, W);
   LU.paint(s);
@@ -366,8 +366,8 @@ function plates(now) {
     ...h,
     h: 70,
     far: 9000,
-    cls: cam.d > 1300 ? '' : 'gone',
-    html: cam.d > 1300 ? `<div class="sign t" style="--c:#d98a10">Your street<small>${esc(street(s.home))}</small></div>` : '',
+    cls: cam.d > 1000 ? '' : 'gone',
+    html: cam.d > 1000 ? `<div class="sign t" style="--c:#d98a10">Your street<small>${esc(street(s.home))}</small></div>` : '',
   });
   if (GD.houseUp()) {
     const b = s.b.find((b) => b.k === 'hq');
@@ -570,7 +570,23 @@ function next() {
     return 'You hold a second street now, so rivals will hit back while you are away. Upgrade your cannon.';
   if (R.hq(s) < 2) return 'Tap your house and upgrade it. That opens more buildings and your first walls.';
   if (s.w.n < C.allowed(s)) return 'You have wall pieces waiting, and they are free. Tap Build and pick Walls.';
-  return '';
+  return goal();
+}
+function goal() {
+  // the first hour or so: what to save for next, the camp first and then the house. It comes back when you get closer to it, never while it is being built
+  const h = s.b.find((b) => b.k === 'hq'),
+    y = s.b.find((b) => b.k === 'yard');
+  if (!h || !y || h.l > 2 || h.end) return '';
+  const camp = y.l < h.l,
+    b = camp ? y : h,
+    r = R.row(b.k, b.l + 1),
+    w = R.B[b.k].pay,
+    say = camp ? 'a bigger camp, so more squads fight for you' : `your house at level ${h.l + 1}, for new guns and a second camp`;
+  if (b.end) return '';
+  if (r[0] > R.cap(s, w)) return `Next up: ${say}. Your ${w === 'cash' ? 'vault is' : 'tank is'} too small to save for it, so upgrade that first.`;
+  const left = Math.ceil((r[0] - s[w]) / 500) * 500;
+  if (left > 0) return `Next up: ${say}. About ${n0(left)} more ${w} to go.`;
+  return R.builders(s) < 1 ? '' : `You can pay for ${say}. Tap your ${camp ? 'camp' : 'house'}.`;
 }
 const mine = () => (
   my(),
@@ -1030,7 +1046,7 @@ function who(k) {
 function menu() {
   card(
     'Postal Code Wars',
-    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=school>Play the Fixer’s guide</button><button class=go data-a=home>Go to my street</button>${visit ? '' : '<button class=go data-a=maps>World map</button>'}<button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class=go data-a=off>${s.off ? 'I’m back' : 'I’m going away'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button><button class="go grey" data-a=sv-open>My save</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo. Northern lights by NOAA. The globe: NASA and Natural Earth. The land from above: contains modified Copernicus Sentinel data 2024–2026.${TOWN.credit ? ' ' + TOWN.credit : ''}</p>`,
+    `<p>${esc(street(s.home < 0 ? 0 : s.home))}. House level ${R.hq(s)}, ${s.took.length + 1} street${s.took.length ? 's' : ''} held.</p><button class=go data-a=school>Play the Fixer’s guide</button><button class=go data-a=home>Go to my street</button>${visit ? '' : '<button class=go data-a=maps>World map</button>'}<button class=go data-a=gate>${s.code ? 'Move to another postal code' : 'Move to my real postal code'}</button><button class=go data-a=off>${s.off ? 'I’m back' : 'I’m going away'}</button><button class="go red" data-a=${s.test ? 'bench' : 'test'}>Test anything</button>${s.test && !TESTING ? '<button class="go grey" data-a=test>Back to my real game</button>' : ''}<button class="go grey" data-a=sound>${SND.muted() ? 'Turn the sound on' : 'Turn the sound off'}</button>${SND.muted() ? '' : '<button class="go grey" data-a=hear>Play a test sound</button>'}<button class="go grey" data-a=sv-open>My save</button><p style="margin-top:12px">${s.test ? 'You are in a copy of your game. Your real one is safe and waiting.' : 'Testing uses a copy of your game, so try whatever you like.'}</p><p class=credit>Map data © OpenStreetMap contributors, Overture Maps Foundation. Postal codes from Statistics Canada’s address register. Weather by Open-Meteo. Northern lights by NOAA. The globe: NASA and Natural Earth. The land from above: contains modified Copernicus Sentinel data 2024–2026.${TOWN.credit ? ' ' + TOWN.credit : ''}</p>`,
   );
 }
 // ---------- test anything: any building, any crew, any enemy ----------
@@ -1180,7 +1196,7 @@ function targets() {
       notes = (GD.on() ? '' : RP.belt(s)) + (nu ? `<button class=lead data-a=learn>${pc('cannon', 1, 1)}<span>New to this? Do a practice raid first.<small>One minute, free crew, nothing to lose. It shows you how a raid works.</small></span></button>` : GD.on() ? '' : gameDay()); // one of the two, never both. The big button comes first
     h = `<div class=duo><div class=hero>${`<button class="ib" data-a=log aria-label="Battle log">${I.log}${rev ? '<i class=dot>!</i>' : ''}</button>`}<div class=art>${pc('hq', open()[0] ? open()[0].l : 1, open()[0] ? open()[0].o : 1)}${['sparky', 'ice', 'goon', 'goon', 'goon'].map((k, i) => `<span class=f${i}>${pc('@' + k, R.gear(s))}</span>`).join('')}</div><b class="hn t">Battle</b>${have || GD.lead() ? `<button class="go red big" data-a=scout data-i=${(open()[0] || {}).i}>Find a street<small>Start with the easiest</small></button>` : '<button class="go big" data-a=army>Pick a crew first<small>They are free</small></button>'}</div><div class=near>${wayCard()}${notes}<h3>Streets next to you</h3>${open()
       .map((q) => {
-        const L = R.loot(q.l),
+        const L = R.loot(q.x ?? q.l),
           p = 1 - ((s.paid || {})[q.i] || 0) / 100;
         return `<button class=crow data-a=scout data-i=${q.i} style="--c:${face(q.o)}"><span class="ci flag">${pc('hq', q.l, q.o)}<b>${q.l}</b></span><b class="cn t">${R.BOSS[q.o - 1]}</b><span class=cr><i class=t>${n0(L.cash * p)}${I.cash}</i><i class=t>${n0(L.oil * p)}${I.oil}</i></span><small>${ST.badge(s, q.i)}${esc(street(q.i))} ${s.beat[q.i] ? starsOf(s.beat[q.i]) : ''}${q.def ? '<em class=hard>Moving in on you</em>' : q.l > R.hq(s) ? '<em class=hard>Tougher than you</em>' : ''}</small></button>`;
       })
@@ -1273,7 +1289,7 @@ const nook = (i) => {
 function practice(o) {
   // a free fight: your crew, your cash and your streets are not touched
   const q = o.k ? (rivals().filter((q) => D.sure(q.i)).map((q) => [nook(q.i)[0] * 2 + D.clutter(q.i) / 300, q]).sort((a, b) => a[0] - b[0])[0] || [0, rivals()[0]])[1] : clear(open()) || clear(rivals()) || rivals()[0],
-    f = o.k ? null : foe({ ...q, l: o.l }),
+    f = o.k ? null : foe({ ...q, l: o.l, x: o.l }),
     L = o.k ? lesson(q.i, R.lone(o.k, o.l)) : f.L,
     h = L[0].l,
     w = o.w ?? (o.guide ? 0 : R.WTOP[h - 1]);
@@ -1318,7 +1334,7 @@ function fight(q, free, easy, sp) {
       w: set ? R.WORTH[l - 1] : R.worth(s, l) * up.w,
       by: 0,
       o: q.o,
-      guards: R.guards(list, l, { i: q.i, share: M ? M.guards * up.guards : 1, boss: set ? set.boss : M.boss }).filter((g) => !set || set.gd || g.k === 'boss'),
+      guards: R.guards(list, set ? l : (q.x ?? l), { i: q.i, share: M ? M.guards * up.guards : 1, boss: set ? set.boss : M.boss }).filter((g) => !set || set.gd || g.k === 'boss'),
       gd: R.tier(l),
       late: M ? M.late : 0,
       mad: M && M.mad,
@@ -1740,7 +1756,7 @@ function juicy() {
     done = free ? [] : (s.paidx || {})[q.i] || [];
   D.setPlates(
     r.b
-      .map((b, n) => ({ b, e: !done.includes(n) && !visit && R.extra(q.l || 1, b) }))
+      .map((b, n) => ({ b, e: !done.includes(n) && !visit && R.extra(q.x ?? (q.l || 1), b) }))
       .filter((v) => v.e || (v.b.bo && v.b.range))
       .map(({ b, e }) => ({
         x: b.x,
@@ -2050,6 +2066,7 @@ function finish() {
     home();
     if (live) {
       R.settleHit(s, h, r, live.list, Date.now());
+      if (live.tut) s.gh = (s.gh || 0) + 1; // the Fixer's own lesson, not a real visit
       SND.scene(h.stars ? 'lose' : 'win');
       if (!live.tut) PH.news(PL.hit(s, h, Date.now()));
       save();
@@ -2091,7 +2108,7 @@ function finish() {
     return;
   }
   if (was.lead) s.learned = 1;
-  const g = R.settle(s, q.i, q.l, r),
+  const g = R.settle(s, q.i, q.x ?? q.l, r),
     T = LL.after(s, q.i, r.stars); // what it did for the town
   PH.news(PL.after(s, q, { ...PL.facts(r), cash: g.cash + g.bcash, oil: g.oil + g.boil }, Date.now()));
   s.log = [
@@ -2409,6 +2426,9 @@ document.addEventListener('click', (ev) => {
   } else if (a === 'sound') {
     SND.mute(!SND.muted());
     menu();
+    return;
+  } else if (a === 'hear') {
+    toast(SND.demo() ? `A coin, a shot and a bang. Nothing? Turn the volume up${/iPhone|iPad/.test(navigator.userAgent) ? ', and check that your iPhone is not on silent' : ''}.` : 'This browser has no sound.');
     return;
   } else if (a === 'menu') {
     sel = null;

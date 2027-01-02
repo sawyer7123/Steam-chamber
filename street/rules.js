@@ -451,23 +451,48 @@ export const BOSS = ['Dozer', 'Nikki', 'Duke'],
   AI = ['#465160', '#808c99', '#b7c1cb'], // the gangs the game plays are grey, three shades of it. A bright colour always means a real person (Sawyer, Jan 1, 2027)
   COL = HOMEFIGHT ? ['#22cdb6', ...AI, '#ffb21a'] : ['#ffb21a', ...AI, '#22cdb6'], // whose it is: you, the three of them, and a buddy whose link you opened
   MATE = '#e2d17c'; // the people of your own squad, who the game plays too: your own gold, washed out
-export function rival(i, l) {
+// OURS: between two levels there are two steps, so the next street is always a bit harder and never a wall. x = 2.33 is a level 2+1 street that has a third of what the next level adds.
+// A whole number is a street with everything its level allows
+export const up = (x) => Math.ceil(x - 0.001),
+  part = (x) => x - up(x) + 1;
+const between = (x, f) => f(up(x) - 1) + (f(up(x)) - f(up(x) - 1)) * part(x),
+  some = (x, n) => (part(x) > 0.99 ? n : Math.ceil(part(x) * n - 0.05));
+export const WALLED = (x) => (part(x) > 0.99 ? WALLS[up(x) - 1] : Math.round(between(x, (l) => WALLS[l - 1])));
+function has(i, x) {
+  // how many of everything stand on street i: at a step between two levels only part of what is new, guns first
+  const l = up(x);
+  if (part(x) > 0.99) return COUNT[l];
+  const C = { ...COUNT[l - 1] },
+    news = ORDER.flatMap((k) => Array.from({ length: Math.max(0, COUNT[l][k] - COUNT[l - 1][k]) }, () => k)).filter((k) => !TRAP[k]),
+    pick = (L) => L.map((k, n) => [rnd(i, 40 + n + l * 20), k]).sort((a, b) => a[0] - b[0]).slice(0, some(x, L.length)); // prettier-ignore
+  for (const [, k] of [...pick(news.filter((k) => RANGE[k] || k === 'hid')), ...pick(news.filter((k) => !RANGE[k] && k !== 'hid'))]) C[k]++;
+  return C;
+}
+export function rival(i, x) {
   // the same street always has the same base
-  const L = [{ k: 'hq', l }],
-    C = COUNT[l];
+  const l = up(x),
+    f = part(x),
+    L = [{ k: 'hq', l }],
+    C = has(i, x);
   for (const k of ORDER)
     if (k !== 'hq' && !TRAP[k]) {
-      const top = B[k].L.filter((r) => r[4] <= l).length;
-      for (let n = 0; n < C[k]; n++) if (top) L.push({ k, l: Math.max(1, top - Math.floor(rnd(i, L.length) * 2)) });
+      const now = topAt(k, l),
+        was = f > 0.99 ? now : topAt(k, l - 1) || now;
+      for (let n = 0; n < C[k]; n++) if (now) L.push({ k, l: Math.max(1, (f > 0.99 || rnd(i, L.length + 60) < f ? now : was) - Math.floor(rnd(i, L.length) * 2)) });
     }
   const w = (b) => (RANGE[b.k] ? 2 : DECO[b.k] ? 0 : 1),
     D = L.slice(1).sort((a, b) => w(b) - w(a) || rnd(i, a.l) - 0.5); // guns nearest the house, decorations on the outside
   return [L[0], ...D].map((b, n) => ({ ...b, lot: n }));
 }
 const trapsAt = (h) => Object.fromEntries(Object.keys(TRAP).map((k) => [k, { n: COUNT[Math.min(6, h)][k], l: Math.max(1, topAt(k, h)) }]));
-export const trapped = (i, l, L) => [...L, ...setTraps(L, trapsAt(l), (n) => rnd(i, n + 90))]; // a rival's buildings where they stand, with the traps round them
+const trapsOn = (x) => (part(x) > 0.99 ? trapsAt(up(x)) : Object.fromEntries(Object.entries(trapsAt(up(x) - 1)).map(([k, t]) => [k, { ...t, n: Math.round(between(x, (l) => COUNT[l][k])) }])));
+export const trapped = (i, x, L) => [...L, ...setTraps(L, trapsOn(x), (n) => rnd(i, n + 90))]; // a rival's buildings where they stand, with the traps round them
 const LT = {};
 export const loot = (l) => {
+  if (!LT[l] && part(l) < 0.99) {
+    const mid = (w) => Math.round(between(l, (q) => loot(q)[w]) / 50) * 50;
+    LT[l] = { cash: mid('cash'), oil: mid('oil') };
+  }
   if (!LT[l]) {
     const C = COUNT[l],
       top = (k) => B[k].L.filter((r) => r[4] <= l).length;
@@ -597,15 +622,16 @@ export function guards(list, l, x = {}) {
   // a squad by every camp, and from house 2 one by the house. On your own street they stand in smaller squads, so you have something to command.
   // x: share = how many of them are there (0.25 to 1.5), kinds = who, i = street number, boss = the Boss is home, home = it is your street
   const at = list.map((b, n) => (b.k === 'yard' ? n : -1)).filter((n) => n >= 0),
-    K = x.kinds && x.kinds.length ? x.kinds : POST[Math.min(6, l) - 1],
-    w = (x.w || WORTH[Math.min(6, l) - 1]) * KEEN;
+    K = x.kinds && x.kinds.length ? x.kinds : POST[Math.min(6, up(l)) - 1],
+    W = x.w || (part(l) > 0.99 ? WORTH[Math.min(6, l) - 1] : between(l, (q) => WORTH[q - 1])),
+    w = W * KEEN;
   if (l > 1) at.push(0);
   const share = x.share ?? 1,
     all = at.length * share * (x.home ? HOMELY : 1),
     n = at.length ? Math.max(1, Math.round((x.home ? Math.min(7, at.length * 2 - (l > 1 ? 1 : 0)) : at.length) * share)) : 0,
     o = [];
   for (let j = 0; j < n; j++) o.push({ k: K[(j + (x.i || 0)) % K.length], n: at[j % at.length], w: (w * all) / n });
-  if (x.boss) o.push({ k: 'boss', n: 0, w: x.w || WORTH[Math.min(6, l) - 1] });
+  if (x.boss) o.push({ k: 'boss', n: 0, w: W });
   return o;
 }
 const HOMEKIND = ['goon', 'ice', 'sparky', 'rocket', 'pirate', 'drone', 'medic']; // whoever is in your crew also guards your street
@@ -614,9 +640,9 @@ export const homeGuard = (s) => HOMEKIND.filter((k) => s.crew[k] > 0 || (k === '
 // ---------- what a gang brings ----------
 const TASTE = [[], ['goon', 'ice', 'goon', 'wb', 'pirate', 'goon', 'ice', 'sparky', 'rocket', 'goon', 'medic'], ['sparky', 'pirate', 'drone', 'goon', 'sparky', 'wb', 'drone', 'pirate', 'sparky', 'rocket', 'goon'], ['goon', 'sparky', 'rocket', 'goon', 'wb', 'medic', 'ice', 'sparky', 'goon', 'rocket', 'goon']]; // Dozer likes it big, Nikki likes it fast, Duke pays for the good stuff
 const FROM = { goon: 1, sparky: 1, pirate: 2, ice: 2, wb: 2, drone: 4, rocket: 5, medic: 5 }; // from what level on
-export function army(l, n, o = 0) {
+export function army(l, n, o = 0, few = 0) {
   // what a gang of level l brings, a different size each time
-  const m = Math.max(3, Math.round(SLOTS[Math.min(6, l) - 1] * (0.62 + 0.38 * rnd(n, 3)))),
+  const m = few || Math.max(3, Math.round(SLOTS[Math.min(6, l) - 1] * (0.62 + 0.38 * rnd(n, 3)))),
     L = (TASTE[o] && TASTE[o].length ? TASTE[o] : MIX).filter((k) => FROM[k] <= l);
   return tally(Array.from({ length: m }, (_, i) => L[i % L.length]));
 }
@@ -702,8 +728,9 @@ export function play(list, hit) {
 }
 export function onYou(s, who, list, now, n, lv, walls = [], x = {}) {
   // a gang is at the gate: what they bring and what you have, before anybody moves. list = your standing buildings with their places
-  const l = lv || Math.min(hq(s), 6),
-    crew = { ...army(l, n, who.o), ...(x.boss ? { boss: 1 } : {}) },
+  const l = lv || (s.test ? Math.min(hq(s), 6) : Math.min(hq(s), best(s) || 1)), // as strong as your own camp, so a new house alone does not bring you a bigger army than you can answer
+    few = lv ? null : FEW[seen(s)],
+    crew = { ...army(l, n, who.o, few && few[0]), ...(x.boss && !few ? { boss: 1 } : {}) },
     h = Math.min(6, hq(s)),
     w = Math.max(worth(s), s.test ? WORTH[h - 1] : 0),
     post = [0, ...list.map((b, i) => (b.k === 'yard' ? i : -1)).filter((i) => i > 0)],
@@ -718,7 +745,7 @@ export function onYou(s, who, list, now, n, lv, walls = [], x = {}) {
     l,
     gear: tier(l),
     crew,
-    w: +(WORTH[l - 1] * PUSH[l - 1]).toFixed(2),
+    w: +(WORTH[l - 1] * PUSH[l - 1] * (few ? few[1] : 1)).toFixed(2),
     gd: Math.max(gear(s), s.test ? tier(h) : 0),
     guards: G.map((g) => ({ ...g, w: +g.w.toFixed(2) })),
     ...(x.live ? { live: 1 } : {}), // you were there and gave the orders
@@ -732,6 +759,8 @@ export function onYou(s, who, list, now, n, lv, walls = [], x = {}) {
     list: list.map(({ k, l, lot, x, y, a, bo }) => ({ k, l, lot, a, ...(bo ? { bo } : {}), x: +x.toFixed(1), y: +y.toFixed(1) })),
   };
 }
+export const seen = (s) => (s.hitn || 0) - (s.gh || 0); // how often somebody came, the guide's own visit (s.gh) not counted
+const FEW = [[3, 1.25], [4, 1.15], [5, 1.05]]; // OURS: the first three times anybody comes to your street they come to have a look: this many squads, this strong, and the Boss stays home
 const HEADS = 5; // OURS: seconds you get to put your people where you want them, when you are there yourself
 const PUSH = [0.8, 1.3, 1.25, 1.35, 1.12, 1.2]; // OURS: how strong their squads are next to yours at the same level. You have a whole street of guns on your side
 export function settleHit(s, hit, r, list, now) {

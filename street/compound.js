@@ -415,10 +415,13 @@ const mid = (p) => [(p.x1 + p.x2) / 2, (p.y1 + p.y2) / 2],
     return v - Math.floor(v);
   };
 export const allowed = (s) => (s.test ? WALLS[5] : WALLS[Math.min(6, hq(s)) - 1]);
-export function rivalWalls(i, l, P) {
+export function rivalWalls(i, x, P) {
   // a rival's pieces: the best their house allows, some stretches one level behind
-  const top = WTOP[l - 1];
-  return top ? P.map((p) => ({ ...p, l: Math.max(1, top - (hash(i, p.e) < (p.o ? 0.35 : 0.15) ? 1 : 0)) })) : [];
+  const l = Math.ceil(x - 0.001),
+    f = x - l + 1,
+    top = WTOP[l - 1],
+    was = f > 0.99 ? top : Math.max(1, WTOP[l - 2]); // a street on its way up (R.rival) still has some of its old ones
+  return top ? P.map((p) => ({ ...p, l: Math.max(1, (f > 0.99 || hash(i + 7, p.e) < f ? top : was) - (hash(i, p.e) < (p.o ? 0.35 : 0.15) ? 1 : 0)) })) : [];
 }
 export function keep(s, P) {
   // your own pieces: s.w = { n: how many you have put up, p: [[x, y, level]] }. When the walls move, a piece that stays put keeps its level and the rest go to the outer wall first, best ones first

@@ -5,7 +5,8 @@
 const W = globalThis,
   KEY = 'pcw-sound',
   LOAD = W.OfflineAudioContext || W.webkitOfflineAudioContext,
-  LIVE = W.AudioContext || W.webkitAudioContext;
+  LIVE = W.AudioContext || W.webkitAudioContext,
+  SMALL = !!(W.matchMedia && W.matchMedia('(pointer: coarse)').matches);
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v),
   db = (v) => Math.pow(10, v / 20),
   any = (a, b) => a + Math.random() * (b - a);
@@ -2212,7 +2213,7 @@ function wire() {
   hp.type = 'highpass';
   hp.frequency.value = 52;
   // the limiter only leans on the peaks. It turns everything up by 4 dB by itself (measured), which the gain in front of it takes back and more
-  const pre = g(0.44, lim);
+  const pre = g(SMALL ? 0.72 : 0.44, lim); // a phone's speaker is small and there is traffic around it: the same mix, over 4 dB louder (measured on the way out, the gate above still holds)
   lim.connect(clip);
   hp.connect(pre);
   bus = { lim, pre };
@@ -2910,9 +2911,27 @@ function open() {
     ac = ac || null;
   }
 }
+const beat = { t: -1, at: 0 };
+function frozen() {
+  // an iPhone that was in a pocket can come back saying it plays while its clock stands still
+  const t = ac.currentTime,
+    n = performance.now();
+  if (t !== beat.t) {
+    beat.t = t;
+    beat.at = n;
+  }
+  return n - beat.at > 1500;
+}
 function wake() {
   // browsers only let a page speak after you touch it, and a phone call can take that away again
-  if (off || !LIVE || (DOC && DOC.hidden) || (ac && ac.state === 'running')) return;
+  if (off || !LIVE || (DOC && DOC.hidden)) return;
+  if (ac && ac.state === 'running') {
+    if (!lab.ctx && frozen()) {
+      beat.at = performance.now();
+      settle(ac.suspend().then(() => ac.resume()));
+    }
+    return;
+  }
   open();
   if (ac)
     try {
@@ -2932,6 +2951,16 @@ function sleep() {
   } catch {
     /* gone already */
   }
+}
+export function demo() {
+  // the test in the menu: a coin, a shot and a bang, one after the other, whatever else is going on
+  wake();
+  [
+    ['coin', 0],
+    ['rifle', 500],
+    ['boomM', 1000],
+  ].forEach(([n, t]) => setTimeout(() => (has(n) ? play(n, { to: 'ui', k: 'ui', g: 0.8 }) : ui('coin')), t + 60));
+  return !!ac;
 }
 export const muted = () => off;
 export function mute(v = true) {

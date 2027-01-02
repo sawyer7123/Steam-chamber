@@ -103,6 +103,50 @@ export const jobs = {
     job.step();
     return shelve(job.done(), q.x, q.y, true);
   },
+  plate({ L }) {
+    // the ground under a base: how far every spot is from its closest lot, less than nothing inside (base.js, plate). L: [{ x, y, a, w, d }]
+    const N = 96,
+      EDGE = 46,
+      JOIN = 11, // two lots closer than twice this, like on both sides of a road, get one rim round the both of them
+      B = L.map((r) => ({ x: r.x, y: r.y, c: Math.cos((r.a * Math.PI) / 180), s: Math.sin((r.a * Math.PI) / 180), w: r.w / 2, d: r.d / 2, k: Math.hypot(r.w, r.d) / 2 + EDGE })),
+      x = Math.min(...B.map((b) => b.x - b.k)),
+      y = Math.min(...B.map((b) => b.y - b.k)),
+      w = Math.max(...B.map((b) => b.x + b.k)) - x,
+      h = Math.max(...B.map((b) => b.y + b.k)) - y,
+      X = (u) => x + ((u + 0.5) / N) * w,
+      Y = (v) => y + ((v + 0.5) / N) * h,
+      F = new Float32Array(N * N),
+      D = new Uint8Array(N * N),
+      E = [];
+    for (let v = 0; v < N; v++)
+      for (let u = 0; u < N; u++) {
+        let m = 99;
+        for (const b of B) {
+          const a = X(u) - b.x,
+            e = Y(v) - b.y,
+            p = Math.abs(a * b.c + e * b.s) - b.w,
+            q = Math.abs(e * b.c - a * b.s) - b.d;
+          m = Math.min(m, Math.hypot(Math.max(p, 0), Math.max(q, 0)) + Math.min(Math.max(p, q), 0));
+        }
+        F[v * N + u] = m;
+      }
+    for (let v = 1; v < N - 1; v++)
+      for (let u = 1; u < N - 1; u++) {
+        const i = v * N + u;
+        if (F[i] >= JOIN && (F[i - 1] < JOIN || F[i + 1] < JOIN || F[i - N] < JOIN || F[i + N] < JOIN)) E.push([X(u), Y(v), F[i] - JOIN]); // the edge, so many metres out
+      }
+    for (let v = 0; v < N; v++)
+      for (let u = 0; u < N; u++) {
+        let m = F[v * N + u];
+        if (m < JOIN && m > -4) {
+          let n = 40;
+          for (const [a, b, c] of E) n = Math.min(n, Math.hypot(a - X(u), b - Y(v)) - c);
+          m = JOIN - n; // and back in again
+        }
+        D[v * N + u] = Math.max(0, Math.min(255, (m + 20) * 4));
+      }
+    return { D, N, x, y, w, h };
+  },
   base({ L, sun, light, war }) {
     // L: [{ r, i, k, l, seed, own, up, id, w }]. war and w: see weld
     lite.value = light;

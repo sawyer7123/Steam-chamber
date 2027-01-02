@@ -4,7 +4,7 @@ import { lite } from './lite.js';
 const WALL = 3, METAL = 7, LAMP = 9, STUCCO = 12, FLOOD = [255, 246, 226], k = (c, f) => c.map((x) => Math.min(255, x * f));
 const CON = [146, 144, 137], DARK = [58, 63, 70], STEEL = [92, 100, 110], YEL = [236, 178, 44], BLK = [34, 35, 38], TAN = [176, 156, 116], BRASS = [196, 150, 62];
 export function yard(P, l, top, W, F, kind) { // before the building: the ground it stands on
-  const f = (P.f = l / top), S = P.S, c = f > 0.45 ? [112, 112, 109] : f > 0.2 ? [110, 106, 98] : [106, 98, 82]; P.S = P.out.pad; const w = W - 0.5, d = F - 0.5, q = (a, b, e, g, y, col) => P.face([[a, b], [e, b], [e, g], [a, g]].map(([u, v]) => P.p(u, y, v)), P.p(0, -9, 0), col, WALL);
+  const f = (P.f = l / top), S = P.S, c = (f > 0.45 ? [112, 112, 109] : f > 0.2 ? [110, 106, 98] : [106, 98, 82]).map((x, i) => x * 0.62 + P.own[i] * 0.38); P.S = P.out.pad; const w = W - 0.5, d = F - 0.5, q = (a, b, e, g, y, col) => P.face([[a, b], [e, b], [e, g], [a, g]].map(([u, v]) => P.p(u, y, v)), P.p(0, -9, 0), col, WALL);
   q(-w, -d, w, d, 0.02, c); const n = 3; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = -w + (2 * w * i) / n, b = -d + (2 * d * j) / n; q(a + 0.07, b + 0.07, a + (2 * w) / n - 0.07, b + (2 * d) / n - 0.07, 0.03, k(c, 1.02 + P.rnd() * 0.14)); }
   for (let i = 0; i < 7; i++) { const u = (P.rnd() - 0.5) * w * 1.6, v = (P.rnd() - 0.5) * d * 1.6, r = 0.6 + P.rnd() * 1.4; q(u - r, v - r * 0.6, u + r, v + r * 0.6, 0.04, k(c, 0.86)); } P.S = S;
   rim(P, W + 0.4, F + 0.4, 1.6, [104, 92, 68], 0.8);

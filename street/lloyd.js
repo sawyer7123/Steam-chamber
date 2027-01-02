@@ -12,6 +12,7 @@ export const OURS = {
   days: 14, // a season
   hold: 24, // hours you must keep more than half the town
   answer: 24, // hours to answer when a gang moves in (the owner agreed to a day in the first plan)
+  soft: 5, // a newcomer's first streets that are as easy as it gets
   pay: 30, // cash and oil an hour for each level of a street
   sector: 35, // cash and oil an hour, for everyone in the squad, for each street in a sector you hold most of
   bank: 24, // hours of street pay that wait for you
@@ -346,8 +347,10 @@ export function begin(s, now, seed) {
     hi = s.test ? 6 : clamp(h + 3, 1, 6),
     order = [...g.ids].sort((a, b) => D[a] - D[b] || a - b),
     lv = {};
+  const soft = lo < 2 && !s.test ? OURS.soft : 0; // a newcomer's first streets have one gun and no walls, after that it goes up a step at a time
   order.forEach((i, n) => {
-    lv[i] = clamp(lo + Math.floor((n / order.length) * (hi - lo + 1)) + (marks.has(i) ? 1 : 0), 1, 6);
+    const l = !soft ? lo + Math.floor((n / order.length) * (hi - lo + 1)) : n < soft ? 1 : 2 + Math.floor(((n - soft) / (order.length - soft)) * (hi - 1));
+    lv[i] = clamp(l + (marks.has(i) ? 1 : 0), 1, 6);
   }); // easy next door, harder the farther you go, and a sector's landmark street is a level up
   s.L = {
     v: 1,
@@ -406,6 +409,31 @@ export function lvl(s, i) {
   const L = s.L,
     up = Math.min(Math.floor(L.h / 120), Math.max(0, hq(s) - L.h0));
   return clamp(L.lv[i] + up - ((L.help[i] || 0) > L.h ? 1 : 0), 1, 6);
+}
+const SM = new WeakMap();
+function third(s, i) {
+  // where street i stands among the streets of its level, from your home outwards: 0, 1 or 2
+  const L = s.L;
+  if (isOut(s, i)) return Math.floor(roll(13, i, 5) * 3);
+  let m = SM.get(L);
+  if (!m || m.home !== s.home) {
+    const g = G(s),
+      D = hops(g, s.home),
+      at = {};
+    m = { home: s.home };
+    for (let l = 1; l <= 6; l++) {
+      const I = g.ids.filter((q) => !isOut(s, q) && L.lv[q] === l).sort((a, b) => D[a] - D[b] || a - b);
+      I.forEach((q, n) => (at[q] = Math.floor((3 * n) / I.length)));
+    }
+    m.at = at;
+    SM.set(L, m);
+  }
+  return m.at[i] ?? 2;
+}
+export function steps(s, i) {
+  // the same with the two steps before every level (rules.js, rival): 1, 1.33, 1.67, 2, 2.33 and so on
+  const l = lvl(s, i);
+  return l < 2 ? 1 : [+(l - 0.67).toFixed(2), +(l - 0.33).toFixed(2), l][third(s, i)];
 }
 export const front = (s, i) => G(s).nb[i].some((j) => !s.L.own[j][0] !== !s.L.own[i][0]);
 export const sector = (s, k) => {
@@ -759,7 +787,7 @@ export function claim(s, now, seed) {
 export const target = (s, i) => {
   const p = pushOn(s.L, i),
     o = s.L.own[i] && s.L.own[i][0];
-  return o || p ? { i, l: lvl(s, i), o: p ? p.g : o, ...(p ? { def: 1 } : {}) } : null;
+  return o || p ? { i, l: lvl(s, i), x: steps(s, i), o: p ? p.g : o, ...(p ? { def: 1 } : {}) } : null;
 };
 export const reachable = (s, i) => !!(pushOn(s.L, i) || (s.L.own[i] && s.L.own[i][0] && (front(s, i) || isOut(s, i)))); // far out of town you can go anywhere: nobody there is waiting for you
 const NM = new WeakMap();
@@ -771,7 +799,7 @@ export function near(s) {
   if (old && old.key === key) return old.v;
   const g = G(s),
     D = hops(g, s.home),
-    by = (a, b) => a.l - b.l || D[a.i] - D[b.i] || a.i - b.i,
+    by = (a, b) => a.x - b.x || D[a.i] - D[b.i] || a.i - b.i,
     my = new Set(mine(s)),
     P = L.push
       .filter((p) => !L.own[p.i][1])

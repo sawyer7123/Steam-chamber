@@ -1,22 +1,26 @@
 // A city is too big for one map in one go, so it is kept in squares of 2 km (city.js). The map runs over the whole city, and its squares come in as you get near them and go
 // again when you are far away. The ground is painted on the phone itself (paint.js). The 86 streets you fight over are picked around your home.
-import { TOWN, VISIT, file, grab, id } from './towns.js';
+import { TOWN, VISIT, file, grab, id, lull } from './towns.js';
 import { order, place } from './works.js';
 
 const C = TOWN.city,
   S = 2048,
   N = id === 'country' ? 3 : 2, // squares each way round the middle one: the blocks in there are numbered first, and saved games count on those numbers
   AT = `pcw-${id}.at`;
-const fetched = async (f) => {
-    for (let t = 0; ; t++)
+const fetched = async (f, wait) => {
+    // wait: nobody is looking at it yet, so it never gives up because the signal is gone
+    for (let t = 0; ; t++) {
+      let r = null;
       try {
-        const r = await grab(f);
-        if (!r.ok) throw new Error(`${f} ${r.status}`);
-        return await r.arrayBuffer();
+        r = await grab(f);
+        if (r.ok) return await r.arrayBuffer();
+        throw new Error(`${f} ${r.status}`);
       } catch (e) {
-        if (t > 3) throw e;
-        await new Promise((r) => setTimeout(r, 600 * (t + 1)));
+        if (t > 3 && !(wait && (!r || r.ok || r.status > 499))) throw e;
+        if (t > 3) await lull();
+        else await new Promise((r) => setTimeout(r, 600 * (t + 1)));
       }
+    }
   },
   I0 = C.i0 || 0, // the first square of this map: in the country the map is a window on both provinces
   J0 = C.j0 || 0,
@@ -32,7 +36,7 @@ const fetched = async (f) => {
 const fits = ([i, j]) => [clamp(i, I0 + N, I0 + C.nx - 1 - N), clamp(j, J0 + N, J0 + C.ny - 1 - N)];
 export const cellOf = (x, y) => fits([Math.floor((x - C.gx) / S), Math.floor((y - C.gy) / S)]); // city metres -> square
 let pages = null;
-const book = () => (pages ||= fetched('codes.bin').then(unpack)), // every postal code of the city, only when somebody asks
+const book = () => (pages ||= fetched('codes.bin').then(unpack).catch((e) => ((pages = null), Promise.reject(e)))), // every postal code of the city, only when somebody asks
   index = fetched('index.bin').then(unpack); // which square every block lies in, the blocks for the houses the city's own blocks left out, and what the landmarks stand in for
 
 // ---------- where you are ----------
@@ -256,7 +260,7 @@ export async function paint(...a) {
   return (await self()).paint(...a);
 }
 export const view = (I, J, pri) => id === 'country' ? import('./country.js').then((m) => m.view(I, J)) : fetched(`v_${I}_${J}.bin`).then((buf) => order('view', () => ({ buf }), pri)); // 3 by 3 squares from high up
-export const from = (f) => fetched(f);
+export const from = (f, wait) => fetched(f, wait);
 
 // ---------- the blocks ----------
 const steps = (a, n, X, Y) => {
@@ -279,9 +283,9 @@ let at = null, // the city's own number of a block -> its number here
   first = 0, // all that are there from the start
   seat = null; // square -> its blocks
 const zones = new Map();
-const zone = (q) => {
+const zone = (q, wait) => {
   const k = `${Math.floor(q.i / 3)}_${Math.floor(q.j / 3)}`;
-  if (!zones.has(k)) zones.set(k, fetched(`z_${k}.bin`).then(unpack).catch((e) => (zones.delete(k), Promise.reject(e)))); // prettier-ignore
+  if (!zones.has(k)) zones.set(k, fetched(`z_${k}.bin`, wait).then(unpack).catch((e) => (zones.delete(k), Promise.reject(e)))); // prettier-ignore
   return zones.get(k);
 };
 function area(name) {
@@ -397,7 +401,7 @@ export async function rest(pause, came, where) {
     const c = where(),
       away = (q) => Math.max(Math.abs(q.x + S / 2 - c.x), Math.abs(q.y + S / 2 - c.y)),
       q = todo.splice(todo.reduce((a, _, i) => (away(todo[i]) < away(todo[a]) ? i : a), 0), 1)[0],
-      Z = await zone(q);
+      Z = await zone(q, true).catch((e) => (console.warn(e), {})); // one part that is not there does not keep the others away
     for (const z of Z[q.k] || []) (fill(z, Math.round(q.x * 10), Math.round(q.y * 10)), more.push(at[z.i]));
     if (++n === size && todo.length) {
       came(more, false);
