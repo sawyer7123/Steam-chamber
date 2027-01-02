@@ -28,6 +28,7 @@ function hire() {
     quit();
   }
 }
+setTimeout(hire, 0); // it gets ready while the town is still on its way
 function quit() {
   off = true;
   if (w) w.terminate();

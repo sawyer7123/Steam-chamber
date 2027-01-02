@@ -2654,6 +2654,7 @@ const homeIn = () => {
   // has the land your base stands on come in?
   const v = VISIT && city && [VISIT.base.X - city.mid[0], VISIT.base.Y - city.mid[1]],
     q = VISIT ? null : read(KEY) || read(KEY + '.bak');
+  if (VISIT && !city) return inHand(-1e6, -1e6, 1e6, 1e6);
   if (v) return inHand(v[0] - 500, v[1] - 500, v[0] + 500, v[1] + 500);
   if (!q || !(q.home >= 0) || (city && String(q.sq) !== String(city.here))) return true;
   if (!D.sure(q.home)) return false;

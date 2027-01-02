@@ -85,7 +85,7 @@ export const jobs = {
     if (place) setPlace(place);
     if (here) land.settle(here);
   },
-  town: land.town,
+  piece: land.piece,
   square: land.square,
   tall: land.tall,
   lamps: land.lamps,

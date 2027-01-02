@@ -46,7 +46,7 @@ let pins = [
 ];
 
 const canvas = $('map');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.debug.checkShaderErrors = false; // asking for errors makes the page wait for the graphics card
 let dpr = Math.min(devicePixelRatio || 1, 2);
 renderer.setPixelRatio(dpr);
 renderer.setClearColor(HAZE);
@@ -221,7 +221,7 @@ class Layer { // desk: where its pictures are made, n of at most max at a time, 
       const c = this.cell(i, j); if (!c) continue; const x = c[0] + c[2] / 2, y = c[1] + c[3] / 2, d = Math.hypot(x - E.x, E.y, -y - E.z); if (d > this.reach || !frustum.intersectsSphere(sph.set(v3.set(x, 0, -y), Math.hypot(c[2], c[3]) / 2))) continue;
       want.push([d, i, j, c]);
     }
-    want.sort((a, b) => a[0] - b[0]); want.length = Math.min(want.length, this.keep); let fading = false;
+    want.sort((a, b) => a[0] - b[0]); want.length = Math.min(want.length, this.keep); const mid = (q) => Math.hypot(q[3][0] + q[3][2] / 2 - cam.x, q[3][1] + q[3][3] / 2 - cam.y); want.sort((a, b) => mid(a) - mid(b)); let fading = false; // the middle of the screen first
     for (const [d, i, j, c] of want) { const t = this.tile(i, j, c[2], c[3]); t.d = d; t.used = now; if (!t.state && !this.hold && this.desk.n < this.desk.max && !(t.retry > now)) { loading++; this.desk.n++; t.state = 1; this.load(t, () => { loading--; this.desk.n--; }); } }
     if (this.T.size > this.keep + 6) for (const t of [...this.T.values()].filter((t) => t.used !== now && t.state !== 1).sort((a, b) => a.used - b.used).slice(0, this.T.size - this.keep - 6)) { this.T.delete(t.i * 4096 + t.j); dropTile(t); }
     for (const t of this.T.values()) if (t.state === 2) { const u = t.mesh.material.uniforms.fade; t.mesh.visible = this.on; if (u.value < 1) { u.value = Math.min(1, (now - t.born) / 260); fading = true; } }
@@ -435,7 +435,7 @@ function rows(m, px) { // which plots of a square are on the screen, and how fin
   G.groups = out; if (!see) m.visible = false;
 }
 const reachOf = (c) => Math.hypot(c.x - cam.x, c.y - cam.y), rim = (c) => Math.hypot(Math.max(0, Math.abs(c.x - cam.x) - CHUNK / 2), Math.max(0, Math.abs(c.y - cam.y) - CHUNK / 2));
-function addSquares(L, rank = 0) { L.forEach((q, n) => chunks.set(q.k, new Square(q, rank * 64 + n))); }
+function addSquares(L, rank = 0) { L.forEach((q, n) => chunks.set(q.k, new Square(q, q.o ?? rank * 64 + n))); }
 function buildChunk(c) { // something was built where houses stood, or is gone again: the square is drawn anew next to the page, and the old one stays until then
   c.skip = hidden.get(c.k) || null; c.v++;
   if (c.b || c.bj || c.up) raise(c); if (c.n || c.nj) refine(c); dirty = true;
@@ -469,8 +469,25 @@ function sinking(dt) { // true while they are still moving
 }
 export const sharp = () => { const l = layers[layers.length - 1]; if (!l) return false; const t = l.get(Math.floor((cam.x - BOX[0]) / 512), Math.floor((cam.y - BOX[1]) / 512)); return !l.on || !l.cell(Math.floor((cam.x - BOX[0]) / 512), Math.floor((cam.y - BOX[1]) / 512)) || (!!t && t.state === 2); }; // is the ground in the middle of the screen there?
 export const streetsIn = (i) => !CITY || (!!town && town.streetsIn(i));
-export const inHand = (...b) => (CITY ? !!town && town.inHand(...b) : allIn); // have the houses and streets in there (west, south, east, north) come in?
-let town = null, allIn = false;
+export const inHand = (...b) => (CITY ? !!town && town.inHand(...b) : based && pieces.every((q) => q.st === 2 || away(q, ...b))); // have the houses and streets in there (west, south, east, north) come in?
+let town = null;
+// A small town comes in squares of 2 km, the ones round your base first
+let showing = false; const opened = new Promise((ok) => { const look = () => (window.pcwDrop || document.getElementById('load').hidden || performance.now() > 12e3 ? ok((showing = true)) : setTimeout(look, 50)); look(); }); // your street is on the screen: what lies further off can come now
+let pieces = [], based = false; const away = (q, x0, y0, x1, y1) => q.i * 2048 >= x1 || (q.i + 1) * 2048 <= x0 || q.j * 2048 >= y1 || (q.j + 1) * 2048 <= y0, toPiece = (q) => Math.hypot(Math.max(q.i * 2048 - cam.x, 0, cam.x - (q.i + 1) * 2048), Math.max(q.j * 2048 - cam.y, 0, cam.y - (q.j + 1) * 2048));
+async function bringPieces(buf) {
+  const open = [];
+  const one = async () => {
+    for (let q; (q = pieces.filter((p) => !p.st).sort((a, b) => toPiece(a) - toPiece(b))[0]); ) {
+      if (!showing && toPiece(q) > 1000) { await new Promise((r) => setTimeout(r, 40)); continue; }
+      q.st = 1;
+      try {
+        const b = await buf(`sq/${q.i}_${q.j}.bin`);
+        open.push(order('piece', () => ({ buf: b }), () => toPiece(q)).then((r) => { kinds = r.kinds; addSquares(r.L); stacks = [...stacks, ...r.stacks]; q.st = 2; look && look.stale(); hooks.grown && hooks.grown(); dirty = true; })); // the next one is on its way while this one is unpacked
+      } catch (e) { q.st = 0; e && console.warn('houses', e); await new Promise((r) => setTimeout(r, 2500)); } // no signal just now
+    }
+  };
+  await Promise.all(Array.from({ length: 9 }, one)); await Promise.all(open);
+}
 // ---------- shaders ----------
 // The graphics card needs a moment for every new kind of surface, on some computers a long one. It works on them next to the game: what is made of something new
 // stays away until its surface is ready, so a picture never has to wait for it.
@@ -504,19 +521,21 @@ async function start() {
     town.onSquare((q, r) => { kinds = r.kinds; addSquares(r.L, q.rank); q.L = r.L.map((c) => chunks.get(c.k)); ST.lay(q.k, q.rank, r.roads, r.roads.box); if (r.stacks.length) fx && fx.plumes((stacks = [...stacks, ...r.stacks])); look && look.stale(); const H = town.held(); if (H) ST.settled(H); hooks.grown && hooks.grown(); dirty = true; },
       (q) => { if (q.L.some((c) => c.list)) return false; for (const c of q.L) { fell(c); chunks.delete(c.k); } q.L = null; ST.lift(q.k); return true; }); // false: somebody works with its houses
   } else {
-    near = mapData('near'); const all = Promise.all([buf('buildings.json'), buf('scatter.json')]).then(([bd, sc]) => { fill(0.35); return order('town', () => ({ bd, sc }), () => -1); }), net = mapData('roads').then((d) => ST.lay('all', 0, ST.pack(d), BOX));
-    all.then((r) => { kinds = r.kinds; stacks = r.stacks; addSquares(r.L); return Promise.all([net, place]); }).then(() => { allIn = true; ST.settled(['all']); fx && fx.plumes(stacks); hooks.grown && hooks.grown(); dirty = true; }).catch((e) => { console.error(e); stuck(); });
+    near = mapData('near'); const net = Promise.all([mapData('roads').then((d) => ST.lay('all', 0, ST.pack(d), BOX)), place, near]).then(() => { based = true; hooks.grown && hooks.grown(); });
+    near.then((L) => { pieces = L.filter((k) => k[0] === 's').map((k) => { const [i, j] = k.slice(1).split('_').map(Number); return { i, j, st: 0 }; }); return Promise.all([bringPieces(buf), net]); }).then(() => { ST.settled(['all']); fx && fx.plumes(stacks); hooks.grown && hooks.grown(); dirty = true; }).catch((e) => { console.error(e); stuck(); });
   }
-  ground(near && (await near)); if (!town) wideGround();
+  ground(near && (await near));
   const tf = await mapData('turf'); fill(0.25); await place; buildTurf(tf);
+  if (!town && !VISIT && eye0 === TOWN.cam) try { const h = tf.tiles[JSON.parse(localStorage.getItem(TOWN.save)).home]; if (h) { cam.x = goal.x = h.c[0] / 10; cam.y = goal.y = h.c[1] / 10; cam.d = goal.d = 300; } } catch { /* nobody lives here yet */ }
   if (town) { const h = (await town.home()) || TOWN.cam; town.dwell(h[0], h[1], 2600); Object.assign(cam, { x: h[0], y: h[1] }); Object.assign(goal, cam); }
   look = createLook({ uni, cam, renderer, scene, solid, SOLID, bMat, chunks, prime, primed }); fx = createFx({ scene, uni, cam, solid, SOLID, haze: HAZE_GLSL, carVert, carFrag, carGeometry, rand }); fx.plumes(stacks);
   ground2 = SKY.skirt({ THREE, scene, uni, haze: HAZE_GLSL, noise: NOISE_GLSL, mid: () => middle });
   ready = true; dirty = true; showLabels();
   const t0 = performance.now(), here = { ...cam }; for (let p = 0; ; ) { // what you see first: the blocks around you, and the ground under them
-    const q = town ? town.upTo(here.x, here.y, 700) : allIn ? 1 : 0; fill((q - p) * 0.4); p = q; if (q === 1) break; await new Promise((r) => setTimeout(r, 25)); if (performance.now() - t0 > 2e4 && !navigator.onLine) throw new Error('no signal'); }
+    const q = town ? town.upTo(here.x, here.y, 700) : based ? 1 - pieces.filter((q) => q.st !== 2 && !away(q, here.x - 700, here.y - 700, here.x + 700, here.y + 700)).length / 9 : 0; fill((q - p) * 0.4); p = q; if (q === 1) break; await new Promise((r) => setTimeout(r, 25)); if (performance.now() - t0 > 2e4 && !navigator.onLine) throw new Error('no signal'); }
   window.pcwSetMood = setMood; hooks.ready && hooks.ready(); window.pcwReady = true;
   // the rest comes in while you play
+  await opened; if (!town) wideGround();
   order('sightseeing', () => ({ bridges: TOWN.place && !town ? placed.bridges : [] }), () => 3e3).then(({ L, pins: P }) => { for (const g of L) put(mbs(g), () => { const m = mesh(g); if (g.ice != null) { season.push([m, g.ice]); m.visible = g.ice === mood.s > 0.35; } }); if (P.length) { pins = P; showLabels(); } }).catch((e) => e && console.warn('landmarks', e));
   later(() => buf(town ? 'lamps.bin' : 'lamps.json').then((b) => order('lamps', () => ({ buf: b }), () => 2e3)).then((l) => { ST.light(l); look.stale(); dirty = true; }), 50);
   if (town) {
@@ -627,7 +646,7 @@ function stream(now) {
   pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm); const E = camera.position, sky = CITY && cam.d > 3600; // from high up a city is all paint, apart from its towers
   const close = layers[layers.length - 1]; close.on = !sky && cam.d < 3800; if (CITY) layers[1].on = cam.d < 8000;
   // close to the ground the sharp pieces come first, and the wider ones under them once nothing else is waiting
-  const low = CITY && cam.d < 1300, wide2 = layers[layers.length - 2]; if (loading || ordered()) calmAt = now; wide2.hold = low && now - calmAt < 700;
+  const low = cam.d < 1300, wide2 = layers[layers.length - 2]; if (loading || ordered()) calmAt = now; wide2.hold = low && now - calmAt < 700; if (CITY) layers[0].hold = low && !showing;
   let busy = false; for (const l of low ? [...layers.slice(0, -2), close, wide2] : layers) if (l.run(now)) busy = true; if (wide2.hold) waker ||= setTimeout(() => { waker = 0; dirty = true; }, 800);
   // paint each piece of ground once: one that lies hidden under finished closer pieces is skipped
   let open = false; for (let n = 0; n < layers.length; n++) { const l = layers[n], next = layers[n + 1]; for (const t of l.T.values()) { if (t.used !== now) continue; const full = t.state === 2 && t.mesh.material.uniforms.fade.value >= 1, hid = next && next.covers(t, l.size); if (full && hid) t.mesh.visible = false; } }
