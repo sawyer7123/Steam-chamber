@@ -1,4 +1,4 @@
-/* The real places (places.js), the quick games in them (spotgames.js) and the northern lights (aurora.js) */
+/* The real places (places.js), the quick games in them (arcade.js) and the northern lights (aurora.js) */
 /* their names on the map */
 #pzn {
   position: fixed;
@@ -587,399 +587,256 @@ body:has(#sheet:not([hidden])) #pzn {
   line-height: 1.1;
 }
 
-/* ---------- the quick games ---------- */
+/* ---------- the quick games (arcade.js) ---------- */
 #spg {
   position: fixed;
   inset: 0;
   z-index: 39;
   display: grid;
   place-items: center;
-  background: #0a0f14c9;
+  background: #0a0f14d9;
   touch-action: none;
-  padding: env(safe-area-inset-top) 12px env(safe-area-inset-bottom);
+  user-select: none;
+  -webkit-user-select: none;
+  padding-top: env(safe-area-inset-top);
 }
-.sg {
+#spg[hidden] {
+  display: none;
+}
+.qg {
   position: relative;
-  width: min(440px, 100%);
-  display: flex;
-  flex-direction: column;
   border: 4px solid #17110b;
   border-radius: 20px;
   overflow: hidden;
   background: #e9e0cd;
   color: #33281b;
-  animation: pzv 0.25s cubic-bezier(0.3, 1.5, 0.6, 1);
+  animation: pzv 0.22s cubic-bezier(0.3, 1.5, 0.6, 1);
 }
-.sg header {
+.qg header {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 7px 8px 8px 10px;
+  height: 56px;
+  box-sizing: border-box;
+  padding: 5px 8px 6px 10px;
   background: var(--c);
   border-bottom: 4px solid #17110b;
   box-shadow: inset 0 3px 0 #fff4;
 }
 .sgi svg {
   display: block;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
 }
-.sg h2 {
+.qg h2 {
   flex: 1;
   min-width: 0;
   font-weight: 400;
-  font-size: 22px;
-  line-height: 1.05;
+  font-size: 23px;
+  line-height: 1;
   color: #fff;
+}
+.qg h2 small {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sg .x {
+.qg header p {
+  display: none;
+}
+.qg .x {
   position: static;
   flex: none;
 }
-.sgt {
-  padding: 10px 14px 4px;
-  font-size: 18px;
-  text-align: center;
-  line-height: 1.2;
-}
-.sgt b {
-  font-weight: 400;
-  color: #c2410c;
-}
-.sgm {
-  padding: 6px 14px;
-}
-.sgf {
-  min-height: 92px;
-  padding: 4px 14px 14px;
-  display: grid;
-  align-items: center;
-}
-.sgf .go {
-  min-height: 70px;
-}
-.sgh.dn {
-  transform: translateY(3px);
-  filter: brightness(1.15);
-}
-.sgr {
-  text-align: center;
-  color: #fff;
-  animation: pzv 0.3s cubic-bezier(0.3, 1.8, 0.6, 1);
-}
-.sgr b {
-  display: block;
-  font-weight: 400;
-  font-size: 31px;
-  line-height: 1;
-}
-.sgr.r3 b {
-  color: #ffd23f;
-}
-.sgr.r0 b {
-  color: #ff9a80;
-}
-.sgr i {
-  font-style: normal;
-}
-.sgr u {
-  text-decoration: none;
-  font-size: 26px;
-  color: #6b5f4c;
-}
-.sgr u.on {
-  color: #ffd23f;
-}
-.sgr small {
-  display: block;
-  font-size: 15px;
-}
-/* the pump */
-.pmp {
-  display: grid;
-  gap: 1px;
-  padding: 13px 16px 15px;
-  border: 4px solid #17110b;
-  border-radius: 15px;
-  background: #b9d6a8;
-  text-align: right;
-  color: #1c2b18;
-}
-.pmp small {
-  text-align: left;
-  font-size: 15px;
-}
-.pmp b {
-  font:
-    700 58px/1 ui-monospace,
-    Menlo,
-    Consolas,
-    monospace;
-  letter-spacing: -1px;
-}
-.pmp b.pm2 {
-  font-size: 30px;
-}
-.pmp b.near {
-  color: #b3261e;
-}
-.pmb {
-  display: block;
-  height: 12px;
-  margin-top: 9px;
-  border: 2px solid #1c2b18;
-  border-radius: 7px;
-  overflow: hidden;
-}
-.pmb u {
-  display: block;
-  width: 0;
-  height: 100%;
-  background: #1c2b18;
-}
-/* the pile */
-.stk {
+.qgm {
   position: relative;
-  height: 240px;
-  border: 4px solid #17110b;
-  border-radius: 15px;
-  overflow: hidden;
-  background: linear-gradient(#9fd0ef, #e7f2f5 70%, #8b8f86 70%);
+  display: grid;
 }
-.skb {
+.qg canvas {
+  display: block;
+  touch-action: none;
+  cursor: none;
+}
+.qgp {
   position: absolute;
-  height: 31px;
-  border: 3px solid #17110b;
-  border-radius: 4px;
-  background: #c98b4b;
-}
-.skb.zcr {
-  background:
-    linear-gradient(90deg, #0000 calc(50% - 2px), #7c5226 calc(50% - 2px) calc(50% + 2px), #0000 calc(50% + 2px)),
-    linear-gradient(#d99a55 0 45%, #7c5226 45% 52%, #c98b4b 52%);
-}
-.skb.zbo {
-  background: linear-gradient(90deg, #0000 42%, #f4e3bd 42% 58%, #0000 58%), #c9985c;
-}
-.skb.zca {
-  background: linear-gradient(#b5483a 0 60%, #f1e2c0 60%);
-}
-.skb.zpz {
-  background: linear-gradient(#fff 0 55%, #d8402f 55% 75%, #fff 75%);
-}
-.skb.zlu {
-  border-radius: 2px;
-  background: repeating-linear-gradient(#e0b070 0 7px, #b98545 7px 9px);
-}
-.skb.zti {
-  border-radius: 13px;
-  background: linear-gradient(#4a5057 0 30%, #23272b 30% 70%, #3a4046 70%);
-}
-.skb.sn {
-  animation: skb 0.25s;
-}
-@keyframes skb {
-  40% {
-    filter: brightness(1.8);
-    transform: scale(1.05, 1.15);
-  }
-}
-.skb.off {
-  transition:
-    transform 0.6s cubic-bezier(0.5, 0, 1, 0.7),
-    opacity 0.6s;
-  transform: translateY(190px) rotate(40deg);
-  opacity: 0;
-}
-@starting-style {
-  .skb.off {
-    transform: none;
-    opacity: 1;
-  }
-}
-/* the order */
-.orb {
+  inset: 0;
   display: grid;
   place-items: center;
-  height: 128px;
+  padding: 10px;
+  background: #0a0f1480;
 }
-.orb svg {
-  width: 120px;
-  height: 120px;
+.qgp:empty {
+  display: none;
 }
-.orb b {
-  font-weight: 400;
-  font-size: 84px;
-  color: #fff;
-}
-.orb.pop svg {
+.qgr {
+  width: min(340px, 100%);
+  box-sizing: border-box;
+  padding: 13px 14px 14px;
+  border: 4px solid #17110b;
+  border-radius: 18px;
+  background: #e9e0cd;
+  text-align: center;
   animation: pzv 0.25s cubic-bezier(0.3, 1.7, 0.6, 1);
 }
-.orl {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
+.qgr p {
+  font-size: 16px;
+  line-height: 1.2;
+  margin: 7px 0 0;
 }
-.orl i {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border: 3px solid #17110b;
-  border-radius: 12px;
-  background: #cdbf9f;
-}
-.orl i.seen {
-  background: #fff3cf;
-}
-.orl i.ok {
-  background: #a5e07a;
-}
-.orl i.no {
-  background: #ff9a80;
-}
-.orl svg {
-  width: 42px;
-  height: 42px;
-}
-.ork {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-.ork button {
-  height: 72px;
-  border: 4px solid #17110b;
-  border-radius: 15px;
-  background: linear-gradient(#fffaf0, #dccfb2);
-  display: grid;
-  place-items: center;
-}
-.ork button.y {
-  background: #a5e07a;
-}
-.ork button.n {
-  background: #ff9a80;
-}
-.ork svg {
-  width: 54px;
-  height: 54px;
-  pointer-events: none;
-}
-/* the lock and the darts */
-.lck svg,
-.drt svg {
-  display: block;
-  width: min(290px, 100%);
-  margin: 0 auto;
-}
-.lck.shk {
-  animation: shk 0.25s;
-}
-@keyframes shk {
-  25% {
-    transform: translateX(-9px);
-  }
-  75% {
-    transform: translateX(9px);
-  }
-}
-.pns {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 9px;
-}
-.pns i {
-  min-width: 44px;
-  height: 34px;
-  border: 3px solid #17110b;
-  border-radius: 10px;
-  background: #cdbf9f;
-  font-style: normal;
+.qgr p.qgh {
+  margin: 0;
   font-size: 19px;
-  line-height: 28px;
-  text-align: center;
 }
-.pns .ok {
-  background: #79d04a;
+.qgr em {
+  font-style: normal;
+  color: #c2410c;
 }
-.pns .so {
-  background: #ffd35a;
-}
-.pns .no {
-  background: #ff9a80;
-}
-/* the robbers */
-.rgb {
-  height: 12px;
-  border: 3px solid #17110b;
-  border-radius: 7px;
-  background: #cdbf9f;
-  overflow: hidden;
-}
-.rgb u {
+.qgr > b {
   display: block;
-  height: 100%;
-  background: #ef6a12;
-}
-.rng {
-  position: relative;
-}
-.rgn {
-  position: absolute;
-  right: 0;
-  bottom: -50px;
   font-weight: 400;
   font-size: 34px;
+  line-height: 1;
   color: #fff;
 }
-.rgw {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+.qgr.r3 > b {
+  color: #ffd23f;
+}
+.qgr > div:last-child {
+  display: flex;
   gap: 9px;
+  margin-top: 12px;
+}
+.qgr .go {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.qgs {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
   margin-top: 9px;
-  padding: 11px;
-  border: 4px solid #17110b;
-  border-radius: 15px;
-  background: #a5552f repeating-linear-gradient(#0000 0 13px, #0002 13px 15px);
 }
-.wn {
-  height: 88px;
-  border: 4px solid #17110b;
-  border-radius: 10px;
-  overflow: hidden;
-  background: linear-gradient(#26343a, #3c525b);
+.qgs i {
+  display: grid;
+  justify-items: center;
+  min-width: 62px;
+  padding: 2px 4px 4px;
+  border: 3px solid #17110b;
+  border-radius: 12px;
+  background: #cfc4ad;
+  font-style: normal;
+  font-size: 16px;
+  line-height: 1.05;
 }
-.wn svg {
+.qgs svg {
+  width: 30px;
+  height: 30px;
+  fill: #b1a58c;
+}
+.qgs i.on {
+  background: #ffe9a8;
+}
+.qgs i.on svg {
+  fill: #ffd23f;
+  animation: pzv 0.35s cubic-bezier(0.3, 2, 0.6, 1);
+}
+/* on anything wide the words go next to the game, so it gets the whole height */
+.qg.wide {
+  display: flex;
+}
+.qg.wide header {
+  width: 262px;
+  height: auto;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  border-bottom: 0;
+  border-right: 4px solid #17110b;
+  padding: 10px;
+}
+.qg.wide header p {
   display: block;
   width: 100%;
-  height: 100%;
-  animation: wn 0.14s ease-out;
+  margin: 6px 0 0;
+  padding: 10px 11px;
+  box-sizing: border-box;
+  border: 3px solid #17110b;
+  border-radius: 13px;
+  background: #e9e0cd;
+  font-size: 17px;
+  line-height: 1.25;
 }
-@keyframes wn {
-  from {
-    transform: translateY(100%);
+.qgw {
+  display: none;
+}
+.qg.wide .qgw {
+  display: block;
+  width: 100%;
+  text-align: center;
+  color: #fff;
+}
+.qgw b {
+  display: block;
+  font-weight: 400;
+  font-size: 18px;
+  margin-top: 8px;
+}
+.qgw i {
+  color: #33281b;
+}
+.qgr .go .pzc b {
+  font-size: 19px;
+}
+.qg.wide .qg0 > :not(:last-child) {
+  display: none; /* it stands next to it already */
+}
+.qg.wide .qg0 > div:last-child {
+  margin-top: 0;
+}
+@media (max-height: 429px) {
+  .qg.wide header {
+    width: 190px;
+  }
+  .qg.wide header p {
+    font-size: 14px;
+    padding: 6px 8px;
+  }
+  .qg.wide h2 {
+    font-size: 17px;
+  }
+  .qgp {
+    padding: 4px;
+  }
+  .qgr {
+    padding: 7px 8px 8px;
+  }
+  .qgr p,
+  .qgs i {
+    font-size: 13px;
+    margin-top: 4px;
+  }
+  .qgr p.qgh {
+    font-size: 15px;
+  }
+  .qgr > b {
+    font-size: 24px;
+  }
+  .qgs svg {
+    width: 20px;
+    height: 20px;
+  }
+  .qgs i {
+    min-width: 46px;
+  }
+  .qgr .go {
+    font-size: 17px;
+    padding-left: 4px;
+    padding-right: 4px;
   }
 }
-.wn.on {
-  background: linear-gradient(#ffe2a0, #f5b95c);
-}
-.wn.got {
-  background: #79d04a;
-}
-.wn.sry {
-  background: #ff5a46;
-}
-.wn.got svg,
-.wn.sry svg {
-  transform: translateY(70%) rotate(12deg);
-  transition: transform 0.18s;
-}
-
 /* ---------- the northern lights ---------- */
 #auc {
   position: fixed;
@@ -1079,63 +936,9 @@ body:has(#desk:not([hidden])) .aub,
   .aub {
     left: calc(88px + var(--sl));
   }
-  .sg {
-    width: min(720px, 100%);
-    display: grid;
-    grid-template-columns: 1.25fr 1fr;
-    grid-template-rows: auto auto 1fr;
-  }
-  .sg header {
-    grid-column: 1 / 3;
-    padding: 3px 8px 4px 10px;
-  }
   .sgi svg {
     width: 32px;
     height: 32px;
-  }
-  .sgt {
-    grid-column: 2;
-    grid-row: 2;
-    padding: 14px 14px 4px;
-  }
-  .sgm {
-    grid-column: 1;
-    grid-row: 2 / 4;
-    padding: 8px 4px 10px 12px;
-  }
-  .sgf {
-    grid-column: 2;
-    grid-row: 3;
-  }
-  .stk {
-    height: 232px;
-  }
-  .wn {
-    height: 62px;
-  }
-  .rgw {
-    padding: 8px;
-    gap: 7px;
-  }
-  .rgn {
-    display: none;
-  }
-  .lck svg,
-  .drt svg {
-    width: min(210px, 100%);
-  }
-  .pns {
-    margin-top: 5px;
-  }
-  .ork {
-    gap: 6px;
-  }
-  .ork button {
-    height: 60px;
-  }
-  .ork svg {
-    width: 44px;
-    height: 44px;
   }
 }
 .pzhi {

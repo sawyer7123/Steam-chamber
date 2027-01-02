@@ -1,22 +1,40 @@
 // How the real places look: one small picture for every kind, and the sheet of pins the map draws from (places.js).
 const S = (d) => `<svg viewBox="0 0 60 60"><g stroke="#17110b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="none">${d}</g></svg>`;
-// n = what one is called, m = more than one, c = its colour, g = the games you play there, two of them, so it is never the same twice running (spotgames.js)
+// n = what one is called, m = more than one, c = its colour, g = the games you play there, a few, so it is never the same twice running (arcade-games.js)
 // cash, oil: what it pays, next to the others. b = what a visit does for your next fight
 export const KIND = {
-  btc: { n: 'Bitcoin ATM', m: 'Bitcoin ATMs', c: '#f7931a', g: ['lock'], cash: 0.3, oil: 0, sats: 1, b: '' },
-  big: { n: 'Big store', m: 'Big stores', c: '#e0574a', g: ['range', 'stack'], cash: 1, oil: 0.6, b: '' },
-  gas: { n: 'Gas station', m: 'Gas stations', c: '#3f9ad6', g: ['pump', 'stack'], cash: 0, oil: 1, b: 'gas' },
-  bank: { n: 'Bank', m: 'Banks', c: '#4fa35a', g: ['lock', 'range'], cash: 1.1, oil: 0, b: '' },
-  sport: { n: 'Sports and outdoors', m: 'Sports stores', c: '#b5683a', g: ['range', 'darts'], cash: 0.4, oil: 0, b: 'sport' },
-  build: { n: 'Building supplies', m: 'Building supply stores', c: '#d99a2b', g: ['stack', 'lock'], cash: 0.4, oil: 0, b: 'build' },
-  bar: { n: 'Bar', m: 'Bars', c: '#c98a2e', g: ['darts', 'range'], cash: 0.6, oil: 0, b: 'bar' },
-  hotel: { n: 'Hotel', m: 'Hotels', c: '#7c6bd0', g: ['order', 'darts'], cash: 0.6, oil: 0, b: 'hotel' },
-  auto: { n: 'Auto shop', m: 'Auto shops', c: '#5f7f95', g: ['stack', 'pump'], cash: 0.3, oil: 0.3, b: 'auto' },
-  drug: { n: 'Pharmacy', m: 'Pharmacies', c: '#35a99a', g: ['order', 'lock'], cash: 0.5, oil: 0, b: 'drug' },
-  liquor: { n: 'Liquor and smokes', m: 'Liquor stores', c: '#9a4d86', g: ['stack', 'darts'], cash: 0.6, oil: 0, b: 'liquor' },
-  tech: { n: 'Electronics', m: 'Electronics stores', c: '#4b78d0', g: ['lock', 'range'], cash: 0.4, oil: 0, b: 'tech' },
-  store: { n: 'Food store', m: 'Food stores', c: '#6aa83a', g: ['stack', 'order'], cash: 0.5, oil: 0, b: 'store' },
-  food: { n: 'Restaurant', m: 'Restaurants', c: '#e07b39', g: ['order', 'stack'], cash: 0.4, oil: 0, b: 'food' },
+  btc: { n: 'Bitcoin ATM', m: 'Bitcoin ATMs', c: '#f7931a', g: ['chart', 'lock'], cash: 2, oil: 0, b: '' },
+  big: { n: 'Big store', m: 'Big stores', c: '#e0574a', g: ['range', 'sort', 'crane'], cash: 1, oil: 0.6, b: '' },
+  gas: { n: 'Gas station', m: 'Gas stations', c: '#3f9ad6', g: ['pump', 'drive', 'pipes'], cash: 0, oil: 1, b: 'gas' },
+  bank: { n: 'Bank', m: 'Banks', c: '#4fa35a', g: ['sneak', 'lock', 'range'], cash: 1.1, oil: 0, b: '' },
+  sport: { n: 'Sports and outdoors', m: 'Sports stores', c: '#b5683a', g: ['shoot', 'skeet'], cash: 0.4, oil: 0, b: 'sport' },
+  build: { n: 'Building supplies', m: 'Building supply stores', c: '#d99a2b', g: ['crane', 'pipes'], cash: 0.4, oil: 0, b: 'build' },
+  bar: { n: 'Bar', m: 'Bars', c: '#c98a2e', g: ['curl', 'darts', 'shoot'], cash: 0.6, oil: 0, b: 'bar' },
+  hotel: { n: 'Hotel', m: 'Hotels', c: '#7c6bd0', g: ['tray', 'burger', 'curl'], cash: 0.6, oil: 0, b: 'hotel' },
+  auto: { n: 'Auto shop', m: 'Auto shops', c: '#5f7f95', g: ['drive', 'pump', 'crane'], cash: 0.3, oil: 0.3, b: 'auto' },
+  drug: { n: 'Pharmacy', m: 'Pharmacies', c: '#35a99a', g: ['sort', 'lock'], cash: 0.5, oil: 0, b: 'drug' },
+  liquor: { n: 'Liquor and smokes', m: 'Liquor stores', c: '#9a4d86', g: ['curl', 'sort', 'drive'], cash: 0.6, oil: 0, b: 'liquor' },
+  tech: { n: 'Electronics', m: 'Electronics stores', c: '#4b78d0', g: ['pipes', 'lock', 'chart'], cash: 0.4, oil: 0, b: 'tech' },
+  store: { n: 'Food store', m: 'Food stores', c: '#6aa83a', g: ['sort', 'crane', 'range'], cash: 0.5, oil: 0, b: 'store' },
+  food: { n: 'Restaurant', m: 'Restaurants', c: '#e07b39', g: ['burger', 'tray', 'sort'], cash: 0.4, oil: 0, b: 'food' },
+};
+export const PLAY = {
+  // what the quick games are called
+  shoot: 'Shootout',
+  skeet: 'Clay pigeons',
+  drive: 'Getaway',
+  curl: 'Bar shuffleboard',
+  burger: 'Stack the order',
+  sort: 'Sort it out',
+  pipes: 'Hook it up',
+  chart: 'Ride the chart',
+  tray: 'Room service',
+  crane: 'High stack',
+  sneak: 'Past the guard',
+  lock: 'Pop the lock',
+  range: 'Robbery!',
+  darts: 'Darts',
+  pump: 'On the dot',
 };
 export const ORDER = Object.keys(KIND); // best first
 export const ICON = {
@@ -37,7 +55,6 @@ export const ICON = {
 };
 export const PIN = S('<path d="M30 4q19 0 19 19 0 12-19 33Q11 35 11 23 11 4 30 4z" fill="#ffb21a"/><circle cx="30" cy="23" r="8" fill="#fff"/>'),
   EYE = S('<path d="M4 30q26-34 52 0-26 34-52 0z" fill="#fff"/><circle cx="30" cy="30" r="10" fill="#3f9ad6"/><circle cx="30" cy="30" r="4" fill="#17110b"/>'),
-  SATS = S('<circle cx="30" cy="30" r="24" fill="#f7931a"/><path d="M33 8L16 33h12l-3 19 19-26H31z" fill="#fff" stroke-width="2.500"/>'),
   AURORA = S('<path d="M4 46q10-22 20-16t16-6 16-8v22q-10 2-18 8t-18 2-16 6z" fill="#3fd88f" stroke="none"/><path d="M4 34q10-22 20-16t16-6 16-6v18q-8 0-16 7t-18 3-18 8z" fill="#8df2b4" opacity=".85" stroke="none"/><circle cx="12" cy="10" r="1.500" fill="#fff" stroke="none"/><circle cx="34" cy="6" r="1.500" fill="#fff" stroke="none"/><circle cx="50" cy="52" r="1.500" fill="#fff" stroke="none"/>');
 
 // ---------- the sheet of pins: a column for every kind, a row for every state ----------

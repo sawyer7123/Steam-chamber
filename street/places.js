@@ -5,8 +5,7 @@ import * as M from './map.js';
 import { frame } from './sky.js';
 import { TOWN, file } from './towns.js';
 import * as SND from './sound.js';
-import * as SG from './spotgames.js';
-import { KIND, ORDER, ICON, PIN, EYE, SATS, STATE, sheet as atlas } from './places-art.js';
+import { KIND, PLAY, ORDER, ICON, PIN, EYE, STATE, sheet as atlas } from './places-art.js';
 const { THREE, cam, camera, hooks, redraw, scene, uni, where, world, flyTo, groundAt } = M;
 
 // ---------- the numbers ----------
@@ -16,15 +15,15 @@ const MIN = 6e4,
     hold: [3, 4, 5, 6, 8, 10], // how many places you can hold at each house level
     test: 24,
     more: 6, // spots you can buy on top
-    spot: 4000, // sats for the first one, every next one costs that much more
+    spot: 1, // what the first one costs, as a share of what a street of your level holds. Every next one costs that much more
     shut: 30 * MIN, // how long a place is busy after you dropped in
     atm: 4 * HOUR,
     hour: 0.02, // an hour's pay and a visit, as a share of what a street of your level holds (R.loot)
     drop: 0.03,
     full: 8, // hours until a place of yours is full
     set: 3, // that many of one kind pay half more
-    rush: 1000, // sats for an hour off everything you are building
-    open: 500, // sats to have every place open again
+    rush: 0.6, // the same for an hour off everything you are building
+    open: 0.3, // and to have every place open again
     belt: 3, // boosts you can carry into one fight
     trouble: [9 * MIN, 16 * MIN], // of playing, between two lots of trouble
     near: 3000,
@@ -254,15 +253,34 @@ function stateOf(s, p, now) {
   return holder(s, p) > 0 ? 1 : 0;
 }
 function recolour(some) {
+  // the ones you can see at once. All the others, ten thousand in a city, a little at a time while nobody is moving the map
   const s = G.s;
   if (!ready || !s) return;
   const now = Date.now();
   let n = 0;
-  for (const p of some || L) n += paintOne(p, stateOf(s, p, now)) ? 1 : 0;
-  if (n) {
-    pts.geometry.attributes.q.needsUpdate = true;
-    redraw();
+  for (const p of some || around(cam.x, cam.y, Math.min(1200, cam.d * 1.2))) n += paintOne(p, stateOf(s, p, now)) ? 1 : 0;
+  if (n) fresh();
+  if (!some) rest();
+}
+const fresh = () => {
+  pts.geometry.attributes.q.needsUpdate = true;
+  redraw();
+};
+let pass = 0;
+async function rest() {
+  const me = ++pass; // a newer one takes over
+  let n = 0,
+    t = 0;
+  for (const p of L) {
+    if (performance.now() - t > 4) {
+      await idle();
+      while (M.calmFor && M.calmFor() < 400) await new Promise((r) => setTimeout(r, 120));
+      if (me !== pass || !G.s) return void (n && fresh());
+      t = performance.now();
+    }
+    n += paintOne(p, stateOf(G.s, p, Date.now())) ? 1 : 0;
   }
+  if (n) fresh();
 }
 // ---------- their names, when you are close ----------
 const box = document.createElement('div');
@@ -280,6 +298,13 @@ function screen(p) {
   v.set(p.x, 0.5, -p.y).project(camera);
   return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight, v.z < 1];
 }
+function hint() {
+  // where the line of advice is. Asking the page for it is slow, so only when it says something else
+  const H = document.getElementById('hint'),
+    k = H.hidden ? '' : `${innerWidth},${innerHeight},${H.className},${H.textContent}`;
+  if (k !== hint.k) ((hint.k = k), (hint.r = k ? H.getBoundingClientRect() : null));
+  return hint.r;
+}
 function name() {
   const on = shown() && !G.raid && cam.d < 900 && G.calm(),
     k = on ? `${cam.x.toFixed(1)},${cam.y.toFixed(1)},${cam.d.toFixed(0)},${cam.a.toFixed(3)}` : '';
@@ -289,8 +314,7 @@ function name() {
   if (on) {
     const o = scale(),
       used = [],
-      H = document.getElementById('hint'),
-      hr = H.hidden ? null : H.getBoundingClientRect(),
+      hr = hint(),
       A = around(cam.x, cam.y, Math.max(220, cam.d * 0.9)).filter((p) => sees(p, o));
     A.sort((a, b) => b.near - a.near);
     for (const p of A) {
@@ -337,10 +361,12 @@ function under(px, py, near) {
 }
 
 // ---------- the rules ----------
-const own0 = () => ({ own: {}, cd: {}, b: {}, sats: 0, more: 0, n: 0, hi: 0, h: [], on: 0, tr: 0, run: null });
+const own0 = () => ({ own: {}, cd: {}, b: {}, more: 0, n: 0, hi: 0, h: [], on: 0, tr: 0, run: null, hs: {}, lg: '' }); // hs: your best and your level in every quick game
 export function st(s) {
   // yours, in the save. Anything odd in there is put right, never thrown away
   const P = s.pl && typeof s.pl === 'object' ? s.pl : (s.pl = own0());
+  if (P === st.ok) return P; // looked at already: this is asked for every pin there is
+  st.ok = P;
   for (const [k, v] of Object.entries(own0())) if (P[k] === undefined || P[k] === null || typeof P[k] !== typeof v) if (k !== 'run') P[k] = v;
   return P;
 }
@@ -368,14 +394,14 @@ function hourly(s, k, set = bonus(s, k)) {
   const u = G.R.loot(hq(s)),
     K = KIND[k],
     f = (v, w) => (w ? Math.max(25, Math.round(v * w * OURS.hour * set)) : 0);
-  return { cash: f(u.cash, K.cash), oil: f(u.oil, K.oil), sats: K.sats ? Math.round(150 * set) : 0 };
+  return { cash: f(u.cash, K.cash), oil: f(u.oil, K.oil) };
 }
 function visitPay(s, p, m = 1) {
   const u = G.R.loot(hq(s)),
     K = KIND[p.k],
     k = OURS.drop * m * tired(s) * (holder(s, p) > 0 ? 0.6 : 1) * (lights() ? 2 : 1),
     f = (v, w) => (w ? Math.max(40 * m, Math.round((v * w * k) / 5) * 5) : 0);
-  return { cash: f(u.cash, K.cash), oil: f(u.oil, K.oil), sats: K.sats ? Math.round(200 * m * tired(s) * (lights() ? 2 : 1)) : 0 };
+  return { cash: f(u.cash, K.cash), oil: f(u.oil, K.oil) };
 }
 function tired(s, now = Date.now()) {
   // everybody knows your face after a while: every visit within the hour pays a little less
@@ -391,18 +417,28 @@ function waiting(s, p, now = Date.now()) {
 const load_ = (s, p, now) => {
   const h = waiting(s, p, now) * OURS.full,
     u = hourly(s, p.k);
-  return { cash: Math.round(u.cash * h), oil: Math.round(u.oil * h), sats: Math.round(u.sats * h) };
+  return { cash: Math.round(u.cash * h), oil: Math.round(u.oil * h) };
 };
 const lights = () => !!(G.aurora && G.aurora());
-const sum = (A) => A.reduce((a, b) => ({ cash: a.cash + b.cash, oil: a.oil + b.oil, sats: a.sats + b.sats }), { cash: 0, oil: 0, sats: 0 });
+const more = (v, x) => ({ cash: Math.round(v.cash * x), oil: Math.round(v.oil * x) });
+const sum = (A) => A.reduce((a, b) => ({ cash: a.cash + b.cash, oil: a.oil + b.oil }), { cash: 0, oil: 0 });
 const n0 = (v) => Math.floor(v).toLocaleString('en-CA'),
   esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
-  coins = (v, big) => `<span class="pzc ${big ? 'big' : ''}">${v.cash ? `<b class=t>${n0(v.cash)}${G.I.cash}</b>` : ''}${v.oil ? `<b class=t>${n0(v.oil)}${G.I.oil}</b>` : ''}${v.sats ? `<b class=t>${n0(v.sats)}${SATS}</b>` : ''}</span>`;
+  coins = (v, big) => `<span class="pzc ${big ? 'big' : ''}">${v.cash ? `<b class=t>${n0(v.cash)}${G.I.cash}</b>` : ''}${v.oil ? `<b class=t>${n0(v.oil)}${G.I.oil}</b>` : ''}</span>`;
 function give(s, v) {
   // into your stores. What does not fit is lost only for cash and oil you never held
-  const g = G.R.haul(s, v.cash, v.oil);
-  st(s).sats += v.sats;
-  return g;
+  return G.R.haul(s, v.cash, v.oil);
+}
+function swap(s) {
+  // there was a second kind of money for a day (sats). Whoever has some left gets the cash it was worth, all of it, full stores or not
+  const P = st(s),
+    v = Math.round(((P.sats / 1000) * OURS.rush * G.R.loot(hq(s)).cash) / 10) * 10;
+  delete P.sats;
+  if (!(v > 0)) return;
+  s.cash += v;
+  G.toast(`Sats are gone from the game. You got ${n0(v)} cash for yours.`);
+  G.save();
+  G.refresh();
 }
 const far = (p) => {
   const s = G.s,
@@ -465,13 +501,13 @@ export function taken(s, p, r) {
     g = give(s, v);
   if (won) claim(s, p, Date.now());
   seen = p; // the card that opens next
-  return { won, v: { cash: Math.round(g.cash), oil: Math.round(g.oil), sats: v.sats }, lost: g.lost };
+  return { won, v: { cash: Math.round(g.cash), oil: Math.round(g.oil) }, lost: g.lost };
 }
 export const icon = (p) => `<i class=pzhi style="--c:${KIND[p.k].c}">${ICON[p.k]}</i>`;
 export const left = (p, r) => {
   // what you have not got yet, while you fight for it
   const v = pot(G.s, p, 1 - r.pct / 100);
-  return ['cash', 'oil', 'sats'].map((k) => (v[k] ? `<em>${k === 'sats' ? SATS : G.I[k]}${n0(v[k])}</em>` : '')).join('');
+  return ['cash', 'oil'].map((k) => (v[k] ? `<em>${G.I[k]}${n0(v[k])}</em>` : '')).join('');
 };
 export const loot = (v) => `<div class=pzv>${coins(v, 1)}</div>`;
 export const pot = (s, p, k = 1) => {
@@ -480,7 +516,7 @@ export const pot = (s, p, k = 1) => {
     b = G.R.loot(hq(s)),
     u = { cash: Math.max(a.cash, b.cash / 4), oil: Math.max(a.oil, b.oil / 4) },
     K = KIND[p.k];
-  return { cash: Math.round(u.cash * 0.3 * k * (K.cash || 0.2)), oil: Math.round(u.oil * 0.3 * k * (K.oil || 0)), sats: K.sats ? Math.round(1500 * k) : 0 };
+  return { cash: Math.round(u.cash * 0.3 * k * (K.cash || 0.2)), oil: Math.round(u.oil * 0.3 * k * (K.oil || 0)) };
 };
 function claim(s, p, now) {
   st(s).own[p.id] = { k: p.k, n: p.n, x: p.ax, y: p.ay, a: now - 30 * MIN };
@@ -513,6 +549,7 @@ export function tick(s, now = Date.now()) {
     tick.rev = s.L.rev; // a street changed hands
     recolour();
   }
+  if (P.sats !== undefined && G.still()) swap(s);
   if (!P.hi && !P.n && !count(s) && G.still() && cam.d < 1500 && around(cam.x, cam.y, 600).length) {
     P.hi = 1;
     G.toast('New: every pin is a real place. Tap one.');
@@ -593,7 +630,7 @@ function collect(s, A) {
   for (const p of A) {
     const o = st(s).own[p.id],
       v = load_(s, p, now);
-    if (!o || o.g || v.cash + v.oil + v.sats < 1) continue;
+    if (!o || o.g || v.cash + v.oil < 1) continue;
     const c = Math.max(0, R.cap(s, 'cash') - s.cash),
       i = Math.max(0, R.cap(s, 'oil') - s.oil),
       k = Math.min(1, v.cash ? c / v.cash : 1, v.oil ? i / v.oil : 1);
@@ -601,7 +638,7 @@ function collect(s, A) {
       stop = true;
       continue;
     }
-    const w = { cash: Math.round(v.cash * k), oil: Math.round(v.oil * k), sats: Math.round(v.sats * k) };
+    const w = { cash: Math.round(v.cash * k), oil: Math.round(v.oil * k) };
     give(s, w);
     o.a = now - (now - Math.max(o.a, now - OURS.full * HOUR)) * (1 - k);
     V.push(w);
@@ -631,7 +668,7 @@ export const eye = (x, y, t = 'See it for real') => `<a class="weye t" href="${l
 const who = (o) => (o > 0 ? `<span class=pzh style="--c:${G.face(o)}"><img src="${G.mug(o)}" alt=""><span><b>${G.R.BOSS[o - 1]}</b> runs this place</span></span>` : '');
 const low = (k) => (k === 'btc' ? 'Bitcoin ATMs' : KIND[k].m.toLowerCase());
 const wait = (ms) => (ms > HOUR ? `${Math.floor(ms / HOUR)}h ${Math.ceil((ms % HOUR) / MIN)}m` : `${Math.max(1, Math.ceil(ms / MIN))}m`);
-const does = (k) => (GEAR[k] ? `<b>${GEAR[k].n}:</b> ${GEAR[k].t} in your next fight` : NOW_[k] ? `${NOW_[k]}, at once` : k === 'btc' ? 'Crack it for sats. They buy hours off your builds and more' : '');
+const does = (k) => (GEAR[k] ? `<b>${GEAR[k].n}:</b> ${GEAR[k].t} in your next fight` : NOW_[k] ? `${NOW_[k]}, at once` : k === 'btc' ? 'The best cash in town' : '');
 export function show(p, note) {
   seen = p;
   const s = G.s,
@@ -651,8 +688,8 @@ export function show(p, note) {
   if (o && o.g) main = `<p class=pzt>${o.g.w}</p><button class="go red big" data-a=pl-sort>Sort it out</button><p class=pzs>It earns nothing until you do. Nothing is lost.</p>`;
   else {
     const v = o && load_(s, p, now),
-      any = v && v.cash + v.oil + v.sats > 0;
-    main = `<div class=pzw><button class="go big ${cd ? 'grey' : ''}" data-a=pl-drop ${cd ? 'disabled' : ''}>${cd ? `Busy for ${wait(cd)}` : 'Drop in'}<small>${cd ? 'They need a break from you' : 'A quick game, a few seconds'}</small></button><p>${does(p.k)}${does(p.k) ? '. ' : ''}${lo.cash || lo.oil || lo.sats ? `Pays ${range(lo, hi)}.` : ''}${lights() ? ' <b class=pza>Double while the northern lights are up.</b>' : ''}</p></div>${
+      any = v && v.cash + v.oil > 0;
+    main = `<div class=pzw><button class="go big ${cd ? 'grey' : ''}" data-a=pl-drop ${cd ? 'disabled' : ''}>${cd ? `Busy for ${wait(cd)}` : 'Drop in'}<small>${cd ? 'They need a break from you' : PLAY[gameAt(s, p)]}</small></button><p>${does(p.k)}${does(p.k) ? '. ' : ''}${lo.cash || lo.oil ? `Pays ${range(lo, hi)}.` : ''}${lights() ? ' <b class=pza>Double while the northern lights are up.</b>' : ''}</p></div>${
       o
         ? `<div class=pzw><button class="go big ${any ? '' : 'grey'}" data-a=pl-take ${any ? '' : 'disabled'}>${any ? `Collect ${coins(v)}` : 'Nothing yet'}<small>${coins(u)} an hour, for up to ${OURS.full} hours</small></button></div>`
         : h > 0
@@ -660,6 +697,7 @@ export function show(p, note) {
           : `<div class=pzw><button class="go big" data-a=pl-claim>Make it yours<small>${b === s.home ? 'It is on your own block' : s.L && b >= 0 && onMine(s, b) ? 'It is on your street' : 'Nobody runs this one'}</small></button><p>It earns you ${coins(u)} an hour.</p></div>`
     }`;
   }
+  arcade().catch(() => 0); // ready by the time you tap Drop in
   G.card(
     K.n,
     `<div class=pzd style="--c:${K.c}"><div class=pzi>${ICON[p.k]}</div><div class=pzl><h1>${esc(p.n)}</h1><p>${on ? `${esc(on)}, ` : ''}${km(far(p))} from your house</p>${o ? '<span class="pzh you"><b>Yours</b></span>' : who(h)}</div></div>${note || ''}${main}<div class=pzk><i>${Array.from({ length: OURS.set }, (_, i) => `<u class="${i < n ? 'on' : ''}">${ICON[p.k]}</u>`).join('')}</i><span>${n >= OURS.set ? `<b>${n} ${low(p.k)}.</b> They all pay half more.` : `You hold ${n} of ${OURS.set} ${low(p.k)}. With ${OURS.set}, they all pay half more.`}</span></div><div class=pzg>${`<a class=pze href="${street(...lonlat(p))}" target=_blank rel="noopener noreferrer">${EYE}<span>See it for real</span></a>`}<button class=pze data-a=pl-page>${PIN}<span>All places</span></button>${o ? '<button class=pze data-a=pl-drop-it><span>Give it up</span></button>' : ''}</div>`,
@@ -670,7 +708,7 @@ const onMine = (s, b) => {
     const i = G.LL.land(s)[b];
     return i >= 0 && s.L.own[i] && s.L.own[i][0] === 0;
   },
-  range = (a, b) => ['cash', 'oil', 'sats'].filter((k) => b[k]).map((k) => `<span class=pzc><b class=t>${n0(a[k])} to ${n0(b[k])}${k === 'sats' ? SATS : G.I[k]}</b></span>`).join(' ');
+  range = (a, b) => ['cash', 'oil'].filter((k) => b[k]).map((k) => `<span class=pzc><b class=t>${n0(a[k])} to ${n0(b[k])}${G.I[k]}</b></span>`).join(' ');
 
 // ---------- the page with all of them ----------
 export const button = (s) => {
@@ -695,7 +733,8 @@ export function page(k) {
       .filter(Boolean)
       .sort((a, b) => !!P.own[b.id].g - !!P.own[a.id].g || waiting(s, b, now) - waiting(s, a, now)),
     V = sum(A.map((p) => load_(s, p, now))),
-    any = V.cash + V.oil + V.sats > 0,
+    E = sum(A.map((p) => hourly(s, p.k))),
+    any = V.cash + V.oil > 0,
     H = s.home >= 0 ? G.D.spot(s.home) : cam;
   let list;
   if (tab === 'mine') list = A;
@@ -713,11 +752,11 @@ export function page(k) {
   };
   G.card(
     'Real places',
-    `<div class=pzs1><span>${SATS}<b>${n0(P.sats)}</b><small>sats</small></span><span>${PIN}<b>${count(s)}/${room(s)}</b><small>held</small></span></div>
+    `<div class=pzs1><span>${G.I.cash}<b>${n0(E.cash)}</b><small>an hour</small></span><span>${PIN}<b>${count(s)}/${room(s)}</b><small>held</small></span></div>
 ${any ? `<button class="go big" data-a=pl-all>Collect everything ${coins(V)}</button>` : ''}${round(s)}${belt(s)}<div class=pzg>${G.lights()}</div>
 <nav class=pzq>${[['near', 'Near you'], ['mine', `Yours ${count(s) || ''}`], ...ORDER.map((k) => [k, ''])].map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-a=pl-tab data-k=${k} aria-label="${t || KIND[k].m}">${t || ICON[k]}</button>`).join('')}</nav>
 <h3>${tab === 'near' ? 'Closest to your house' : tab === 'mine' ? 'Yours' : `${KIND[tab].m} in town: ${n0(L.filter((p) => p.k === tab).length)}`}</h3><div class=pzn2>${list.map(row).join('') || '<p>You hold nothing yet. Tap a pin on the map, drop in, or make it yours.</p>'}</div>
-<h3>Spend your sats</h3><div class=pzy>${shop(s).map(([k, t, d, c, no]) => `<button data-a=pl-buy data-k=${k} class="${no || P.sats < c ? 'no' : ''}"><b>${t}</b><small>${no || d}</small><em class=t>${n0(c)}${SATS}</em></button>`).join('')}</div>`,
+<h3>Spend some cash</h3><div class=pzy>${shop(s).map(([k, t, d, c, no]) => `<button data-a=pl-buy data-k=${k} class="${no || s.cash < c ? 'no' : ''}"><b>${t}</b><small>${no || d}</small><em class=t>${n0(c)}${G.I.cash}</em></button>`).join('')}</div>`,
     'pz full',
   );
   const q = document.querySelector('#sheet .pzq');
@@ -726,11 +765,12 @@ ${any ? `<button class="go big" data-a=pl-all>Collect everything ${coins(V)}</bu
 const building = (s) => s.b.filter((b) => b.end > Date.now()).length,
   shop = (s) => {
     const P = st(s),
-      b = building(s);
+      b = building(s),
+      c = (k) => Math.round((G.R.loot(hq(s)).cash * k) / 10) * 10;
     return [
-      ['rush', 'An hour off your builds', `${b} building${b === 1 ? '' : 's'} on the go`, OURS.rush, b ? '' : 'Nothing is being built right now'],
-      ['open', 'Open every place again', 'No more waiting to drop in', OURS.open, s.test || Object.keys(P.cd).length ? '' : 'They are all open'],
-      ['more', 'Hold one more place', `${P.more} of ${OURS.more} bought`, OURS.spot * (P.more + 1), P.more >= OURS.more ? 'You have them all' : ''],
+      ['rush', 'An hour off your builds', `${b} building${b === 1 ? '' : 's'} on the go`, c(OURS.rush), b ? '' : 'Nothing is being built right now'],
+      ['open', 'Open every place again', 'No more waiting to drop in', c(OURS.open), s.test || Object.keys(P.cd).length ? '' : 'They are all open'],
+      ['more', 'Hold one more place', `${P.more} of ${OURS.more} bought`, Math.min(c(OURS.spot * (P.more + 1)), Math.round(G.R.cap(s, 'cash') * 0.9)), P.more >= OURS.more ? 'You have them all' : ''],
     ];
   };
 function buy(k) {
@@ -739,8 +779,8 @@ function buy(k) {
     q = shop(s).find((r) => r[0] === k);
   if (!q) return;
   if (q[4]) return void G.toast(`${q[4]}.`);
-  if (P.sats < q[3]) return void G.toast('Not enough sats. Crack a Bitcoin ATM.');
-  P.sats -= q[3];
+  if (s.cash < q[3]) return void G.toast('Not enough cash for that yet.');
+  s.cash -= q[3];
   if (k === 'rush') G.R.rush(s, 1, Date.now());
   if (k === 'open') {
     P.cd = {};
@@ -772,7 +812,7 @@ function round(s, now = Date.now()) {
 }
 const prize = (s) => {
   const u = G.R.loot(hq(s));
-  return { cash: Math.round((u.cash * 0.12) / 10) * 10, oil: Math.round((u.oil * 0.12) / 10) * 10, sats: 600 };
+  return { cash: Math.round((u.cash * 0.2) / 10) * 10, oil: Math.round((u.oil * 0.12) / 10) * 10 };
 };
 function stamp(s, k) {
   const r = st(s).run,
@@ -789,26 +829,51 @@ function stamp(s, k) {
 }
 
 // ---------- doing it ----------
+let AR = null; // the window the quick games are in: fetched while you look at the first card, so the start of the game does not wait for it
+const arcade = () => (AR ||= import('./arcade.js').catch((e) => ((AR = null), Promise.reject(e))));
+function gameAt(s, p) {
+  // every place has one ready for you, and it is another one after every game you play. Never the same twice running
+  const P = st(s),
+    Q = KIND[p.k].g;
+  let n = P.n;
+  for (const c of p.id) n += c.charCodeAt(0);
+  return Q[n % Q.length] === P.lg ? Q[(n + 1) % Q.length] : Q[n % Q.length];
+}
+async function play(s, p, game) {
+  // null when you walked out, or { m: stars, pay }
+  const P = st(s),
+    b = P.hs[game] || [0, 1]; // your best, and how hard it is for you now
+  let r = null;
+  G.shut();
+  try {
+    r = await (await arcade()).play(p.k, { title: esc(p.n), game, best: b[0], lv: b[1], worth: (m, x) => coins(more(visitPay(s, p, m), x)) });
+  } catch (e) {
+    console.warn('arcade', e);
+    G.toast('That game did not open. Try again in a moment.');
+  }
+  if (G.s !== s) return null;
+  if (r) P.hs[game] = [r.best, r.lv];
+  P.lg = game;
+  P.n++;
+  G.save();
+  return r;
+}
 async function dropIn(p) {
   const s = G.s,
-    P = st(s),
-    now = Date.now();
-  if (!s.test && P.cd[p.id] > now) return;
-  G.shut();
-  const m = await SG.play(p.k, { title: esc(p.n) });
-  if (m === null || G.s !== s) return void (G.s === s && show(p));
-  const v = visitPay(s, p, m),
+    P = st(s);
+  if (!s.test && P.cd[p.id] > Date.now()) return;
+  const r = await play(s, p, gameAt(s, p));
+  if (G.s !== s) return;
+  if (!r || !r.m) return show(p); // nothing won, nothing lost
+  const m = r.m,
+    v = more(visitPay(s, p, m), r.pay),
     K = KIND[p.k],
-    h = holder(s, p);
-  let note = '';
-  if (m) {
-    const g = give(s, v);
-    note = `<div class=pzv><small>You got</small>${coins(v, 1)}${g.lost && g.lost.length ? '<small>Your stores are full, so some of it stayed there.</small>' : ''}${arm(s, K.b, m)}</div>${stamp(s, p.k)}`;
-  } else note = `<p class=pzt>${h > 0 ? 'They threw you out.' : 'That did not go well.'} ${s.test ? 'Try again.' : 'Come back in a few minutes.'}</p>`;
-  P.n++;
+    note = `<div class=pzv><small>You got</small>${coins(v, 1)}${arm(s, K.b, m)}</div>${stamp(s, p.k)}`;
+  s.cash += v.cash; // what you win always fits, full stores or not
+  s.oil += v.oil;
   P.h.push(Date.now());
-  if (!s.test) P.cd[p.id] = Date.now() + (m ? (p.k === 'btc' ? OURS.atm : OURS.shut) : 3 * MIN);
-  if (m) SND.ui('buy');
+  if (!s.test) P.cd[p.id] = Date.now() + (p.k === 'btc' ? OURS.atm : OURS.shut);
+  SND.ui('buy');
   recolour([p]);
   G.save();
   G.refresh();
@@ -907,11 +972,11 @@ export async function click(a, e) {
   if (a === 'pl-sort') {
     const o = P.own[p.id];
     if (!o || !o.g) return show(p);
-    G.shut();
-    const m = await SG.play(p.k, { title: esc(p.n), game: 'range' });
+    const r = await play(s, p, 'range');
     if (G.s !== s) return;
-    if (!m) return show(p, m === 0 ? '<p class=pzt>They are still in there. Give it another go.</p>' : '');
-    const v = sum([o.g.v, visitPay(s, p, m)]);
+    if (!r || !r.m || !o.g) return show(p);
+    const m = r.m,
+      v = sum([o.g.v, more(visitPay(s, p, m), r.pay)]);
     delete o.g;
     o.a = Date.now();
     give(s, v);
@@ -926,7 +991,6 @@ export function test(what) {
   // from the Test panel
   const s = G.s,
     P = st(s);
-  if (what === 'sats') P.sats += 10000;
   if (what === 'trouble') {
     if (!Object.keys(P.own).length) for (const p of L.filter((q) => holder(s, q) < 1).slice(0, 1)) claim(s, p, Date.now());
     return trouble(s);
