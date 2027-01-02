@@ -175,8 +175,9 @@ function draw() {
     box.innerHTML = '';
     return track();
   }
+  const sv = mode === 'code' && !move && H.save();
   if (mode === 'code')
-    box.innerHTML = `${X}<div class=gt>${move ? '' : '<h1 class=t>Postal Code Wars</h1>'}<h2 class=t>What’s your postal code?</h2>${plate(typed)}<p class="gs t" aria-live=polite></p><button class="go big" data-g=find>Find my block</button><button class="lk t" data-g=street>I don’t know it</button><p class="gp t">${move ? 'Your whole base moves there. ' : ''}Your code stays on this ${innerWidth < 700 ? 'phone' : 'computer'}.</p></div>`;
+    box.innerHTML = `${X}<div class=gt>${move ? '' : '<h1 class=t>Postal Code Wars</h1>'}<h2 class=t>What’s your postal code?</h2>${plate(typed)}<p class="gs t" aria-live=polite></p><button class="go big" data-g=find>Find my block</button><div class=lks><button class="lk t" data-g=street>I don’t know it</button>${sv ? `<button class="lk t" data-g=save data-v=${sv[0]}>${sv[1]}</button>` : ''}</div><p class="gp t">${move ? 'Your whole base moves there. ' : ''}Your postal code stays on this ${Math.min(innerWidth, innerHeight) < 600 ? 'phone' : 'computer'}.</p></div>`;
   else if (mode === 'street')
     box.innerHTML = `${X}<div class=gt><h2 class=t>What street are you on?</h2><input id=g-st type=text value="${esc(asked)}" placeholder="${TOWN.ask}" autocomplete=off autocorrect=off spellcheck=false enterkeyhint=search aria-label="Your street"><div class=rs></div><button class="lk t" data-g=map>Show me the map, I’ll tap it</button></div>`;
   else if (mode === 'map') box.innerHTML = `<div class="gc top">${X}<b class=t>Tap your street</b><p>Your base goes up right where you tap.</p></div>`;
@@ -344,6 +345,7 @@ function click(e) {
   H.ui(a === 'x' ? 'shut' : 'tap');
   if (a === 'x') back();
   else if (a === 'find') find();
+  else if (a === 'save') H.saved(b.dataset.v);
   else if (a === 'street' || a === 'map') turn(a);
   else if (a === 'pick') {
     const q = streets(asked)[+b.dataset.n];

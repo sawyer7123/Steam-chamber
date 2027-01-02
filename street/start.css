@@ -182,6 +182,18 @@
   text-decoration-thickness: 2px;
   pointer-events: auto;
 }
+.lks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.lks .lk {
+  padding: 6px 10px;
+}
+/* a save code is typed on top of the first screen */
+.gatef #sheet {
+  z-index: 41;
+}
 .gp {
   font-size: 14px;
   line-height: 1.25;
@@ -385,6 +397,10 @@
   display: none !important;
 }
 @media (max-height: 620px) {
+  #gate .x {
+    top: 5px;
+    right: 8px;
+  }
   .gt {
     top: 10px;
     gap: 6px;
