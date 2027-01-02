@@ -1804,14 +1804,6 @@ function loop(now) {
     if (n && !raid.pause && !raid.cv)
       D.setPlates([
         ...(first && r.time < first.t + 1.5 ? [{ x: first.x, y: first.y, h: 0, far: 9000, cls: 'mk foe', html: `<div class="t">${R.BOSS[raid.h.o - 1]} comes from here</div><div class=ping></div>` }] : []),
-        ...r.b
-          .filter((b) => b.hp > 0 && b.hp < b.max)
-          .map((b) => ({
-            x: b.x,
-            y: b.y,
-            h: 32,
-            html: `<div class=hp><i style="width:${Math.round((20 * b.hp) / b.max) * 5}%"></i></div>`,
-          })),
       ]);
   }
   if (raid.cv && !raid.done) {

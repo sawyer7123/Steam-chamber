@@ -4,14 +4,16 @@ import { ARM, BIG, LOOK, PROP, VBIG, body, clock, model, prop } from './people.j
 import { FLAG, ICON, M, P, banners, batch, drop, floor, send, sparks, twin, view } from './war-art.js';
 import { COL, CREW, HOMEFIGHT, MATE, MEN, STEP, shutAt } from './rules.js';
 import { lite } from './look.js';
-import { aim, muzzle, onRoad, turn } from './base.js';
+import { aim, fresh, muzzle, onRoad, tall, turn } from './base.js';
 import { trucks } from './convoy-art.js';
+import { bars, clean, room, wreck } from './wreck.js';
 export const FLY = 13; // how high the drones are drawn
 let army = null;
 const TAU = 6.28319;
 // people in a squad are drawn at about true size next to the houses. Metres between them: side by side, row to row, and how many stand side by side
-const GAP = { goon: [1.75, 2.1], sparky: [2.5, 2.4], pirate: [4.2, 5.2], drone: [4.6, 4.2], wb: [2.3, 2.3], rocket: [2.8, 2.6], medic: [2.5, 2.5] },
-  WIDE = { goon: 5, sparky: 3, pirate: 3, drone: 2, wb: 2, rocket: 2, medic: 2 },
+const GAP = { goon: [2.2, 2.3], sparky: [2.9, 2.6], pirate: [4.6, 5.2], drone: [4.8, 4.4], wb: [2.6, 2.6], rocket: [3.1, 2.8], medic: [2.8, 2.8] },
+  WIDE = { goon: 4, sparky: 3, pirate: 2, drone: 2, wb: 2, rocket: 2, medic: 2 },
+  LINE = { goon: 5, sparky: 6, pirate: 3, drone: 4, wb: 4, rocket: 4, medic: 4 }, // how many stand side by side once they open fire
   ROUND = [[1.5, 0], [0.2, -2.1], [0.2, 2.1], [-1.9, -1.3], [-1.9, 1.3]]; // the Boss in front, four guards around: forward, to the left
 // where the end of each weapon is, in the model's own measure: forward, up, to the right
 const TIP = {
@@ -66,6 +68,8 @@ const wob = (n) => {
 
 export function open(r) {
   close();
+  clean();
+  fresh();
   army = {
     r,
     t: 0, // our own clock. It stands still when the fight does
@@ -283,6 +287,8 @@ function know(u) {
       col: null,
       fx: 0,
       fy: 0,
+      ox: 0, // pushed aside by somebody
+      oy: 0,
       air: 0,
       slot: 0,
       away: false, // was not there to begin with
@@ -314,16 +320,25 @@ function ranks(q) {
     for (const m of q.men) [m.f, m.s] = N > 1 ? ROUND[m.i % 5] : [0, 0];
     return;
   }
+  // on the move: a loose bunch. In a fight (F, S): one or two open lines, so everybody has a clear shot
   const [gs, gf] = GAP[k] || [2, 2],
     n = q.line.length,
-    w = Math.min(WIDE[k] || 1, Math.max(1, Math.ceil(n / Math.ceil(N / (WIDE[k] || 1))))),
-    rows = Math.ceil(n / w);
-  q.line.forEach((m, i) => {
-    const row = Math.floor(i / w),
-      here = Math.min(w, n - row * w);
+    lay = (w, deal) => {
+      const rows = Math.ceil(n / w);
+      q.line.forEach((m, i) => {
+        const row = Math.floor(i / w),
+          here = Math.min(w, n - row * w);
+        deal(m, row, (rows - 1) / 2 - row, (here - 1) / 2 - (i % w));
+      });
+    };
+  lay(Math.min(WIDE[k] || 1, Math.max(1, Math.ceil(n / Math.ceil(N / (WIDE[k] || 1))))), (m, row, f, s) => {
+    m.f = (f + wob(q.u.id * 3 + m.i) * 0.62) * gf;
+    m.s = (s + wob(q.u.id * 5 + m.i * 2) * 0.62 + (row % 2) * 0.35 - 0.17) * gs;
+  });
+  lay(Math.min(n, LINE[k] || 1), (m, row, f, s) => {
     m.row = row;
-    m.f = ((rows - 1) / 2 - row) * gf + wob(q.u.id * 3 + m.i) * gf * 0.2;
-    m.s = ((here - 1) / 2 - (i % w)) * gs + wob(q.u.id * 5 + m.i * 2) * gs * 0.2;
+    m.F = f * gf * 1.25 + wob(q.u.id * 7 + m.i) * gf * 0.5;
+    m.S = (s + (row % 2) * 0.5 - 0.25) * gs * 1.25 + wob(q.u.id * 11 + m.i * 3) * gs * 0.4;
   });
 }
 const alive = (q, n) => {
@@ -379,6 +394,17 @@ function slot(u, q, m, big) {
     n = Math.sin(q.fa);
   let f = m.f * big * k * q.flip,
     s = m.s * big * k * q.flip;
+  const at = u.st === 'fight' && !q.boss && q.men.length > 1 && m.F !== undefined ? u.t : null;
+  if (at && at.hp > 0) {
+    // the line bends round what they shoot at, and nobody stands in it
+    const wall = at.k === undefined || at.id !== undefined ? 3 : 9,
+      d = Math.max(Math.hypot(q.x - at.x, q.y - at.y), wall),
+      a = Math.atan2(q.y - at.y, q.x - at.x) + ((m.S * big) / Math.max(d, 11)) * -1,
+      e = Math.max(d - m.F * big, wall);
+    spot.x = at.x + Math.cos(a) * e + m.ox;
+    spot.y = at.y + Math.sin(a) * e + m.oy;
+    if (q.rig === 3 || u.hop > r.time || !shutAt(r, spot.x, spot.y)) return;
+  }
   if (run) {
     f += wob(m.j * 9 + Math.floor(army.t * 0.8 + m.j)) * 4 * big;
     s += wob(m.j * 17 + Math.floor(army.t * 0.7 + m.j)) * 3 * big;
@@ -392,6 +418,56 @@ function slot(u, q, m, big) {
   }
   spot.x = x;
   spot.y = y;
+  if ((m.ox || m.oy) && (q.rig === 3 || !shutAt(r, x + m.ox, y + m.oy))) {
+    spot.x += m.ox;
+    spot.y += m.oy;
+  }
+}
+const ELBOW = { goon: 1.05, sparky: 1.05, wb: 1.1, rocket: 1.2, medic: 1.1, boss: 1.35, pirate: 2.3, ice: 4.4 }, // how much room each of them needs, in metres from the middle
+  bins = new Map();
+function elbows(dt) {
+  // nobody stands inside somebody else: whoever comes too close is pushed a step aside. Only in the drawing, the rules know squads and not men
+  if (!dt) return;
+  bins.clear();
+  const C = 7,
+    L = [];
+  for (const q of army.sq) {
+    if (!q || q.rig === 3 || q.u.st === 'gone') continue;
+    const e = ELBOW[q.u.k] * (q.rig ? VBIG : BIG).value;
+    for (const m of q.men) {
+      if (m.dead || m.away || m.lie >= 0) continue;
+      m.e = e;
+      m.q = q;
+      m.ox *= 1 - Math.min(0.5, dt * 1.6);
+      m.oy *= 1 - Math.min(0.5, dt * 1.6);
+      L.push(m);
+      const k = Math.floor(m.x / C) * 4099 + Math.floor(m.y / C),
+        b = bins.get(k);
+      b ? b.push(m) : bins.set(k, [m]);
+    }
+  }
+  for (const m of L) {
+    const X = Math.floor(m.x / C),
+      Y = Math.floor(m.y / C);
+    for (let i = -1; i < 2; i++)
+      for (let j = -1; j < 2; j++)
+        for (const o of bins.get((X + i) * 4099 + Y + j) || []) {
+          if (o === m) continue;
+          let dx = m.x - o.x,
+            dy = m.y - o.y;
+          const need = m.e + o.e,
+            d2 = dx * dx + dy * dy;
+          if (d2 >= need * need) continue;
+          const d = Math.sqrt(d2) || 0.01;
+          if (d < 0.1) (dx = wob(m.j * 9) * 0.1), (dy = wob(m.j * 5) * 0.1);
+          // heavy things push people, people do not push a tank
+          const w = (1 - d / need) * need * (o.e / (m.e + o.e)) * Math.min(1, dt * 9) * (m.e > 3 && o.e < 3 ? 0 : 1);
+          m.ox += (dx / d) * w;
+          m.oy += (dy / d) * w;
+        }
+    const l = Math.hypot(m.ox, m.oy);
+    if (l > 6) (m.ox *= 6 / l), (m.oy *= 6 / l);
+  }
 }
 function arms(m, mode, dt) {
   // one thing at a time: down again before the next
@@ -584,10 +660,11 @@ function person(u, q, m, c, i, dt, now, glow) {
     // a hit shakes a few of them, not the whole squad, so the colour of a squad under fire stays clear
     const hit = m.j * 7 + Math.floor((u.ouch ?? -9) * 10) * 0.37;
     hurt = hit - Math.floor(hit) < 0.34 ? Math.max(0, 1 - (r.time - (u.ouch ?? -9)) / 0.3) : 0;
+    lift = landing(q, m, big);
     // over their own wall
     if (u.hop > now && A.t - m.hop > 0.6 && shutAt(r, m.x, m.y)) m.hop = A.t;
     const h = (A.t - m.hop) / 0.55;
-    if (h < 1) lift = 4 * h * (1 - h) * 4.8;
+    if (h < 1 && !lift) lift = 4 * h * (1 - h) * 4.8;
     q.reach = Math.max(q.reach, Math.abs(m.x - q.cx), Math.abs(m.y - q.cy));
     if (st === 'run' && q.flag === m.i) thing('flag', m.x - Math.sin(m.a) * 0.6 * big, m.y + Math.cos(m.a) * 0.6 * big, 6.1 * big, 2 * big, m.a, 0, Math.sin(A.t * 7) * 0.5, 0, WHITEST);
     if (glow > 0.3 && wob(A.t * 3.1 + m.j * 77) > 0.5 - dt * 1.6) A.sky.puff(P.MOTE, m.x + wob(A.t + m.j) * 2, m.y + wob(A.t * 2 + m.j) * 2, 0.5, 0.5 * big, 0.2, 0.9, EMBER, 0.9, 0, 0, 0, 5);
@@ -596,7 +673,24 @@ function person(u, q, m, c, i, dt, now, glow) {
     kick = m.dead || late < 0 ? 0 : Math.max(0, 1 - late / 0.2);
   put(c, i, m.x, m.y, m.a, m.ph % TAU, m.col, dim, kick, hurt, m.dead ? 0 : m.st, fall, m.dead ? 0 : m.kn, m.dead ? 0 : m.mode + m.arm, m.look, lift, m.j, glow);
   const w = c.size * big;
-  shade(m.x, m.y, w * (m.dead ? 0.8 : 1.02 - 0.3 * m.kn), w * 0.38, SUN, 0.5 - lift * 0.05, 1);
+  shade(m.x, m.y, w * (m.dead ? 0.8 : 1.02 - 0.3 * m.kn), w * 0.38, SUN, lift < -50 ? 0 : Math.max(0.12, 0.5 - lift * 0.05), 1);
+}
+function landing(q, m, big) {
+  // going in: they come down one after the other, and the dust flies up under their boots
+  if (!(q.land >= 0)) return 0;
+  const t = (army.t - q.land - m.i * (q.rig ? 0.12 : 0.045)) / (q.rig ? 0.34 : 0.27);
+  if (t >= 1) {
+    if (m.set) return 0;
+    m.set = 1;
+    const w = q.rig ? (q.u.k === 'ice' ? 2.6 : 1.5) : 0.8;
+    for (let i = 0; i < (q.rig ? 8 : 3); i++) army.sky.puff(P.DUST, m.x, m.y, 0.6, 1.1 * w * big, 1.5, 0.6, DUST, 0.6, 0, Math.sin(i * 2.1 + m.j * 9) * 9 * w, Math.cos(i * 2.1 + m.j * 9) * 9 * w, 2);
+    if (q.u.k === 'ice') {
+      jolt(m.x, m.y, 0.4);
+      ringOut(M.WAVE, m.x, m.y, 15, 0.45, [1, 0.9, 0.75], 0.6);
+    }
+    return 0;
+  }
+  return t < 0 ? -400 : (q.rig ? 17 : 11) * (1 - t * t); // not here yet: far below the ground
 }
 function wheels(u, q, m, c, i, dt, now, glow) {
   const A = army,
@@ -654,7 +748,7 @@ function wheels(u, q, m, c, i, dt, now, glow) {
   const late = A.t - m.kick,
     kick = m.dead || late < 0 ? 0 : Math.max(0, 1 - late / 0.35),
     hurt = m.dead ? 0 : Math.max(0, 1 - (r.time - (u.ouch ?? -9)) / 0.3) * 0.38;
-  put(c, i, m.x, m.y, m.a, m.ph, m.col, dim, kick, hurt, m.st, 0, 0, roll, m.look, 0, m.j, glow);
+  put(c, i, m.x, m.y, m.a, m.ph, m.col, dim, kick, hurt, m.st, 0, 0, roll, m.look, m.dead ? 0 : landing(q, m, big), m.j, glow);
   const f = FEET[u.k];
   shade(m.x + 0.7, m.y + 0.5, f[0] * big, f[1] * big, m.a, f[2], 0);
 }
@@ -786,9 +880,10 @@ function ruins(r, dt) {
   // smoke from damaged buildings, guns without power, and what is left of trucks
   const A = army,
     F = A.sky;
+  wreck(A, r, dt, A.col[r.o ?? 1] || A.col[1], { thing, jolt });
   for (const b of r.b) {
     if (b.trap || b.down) continue;
-    const half = b.hp > 0 && b.hp < b.max / 2;
+    const half = b.hp > 0 && b.hp < b.max / 2 && r.way;
     if (b.hp <= 0) b.gone = (b.gone || 0) + dt;
     if (half || (b.hp <= 0 && b.gone < 6)) {
       b.puff = (b.puff ?? (b.n % 5) * 0.09) - dt;
@@ -865,7 +960,7 @@ function tip(u, m) {
     N = Math.sin(a);
   return [m.x + x * C + y * N, m.y + x * N - y * C, (L[1] - 0.43 * m.kn) * s + (u.k === 'drone' ? FLY : 0.12)];
 }
-const SALVO = { goon: 4, sparky: 3, pirate: 3, drone: 4, rocket: 1, ice: 1, boss: 3 };
+const BEAT = { goon: 0.9, sparky: 0.85, pirate: 0.8, drone: 0.8, rocket: 1.1, ice: 1, boss: 0.8 }; // everybody up fires once before the squad's next shot, in this many seconds
 function onWall(r, x, y) {
   for (const w of r.w) {
     if (w.hp <= 0) continue;
@@ -909,9 +1004,9 @@ export function shot(s) {
     if (u.k !== 'ice' && u.k !== 'rocket' && u.k !== 'pirate') return;
   }
   // everyone still up in the squad fires, one after the other, not all on the same beat
-  const n = Math.min(q.up || 1, SALVO[u.k] || 3),
+  const n = q.up || 1,
     from = Math.floor(A.t * 7 + u.id);
-  for (let i = 0; i < n; i++) fire(s, u, alive(q, from + i), on, i * (u.k === 'sparky' ? 0.13 : 0.07), n);
+  for (let i = 0; i < n; i++) fire(s, u, alive(q, from + i * 3 + (n % 3 ? 0 : Math.floor(i / (n / 3)))), on, n > 1 ? ((i + 0.5 + wob(from + i * 1.7) * 0.8) / n) * (BEAT[u.k] || 0.8) : 0, n);
   if (n < 2) return;
   // their guns light up the ground, and the smoke hangs about for a moment
   const a = Math.atan2(s.Y - s.y, s.X - s.x),
@@ -934,21 +1029,23 @@ function fire(s, u, m, on, wait, many) {
     spread = many > 1 ? 4 : 1.5,
     e = A.t * 7 + u.id + wait * 31,
     o = on && on.up ? alive(on, Math.floor(e * 3)) : null, // one real person over there
-    X = o ? o.x + wob(e) * 1.6 : s.X + wob(e) * spread,
-    Y = o ? o.y + wob(e + 5) * 1.6 : s.Y + wob(e + 5) * spread,
-    Z = o ? (on.u.k === 'drone' ? FLY : 2.6 + wob(e + 2) * 1.6) : (s.Z ?? 3) + wob(e + 2) * 2,
+    H = s.b !== undefined && !A.r.way ? A.r.b[s.b] : null, // the wall of a building that looks at whoever shoots, not its middle
+    h = H ? Math.atan2(p[1] - H.y, p[0] - H.x) : 0,
+    X = o ? o.x + wob(e) * 1.6 : H ? H.x + Math.cos(h) * 7.5 - Math.sin(h) * wob(e) * 9 : s.X + wob(e) * spread,
+    Y = o ? o.y + wob(e + 5) * 1.6 : H ? H.y + Math.sin(h) * 7.5 + Math.cos(h) * wob(e) * 9 : s.Y + wob(e + 5) * spread,
+    Z = o ? (on.u.k === 'drone' ? FLY : 2.6 + wob(e + 2) * 1.6) : H ? 1.5 + (wob(e + 2) + 0.5) * Math.min(9, tall(H.n) * 0.75) : (s.Z ?? 3) + wob(e + 2) * 2,
     d = Math.hypot(X - p[0], Y - p[1]),
     a = Math.atan2(Y - p[1], X - p[0]),
     c = Math.cos(a),
     n = Math.sin(a);
   if (k === 'rocket') {
-    flash(p, c, n, 2.4, 0);
-    for (let i = 0; i < 3; i++) F.puff(P.SMOKE, p[0] - c * 5, p[1] - n * 5, p[2], 1.5, 1.5, 0.7, GREY, 0.45, i * 0.03, -c * (5 + i * 3), -n * (5 + i * 3), 1.5);
+    flash(p, c, n, 2.4, wait);
+    for (let i = 0; i < 3; i++) F.puff(P.SMOKE, p[0] - c * 5, p[1] - n * 5, p[2], 1.5, 1.5, 0.7, GREY, 0.45, wait + i * 0.03, -c * (5 + i * 3), -n * (5 + i * 3), 1.5);
     const T = s.t || d / 50;
-    F.shot(p[0], p[1], p[2], X, Y, Z + 1, T, 4, 0.9, HEAT, 0, 2.5);
-    trail(p, X, Y, Z + 1, T, 2.5, 0.8);
-    burst(X, Y, Z, 1.35, T);
-    if (Z < 6) A.floor.scar(M.SCORCH, X, Y, 4.5, 0.85, T);
+    F.shot(p[0], p[1], p[2], X, Y, Z + 1, T, 4, 0.9, HEAT, wait, 2.5);
+    trail(p, X, Y, Z + 1, T, 2.5, 0.8, wait);
+    burst(X, Y, Z, 1.35, T + wait);
+    if (Z < 6) A.floor.scar(M.SCORCH, X, Y, 4.5, 0.85, T + wait);
   } else if (k === 'ice' && g === 2) {
     flash(p, c, n, 4.4, 0);
     for (let i = 0; i < 4; i++) F.puff(P.SMOKE, p[0], p[1], p[2], 1.5, 1.8, 0.9, GREY, 0.45, 0.02, c * (4 + i * 4) + wob(e + i) * 6, n * (4 + i * 4) + wob(e + i + 9) * 6, 2);
@@ -963,32 +1060,33 @@ function fire(s, u, m, on, wait, many) {
     for (let i = 0; i < 2; i++) F.shot(p[0], p[1], p[2], X + wob(e + i) * 5, Y + wob(e + i + 5) * 5, Z + wob(e + i) * 3, d / 130, 3, 0.2, TRACER, wait);
     hitAt(X, Y, Z, wait + d / 130, on);
   } else {
-    const N = k === 'ice' ? 4 : 1,
+    const N = k === 'ice' ? 4 : k === 'sparky' ? 1 : k === 'boss' && m && !m.i ? 1 : 2, // a burst of two, a real shot from a rifle
       W = k === 'sparky' ? 1.7 : k === 'ice' ? 2.5 : k === 'boss' ? 1.9 : 1.3,
       L = k === 'sparky' ? 15 : k === 'ice' ? 9 : 7,
       fast = k === 'sparky' ? 220 : 120;
     for (let i = 0; i < N; i++) {
       const t = wait + i * 0.085;
       flash(p, c, n, W, t);
-      F.shot(p[0], p[1], p[2], X + wob(e + i) * (N > 1 ? 4 : 1), Y + wob(e + i + 5) * (N > 1 ? 4 : 1), Z, d / fast, L, k === 'ice' ? 0.42 : 0.25, TRACER, t);
+      F.shot(p[0], p[1], p[2], X + wob(e + i) * (N > 2 ? 4 : 1), Y + wob(e + i + 5) * (N > 2 ? 4 : 1), Z, d / fast, L, k === 'ice' ? 0.42 : 0.25, TRACER, t);
       if (i < 2) hitAt(X + wob(e + i * 3) * 2, Y + wob(e + i * 5) * 2, Z, t + d / fast, on);
     }
     if (k === 'sparky') F.puff(P.SMOKE, p[0], p[1], p[2], 0.7, 1.5, 0.7, GREY, 0.4, 0.04 + wait, c * 3, n * 3, 2);
   }
 }
-function trail(p, X, Y, Z, T, up, w) {
+function trail(p, X, Y, Z, T, up, w, wait = 0) {
   // the smoke a rocket leaves, laid out ahead of time
   const n = Math.min(14, Math.ceil(T / 0.05));
   for (let i = 0; i < n; i++) {
     const e = i / n;
-    army.sky.puff(P.SMOKE, p[0] + (X - p[0]) * e, p[1] + (Y - p[1]) * e, p[2] + (Z - p[2]) * e + up * 4 * e * (1 - e), w, 1.6, 0.8, GREY, 0.42, T * e, 0, 0, 1.5);
+    army.sky.puff(P.SMOKE, p[0] + (X - p[0]) * e, p[1] + (Y - p[1]) * e, p[2] + (Z - p[2]) * e + up * 4 * e * (1 - e), w, 1.6, 0.8, GREY, 0.42, wait + T * e, 0, 0, 1.5);
   }
 }
 function hitAt(X, Y, Z, t, on) {
   // a bullet: a spark on steel, a kick of dirt in front of people
   const F = army.sky;
-  F.puff(P.FIRE, X, Y, Z, 0.75, 0.4, 0.09, FLASH, 0.9, t);
-  F.puff(P.DUST, X, Y, on ? 0.4 : Z, 0.7, 2, 0.45, DUST, 0.5, t + 0.02, 0, 0, 4.5);
+  const w = VBIG.value;
+  F.puff(P.FIRE, X, Y, Z, 1.15 * w, 0.5, 0.1, FLASH, 1, t);
+  F.puff(P.DUST, X, Y, on ? 0.4 : Z, 1 * w, 2, 0.5, DUST, 0.6, t + 0.02, 0, 0, 4.5);
 }
 function nurse(u, q, s) {
   // patching somebody up: the medics go and kneel by them
@@ -1058,6 +1156,10 @@ export function ev(e, r) {
     c = A.col[u ? u.o : (e.o ?? 0)] || A.col[0];
   if (!q && ['wake', 'break', 'steady', 'flank', 'up', 'turn'].includes(e.k)) return;
   if (e.k === 'drop') {
+    if (q && !(q.land >= 0)) {
+      q.land = A.t;
+      for (const m of q.men) m.set = 0;
+    }
     for (let i = 0; i < 6; i++) A.sky.puff(P.DUST, e.x + Math.sin(i * 1.05) * 4, e.y + Math.cos(i * 1.05) * 4, 0.8, 1.9, 1.4, 0.9, DUST, 0.5, 0, Math.sin(i * 1.05) * 9, Math.cos(i * 1.05) * 9, 1.5);
   } else if (e.k === 'wake') q.pop = Math.min(q.pop, 0.4);
   else if (e.k === 'break') q.flag = (alive(q, 1) || {}).i;
@@ -1106,7 +1208,7 @@ const STICK = 0.25; // OURS: seconds between two bombs, until we have seen two o
 const PLANES = { duster: [11.5, 24, 78], jet: [12.5, 30, 130] }; // half its size in metres, how low it comes, how slow it may go
 function thing(kind, x, y, z, size, yaw, pitch, roll, open, c, glow = 0) {
   let b = army.props.get(kind);
-  if (!b) army.props.set(kind, (b = batch(model(kind), PROP, kind === 'flag' ? 26 : 12, prop(), kind === 'duster' || kind === 'jet' || kind === 'chute' ? 13 : 10)));
+  if (!b) army.props.set(kind, (b = batch(model(kind), PROP, room(kind) || (kind === 'flag' ? 26 : 12), prop(), kind === 'duster' || kind === 'jet' || kind === 'chute' ? 13 : 10)));
   if (b.n >= b.room) return;
   const { at, rot, icol } = b.a,
     j = b.n++ * 4;
@@ -1388,7 +1490,7 @@ function flags(r, dt) {
     }
     q.off = false;
     q.mine = (u.side || 0) === side;
-    q.k = (q.boss ? 1.3 : 1) * (q.mine ? 0.92 : 0.8) * (1 + 0.16 * q.sel); // theirs a little smaller than yours
+    q.k = (q.boss ? 1.35 : 1) * (q.mine ? 0.8 : 0.66) * (1 + 0.25 * q.sel) * clip(1.14 - view.px.value * 0.6, 0.74, 1); // theirs a little smaller than yours
     const back = Math.exp(-dt * 6);
     q.ox *= back;
     q.oy *= back;
@@ -1453,6 +1555,7 @@ function flags(r, dt) {
       ((u.id * 0.37) % 1) + (q.mine ? 0 : 2), // 2 more for the other side: a red bar
     );
   }
+  bars(A, r, B, side === 1);
   // a gun without power says so
   for (const b of r.b) if (b.hp > 0 && b.dark > r.time) B.put(b.x, b.y, 15, 0.9, 0, 0, 1, 1, SIGN, 1, ICON.dark, 3, 0, 0, 0, 0, 0);
   B.end();
@@ -1507,6 +1610,7 @@ export function draw(r, dt, k) {
   for (const b of A.props.values()) b.n = 0;
   A.floor.begin();
   for (const u of r.u) squad(u, know(u), dt, k, now);
+  elbows(dt);
   if (r.way) trucks(A, r, dt, k, { thing, shade, blast, after, ringOut });
   settle();
   plates(r, dt);

@@ -4,7 +4,7 @@ import { atan2, cos, hypot, sin } from './exact.js'; // the same on every phone,
 import { T } from './clash.js';
 import { CREW, HIT, HP, WHP, reach, row } from './rules.js';
 import { arm, fire, wheels } from './guns.js';
-export const RULES = 2; // one higher whenever the same orders could end differently from now on, also when buildings move: a buddy's fight from before that can't be shown any more (buddy.js). 2 = bases keep clear of the real width of the streets
+export const RULES = 3; // one higher whenever the same orders could end differently from now on, also when buildings move: a buddy's fight from before that can't be shown any more (buddy.js). 2 = bases keep clear of the real width of the streets
 export const TILE = 8, // one Clash tile in metres on our streets
   TIME = 180,
   STEP = 0.1;
@@ -28,9 +28,9 @@ export const OURS = {
   slippers: 0.75, // one of their Bosses caught at home is this much of himself: he did not plan on fighting today. You are always all there
   side: 1.3, // hit from the side
   back: 1.6, // hit from behind
-  nerve: 1.3, // losing all of its health costs a squad this many times all of its nerve
-  lost: 9, // seeing another squad of theirs break or go down close by
-  bossdown: 28, // everyone, wherever they are
+  nerve: 0.94, // losing all of its health costs a squad this many times all of its nerve
+  lost: 3, // seeing another squad of theirs break or go down close by
+  bossdown: 18, // everyone, wherever they are
   aura: 4.5, // tiles around a Boss where people keep their nerve
   calm: 5, // nerve that comes back each second when nobody is hitting them
   steady: 45, // a squad that ran turns round again at this much nerve. The second time it runs it does not come back
@@ -851,7 +851,7 @@ function shoot(r, u, S, X, Y, on) {
     dmg = u.pw * S.gap * (heads(u) / MEN[u.k]) * strong(r, u) * (u.k === 'drone' ? r.gust : 1) * (q ? duty(r, u, q) : u.k === 'pirate' && on.k && WANT.pirate(on) ? 2 : 1),
     v = SPEED[u.k],
     d = hypot(X - u.x, Y - u.y),
-    s = { u: u.id, k: u.k, x: u.x, y: u.y, z: S.air ? 14 : 3, X, Y, Z: q ? (T[q.k].air ? 14 : 3) : on.k ? 4 : 2, ...(q ? { v: q.id } : {}) };
+    s = { u: u.id, k: u.k, x: u.x, y: u.y, z: S.air ? 14 : 3, X, Y, Z: q ? (T[q.k].air ? 14 : 3) : on.k ? 4 : 2, ...(q ? { v: q.id } : on.k ? { b: on.n } : {}) };
   r.shots.push(s);
   if (v) {
     s.t = d / v;
@@ -869,7 +869,7 @@ function duty(r, u, q) {
   if (q.st === 'run') return m * 1.15;
   if (e > 1.2 && !T[q.k].air) {
     m *= e > 2.2 ? OURS.back : OURS.side;
-    shake(r, q, e > 2.2 ? 2.4 : 1.2);
+    shake(r, q, e > 2.2 ? 1.2 : 0.6);
     if (!(r.time - q.flk < 6)) {
       q.flk = r.time;
       say(r, 'flank', q);
@@ -1644,7 +1644,7 @@ export const WAY = {
   near: 17, // metres round a truck where you cannot drop anybody, and how far from the road you can
   far: 80,
   // by level: how much a truck can take, who walks beside them, and how strong those are next to everybody else there
-  tough: [4400, 7600, 18000, 21000, 34000, 37000],
+  tough: [3800, 6600, 15700, 18300, 29600, 32200],
   who: [
     ['goon', 'goon'],
     ['goon', 'pirate', 'goon'],

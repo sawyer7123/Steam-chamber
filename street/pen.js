@@ -66,7 +66,7 @@ function ranked(o) {
   for (let i = 0; i < STEPS; i++) upTo[STEPS - 1 - i] = from[i] + N[i];
   const to = new Uint32Array(n);
   for (let t = 0; t < n; t++) to[t] = from[STEPS - 1 - K[t]]++;
-  for (const k of ['p', 'r', 'c', 'a', 'm']) {
+  for (const k of ['p', 'r', 'c', 'a', 'm', 'w']) {
     const src = o[k];
     if (!src) continue;
     const w = (src.length / o.n) * 3,
@@ -77,8 +77,16 @@ function ranked(o) {
   o.rungs = upTo;
   return o;
 }
-export function weld(L) {
-  // L: [{ out, h }], the papers of a few buildings that stand close together
+export function weld(L, war) {
+  // L: [{ out, h, w }], the papers of a few buildings that stand close together. war: every corner also knows which building it belongs to (w), so in a fight each one shakes and falls by itself (kit3.js, hits)
+  const who = { pad: [], solid: [], move: [], sh: [], puffs: [] }, // how much of each belongs to whom
+    mark = (k, n, w) => war && n && who[k].push([n, w]),
+    spread = (k) => {
+      const A = new Float32Array(who[k].reduce((n, q) => n + q[0], 0));
+      let i = 0;
+      for (const [n, w] of who[k]) A.fill(w, i, (i += n));
+      return A;
+    };
   const pad = new Builder(3000),
     solid = new Builder(40000),
     move = new Builder(30),
@@ -87,10 +95,14 @@ export function weld(L) {
     puffs = [],
     sh = [],
     soft = [];
-  for (const { out } of L) {
+  for (const { out, w } of L) {
+    mark('pad', out.pad.n, w);
+    mark('solid', out.solid.n, w);
+    mark('sh', out.sh.length / 3, w);
     pad.add(out.pad);
     solid.add(out.solid);
     for (const m of out.moves) {
+      mark('move', m.B.n, w);
       move.add(m.B);
       for (let i = 0; i < m.B.n; i++) {
         piv.push(...m.at);
@@ -101,12 +113,15 @@ export function weld(L) {
     for (const v of out.soft) soft.push(v);
     for (const [x, y, z, k, size] of out.puffs) {
       const n = k === 0 ? 8 : k === 1 ? 5 : 1;
+      mark('puffs', n, w);
       for (let i = 0; i < n; i++) puffs.push([x, y, z, k, i / n, rand(x + i, z), size]);
     }
   }
-  const o = { pad: ranked(pad.done()), solid: ranked(solid.done()), sh: new Float32Array(sh) };
-  if (move.n) o.move = { ...move.done(), piv: new Float32Array(piv), ax: new Float32Array(ax) };
-  if (puffs.length) o.puffs = { base: new Float32Array(puffs.flatMap((q) => q.slice(0, 4))), aux: new Float32Array(puffs.flatMap((q) => q.slice(4))) };
+  const shape = (B, k) => (war ? Object.assign(B.done(), { w: spread(k) }) : B.done()),
+    o = { pad: ranked(shape(pad, 'pad')), solid: ranked(shape(solid, 'solid')), sh: new Float32Array(sh) };
+  if (war) o.shw = spread('sh');
+  if (move.n) o.move = { ...shape(move, 'move'), piv: new Float32Array(piv), ax: new Float32Array(ax) };
+  if (puffs.length) o.puffs = { base: new Float32Array(puffs.flatMap((q) => q.slice(0, 4))), aux: new Float32Array(puffs.flatMap((q) => q.slice(4))), ...(war ? { w: spread('puffs') } : {}) };
   if (soft.length) o.soft = earth(soft);
   o.s = ball(o.solid.n ? o.solid.p : o.pad.p);
   return o;
