@@ -8,6 +8,7 @@ export const TOWNS = {
     team: 'E', // who the town cheers for: E Oilers, C Flames (hockey.js)
     save: 'pcw-street.v1',
     at: [53.28, -110], // for the weather and the sun
+    geo: { lon: -110.0065, lat: 53.2788 }, // where the middle of the map lies on the Earth (sky.js). A city has it in city
     areas: { T9V: 'Lloydminster, Alberta side', S9V: 'Lloydminster, Saskatchewan side' },
     half: 6144, // the map runs this many metres from the middle, both ways
     edge: [-5200, -4600, 5000, 5200], // as far as you can look: west, south, east, north
@@ -24,6 +25,7 @@ export const TOWNS = {
     team: 'E',
     save: 'pcw-fortmac.v1',
     at: [56.73, -111.38],
+    geo: { lon: -111.407, lat: 56.7145 },
     areas: { T9H: 'Fort McMurray, downtown side', T9J: 'Fort McMurray, hilltop', T9K: 'Fort McMurray, Timberlea side' },
     half: 7168,
     edge: [-5400, -7000, 5400, 7000],
