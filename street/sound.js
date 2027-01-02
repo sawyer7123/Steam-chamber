@@ -1493,52 +1493,6 @@ const BANK = {
 
 // ---------- outside: what you hear when nothing is going on ----------
 Object.assign(BANK, {
-  wind: {
-    lo: 2,
-    d: 9,
-    n: 1,
-    at: -24,
-    avg: 1,
-    ch: 2,
-    loop: 1.5,
-    hp: 110,
-    make(k) {
-      // wind over open ground: mostly low and wide, with a thin edge that comes and goes
-      for (const side of [-0.7, 0.7]) {
-        const p = k.pan(side);
-        for (const [hz, q, lv, by, sw] of [[260, 0.7, 1, 0.4, 90], [520, 2.4, 0.5, 0.3, 170], [1050, 3, 0.16, 0.13, 260]]) { // prettier-ignore
-          const g = k.gain(lv, p),
-            f = k.filt('bandpass', hz, q, g);
-          wobble(k, 9, g.gain, lv, by, hz + side * 9);
-          wobble(k, 9, f.frequency, hz, sw, hz * 2 + side * 9);
-          k.noise('pink', 0, 10.5, f);
-        }
-      }
-    },
-  },
-  blizzard: {
-    d: 9,
-    n: 1,
-    at: -22,
-    avg: 1,
-    ch: 2,
-    lo: 2,
-    loop: 1.5,
-    hp: 120,
-    make(k) {
-      // wind that has found the eaves and the power lines, with dry snow hissing in it
-      for (const side of [-0.75, 0.75]) {
-        const p = k.pan(side);
-        for (const [hz, q, lv, by, sw] of [[330, 0.8, 1, 0.5, 120], [690, 9, 1.1, 0.8, 230], [1120, 12, 0.5, 0.45, 300], [4200, 0.8, 0.12, 0.09, 900]]) { // prettier-ignore
-          const g = k.gain(lv, p),
-            f = k.filt('bandpass', hz, q, g);
-          wobble(k, 9, g.gain, lv, by, hz + side * 7);
-          wobble(k, 9, f.frequency, hz, sw, hz * 2 + side * 7);
-          k.noise('pink', 0, 10.5, f);
-        }
-      }
-    },
-  },
   crickets: {
     d: 4,
     n: 1,
@@ -1567,22 +1521,6 @@ Object.assign(BANK, {
         wobble(k, 4, far.gain, 0.03, 0.016, hz);
         k.tone('sine', hz, 0, 4.5, m);
         k.tone('sine', beat, 0, 4.5, k.gain(0.5, m.gain));
-      }
-    },
-  },
-  highway: {
-    lo: 2,
-    d: 12,
-    n: 1,
-    at: -26,
-    avg: 1,
-    loop: 2,
-    hp: 120,
-    make(k) {
-      for (const [hz, q, lv, by] of [[240, 0.8, 0.8, 0.4], [560, 0.9, 0.5, 0.4]]) { // prettier-ignore
-        const g = k.gain(lv);
-        wobble(k, 12, g.gain, lv, by, hz);
-        k.noise('pink', 0, 14, k.filt('bandpass', hz, q, g));
       }
     },
   },
@@ -2799,7 +2737,7 @@ const SOME = {
   // what turns up now and then. gap = seconds between, first = how soon after you arrive
   home: [
     { n: 'dog', gap: [24, 70], first: [6, 20], g: 1.15 },
-    { n: 'truck', gap: [20, 55], first: [3, 14], g: 0.7, go: 1 },
+    { n: 'truck', gap: [50, 130], first: [15, 40], g: 0.6, go: 1 },
     { n: 'train', gap: [95, 210], first: [12, 40], g: 0.85 },
     { n: 'jake', gap: [110, 260], first: [40, 120], g: 0.8 },
     { n: 'coyotes', gap: [100, 240], first: [25, 110], g: 1, if: (o) => o.night > 0.5 && !o.rain && (o.wind || 0) < 35 },
@@ -2808,7 +2746,7 @@ const SOME = {
     { n: 'chickadee', gap: [14, 45], first: [3, 12], g: 0.9, if: (o) => !o.night && o.snow && (o.wind || 0) < 25 },
   ],
   town: [
-    { n: 'truck', gap: [12, 34], first: [2, 9], g: 0.6, go: 1 },
+    { n: 'truck', gap: [50, 130], first: [15, 40], g: 0.5, go: 1 },
     { n: 'train', gap: [80, 190], first: [10, 30], g: 0.75 },
   ],
 };
@@ -2819,14 +2757,10 @@ function outside(t) {
     w = wild(o),
     night = o.night > 0.5,
     snow = clamp(o.snow || 0),
-    fight = sc.k === 'fight',
     soft = (sc.k === 'town' ? 0.6 : 1) * (1 - 0.3 * snow);
   if (sc.k === 'off') return;
-  const storm = ease(w, 0.25, 0.9) * (snow > 0.1 ? 1 : 0.55);
-  bed('wind', soft * (0.15 + 0.3 * w) * (1 - 0.6 * storm), { tau: 1.2 });
-  bed('blizzard', soft * 0.6 * storm * (fight ? 0.7 : 1), { tau: 1.5 });
+  // no wind, no blizzard and no hum of the highway: a sound that never stops gets on your nerves (Sawyer, Jan 2, 2027)
   bed('crickets', sc.k === 'home' && night && snow < 0.05 && !o.rain ? 0.55 * (1 - w) : 0, { tau: 1.5 });
-  bed('highway', fight ? 0 : soft * (sc.k === 'town' ? 0.45 : 0.2), { tau: 1.5 });
   bed('rain', soft * Math.sqrt(clamp(o.rain || 0)) * 0.42, { tau: 1.2 });
   const cut = snow > 0.05 ? 9000 - 5600 * snow : 12000; // snow on the ground swallows the top
   if (cut !== sc.cut) bus.dull.frequency.setTargetAtTime((sc.cut = cut), t, 0.8);
@@ -2941,7 +2875,7 @@ export function ui(name, o) {
 
 // ---------- on, off, and when the phone may make noise at all ----------
 const SCREENS = ['tap', 'open', 'shut', 'no', 'buy', 'coin', 'build', 'star', 'text', 'ring', 'hang', 'deal', 'rat'],
-  HOME = ['wind', 'highway', 'crickets', 'pumpjack', 'dog', 'truck'],
+  HOME = ['crickets', 'pumpjack', 'dog', 'truck'],
   FIGHT = [
     'shotgun', 'shotguns', 'rifle', 'rifles', 'cannon', 'heavy', 'mgun', 'boomS', 'boomM', 'tower', 'tube', 'whistle', 'logs', 'rock', 'steel', 'fallwood', 'fallsteel', 'fallglass',
     'drone', 'heart', 'walk', 'shout', 'boots', 'alarm', 'auto', 'autos', 'win', 'lose', 'horn', 'sniper', 'snipers', 'tank', 'launch', 'zap', 'boomL', 'diesel', 'quads', 'props', 'tracks',

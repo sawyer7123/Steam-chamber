@@ -1,6 +1,8 @@
 // The fifteen quick games (arcade.js opens the window and draws the top line). Rules and pictures only, no page in here, so a computer player can run them too.
 // Every one of them is a game people already know: NHL shootout, Duck Hunt, a lane racer, shuffleboard, Sky Burger, a sorting line, Pipe Mania, the helicopter game,
 // balancing a tray, Tower Bloxx, red light green light, Pop the Lock, Whac-A-Mole, darts, and stopping a pump on the dot. All numbers are OURS.
+// How hard: on level 1 somebody new gets a star in the first go or two and three stars take practice. Checked with four computer players, from slow and clumsy to sharp (tools: places/b4.mjs).
+// Every three stars makes that game a level harder, so the numbers with g.lv in them are where the challenge is.
 // The field is W wide and H high; the top TOP of it belongs to the score. g: px, py = the finger or the mouse, down = pressed, touch = a finger, lv = how hard (0 to 1), T = seconds played.
 export const W = 360,
   H = 470,
@@ -148,15 +150,15 @@ const man = (d, x, y, o = {}) =>
 const GAMES = {
   // ---------- hockey: beat the goalie ----------
   shoot: {
-    how: 'Aim and click to shoot. The goalie goes where you aim, so fake first. Corners count double.',
-    howt: 'Drag to aim, let go to shoot. The goalie goes where you aim, so fake first. Corners count double.',
-    time: 25,
-    stars: [8, 16, 24],
+    how: 'Click to shoot. The goalie follows your aim: aim one way, then shoot the other way. Corners count double.',
+    howt: 'Drag to aim, let go to shoot. The goalie follows your aim: aim one way, then shoot the other way. Corners count double.',
+    time: 30,
+    stars: [7, 15, 24],
     init(g) {
       Object.assign(g, { gx: 180, gd: 1, puck: null, rest: 0, hand: 0, px: 180, py: 230, T4: [1, 1, 1, 1], msg: 0 });
     },
     aim(g) {
-      const A = 4 + g.lv * 4;
+      const A = 2 + g.lv * 7;
       return [g.px + sin(g.T * 2.7) * A + sin(g.T * 6.1) * 2, g.py - (g.touch ? 58 : 0) + cos(g.T * 3.3) * A];
     },
     step(g, dt) {
@@ -164,14 +166,14 @@ const GAMES = {
       if (p) {
         p.t += dt;
         if (p.t > 0.1) {
-          const v = (190 + g.lv * 70 + g.T * 2) * dt,
+          const v = (110 + g.lv * 160 + g.T * 1.5) * dt,
             to = lim(p.x, 96, 264);
           g.gx += lim(to - g.gx, -v, v);
           g.hand = min(1, g.hand + dt * 6);
         }
         if (p.t >= 0.36) this.land(g, p);
       } else {
-        const v = 105 + g.T * 4 + g.lv * 70,
+        const v = 62 + g.T * 2 + g.lv * 130,
           to = lim(g.px, 104, 256);
         if (abs(to - g.gx) > 5) g.gx += (g.gd = to > g.gx ? 1 : -1) * dt * v;
         g.hand = max(0, g.hand - dt * 4);
@@ -190,7 +192,7 @@ const GAMES = {
       g.puck = null;
       g.rest = 0.3;
       if (x < 64 || x > 296 || y < 112 || y > 262) return g.say(lim(x, 60, 300), max(90, y), 'Wide', '#ffb09a');
-      if (x < 73 || x > 287 || y < 121) return (g.snd('ping'), g.say(x, y, 'Off the post!', '#ffd9a0'), g.shake(4));
+      if (x < 70 || x > 290 || y < 118) return (g.snd('ping'), g.say(x, y, 'Off the post!', '#ffd9a0'), g.shake(4));
       if ((abs(x - g.gx) < 31 && y > 158) || hyp(x - (g.gx + side * 43), y - 182) < 21) return (g.snd('no'), g.say(x, y - 10, 'Saved', '#ffb09a'), g.miss());
       const i = C.findIndex((q, n) => g.T4[n] && hyp(q[0] - x, q[1] - y) < 23);
       if (i >= 0) {
@@ -281,7 +283,7 @@ const GAMES = {
   skeet: {
     how: 'Click every clay before it drops. Three in a row pays extra.',
     howt: 'Tap every clay before it drops. Three in a row pays extra.',
-    stars: [8, 15, 21],
+    stars: [6, 12, 19],
     init(g) {
       Object.assign(g, { L: [], wave: 0, wait: 0.7, row: 0, N: [1, 2, 2, 3, 2, 3, 4], rest: 0, bang: 0 });
     },
@@ -293,7 +295,7 @@ const GAMES = {
         const n = g.N[g.wave++];
         for (let i = 0; i < n; i++) {
           const s = Math.random() < 0.5 ? 1 : -1;
-          g.L.push({ x: s > 0 ? -16 : W + 16, y: any(300, 360), vx: s * any(112, 168) * (1 + g.lv * 0.25), vy: -any(260, 345), w: i * any(0.18, 0.5), a: 0 });
+          g.L.push({ x: s > 0 ? -16 : W + 16, y: any(300, 360), vx: s * any(88, 138) * (1 + g.lv * 0.55), vy: -any(260, 345), w: i * any(0.18, 0.5), a: 0 });
         }
         g.wait = 0.65;
         g.snd('open');
@@ -315,7 +317,7 @@ const GAMES = {
       g.bx = x;
       g.by = y;
       g.snd('shotgun');
-      const R = (g.touch ? 40 : 31) - g.lv * 6;
+      const R = (g.touch ? 46 : 40) - g.lv * 14;
       let n = 0;
       for (const q of g.L)
         if (q.w <= 0 && hyp(q.x - x, q.y - y) < R) {
@@ -370,12 +372,12 @@ const GAMES = {
     howt: 'Steer with your finger. Grab the cash, hit nothing.',
     time: 30,
     hearts: 3,
-    stars: [16, 34, 55],
+    stars: [14, 30, 50],
     init(g) {
       Object.assign(g, { x: 180, L: [], C: [], next: 0.3, far: 0, safe: 0, lane: 1, px: 180, tilt: 0, rows: 5, slow: 0.4 });
     },
     step(g, dt) {
-      const v = (g.v = (225 + g.T * 7) * (1 + g.lv * 0.22)),
+      const v = (g.v = (190 + g.T * 6) * (1 + g.lv * 0.45)),
         to = lim(g.px, 74, 286),
         m = 460 * dt,
         d = lim(to - g.x, -m, m);
@@ -615,6 +617,13 @@ const GAMES = {
         if (g.pull) {
           const [a, b] = this.force(g),
             r = hyp(a, b) / 118;
+          if (g.lv < 0.35) {
+            // where it stops when nothing is in the way, for the first few levels
+            const e = (hyp(a, b) * 5.4 * 5.4) / (2 * (255 - g.lv * 60)),
+              x = q.x + a * e,
+              y = q.y + b * e;
+            if (y > 40) d.clear(0.55, () => (d.dot(x, y, 17, '#fff6c8', 3), d.dot(x, y, 5, '#ffb21a', 2)));
+          }
           for (let i = 1; i < 8; i++) d.dot(q.x + a * i * 0.34, q.y + b * i * 0.34, 6 - i * 0.45, r > 0.8 ? '#ff7a5a' : '#fff6c8', 2);
           d.box(312, 410 - 190, 16, 194, 8, '#0008', 2);
           d.box(314, 412 - 190 * r, 12, 190 * r, 6, r > 0.8 ? '#ff5a46' : r > 0.35 ? '#ffd23f' : '#7ddc63', 0);
@@ -629,9 +638,9 @@ const GAMES = {
   // ---------- the order: catch what is on the ticket ----------
   burger: {
     how: 'Move the plate. Catch what the ticket says, from the bottom up.',
-    time: 36,
+    time: 40,
     hearts: 3,
-    stars: [7, 14, 22],
+    stars: [5, 12, 19],
     keys: 380,
     init(g) {
       Object.assign(g, { x: 180, px: 180, L: [], next: 0.2, dry: 0, done: 0 });
@@ -663,11 +672,12 @@ const GAMES = {
         g.L.push({ k, x: lim(x, 106, 324), y: 30, a: any(-0.3, 0.3) });
       }
       const top = 430 - g.S.length * 13,
-        v = (125 + g.T * 3.2) * (1 + g.lv * 0.25);
+        v = (105 + g.T * 2.6) * (1 + g.lv * 0.5),
+        wide = 50 - g.lv * 9;
       for (const q of g.L) {
         const was = q.y;
         q.y += v * dt;
-        if (was < top && q.y >= top && abs(q.x - g.x) < 43) {
+        if (was < top && q.y >= top && abs(q.x - g.x) < (q.k === g.O[g.S.length] ? wide : 38)) {
           q.out = 1;
           if (q.k === g.O[g.S.length]) {
             g.S.push({ k: q.k, o: (q.x - g.x) * 0.35 });
@@ -728,10 +738,10 @@ const GAMES = {
     howt: 'Left or right? Tap the side it belongs to. The signs swap, so keep looking.',
     time: 25,
     hearts: 3,
-    stars: [12, 26, 40],
+    stars: [6, 16, 30],
     init(g) {
       const K = { drug: ['red', 'blue'], liquor: ['bottle', 'can'], food: ['burger', 'coffee'] }[g.kind] || ['apple', 'fish'];
-      Object.assign(g, { K, Q: [], F: [], left: 0, to: 10, slide: 0, flip: 0 });
+      Object.assign(g, { K, Q: [], F: [], left: 0, to: 12, slide: 0, flip: 0 });
       for (let i = 0; i < 6; i++) g.Q.push((Math.random() * 2) | 0);
     },
     step(g, dt) {
@@ -748,7 +758,7 @@ const GAMES = {
       if (k === 'ArrowRight') this.go(g, 1);
     },
     go(g, side) {
-      if (g.slide > 0.6) return;
+      if (g.slide > 0.6 || g.flip > 0.3 + g.lv * 0.5) return; // a moment to take in that the signs swapped
       const k = g.Q.shift(),
         want = k === g.left ? 0 : 1;
       g.Q.push(Math.random() < 0.5 ? 0 : 1);
@@ -759,7 +769,7 @@ const GAMES = {
       g.add(1, x, 348, '');
       g.snd('tap');
       if (--g.to <= 0) {
-        g.to = ((any(6, 10) - g.lv * 2) | 0) + 1;
+        g.to = ((any(8, 13) - g.lv * 5) | 0) + 1;
         g.left = 1 - g.left;
         g.flip = 1;
         g.say(180, 230, 'Swap!', '#ffd23f', 34);
@@ -807,8 +817,8 @@ const GAMES = {
   pipes: {
     how: 'Click a piece to turn it. Join the two ends before time runs out.',
     howt: 'Tap a piece to turn it. Join the two ends before time runs out.',
-    time: 50,
-    stars: [2, 4, 6],
+    time: 60,
+    stars: [1, 3, 5],
     init(g) {
       g.n = 0;
       g.col = { tech: '#58e0ff', gas: '#3a2f28', build: '#4bb3f0' }[g.kind] || '#4bb3f0';
@@ -816,12 +826,14 @@ const GAMES = {
     },
     board(g) {
       const [w, h] = [
+          [3, 3],
           [3, 4],
+          [4, 4],
           [4, 4],
           [4, 5],
           [5, 5],
           [5, 6],
-        ][min(4, g.n)],
+        ][min(6, g.n + Math.round(g.lv * 3))],
         D = [
           [0, -1],
           [1, 0],
@@ -956,7 +968,7 @@ const GAMES = {
     how: 'Hold to climb, let go to drop. Grab the coins, stay off the candles.',
     time: 30,
     hearts: 3,
-    stars: [14, 28, 42],
+    stars: [10, 22, 36],
     init(g) {
       Object.assign(g, { y: 250, vy: 0, far: 0, C: [], next: 300, safe: 1, a: any(0, 6), b: any(0, 6), tr: [] });
     },
@@ -964,12 +976,12 @@ const GAMES = {
       const k = min(1, x / 1500);
       return 256 + (sin(x * 0.0061 + g.a) * 62 + sin(x * 0.0133 + g.b) * 38) * k;
     },
-    gap: (g, x) => max(50 - g.lv * 8, 94 - x * 0.0105),
+    gap: (g, x) => max(64 - g.lv * 22, 112 - g.lv * 18 - x * 0.0105),
     step(g, dt) {
-      const v = (150 + g.T * 3.2) * (1 + g.lv * 0.15),
+      const v = (132 + g.T * 2.8) * (1 + g.lv * 0.32),
         up = g.down || g.key_;
       g.far += v * dt;
-      g.vy = lim(g.vy + (up ? -690 : 620) * dt, -250, 270);
+      g.vy = lim(g.vy + (up ? -560 - g.lv * 130 : 500 + g.lv * 120) * dt, -220 - g.lv * 30, 230 + g.lv * 40);
       g.y += g.vy * dt;
       g.safe -= dt;
       const X = g.far + 88,
@@ -1019,11 +1031,11 @@ const GAMES = {
 
   // ---------- room service ----------
   tray: {
-    how: 'Keep the pile upright. Move to the side it leans to.',
+    how: 'Keep the pile upright. Go to the side it leans to, and back to the middle when it stands straight.',
     time: 30,
     hearts: 3,
-    stars: [9, 16, 24],
-    keys: 330,
+    stars: [8, 16, 25],
+    keys: 420,
     init(g) {
       Object.assign(g, { x: 180, vx: 0, px: 180, th: 0.05, om: 0, up: 0, rest: 0.6, kick: 5, walk: 0, hit: 0 });
     },
@@ -1035,20 +1047,19 @@ const GAMES = {
         g.px = g.touch ? 180 : g.px;
         return;
       }
+      // how far you stand from the middle is how hard you push it back. Before, only moving helped, so whoever ended up at the side was out of room and lost it: nobody could keep it up for long
       const to = lim(g.px, 62, 298),
-        ax = lim((to - g.x) * 46 - g.vx * 11, -2600, 2600),
-        k = 3.4 + g.T * 0.09 + g.lv * 2.6;
-      g.vx += ax * dt;
-      g.x += g.vx * dt;
-      g.om += (k * sin(g.th) - (ax / 150) * cos(g.th) - g.om * 1.1) * dt;
+        k = 0.9 + g.T * 0.03 + g.lv * 1.7;
+      g.x += (to - g.x) * min(1, dt * 14);
+      g.om += (k * sin(g.th) - ((g.x - 180) / 118) * (2.5 + g.lv) - g.om * (1.5 - g.lv * 0.5)) * dt;
       g.th += g.om * dt;
       g.walk += dt;
       g.hit -= dt;
       if ((g.kick -= dt) < 0) {
         // somebody opens a door
-        g.kick = any(2.6, 4.2) - g.T * 0.03;
+        g.kick = any(3.2, 5) - g.T * 0.03 - g.lv;
         g.side = pick([-1, 1]);
-        g.om += g.side * (0.3 + g.T * 0.012 + g.lv * 0.25);
+        g.om += g.side * (0.34 + g.T * 0.012 + g.lv * 0.4);
         g.hit = 0.5;
         g.snd('shut');
       }
@@ -1058,7 +1069,7 @@ const GAMES = {
         g.snd('fallglass');
         g.burst(g.x + sin(g.th) * 110, 300, '#fff', 20);
         g.hurt(g.x, 260);
-        Object.assign(g, { th: pick([-1, 1]) * 0.04, om: 0, rest: 0.9, up: 0, kick: 2.5 });
+        Object.assign(g, { th: pick([-1, 1]) * 0.04, om: 0, rest: 0.9, up: 0, kick: 3 });
       }
     },
     back(d) {
@@ -1113,6 +1124,11 @@ const GAMES = {
       d.box(110, 62, 140, 14, 7, '#0008', 2);
       d.box(155, 64, 50, 10, 5, '#6cc24a', 0);
       d.dot(180 + q * 64, 69, 9, abs(q) > 0.6 ? '#ff5a46' : '#ffd23f');
+      if (g.lv < 0.25 && abs(q) > 0.22 && q * (g.x - 180) < 40 && g.rest <= 0) {
+        // which way to go, for as long as you are learning
+        const e = q > 0 ? 1 : -1;
+        d.at(180 + e * (128 + sin(g.T * 9) * 6), 330, 0, () => d.shape([-e * 16, -11, e * 4, -11, e * 4, -22, e * 24, 0, e * 4, 22, e * 4, 11, -e * 16, 11], '#ffd23f'));
+      }
     },
   },
 
@@ -1121,7 +1137,7 @@ const GAMES = {
     how: 'Click to drop it. Land it square for an extra point.',
     howt: 'Tap to drop it. Land it square for an extra point.',
     hearts: 3,
-    stars: [8, 15, 22],
+    stars: [7, 14, 22],
     init(g) {
       Object.assign(g, { S: [{ x: 180, k: 0 }], f: null, cam: 0, row: 0, ph: 0, lean: 0 });
       g.skin = { auto: 'tire', build: 'pallet', liquor: 'case', big: 'box', store: 'crate' }[g.kind] || 'box';
@@ -1132,7 +1148,7 @@ const GAMES = {
       return [180 + a * A, 132 + cos(g.ph * 2) * 7, a * 0.16];
     },
     step(g, dt) {
-      g.ph += dt * (2.05 + g.S.length * 0.11 + g.lv * 0.6);
+      g.ph += dt * (1.7 + g.S.length * 0.09 + g.lv * 1);
       const top = (g.S.length - 1) * 33;
       g.cam = mix(g.cam, max(0, top - 66), min(1, dt * 5));
       g.lean = sin(g.T * 1.5) * min(7, g.S.length * 0.5);
@@ -1234,7 +1250,7 @@ const GAMES = {
     how: 'Hold to walk. Let go before the guard looks.',
     time: 36,
     hearts: 3,
-    stars: [3, 5, 7],
+    stars: [2, 4, 6],
     init(g) {
       Object.assign(g, { y: 0, st: 'off', t: 1.4, v: 0, n: 0, face: 0 });
     },
@@ -1245,9 +1261,9 @@ const GAMES = {
       if (g.back > 0) return void ((g.back -= dt), (g.y = max(0, g.y - dt * 2.4)), (g.v = 0));
       if (g.T > 0.3) g.y += (g.v * dt) / 2.1;
       g.t -= dt;
-      if (g.st === 'off' && g.t < 0) ((g.st = 'turn'), (g.t = max(0.3, 0.52 - g.n * 0.02 - g.lv * 0.08)), g.snd('tap'));
+      if (g.st === 'off' && g.t < 0) ((g.st = 'turn'), (g.t = max(0.3, 0.9 - g.n * 0.03 - g.lv * 0.42)), g.snd('tap'));
       else if (g.st === 'turn' && g.t < 0) ((g.st = 'look'), (g.t = any(0.6, 1.3)), (g.grace = 0.1));
-      else if (g.st === 'look' && g.t < 0) ((g.st = 'off'), (g.t = any(0.55, 1.9) - min(0.3, g.n * 0.04)));
+      else if (g.st === 'look' && g.t < 0) ((g.st = 'off'), (g.t = any(0.8, 1.9) - min(0.3, g.n * 0.04)));
       g.face = mix(g.face, g.st === 'look' ? 1 : g.st === 'turn' ? 0.45 : 0, min(1, dt * 16));
       if (g.st === 'look' && (g.grace -= dt) < 0 && g.v > 0.45) {
         g.hurt(180, 420 - g.y * 250);
@@ -1326,18 +1342,18 @@ const GAMES = {
     howt: 'Tap when the needle is on the green. It turns around every time.',
     time: 30,
     hearts: 3,
-    stars: [10, 20, 32],
+    stars: [7, 15, 27],
     init(g) {
       Object.assign(g, { a: -PI / 2, dir: 1, n: 0, pop: 0, in: 0 });
       this.next(g);
     },
     next(g) {
-      g.half = max(0.15, 0.32 - g.n * 0.007 - g.lv * 0.05);
+      g.half = max(0.17, 0.44 - g.n * 0.006 - g.lv * 0.16);
       g.z = g.a + g.dir * any(1.15, 2.7);
       g.in = 0;
     },
     step(g, dt) {
-      g.a += g.dir * dt * (2.7 + g.n * 0.09 + g.lv * 0.6);
+      g.a += g.dir * dt * (1.9 + g.n * 0.07 + g.lv * 1.2);
       g.pop = max(0, g.pop - dt * 5);
       const d = (g.a - g.z) * g.dir;
       if (d > g.half + 0.12) {
@@ -1391,7 +1407,7 @@ const GAMES = {
     howt: 'Tap the masks. Leave the customers alone.',
     time: 22,
     hearts: 3,
-    stars: [14, 27, 40],
+    stars: [11, 23, 36],
     init(g) {
       Object.assign(g, { U: [], next: 0.2, row: 0, hole: [] });
     },
@@ -1407,7 +1423,7 @@ const GAMES = {
       if ((g.next -= dt) < 0) {
         g.next = max(0.3, 0.66 - g.T * 0.016 - g.lv * 0.06);
         const F = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((i) => !g.U.some((q) => q.i === i));
-        if (F.length && g.rem > 0.8) g.U.push({ i: pick(F), bad: Math.random() < 0.72, t: 0, to: max(0.72, 1.25 - g.T * 0.022 - g.lv * 0.1), s: pick(['#4fa35a', '#3f9ad6', '#c98a2e']), h: pick(['#e5483a', '#2f5f96', '#f2c230']) });
+        if (F.length && g.rem > 0.8) g.U.push({ i: pick(F), bad: Math.random() < 0.72, t: 0, to: max(0.78, 1.55 - g.T * 0.02 - g.lv * 0.35), s: pick(['#4fa35a', '#3f9ad6', '#c98a2e']), h: pick(['#e5483a', '#2f5f96', '#f2c230']) });
       }
     },
     press(g, x, y) {
@@ -1457,7 +1473,7 @@ const GAMES = {
   darts: {
     how: 'Aim and click to throw. Wait until your hand is calm.',
     howt: 'Drag to aim, let go to throw. Wait until your hand is calm.',
-    stars: [60, 130, 220],
+    stars: [50, 110, 190],
     init(g) {
       Object.assign(g, { D: [], f: null, px: 180, py: 300, wait: 0 });
     },
@@ -1465,7 +1481,7 @@ const GAMES = {
     N: [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5],
     calm: (g) => 0.5 - 0.5 * cos(g.T * 2.1), // 0 steady, 1 shaking
     aim(g) {
-      const A = 3 + this.calm(g) * (19 + g.lv * 8);
+      const A = 2 + this.calm(g) * (13 + g.lv * 15);
       return [g.px + sin(g.T * 3.7) * A * 0.8 + sin(g.T * 9.3) * A * 0.25, g.py - (g.touch ? 62 : 0) + cos(g.T * 4.6) * A * 0.8 + sin(g.T * 7.7) * A * 0.25];
     },
     worth(x, y) {
@@ -1547,7 +1563,7 @@ const GAMES = {
   // ---------- the pump ----------
   pump: {
     how: 'Hold to fill. Let go exactly on the amount.',
-    stars: [6, 10, 13],
+    stars: [5, 9, 12],
     keyhold: 1,
     init(g) {
       Object.assign(g, { n: 0, v: 0, held: 0, wait: 0, was: 0, air: g.kind === 'auto', x: -220 });

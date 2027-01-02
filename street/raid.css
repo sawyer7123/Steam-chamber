@@ -302,10 +302,53 @@
 .def .wend {
   background: linear-gradient(#a8ea62, #4fa526) !important;
 }
-.wfast small {
-  display: block;
-  font-size: 12px;
-  line-height: 12px;
+.wclk {
+  /* the clock: stop it, or run it at double speed */
+  position: absolute;
+  right: 12px;
+  top: calc(84px + env(safe-area-inset-top));
+  display: flex;
+  gap: 8px;
+}
+.wclk[hidden] {
+  display: none;
+}
+.wclk button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 48px;
+  height: 46px;
+  padding: 0 11px;
+  border: 2.5px solid #17110b;
+  border-radius: 12px;
+  background: linear-gradient(#33475c, #1b2937);
+  box-shadow: inset 0 0 0 1.5px #ffffff2e;
+  color: #fff;
+  pointer-events: auto;
+}
+.wclk button.on {
+  background: linear-gradient(#ffe07a, #f0a11c);
+  box-shadow: inset 0 0 0 1.5px #fff9;
+}
+.wclk button:active {
+  transform: scale(0.94);
+}
+.wclk svg {
+  width: 21px;
+  height: 18px;
+  fill: #fff;
+  filter: drop-shadow(0 1.5px 0 #0009);
+}
+.wclk b {
+  font-size: 21px;
+  line-height: 1;
+  font-weight: 400;
+}
+.ph .wclk {
+  right: 9px;
+  top: calc(66px + env(safe-area-inset-top));
 }
 .pw {
   position: relative;
@@ -366,6 +409,10 @@
   font-size: 16px;
   line-height: 20px;
   text-align: center;
+}
+/* before the first squad is in, these two have nothing to do */
+#war:not(.went):not(.taught) :is(.pw.all, .pw.rally) {
+  display: none;
 }
 .pw.off {
   filter: grayscale(0.9) brightness(0.72);

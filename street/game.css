@@ -3345,6 +3345,16 @@ button.plate {
 /* night, day or real time */
 #sky { position: fixed; z-index: 6; left: calc(14px + var(--sl)); top: calc(124px + env(safe-area-inset-top)); min-width: 64px; min-height: 44px; padding: 0 12px; border: 2px solid #11181b; border-radius: 10px; background: #26343a; color: #ffe2a0; font: 15px L, system-ui, sans-serif; }
 body:has(#sheet:not([hidden]):not(.dock)) #sky { display: none; }
+#sky { display: flex; align-items: center; justify-content: center; gap: 6px; }
+#sky svg { width: 24px; height: 24px; }
+/* a phone: test, sky and places side by side in one tidy row */
+.ph #sky { left: calc(86px + var(--sl)); top: calc(80px + env(safe-area-inset-top)); width: 46px; min-width: 0; height: 46px; padding: 0; border: 3px solid #17110b; border-radius: 13px; }
+.ph #sky span { display: none; }
+.ph #sky svg { width: 29px; height: 29px; }
+.dock #sky { display: none; }
+.ph:not(:has(.tst)) #sky { left: calc(14px + var(--sl)); }
+.ph #ui .pill.tst { height: 46px; padding: 0 11px; border-radius: 13px; }
+.ph #hint { top: calc(178px + env(safe-area-inset-top)); font-size: 15.5px; padding: 7px 13px 8px; max-width: 330px; }
 
 /* somebody shouts across the street during a fight, and has the last word on the result screen */
 #yell {
@@ -3570,9 +3580,6 @@ button.res::after {
 #sheet .gm.on {
   background: linear-gradient(100deg, #c9571a, #6b2410);
   color: #fff;
-}
-body:not(.ph) #sheet .gm + .duo {
-  height: calc(100% - 72px);
 }
 .gm svg {
   flex: none;

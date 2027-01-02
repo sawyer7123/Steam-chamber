@@ -12,9 +12,12 @@
   left: 0;
   top: 0;
   max-width: 150px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-align: center;
+  text-wrap: balance;
   color: #fff;
   font-size: 12.5px;
   line-height: 16px;
@@ -26,13 +29,14 @@
     0 0 5px #14100a;
 }
 .intown #pzn,
+#pzn span[hidden],
 .inphone #pzn,
 body:has(#sheet:not([hidden])) #pzn {
   display: none;
 }
 /* the way in, under the button for the sky */
 .btn.pzbt {
-  left: calc(88px + var(--sl));
+  left: calc(106px + var(--sl));
   top: calc(121px + env(safe-area-inset-top));
   width: 56px;
   height: 50px;
@@ -56,6 +60,16 @@ body:has(#sheet:not([hidden])) #pzn {
 }
 .pzbt .dot.ok {
   background: #3d9a2b;
+}
+.ph .btn.pzbt {
+  left: calc(140px + var(--sl));
+  top: calc(80px + env(safe-area-inset-top));
+  width: 50px;
+  height: 46px;
+  border-radius: 13px;
+}
+.ph:not(:has(.tst)) .btn.pzbt {
+  left: calc(68px + var(--sl));
 }
 /* what came in, floating up from the pin */
 .pzf {

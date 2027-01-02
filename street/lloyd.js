@@ -719,18 +719,20 @@ export function perk(s, k) {
   note(s, 'perk', { p: k });
   return '';
 }
+export const due = (s) => ['cash', 'oil'].map((w) => Math.floor(s.L.bank) + ((s.L.ow && s.L.ow[w]) || 0)); // what waits for you: cash and oil
 export function collect(s) {
-  // street pay goes into your vault and tank; what does not fit waits
+  // street pay goes into your vault and tank; what does not fit waits, the cash and the oil each on their own
   const L = s.L,
     n = Math.floor(L.bank),
-    got = { cash: 0, oil: 0 };
-  let most = 0;
-  for (const w of ['cash', 'oil']) {
-    got[w] = Math.floor(Math.max(0, Math.min(n, cap(s, w) - s[w])));
-    s[w] += got[w];
-    most = Math.max(most, got[w]);
-  }
-  L.bank -= most;
+    got = { cash: 0, oil: 0 },
+    O = L.ow || got,
+    most = Math.ceil(OURS.bank * pay(s, 0, plain(s)).all);
+  const fit = { cash: 0, oil: 0 };
+  for (const w of ['cash', 'oil']) fit[w] = Math.floor(Math.max(0, Math.min(n + O[w], cap(s, w) - s[w])));
+  if (!fit.cash && !fit.oil) return got; // both full: it all stays where it is
+  L.ow = { cash: Math.min(most, n + O.cash - fit.cash), oil: Math.min(most, n + O.oil - fit.oil) };
+  for (const w of ['cash', 'oil']) s[w] += got[w] = fit[w];
+  L.bank -= n;
   return got;
 }
 

@@ -21,7 +21,9 @@ const H = 3600,
 // OURS, all of it. Pairs are [while testing, in the real game], in seconds
 export const OURS = {
   first: [70, 100], // the first call, once there is a town
-  gap: [[95, 165], [420, 960]], // from one call to the next
+  gap: [[240, 420], [1200, 2400]], // from the end of one call to the next one
+  loud: [1800, 2700], // a call that is not urgent may ring at most this often. The others wait in your phone (Sawyer, Jan 2, 2027: the calls were too much)
+  soft: [600, D], // and they wait this long. Nothing happens when you leave them
   pause: [28, 90], // never two calls in a row without at least this
   ring: [100, 8 * H],
   grace: [90, 600], // you picked up in time and are still reading
@@ -32,21 +34,21 @@ export const OURS = {
   loan: [540, 1.5 * D],
   rat: [600, 2 * D],
   event: [300, 8 * H],
-  between: [[360, 600], [14 * H, 30 * H]], // from the end of one town event to the next
+  between: [[780, 1260], [14 * H, 30 * H]], // from the end of one town event to the next
   board: [1200, 2 * D],
   job: [840, 1.5 * D],
   note: [480, D], // a job offer waits this long
-  jobs: [[120, 260], [1.5 * H, 4 * H]], // from the end of one job to the next offer
+  jobs: [[240, 480], [1.5 * H, 4 * H]], // from the end of one job to the next offer
   way: [75, 150], // from "they are coming" to your gate
-  calm: [260, 21 * H], // the least time between two nasty surprises
+  calm: [720, 21 * H], // the least time between two nasty surprises
   lead: [42, 240], // you get at least this long between a tell and the knife, with the game open
-  text: [[85, 170], [600, 1500]],
+  text: [[300, 540], [1500, 3000]],
   talk: [[300, 480], [10 * H, 20 * H]], // how often the gangs warm up to each other or fall out
   away: 120, // no tick for longer than this = you were not looking
   sit: 1200, // gone longer than this = a new visit
-  visit: 2, // calls in one visit in the real game (an urgent one may come on top)
-  more: 1500, // and one more for every so many seconds you stay
-  day: 6, // and in one day
+  visit: 1, // calls that ring in one visit in the real game (an urgent one may come on top)
+  more: 2700, // and one more for every so many seconds you stay
+  day: 3, // and in one day
 };
 const T = (s, k) => OURS[k][s.test ? 0 : 1];
 // what each of them is like. hon = keeps deals, greed = how much a full vault pulls, then what they care about more or less than others
@@ -159,6 +161,8 @@ const start = (s, now) => {
     po: 0,
     op: 0,
     nx: T(s, 'first'),
+    ld: 0,
+    qc: null,
     lc: -999,
     hm: -999,
     tx: 45,
@@ -222,6 +226,7 @@ function mend(P, F) {
   o.sx = keep(o.sx, (q) => isO(q) && W.SECRET[q.k]).slice(0, 3);
   for (const k of ['j', 'of']) if (o[k] && !(W.JOB[o[k].id] && nums(o[k], 'to', 'h', 'n', 'c', 'f', 'fr'))) o[k] = null;
   if (o.c && !(CALLS[o.c.id] && isO(o.c.d) && nums(o.c, 'o', 'at', 'un', 'v'))) o.c = null;
+  if (o.qc && !(CALLS[o.qc.id] && isO(o.qc.d) && nums(o.qc, 'o', 'at', 'to', 'v') && W.WHO[o.qc.o])) o.qc = null;
   if (o.way && !nums(o.way, 'o', 'at')) o.way = null;
   if (o.ev && !(W.EVENT[o.ev.k] && nums(o.ev, 'to'))) o.ev = null;
   if (o.fi && !nums(o.fi, 'at', 'i', 'o')) o.fi = null;
@@ -523,12 +528,30 @@ const spare = (c, o, secs) => {
   c.P.w[o].z = Math.max(num(c.P.w[o].z), Math.round(c.now + secs * 1000));
   plus(c, 'shield', `${who(o)} stays away for ${span(secs)}`);
 };
+function reason(c, o) {
+  // why they come to your base: one of W.COMES
+  const w = c.P.w[o];
+  if (c.y && (c.o === o || c.y === 'deal' || c.y === 'lights')) return c.y;
+  return w.l < 0 && w.m.some((m) => W.SORE.has(m[0])) ? 'old' : full(c.s) > 0.5 ? 'rich' : 'bored';
+}
+const sore = (s, o) => {
+  // the last thing they hold against you, in their own words
+  const m = s.P.w[o].m.find((q) => W.SORE.has(q[0]));
+  return m ? fill(W.MEM[m[0]] || '', s, { i: m[2], x: m[3] }) : '';
+};
+function whyWay(s) {
+  const { o, y } = s.P.way,
+    m = sore(s, o),
+    k = W.COMES[y] && (y !== 'old' || m) ? y : 'bored',
+    [q, h, z] = W.WHO[o].he;
+  return curl(W.COMES[k].replace(/\{(\w+)\}/g, (_, a) => ({ he: q, him: h, his: z, He: q[0].toUpperCase() + q.slice(1), m })[a]));
+}
 function come(c, o, k = 1) {
   // they are on their way to your base
   const P = c.P;
   if (!P.way) {
     const secs = Math.round(T(c.s, 'way') * k);
-    P.way = { o, at: Math.round(c.now + secs * 1000) };
+    P.way = { o, at: Math.round(c.now + secs * 1000), y: reason(c, o) };
     news(c, 'way', { x: o, k: secs }, 'way');
     saw('way', o);
     const f = GANGS.find((x) => x !== o && P.w[x].l > 50);
@@ -2022,39 +2045,52 @@ const unsign = (c, o) => (c.P.bd = c.P.bd.filter((b) => b.by || b.on !== o));
 
 // ---------- jobs ----------
 // w how often, pay in units, f favours, fa = needs what facts(r) says about the fight, set = fills in the details, on = how much of it this raid did
+// x = it is about one gang, so they need a street you can get to. can = could you do it right now? Nobody offers you a job you can't do (Sawyer, Jan 2, 2027)
+// go = where the button under it takes you
+const front = (c, x) => (here(c.s) ? LL.near(c.s).filter((q) => !q.def && q.o && (!x || q.o === x)) : []),
+  most = (c, x, k) => front(c, x).reduce((n, q) => Math.max(n, R.rival(q.i, q.l).filter((b) => b.k === k).length), 0), // the most of these on one of their streets
+  fans = (c, f) => GANGS.filter(f).sort((a, b) => c.P.w[b].l - c.P.w[a].l)[0];
 const JOBS = {
-  fell: { w: 3, pay: 1.9, f: 1, fa: 1, set: (c, j) => { const k = one(c.P, ['cannon', 'tower', 'coil', 'mg', 'vault', 'tank', 'shop', 'pump']); j.t = k; j.w = W.KIND[k]; j.n = j.k = k === 'vault' || k === 'tank' ? 2 : 3; }, on: (c, j, q, F) => (q.o === j.x ? num(F.fell && F.fell[j.t]) : 0) },
-  bossup: { w: 2, pay: 2.2, f: 2, on: (c, j, q, F) => (q.o === j.x && F.won && F.boss !== 0 && !F.bossdown ? 1 : 0) },
+  fell: { w: 3, pay: 1.9, f: 1, fa: 1, x: 1, can: (c, j) => most(c, j.x, j.t) > 0, go: (c, j) => ({ k: 'raid', o: j.x, i: (front(c, j.x).find((q) => R.rival(q.i, q.l).some((b) => b.k === j.t)) || {}).i }), set: (c, j) => { const A = ['cannon', 'tower', 'coil', 'mg', 'vault', 'tank', 'shop', 'pump'].filter((q) => most(c, j.x, q)); if (!A.length) return false; const k = one(c.P, A); j.t = k; j.w = W.KIND[k]; j.n = j.k = Math.min(k === 'vault' || k === 'tank' ? 2 : 3, most(c, j.x, k) * 2); return j.n > 1; }, on: (c, j, q, F) => (q.o === j.x ? num(F.fell && F.fell[j.t]) : 0) },
+  bossup: { w: 2, pay: 2.2, f: 2, x: 1, on: (c, j, q, F) => (q.o === j.x && F.won && F.boss !== 0 && !F.bossdown ? 1 : 0) },
   nopower: { w: 2, pay: 1.9, f: 1, fa: 1, on: (c, j, q, F) => (F.won && F.cast === 0 ? 1 : 0) },
   sector: {
     w: 2,
     pay: 2.2,
     f: 1,
+    can: (c, j) => front(c).some((q) => LL.G(c.s).sec[q.i] === j.i),
+    go: (c, j) => ({ k: 'raid', i: (front(c).find((q) => LL.G(c.s).sec[q.i] === j.i) || {}).i }),
     set: (c, j) => {
-      const S = here(c.s) ? LL.near(c.s).filter((q) => q.o && !q.def) : [];
+      const S = front(c);
       if (!S.length) return false;
       j.i = LL.G(c.s).sec[one(c.P, S).i];
       j.w = LL.G(c.s).S[j.i].name;
     },
     on: (c, j, q, F) => (here(c.s) && LL.G(c.s).sec[q.i] === j.i && F.stars >= 2 && !q.def ? 1 : 0),
   },
-  novault: { w: 2, pay: 2.5, f: 2, fa: 1, on: (c, j, q, F) => (q.o === j.x && F.house && !num(F.fell && F.fell.vault) ? 1 : 0) },
+  novault: { w: 1.2, pay: 2.5, f: 2, fa: 1, x: 1, on: (c, j, q, F) => (q.o === j.x && F.house && !num(F.fell && F.fell.vault) ? 1 : 0) },
   dark: { w: 1.5, pay: 1.7, f: 1, on: (c, j, q, F, m) => (F.won && (num(m.dark) > 0 || num(F.night) > 0.5) ? 1 : 0) },
-  truce: { w: 1, pay: 1.7, f: 2, set: (c, j) => ((j.s = c.s.test ? 300 : D), (j.n = c.s.test ? 5 : 8)) },
-  friends: { w: 0.8, pay: 3.0, f: 3, set: (c, j) => ((j.n = 3), (j.h = pals(c.P))) },
+  truce: { w: 1, pay: 1.7, f: 2, can: (c) => GANGS.some((o) => word(c.P, o) || c.P.w[o].l > -12), go: (c) => (GANGS.some((o) => word(c.P, o)) ? null : { k: 'who', o: fans(c, () => 1) }), set: (c, j) => ((j.s = c.s.test ? 300 : D), (j.n = c.s.test ? 5 : 8)) },
+  friends: { w: 0.8, pay: 3.0, f: 3, can: (c) => pals(c.P) > 1, go: (c) => { const o = fans(c, (q) => c.P.w[q].l < 20); return o ? { k: 'who', o } : null; }, set: (c, j) => ((j.n = 3), (j.h = pals(c.P))) },
   collect: { w: 2, pay: 1.9, f: 1, set: (c, j) => ((j.n = 5), (j.m = round2(R.loot(level(c.s)).cash * 4)), (j.c0 = j.m)), on: (c, j, q, F) => ((j.g = num(j.g) + num(F.cash) + num(F.oil)), Math.floor((5 * j.g) / j.m) - j.h) },
-  lose: { w: 1, pay: 2.2, f: 1, on: (c, j, q, F) => (q.o === j.x && !F.stars ? (secret(c, 'lose', j.x), like(c, j.x, 5, '', 'lost'), 1) : 0) },
-  board: { w: 1.5, pay: 1.0, f: 1 },
-  wall: { w: 2, pay: 1.7, f: 1, fa: 1, set: (c, j) => (j.n = j.k = 6 + 2 * Math.floor(rnd(c.P) * 4)), on: (c, j, q, F) => (q.o === j.x ? num(F.broke) : 0) },
-  full: { w: 2, pay: 2.5, f: 1, on: (c, j, q, F) => (q.o === j.x && F.stars === 3 ? 1 : 0) },
+  lose: { w: 1, pay: 2.2, f: 1, x: 1, on: (c, j, q, F) => (q.o === j.x && !F.stars ? (secret(c, 'lose', j.x), like(c, j.x, 5, '', 'lost'), 1) : 0) },
+  board: { w: 1.5, pay: 1.0, f: 1, go: (c, j) => ({ k: 'board', o: j.x }) },
+  wall: { w: 2, pay: 1.7, f: 1, fa: 1, x: 1, can: (c, j) => front(c, j.x).some((q) => q.l > 1), go: (c, j) => ({ k: 'raid', o: j.x, i: (front(c, j.x).find((q) => q.l > 1) || {}).i }), set: (c, j) => (j.n = j.k = 6 + 2 * Math.floor(rnd(c.P) * 4)), on: (c, j, q, F) => (q.o === j.x ? num(F.broke) : 0) },
+  full: { w: 2, pay: 2.5, f: 1, x: 1, on: (c, j, q, F) => (q.o === j.x && F.stars === 3 ? 1 : 0) },
   quick: { w: 1.5, pay: 2.0, f: 1, fa: 1, set: (c, j) => (j.k = 90), on: (c, j, q, F) => (F.won && num(F.secs) < j.k ? 1 : 0) },
-  small: { w: 1.5, pay: 2.0, f: 1, fa: 1, set: (c, j) => (j.k = 5), on: (c, j, q, F) => (F.won && num(F.sent) <= j.k ? 1 : 0) },
-  bossdown: { w: 2, pay: 2.4, f: 1, on: (c, j, q, F) => (q.o === j.x && F.bossdown ? 1 : 0) },
-  gift: { w: 1, pay: 1.2, f: 1 },
-  feud: { w: 1, pay: 1.9, f: 2, set: (c, j) => { j.x = 1 + Math.floor(rnd(c.P) * 3); j.y = other(c, j.x, (q) => 1 + bond(c.P, j.x, q) / 50); return bond(c.P, j.x, j.y) > -40; } },
-  save: { w: 3, pay: 2.0, f: 1, set: (c, j) => { const p = here(c.s) && c.s.L.push[0]; if (!p) return false; j.i = p.i; j.x = p.g; }, on: (c, j, q, F) => (q.def && q.i === j.i && F.stars >= 2 ? 1 : 0) },
-  judas: { w: 1.5, pay: 3.7, f: 2, set: (c, j) => { const x = GANGS.filter((q) => word(c.P, q)); if (!x.length) return false; j.x = one(c.P, x); } },
-  nohouse: { w: 1.5, pay: 2.2, f: 1, fa: 1, on: (c, j, q, F) => (q.o === j.x && F.won && !F.house ? 1 : 0) },
+  small: { w: 1.5, pay: 2.0, f: 1, fa: 1, set: (c, j) => (j.k = Math.max(4, Math.ceil(R.room(c.s) * 0.7))), on: (c, j, q, F) => (F.won && num(F.sent) <= j.k ? 1 : 0) },
+  bossdown: { w: 2, pay: 2.4, f: 1, x: 1, on: (c, j, q, F) => (q.o === j.x && F.bossdown ? 1 : 0) },
+  gift: { w: 1, pay: 1.2, f: 1, can: (c, j) => deals(c.s, j.x, c.now).some((d) => d.id === 'gift' && !d.no), go: (c, j) => ({ k: 'who', o: j.x }) },
+  feud: { w: 1, pay: 1.9, f: 2, can: (c) => deals(c.s, 4, c.now).some((d) => d.id === 'pin' && !d.no), go: () => ({ k: 'who', o: 4 }), set: (c, j) => { j.x = 1 + Math.floor(rnd(c.P) * 3); j.y = GANGS.filter((q) => q !== j.x).sort((a, b) => bond(c.P, j.x, a) - bond(c.P, j.x, b))[0]; return bond(c.P, j.x, j.y) > -40; } },
+  save: { w: 3, pay: 2.0, f: 1, can: (c, j) => here(c.s) && c.s.L.push.some((p) => p.i === j.i), go: (c, j) => ({ k: 'raid', i: j.i }), set: (c, j) => { const p = here(c.s) && c.s.L.push[0]; if (!p) return false; j.i = p.i; j.x = p.g; }, on: (c, j, q, F) => (q.def && q.i === j.i && F.stars >= 2 ? 1 : 0) },
+  judas: { w: 1.5, pay: 3.7, f: 2, can: (c, j) => !!word(c.P, j.x) && front(c, j.x).length > 0, set: (c, j) => { const x = GANGS.filter((q) => word(c.P, q)); if (!x.length) return false; j.x = one(c.P, x); } },
+  nohouse: { w: 1.5, pay: 2.2, f: 1, fa: 1, x: 1, on: (c, j, q, F) => (q.o === j.x && F.won && !F.house ? 1 : 0) },
+};
+const able = (c, j) => {
+  // is there anything you could do about this job right now?
+  const K = JOBS[j.id];
+  if (K.can) return !!K.can(c, j);
+  return !K.on || front(c, K.x ? j.x : 0).length > 0;
 };
 const jobRest = (c) => (c.P.nj = Math.round(c.now + between(c.P, T(c.s, 'jobs')) * 1000));
 function offers(c) {
@@ -2075,7 +2111,7 @@ function makeJob(c, from) {
     had = new Set([...P.dn.slice(0, 4).map((d) => d.id), P.j && P.j.id]),
     L = Object.keys(JOBS).filter((k) => !had.has(k) && (!JOBS[k].fa || P.st.fa)),
     f0 = T(c.s, 'job');
-  for (let n = 0; n < 6; n++) {
+  for (let n = 0; n < 24; n++) {
     const id = weigh(P, L, (k) => JOBS[k].w),
       K = JOBS[id],
       x = from && from < 4 ? foe(c, from) : other(c, 0, (o) => (word(P, o) ? 0.3 : 1)),
@@ -2083,6 +2119,7 @@ function makeJob(c, from) {
     if (K.set && K.set(c, j) === false) continue;
     if (from !== 4 && !W.JOB[id][2]) continue;
     if (from && from < 4 && j.x === from) continue;
+    if (!able(c, j)) continue;
     j.c = money(c, K.pay * (c.s.test ? 1 : 1.8)); // a job that takes a day pays like one
     j.f = K.f;
     // who really pays: mostly somebody who does not like them
@@ -2125,7 +2162,8 @@ function jobStep(c, n) {
 }
 export function jobs(s) {
   const P = ensure(s, s.t),
-    show = (j, left) => ({
+    c = ctx(s, P.t),
+    show = (j, left, on) => ({
       id: j.id,
       from: j.fr || null,
       t: fill(W.JOB[j.id][0], s, jd(j)),
@@ -2135,12 +2173,14 @@ export function jobs(s) {
       pay: payOf(j),
       secret: 1,
       left: Math.max(0, left),
+      ...(W.HOW[j.id] ? { how: fill(W.HOW[j.id], s, jd(j)) } : {}),
+      ...(on ? { go: JOBS[j.id].go ? JOBS[j.id].go(c, j) : { k: 'raid', o: JOBS[j.id].x || j.id === 'judas' ? j.x : 0 } } : {}),
       ...(j.x ? { x: j.x } : {}),
       ...(j.kn ? { by: j.cl } : {}),
     });
   return {
-    now: P.j ? show(P.j, (P.j.to - P.t) / 1000) : null,
-    offer: !P.j && P.of ? show(P.of, (P.of.to - P.t) / 1000) : null,
+    now: P.j ? show(P.j, (P.j.to - P.t) / 1000, 1) : null,
+    offer: !P.j && P.of ? show(P.of, (P.of.to - P.t) / 1000, 1) : null,
     done: P.dn.map((d) => ({ ...show(d, 0), at: d.at })),
   };
 }
@@ -2190,7 +2230,8 @@ function details(c, id, d) {
   const q = K.d ? K.d(c) : c.d;
   return q === null || q === undefined || q === false ? null : { ...d, ...q };
 }
-function dial(c, id, d = {}) {
+function dial(c, id, d = {}, soft = 0) {
+  // soft: it does not ring. They wait in your phone until you feel like it
   const K = CALLS[id],
     P = c.P,
     q = details(c, id, d);
@@ -2200,8 +2241,15 @@ function dial(c, id, d = {}) {
   const o = speaker(K, c);
   if (K.ok && !K.ok(c)) return false;
   const many = list(rawCall(id)[0]).length;
-  P.c = { id, o, d: q, v: (Math.floor(hash(Math.floor(P.b / 1000), IDS.indexOf(id)) * many) + seen(P, id)) % many, at: c.now, un: Math.round(c.now + T(c.s, 'ring') * 1000 * (c.s.test ? K.ring || 1 : 1)) };
+  const v = (Math.floor(hash(Math.floor(P.b / 1000), IDS.indexOf(id)) * many) + seen(P, id)) % many;
   P.lo = [id, ...P.lo].slice(0, 13);
+  if (soft) {
+    const i = num(q.i);
+    P.qc = { id, o, d: q, v, at: c.now, to: until(c, 'soft'), ...(q.i !== undefined && here(c.s) && c.s.L.own[i] ? { w: c.s.L.own[i][0] } : {}) };
+    saw('soft', { id, o });
+    return true;
+  }
+  P.c = { id, o, d: q, v, at: c.now, un: Math.round(c.now + T(c.s, 'ring') * 1000 * (c.s.test ? K.ring || 1 : 1)) };
   count(P, id);
   P.sn++;
   P.dy[1]++;
@@ -2216,17 +2264,22 @@ function ring(c) {
     if (now > P.c.un + T(s, 'grace') * 1000) missed(c);
     return;
   }
-  if (P.dir < 1 || P.way || P.on < P.hm + (t ? 12 : 25) || P.on < P.lc + T(s, 'pause')) return; // the Fixer says hello first
-  P.q = P.q.filter((q) => q.to > now || q.p > 4);
-  const q = P.q.filter((a) => a.on <= P.on && !P.lo.slice(0, 12).includes(a.id)).sort((a, b) => b.p - a.p || a.on - b.on)[0];
-  if (!(q && q.p > 2 && (t || !q.re))) {
-    if (P.on < P.nx || P.on < num(P.hush)) return;
-    if (!t && (P.sn >= OURS.visit + Math.floor((P.on - P.se) / OURS.more) || P.dy[1] >= OURS.day)) return;
+  if (P.qc && (now > P.qc.to || !fits(c, P.qc))) {
+    // they gave up, or it does not matter any more. Nobody minds
+    P.qc = null;
+    rest(c);
   }
+  if (P.dir < 1 || P.way || P.on < P.hm + (t ? 40 : 60) || P.on < P.lc + T(s, 'pause')) return; // the Fixer says hello first
+  P.q = P.q.filter((q) => q.to > now || q.p > 4);
+  const q = P.q.filter((a) => a.on <= P.on && !P.lo.slice(0, 12).includes(a.id)).sort((a, b) => b.p - a.p || a.on - b.on)[0],
+    now2 = q && q.p >= 3 && !q.re; // it can't wait: somebody warns you, or breaks his word
+  if (!now2 && (P.qc || P.on < P.nx || P.on < num(P.hush))) return; // one of them waiting for you is enough
+  const soft = now2 ? 0 : +((q && q.re) || P.on < P.ld || (!t && (P.sn >= OURS.visit + Math.floor((P.on - P.se) / OURS.more) || P.dy[1] >= OURS.day)));
+  if (!now2 && !soft) P.ld = Math.round(P.on + T(s, 'loud'));
   if (q && !(q.re && P.al)) {
     P.q = P.q.filter((a) => a !== q);
     c.d = q.d;
-    if (dial(c, q.id, q.d)) P.al = q.re ? 1 : 0;
+    if (dial(c, q.id, q.d, soft)) P.al = q.re ? 1 : 0;
     return;
   }
   // nothing special, or they only just had their say about your last raid: whoever has a reason to ring
@@ -2241,14 +2294,49 @@ function ring(c) {
     });
   for (let n = 0; n < 4 && L.length; n++) {
     const id = weigh(P, L, (k) => CALLS[k].w * FRESH[Math.min(4, seen(P, k))] * (CALLS[k].o === last ? 0.4 : 1));
-    if (dial(c, id)) return;
+    if (dial(c, id, {}, soft)) return;
     L.splice(L.indexOf(id), 1);
   }
+}
+function fits(c, q) {
+  // does it still make sense, now that they have waited for a while?
+  const K = CALLS[q.id];
+  if (q.w !== undefined && !(here(c.s) && c.s.L.own[q.d.i] && c.s.L.own[q.d.i][0] === q.w)) return false; // the street they wanted to talk about changed hands
+  c.o = q.o;
+  c.d = q.d;
+  try {
+    return !(K.ok && !K.ok(c)) && !(K.w > 0 && K.if && !K.if(c));
+  } catch {
+    return false;
+  }
+}
+export function waiting(s) {
+  // who would like to talk to you, whenever you feel like it
+  const P = s && s.P,
+    q = P && P.qc;
+  return q && q.to > P.t ? { o: q.o, id: q.id, at: q.at, left: Math.round((q.to - P.t) / 1000), about: W.PLAIN[q.id] ? fill(W.PLAIN[q.id], s, q.d) : '' } : null;
+}
+export function pickup(s, now) {
+  // you call them back: from here on it is a call like any other
+  const P = ensure(s, now),
+    q = P && P.qc;
+  if (!q || P.c) return false;
+  const c = ctx(s, now, q.o, q.d);
+  P.qc = null;
+  if (!fits(c, q)) {
+    rest(c);
+    return false;
+  }
+  P.c = { id: q.id, o: q.o, d: q.d, v: q.v, at: now, un: Math.round(now + Math.max(120, T(s, 'grace')) * 1000) };
+  count(P, q.id);
+  saw('call', { id: q.id, o: q.o, text: '' });
+  return true;
 }
 export function ringNow(s, id, now) {
   // somebody who does not wait for a quiet moment, and lets it ring for as long as it takes (the guide)
   const P = ensure(s, now);
   if (!P || !here(s) || P.c || !dial(ctx(s, now), id)) return false;
+  P.qc = null;
   P.c.un = now + 9e8;
   return true;
 }
@@ -2266,6 +2354,7 @@ function missed(c, hung) {
   c.o = q.o;
   c.d = q.d;
   if (!hung) P.st.i++;
+  c.y = /^(cut|print)/.test(q.id) ? 'deal' : hung ? 'hung' : 'miss';
   rest(c, P.st.i > 2 ? 1.5 : 1); // somebody who never picks up is not called all day
   saw('missed', q.id);
   if (K.lost) K.lost(c);
@@ -2358,7 +2447,7 @@ export function running(s) {
     he = (o) => W.WHO[o].he,
     at = (o) => (o > 0 ? `On your next ${who(o)} street.` : 'On your next raid.'),
     raid = (o) => ({ k: 'raid', o });
-  if (P.way) add('fight', P.way.o, `${who(P.way.o)} is coming`, 'Your base gets attacked when the time is up.', P.way.at, -1);
+  if (P.way) add('fight', P.way.o, `${who(P.way.o)} is coming to attack you`, `${whyWay(s)} Your guards and guns fight back by themselves, and you can help them.`, P.way.at, -1);
   if (here(s)) for (const q of LL.near(s)) if (q.def) add('map', q.o, `${who(q.o)} wants ${LL.street(s, q.i)}`, 'It is your street. Win the fight there to keep it.', 0, -1, { k: 'raid', i: q.i });
   if (P.rat > now) add('rat', 0, 'The town calls you a rat', 'You broke your word. Everybody says no to you more often.', P.rat, -1);
   for (const d of P.dl) {
@@ -2442,6 +2531,7 @@ export function answer(s, i, now) {
   P.t = Math.max(P.t, now);
   P.st.i = 0;
   const ok = a.p === undefined || rnd(P) < val(a.p, c);
+  c.y = /^(cut|print)/.test(q.id) ? 'deal' : 'said';
   if (K.go) K.go(c);
   play(c, a.st);
   const r = a.go(c, ok),
@@ -2508,8 +2598,9 @@ export const read = (s, o) => {
 };
 export const unread = (s) => {
   const P = ensure(s, s.t);
-  return P.un.reduce((n, v) => n + v, 0) + (P.of && !P.j ? 1 : 0);
+  return P.un.reduce((n, v) => n + v, 0) + (P.of && !P.j ? 1 : 0) + (P.qc && !P.qc.s ? 1 : 0);
 };
+export const noted = (s) => s.P && s.P.qc && (s.P.qc.s = 1); // you have seen who would like to talk, so the red dot can go
 export const feed = (s) => {
   const P = ensure(s, s.t);
   return P.f.map(([t, o, key, d, k]) => ({ o, text: newsLine(key, s, d), k, at: P.b + t * 1000 }));
@@ -2531,6 +2622,7 @@ function tell(c, d, real) {
 }
 function knife(c, d) {
   // the moment they break it
+  c.y = 'deal';
   const P = c.P,
     s = c.s,
     o = d.o;
@@ -2627,6 +2719,7 @@ function land(c, q) {
   saw('sabotage', { o: q.o, y: q.y, k: q.k });
   P.sb = { o: q.o, y: q.y, on: Math.round(P.on), k: q.k };
   if (q.o !== q.y) later(c, 'truth', {}, c.s.test ? 200 + rnd(P) * 150 : 900, 2);
+  c.y = 'lights';
   if (q.k !== 'thief' && q.k !== 'drain' && rnd(P) < 0.55 && free(c, q.o)) come(c, q.o);
 }
 const free = (c, o) => mayRaid(c.s, o, c.now); // nothing holds them back
@@ -2761,7 +2854,7 @@ function town(c, dt, live) {
   if (n && P.gm !== n.at) {
     // today is a game day: you hear it once, in time to make plans
     P.gm = n.at;
-    const w = `${one(P, W.SOON[n.ab ? 1 : 0]).replace(/\{when\}/g, n.when).replace(/\{t\}/g, n.us).replace(/\{v\}/g, n.them)}`;
+    const w = `${one(P, W.SOON[n.ab ? 1 : 0]).replace(/\{when\}/g, n.when).replace(/\{t\}/g, n.us).replace(/\{v\}/g, n.them).replace(/^./, (c) => c.toUpperCase())}`;
     P.f = [[Math.round((now - P.b) / 1000), 0, 'jobpart', { w }, 'ev'], ...P.f].slice(0, KEEP.f);
     c.N.push({ o: 0, text: curl(w), k: 'ev' });
   }
@@ -2850,7 +2943,7 @@ function direct(c) {
     if (!P.j && !P.of) later(c, 'job4', {}, 0, 2.2);
     jobRest(c);
     P.dir = 4;
-  } else if (P.dir === 4 && t && P.on > 400) {
+  } else if (P.dir === 4 && t && P.on > 900) {
     // nobody has done anything to you yet: then one of your deals is not worth much, or somebody goes for the breaker box
     const d = [2, 3].map((x) => word(P, x)).find((a) => a && a.to > c.now + 150e3);
     if (!P.bad && !P.pl && d && !goesBad(s, d)) Object.assign(d, { r: 0.01, td: 0, tl: c.now + 10e3, bk: c.now + 75e3 });
@@ -2878,7 +2971,7 @@ function season(c) {
   if (P.sea && P.sea !== n) {
     for (const o of GANGS) P.w[o].l = Math.round(P.w[o].l / 2);
     P.cn = P.cn.replace(/./g, (q) => Math.floor(q / 2));
-    Object.assign(P, { dl: [], fx: [], q: [], c: null, way: null, pl: null, sb: null, pr: null, bt: null, dr: null, jd: null, j: null, of: null, bd: [], rat: 0, wd: 0, md: 0, mo: null, spy: 0 });
+    Object.assign(P, { dl: [], fx: [], q: [], c: null, qc: null, way: null, pl: null, sb: null, pr: null, bt: null, dr: null, jd: null, j: null, of: null, bd: [], rat: 0, wd: 0, md: 0, mo: null, spy: 0 });
     news(c, 'new', { x: 1, y: 2 }, 'ev', 0);
   }
   P.sea = n;
@@ -3001,8 +3094,16 @@ function planned(c) {
 function runJob(c, dt) {
   const { s, P, now } = c,
     j = P.j;
-  if (P.of && P.of.to < now) P.of = null;
+  if (P.of && (P.of.to < now || !able(c, P.of))) P.of = null; // what can't be done any more is not on the table
   if (!j) return;
+  if (!able(c, j)) {
+    // the street is gone, or the truce: nobody blames you
+    P.j = null;
+    jobRest(c);
+    news(c, 'joboff', {}, 'job', j.fr);
+    saw('joboff', j.id);
+    return;
+  }
   if (j.id === 'truce' && GANGS.some((o) => word(P, o))) {
     j.g = Math.min(j.s, num(j.g) + dt);
     j.h = Math.min(j.n - 1, Math.floor((j.g * j.n) / j.s));
@@ -3068,6 +3169,7 @@ function raidOn(s, P, q, now, M) {
     st = styleOf(P),
     n = P.st.n;
   apply(M, L, q.i);
+  if (P.j && P.j.id === 'dark') M.dark = Math.max(M.dark, 12); // whoever gave you that job cuts their power for you, so it can be done at any hour
   const ev = weather(P, M),
     d = q.def ? null : word(P, o),
     sold = !q.def && P.dl.find((a) => a.k === 'sold' && a.i === q.i),
@@ -3416,7 +3518,7 @@ export function wants(s, now) {
   // somebody is on the way to you right now. secs = 0: they are at the gate
   const P = s && s.P;
   if (!P || !P.way || P.fi) return null;
-  return { o: P.way.o, secs: Math.max(0, Math.ceil((P.way.at - now) / 1000)) };
+  return { o: P.way.o, secs: Math.max(0, Math.ceil((P.way.at - now) / 1000)), why: whyWay(s) };
 }
 
 // ---------- deals you start ----------
@@ -3830,6 +3932,7 @@ export function people(s) {
       truce: t ? Math.max(0, Math.round((t.to - now) / 1000)) : 0,
       tags,
       why: w.m.slice(0, 3).map(([k, , i, x]) => fill(W.MEM[k] || '', s, { i, x })),
+      ...sideOf(s, P, o),
       with: o > 3 ? [] : GANGS.filter((x) => x !== o).map((x) => {
         const b = bond(P, o, x),
           k = b <= -50 ? 'war' : b < -15 ? 'bad' : b < 25 ? 'mid' : b < 60 ? 'good' : 'pact';
@@ -3839,6 +3942,16 @@ export function people(s) {
       deals: deals(s, o, now),
     };
   });
+}
+function sideOf(s, P, o) {
+  // side: -1 after you, 0 could go either way, 1 with you. because: the one thing behind it
+  const w = P.w[o],
+    m = moodOf(P, o),
+    way = P.way && P.way.o === o,
+    side = way || (m.tone === 'bad' && !word(P, o)) ? -1 : m.tone === 'good' && w.l >= 15 ? 1 : 0,
+    mem = w.m.find((q) => (side < 0 ? W.SORE.has(q[0]) : side ? !W.SORE.has(q[0]) : 1)),
+    say = mem && fill(W.MEM[mem[0]] || '', s, { i: mem[2], x: mem[3] });
+  return { side, because: way ? whyWay(s) : say ? `Remembers: “${say}.”` : curl(W.SIDE[side < 0 ? 0 : side ? 2 : 1].replace(/\{(\w+)\}/g, (_, k) => ({ him: W.WHO[o].he[1], He: W.WHO[o].he[0][0].toUpperCase() + W.WHO[o].he[0].slice(1) })[k])), ...(way ? { way: Math.max(0, Math.round((P.way.at - P.t) / 1000)) } : {}) };
 }
 export const rat = (s) => {
   const P = ensure(s, s.t);
@@ -3887,7 +4000,7 @@ export function test(s, what = 'ring', now = s.t) {
     c = ctx(s, now),
     [a, b] = String(what).split(' ');
   if (!here(s)) return '';
-  const soon = () => Object.assign(P, { nx: 0, hm: -999, lc: -999, hush: 0, c: null, way: null, sn: 0, dy: [P.dy[0], 0] });
+  const soon = () => Object.assign(P, { nx: 0, hm: -999, lc: -999, hush: 0, ld: 0, c: null, qc: null, way: null, sn: 0, dy: [P.dy[0], 0] });
   P.on = Math.max(P.on, T(s, 'first') + 1);
   P.dir = Math.max(P.dir, 1);
   if (a === 'ring') {
@@ -3957,7 +4070,7 @@ function shift(P, ms) {
   for (const d of P.dl) for (const k of ['at', 'to', 'bk', 'tl', 'nx', 'td']) if (d[k] > 0) d[k] += ms;
   for (const k of ['rat', 'bad', 'sh', 'po', 'op', 'en', 'rdy', 'ex', 'nj']) if (P[k] > 0) P[k] += ms;
   for (const k in P.hp) if (P.hp[k] > 0) P.hp[k] += ms;
-  for (const q of [P.ev, P.way, P.j, P.of, P.bt, P.dr, P.pr, P.jd, P.ly, P.ask]) if (q) for (const k of ['at', 'to', 'z']) if (q[k] > 0) q[k] += ms;
+  for (const q of [P.ev, P.way, P.qc, P.j, P.of, P.bt, P.dr, P.pr, P.jd, P.ly, P.ask]) if (q) for (const k of ['at', 'to', 'z']) if (q[k] > 0) q[k] += ms;
   for (const L of [P.fx, P.bd, P.q]) for (const q of L) for (const k of ['at', 'to']) if (q[k] > 0) q[k] += ms;
   for (const w of P.w) if (w.z) w.z += ms;
 }

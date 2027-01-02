@@ -97,6 +97,7 @@ const cost = (S, n) => `<small>${n}${IC.inf}</small>`;
 let api = null,
   on = false,
   tab = 'next',
+  tst = false, // the testing buttons are open (phone)
   view = null, // { i } a street or { k } a sector that is open in the panel
   big = false,
   key = '',
@@ -266,8 +267,8 @@ const PAGE = {
   next(S) {
     const N = S.L.log.filter((e) => e.k !== 'feud' || S.L.h - e.h < 24),
       P = L.pay(S),
-      b = Math.floor(S.L.bank);
-    return `${doNext(S)}<div class=bank>${I.cash}${I.oil}<div><b class=t>${n0(b)}</b><small>waiting. Your land makes ${n0(P.all)} an hour, for up to a day.</small></div><button class=go data-t=bank ${b < 1 ? 'disabled' : ''}>Collect</button></div><div class=news>${
+      [b, o] = L.due(S);
+    return `${doNext(S)}<div class=bank>${b === o ? `${I.cash}${I.oil}` : ''}<div><b class=t>${b === o ? n0(b) : `${n0(b)}${I.cash} ${n0(o)}${I.oil}`}</b><small>waiting. Your land makes ${n0(P.all)} an hour, for up to a day.</small></div><button class=go data-t=bank ${b + o < 1 ? 'disabled' : ''}>Collect</button></div><div class=news>${
       N.slice(0, 12)
         .map((e) => ev(S, e))
         .join('') || `<p class=mt>Nothing yet. Every street your squad takes shows up here.</p>`
@@ -387,7 +388,7 @@ export function draw() {
       tab,
       view && (view.i ?? `s${view.k}`),
       big,
-      Math.floor(l.bank),
+      L.due(S).join(),
       wide(),
       S.cash | 0,
       d > 86400 ? Math.floor(d / 3600) : Math.floor(d / 60),
@@ -400,7 +401,7 @@ export function draw() {
   paint(S);
   uni.pick.value = view && view.i !== undefined ? view.i : -1;
   box.querySelector('.tt').innerHTML =
-    `<div class=th><button class=bk data-t=back aria-label="Back to my base">${IC.back}<span class=t>My base</span></button><div class=ti><b class=t>${l.half >= 0 && !l.over ? 'Hold on!' : `${n} of ${g.N} streets`}</b><small class=t>${l.over ? 'Season over' : l.half >= 0 ? `${hrs(L.OURS.hold - (l.h - l.half))} until ${HERE.short} is yours` : `${g.need} wins ${HERE.short}`}</small></div><div class=dl><b class=t>${l.over ? 0 : d >= 86400 ? Math.ceil(d / 86400) : Math.ceil(d / 3600)}</b><small class=t>${d >= 86400 ? 'days' : 'hours'} left</small></div><button class=x2 data-t=back aria-label="Close the map">X</button></div>${bar(c, g.N, g.need)}<div class=lgd>${['You', 'Squad', ...BOSS].map((t, j) => `<span class=t>${tok(j > 1 ? j - 1 : 0, j === 1 ? 1 : 0)}${t} ${c[j]}</span>`).join('')}</div><button class=omp data-t=maps>${IC.town}<span class=t>World map</span></button>${S.test ? '<div class=tst2><button data-t=skip data-n=6>+6 hours</button><button data-t=skip data-n=24>+1 day</button><button data-t=skip data-n=999>End season</button></div>' : ''}`;
+    `<div class=th><button class=bk data-t=back aria-label="Back to my base">${IC.back}<span class=t>My base</span></button><div class=ti><b class=t>${l.half >= 0 && !l.over ? 'Hold on!' : `${n} of ${g.N} streets`}</b><small class=t>${l.over ? 'Season over' : l.half >= 0 ? `${hrs(L.OURS.hold - (l.h - l.half))} until ${HERE.short} is yours` : `${g.need} wins ${HERE.short}`}</small></div><div class=dl><b class=t>${l.over ? 0 : d >= 86400 ? Math.ceil(d / 86400) : Math.ceil(d / 3600)}</b><small class=t>${d >= 86400 ? 'days' : 'hours'} left</small></div><button class=x2 data-t=back aria-label="Close the map">X</button></div>${bar(c, g.N, g.need)}<div class=lgd>${['You', 'Squad', ...BOSS].map((t, j) => `<span class=t>${tok(j > 1 ? j - 1 : 0, j === 1 ? 1 : 0)}${t} ${c[j]}</span>`).join('')}</div><button class=omp data-t=maps>${IC.town}<span class=t>World map</span></button>${S.test ? `<div class="tst2 ${tst ? 'on' : ''}"><button class=tsx data-t=tst aria-label="Testing buttons">Test</button><button data-t=skip data-n=6>+6 hours</button><button data-t=skip data-n=24>+1 day</button><button data-t=skip data-n=999>End season</button></div>` : ''}`;
   const P = box.querySelector('.tp'),
     sc = P.querySelector('.ts'),
     top = sc && P.dataset.k === (view ? 'v' : tab) ? sc.scrollTop : 0;
@@ -658,6 +659,9 @@ function click(e) {
     api.fresh();
     whole();
     say('', `+${n0(n)} cash and oil. A fresh town is waiting.`);
+  } else if (a === 'tst') {
+    tst = !tst;
+    b.parentNode.classList.toggle('on', tst);
   } else if (a === 'skip') {
     // testing only: move the season's clock on
     const h = Math.min(+b.dataset.n, 24 * 14 - S.L.h);

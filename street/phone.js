@@ -391,7 +391,7 @@ export function news(L) {
 const STRIP = {
   call: (c) =>
     `<span class=h-rf>${img(c.o, c.face)}</span><div><b class=h-t>${esc(NAME[c.o])}</b><small>is calling<i>.</i><i>.</i><i>.</i></small></div><button class="h-key h-yes" data-h=open>${IC.call}<span class=h-t>Answer</span></button><button class=h-no data-h=ignore aria-label="Ignore the call">${IC.hang}</button>`,
-  way: (w) => `<span class=h-rf>${img(w.o, 'mad')}</span><div><b class=h-t>${SHORT[w.o]} is coming</b><small>Time until ${he(w.o)[0]} gets here</small></div><time class=h-t></time>`,
+  way: (w) => `<button class=h-heard data-h=coming data-o=${w.o}><span class=h-rf>${img(w.o, 'mad')}</span><div><b class=h-t>${SHORT[w.o]} is coming to attack you</b><small>${esc(w.why || '')}</small></div><time class=h-t></time></button>`,
   note: (e) => `<button class=h-heard data-h=heard><span class=h-rf>${e.o ? img(e.o, e.k === 'knife' ? 'mad' : 'calm') : IC.news}</span><p>${esc(e.text)}</p></button>`,
 };
 export function ring(s) {
@@ -462,6 +462,7 @@ const WAY = {
   raid: (g) => (g.i !== undefined ? 'Go and help' : g.o ? `Attack ${SHORT[g.o]}` : 'Attack a street'),
   jobs: () => 'Read the note',
   who: (g) => `Call ${SHORT[g.o]}`,
+  board: (g) => `Write one about ${SHORT[g.o]}`,
 };
 const can = (g) => g && (g.k !== 'raid' || !!(api.spot && api.spot(g))) && !S().tut; // is there a street like that to go to?
 function callScreen(v) {
@@ -549,18 +550,28 @@ const tile = (p) =>
     const L = [...q.rows.map((r) => [r.up, r.t]), ...q.folk.map((r) => [r.to - r.from, `${SHORT[r.o]} ${r.to > r.from ? '+' : ''}${r.to - r.from}`])];
     return `<span class=h-brief>${L.map(([v, t]) => `<span class="${v > 0 ? 'h-plus' : v < 0 ? 'h-minus' : ''}">${esc(t)}</span>`).join('') || '<span>Nothing changed</span>'}</span>`;
   };
+// somebody who would like to talk, whenever you feel like it
+const waits = (q) =>
+  q ? `<button class="h-run h-wait" data-h=talk ${col(q.o)}><i class=h-wi>${img(q.o, 'calm')}</i><p><b class=h-t>${SHORT[q.o]} want${q.o === 7 ? '' : 's'} to talk</b><small>${esc(q.about || 'No rush.')}</small></p><span class="h-key h-yes">${IC.call}<span class=h-t>Call back</span></span></button>` : '';
+// one of the three gang bosses: how you two stand and the one thing behind it
+const stance = (p) =>
+  `<button class="h-st h-s${p.side + 1}" data-h=who data-o=${p.o} ${col(p.o)}><span class=h-sf>${img(p.o, p.side < 0 ? 'mad' : p.face)}</span><span class=h-si><span class=h-sn><b class=h-t>${SHORT[p.o]}</b>${p.way !== undefined ? `<u>Here in <time class=h-left>${clock(p.way)}</time></u>` : p.truce > 0 ? `<u class=h-tc>Truce <time class=h-left>${p.truce < 600 ? clock(p.truce) : left(p.truce)}</time></u>` : `<em class="h-${p.mood.tone}">${esc(p.feels && p.mood.t === 'Truce' ? p.feels : p.mood.t)}</em>`}</span>${bar(p.mood.v)}<small>${esc(p.because || '')}</small></span>${dot(p.new)}</button>`;
+const SIDES = [[-1, 'After you'], [0, 'Could go either way'], [1, 'With you']];
 let all = 0; // show everything that goes on, not only the first few
 const FIRST = 4;
 const PAGE = {
   people() {
     const L = folk(),
-      R = ask('running', [], S()),
+      R = ask('running', [], S()).filter((q) => q.k !== 'fight'), // whoever is on the way says so in his own line
       C = ask('calls', [], S())[0],
+      w = ask('waiting', null, S()),
+      bad = L.filter((p) => p.side < 0),
       more = R.length - FIRST;
+    if (w) ask('noted', 0, S());
     return {
-      t: 'Phone',
-      sub: 'Tap a face to call or text',
-      h: `<h3>The three gang bosses</h3><div class=h-tiles>${L.filter((p) => p.o < 4).map(tile).join('')}</div><h3>Your friends, so far</h3><div class="h-tiles h-four">${L.filter((p) => p.o > 3).map(tile).join('')}</div><h3>Going on right now</h3><div class=h-runs>${
+      t: 'Who stands where',
+      sub: bad.length ? `<em class=h-bad>${bad.map((p) => SHORT[p.o]).join(' and ')} ${bad.length > 1 ? 'are' : 'is'} after you</em>` : '<em class=h-good>Nobody is after you right now</em>',
+      h: `${w ? `<div class=h-runs>${waits(w)}</div>` : ''}${SIDES.map(([n, t]) => [t, L.filter((p) => p.o < 4 && (p.side || 0) === n), n]).filter((q) => q[1].length).map(([t, Q, n]) => `<h3 class="h-sh h-s${n + 1}">${t}</h3><div class=h-sts>${Q.map(stance).join('')}</div>`).join('')}<h3>Your own people</h3><div class="h-tiles h-four">${L.filter((p) => p.o > 3).map(tile).join('')}</div><h3>Going on right now</h3><div class=h-runs>${
         (all ? R : R.slice(0, FIRST)).map(goes).join('') || '<div class=h-run><i class=h-wi>' + IC.mood + '</i><p><b class=h-t>Nothing right now</b><small>Deals, tricks and trouble show up here.</small></p></div>'
       }</div>${more > 0 && !all ? `<button class="h-key h-more2" data-h=all><span class=h-t>Show ${more} more</span></button>` : ''}${
         C ? `<h3>Your last call</h3><button class=h-last data-h=chat data-o=${C.o} ${col(C.o)}><i class=h-wi>${img(C.o, 'calm')}</i><span><b class=h-t>${SHORT[C.o]}<time>${ago(C.at)}</time></b><small>You said: ${esc(C.you)}</small>${brief(C)}</span></button>` : ''
@@ -578,12 +589,14 @@ const PAGE = {
         `<button class="h-row h-msg ${p.new ? 'h-new' : ''}" data-h=chat data-o=${p.o} ${col(p.o)}><span class=h-pf>${img(p.o, p.face)}</span><span class=h-in><b class=h-t>${esc(p.name)}</b><small>${L.at(-1).me ? 'You: ' : ''}${esc(L.at(-1).text)}</small></span><time>${ago(L.at(-1).at)}</time>${dot(p.new)}</button>`,
       item = (e, i) =>
         `<div class="h-nw ${i ? '' : 'h-first'}" ${col(e.o)}><span class=h-pf>${e.o ? img(e.o, 'calm') : IC.news}</span><p>${esc(e.text)}<time>${ago(e.at)}</time></p></div>`,
-      seg = (k, t, n) => `<button class="${half === k ? 'h-on' : ''}" data-h=half data-v=${k}>${t}${dot(n)}</button>`;
+      seg = (k, t, n) => `<button class="${half === k ? 'h-on' : ''}" data-h=half data-v=${k}>${t}${dot(n)}</button>`,
+      w = ask('waiting', null, s);
+    if (w) ask('noted', 0, s);
     return {
       t: 'Messages',
       h: `<div class=h-seg>${seg('texts', 'Texts', fresh())}${seg('news', 'News of the town')}</div>${
         half === 'texts'
-          ? `<div class=h-list>${T.map(row).join('') || empty(IC.chat, 'No texts yet', 'They will find your number.')}</div>`
+          ? `${w ? `<div class=h-runs>${waits(w)}</div>` : ''}<div class=h-list>${T.map(row).join('') || empty(IC.chat, 'No texts yet', 'They will find your number.')}</div>`
           : `<div class=h-news>${N.slice(0, 30).map(item).join('') || empty(IC.news, 'Quiet town', 'Enjoy it. It will not last.')}</div>`
       }`,
     };
@@ -597,6 +610,7 @@ const PAGE = {
     return {
       t: 'Jobs',
       sub: `<span class=h-fav>${IC.favour}${f} favour${f === 1 ? '' : 's'} owed to you</span>`,
+      foot: j && !old ? noteKeys(j, J.now ? 1 : 0) : '',
       h: `${j ? note(j, old ? 2 : J.now ? 1 : 0) : empty(IC.job, 'Nothing tonight', 'The Fixer calls when he has something. Or you call him.', `<button class="h-key h-yes" data-h=deals data-o=4>${IC.call}<span class=h-t>Call The Fixer</span></button>`)}${D.length ? `<h3>Burned</h3><div class=h-done>${D.map((d) => `<div>${IC.flame}<p>${esc(d.t || d)}</p><b>${price(d.pay)}</b></div>`).join('')}</div>` : ''}`,
     };
   },
@@ -636,8 +650,11 @@ const note = (j, mine) => {
   // mine: 0 an offer, 1 you are on it, 2 done
   const known = typeof j.from === 'number' && j.from > 0,
     from = known ? person(j.from).name : typeof j.from === 'string' && j.from ? j.from : 'Nobody you know';
-  return `<div class="h-job ${['', 'h-mine', 'h-over'][mine]}"><div class=h-lift><div class=h-sheet><div class=h-hold><div class=h-paper><span class=h-ph>${known ? img(j.from, 'calm') : `<img class=h-f alt="" src="${bust(-1)}">`}</span><p class=h-from><small>From</small>${esc(from)}${j.by ? `<em>It is for ${SHORT[j.by]}</em>` : ''}</p><u class=h-stamp>${['Secret', 'In progress', 'Done'][mine]}</u><h2>${esc(j.t)}</h2><p class=h-what>${esc(j.say)}</p>${mine === 1 && j.n > 1 ? `<div class=h-tally>${j.n < 9 ? tally(j.have, j.n) : ''}<small>${j.have} of ${j.n} done</small></div>` : ''}<div class=h-pay><span><small>${mine === 2 ? 'Paid' : 'Pays'}</small>${price(j.pay)}</span>${mine === 2 ? '' : `<span><small>${mine ? 'Time left' : 'Gone in'}</small>${left(j.left)}</span>`}</div></div></div></div><i class=h-fire></i></div></div><div class=h-foot2>${mine === 2 ? '' : mine ? (sure ? '<button class="h-key h-war" data-h=drop><span class=h-t>Sure? They will not like it</span></button>' : '<button class="h-key" data-h=sure>Walk away</button>') : `<button class="h-key" data-h=drop>Burn it</button><button class="h-key h-gold" data-h=take><span class=h-t>Take the job</span></button>`}</div>`;
+  return `<div class="h-job ${['', 'h-mine', 'h-over'][mine]}"><div class=h-lift><div class=h-sheet><div class=h-hold><div class=h-paper><span class=h-ph>${known ? img(j.from, 'calm') : `<img class=h-f alt="" src="${bust(-1)}">`}</span><p class=h-from><small>From</small>${esc(from)}${j.by ? `<em>It is for ${SHORT[j.by]}</em>` : ''}</p><u class=h-stamp>${['Secret', 'In progress', 'Done'][mine]}</u><h2>${esc(j.t)}</h2><p class=h-what>${esc(j.say)}</p>${mine === 1 && j.n > 1 ? `<div class=h-tally>${j.n < 9 ? tally(j.have, j.n) : ''}<small>${j.have} of ${j.n} done</small></div>` : ''}<div class=h-pay><span><small>${mine === 2 ? 'Paid' : 'Pays'}</small>${price(j.pay)}</span>${mine === 2 ? '' : `<span><small>${mine ? 'Time left' : 'Gone in'}</small>${left(j.left)}</span>`}</div></div></div></div><i class=h-fire></i></div></div>${mine < 2 && j.how ? `<p class="h-about h-how"><b>How</b>${esc(j.how)}</p>` : ''}`;
 };
+// its buttons, always in reach at the bottom
+const noteKeys = (j, mine) =>
+  `<div class=h-foot2>${mine === 2 ? '' : mine ? (sure ? '<button class="h-key h-war" data-h=drop><span class=h-t>Sure? They will not like it</span></button>' : `<button class="h-key" data-h=sure>Walk away</button>${can(j.go) ? `<button class="h-key h-gold" data-h=go data-k=${j.go.k} data-o="${j.go.o ?? ''}" data-i="${j.go.i ?? ''}"><span class=h-t>${j.go.k === 'raid' && j.go.i !== undefined ? (j.go.o ? `Attack ${SHORT[j.go.o]}` : 'Go there') : WAY[j.go.k](j.go)}</span></button>` : ''}`) : `<button class="h-key" data-h=drop>Burn it</button><button class="h-key h-gold" data-h=take><span class=h-t>Take the job</span></button>`}</div>`;
 // ---------- one person ----------
 let openDeal = '',
   about = 0, // who the deal is about
@@ -864,6 +881,7 @@ const lead = (g) => {
   // go and do something about it: a street to attack, a note to read, somebody to call
   const q = g.k === 'raid' && api.spot(g);
   if (g.k === 'who') return deeper({ k: 'who', o: g.o });
+  if (g.k === 'board') return (lineN = 0), deeper({ k: 'write', o: g.o });
   if (g.k === 'jobs') {
     tab = 'jobs';
     if (!stack.length) return draw(1);
@@ -879,6 +897,17 @@ const lead = (g) => {
 };
 const TAP = {
   open: () => open(),
+  coming: (b) => open({ o: +b.dataset.o }),
+  talk(b, s) {
+    // you call them back
+    if (ask('pickup', false, s, api.now())) {
+      api.save();
+      return open('call');
+    }
+    api.save();
+    api.toast('Never mind, it sorted itself out.');
+    draw(1);
+  },
   heard() {
     const e = heard || {},
       b = e.k === 'board' && boardsNow().find((q) => q.by === e.o && !q.on);
@@ -1039,7 +1068,7 @@ function click(e) {
   }
   const f = TAP[b.dataset.h];
   if (!f || b.disabled || b.getAttribute('aria-disabled')) return;
-  if (!['open', 'heard', 'ignore', 'shut', 'say', 'ask', 'take', 'drop', 'put'].includes(b.dataset.h)) sound('tap');
+  if (!['open', 'talk', 'coming', 'heard', 'ignore', 'shut', 'say', 'ask', 'take', 'drop', 'put'].includes(b.dataset.h)) sound('tap');
   knows = null;
   f(b, S());
 }
