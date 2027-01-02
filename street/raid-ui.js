@@ -749,6 +749,8 @@ export function pace(dt) {
   return slow * (think ? 1 : B.raid.speed || 1);
 }
 let shown = 0;
+export const atRest = () => !!B && !B.sel.length && !B.all && !B.aim && !B.press && B.hot < 0; // nobody is choosing anything right now
+export const allIn = () => !!B && (B.watch || !B.cards.some((c) => c.id < 0));
 export function frame(now) {
   if (!B) return;
   if (B.echo && now > B.echo.to) {

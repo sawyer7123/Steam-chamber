@@ -705,6 +705,7 @@ let sized = 0;
 // A screen that asks for 120 pictures a second gets every second one when they are not nearly free: an even 60 looks calmer than a mix
 const halve = (now) => hz < 12 && (!watch || blind || cost > 3) && now - drawn < 12.5;
 let resting = 0; export const rest = (on) => { resting = Math.max(0, resting + (on ? 1 : -1)); if (!resting) dirty = true; }; // something covers the map: no pictures until it is gone. Every rest(true) needs its rest(false)
+export const photo = (q) => { draw(performance.now(), true); const c = renderer.domElement, f = Math.min(1, 1920 / Math.max(c.width, c.height)); q.width = Math.round(c.width * f); q.height = Math.round(c.height * f); q.getContext('2d', { alpha: false }).drawImage(c, 0, 0, q.width, q.height); return true; }; // what the map shows right now, on another canvas (after.js)
 export const calmFor = () => performance.now() - Math.max(still, touched); // how long nobody has moved about (sound.js makes its sounds then)
 export const speed = () => { let card = ''; try { const e = gl.getExtension('WEBGL_debug_renderer_info'); card = String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch { /* it doesn't say */ } return { w: Math.round(size.w * dpr), h: Math.round(size.h * dpr), of: devicePixelRatio || 1, dpr, cost, hz, blind, lite: lite.value, card }; }; // for the Test panel
 export const grade = () => dpr; // dots to a point of the screen, for whoever draws in this map's place (globe.js)

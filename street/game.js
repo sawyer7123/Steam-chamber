@@ -26,6 +26,7 @@ import * as CV from './convoy.js';
 import * as SC from './savecode.js';
 import * as RP from './places.js';
 import * as AU from './aurora.js';
+import * as AF from './after.js';
 import * as MP from './maps.js';
 import { TRAILER } from './convoy-art.js';
 import { BAD, TOWN, TOWNS, VISIT, book, id, keep } from './towns.js';
@@ -457,7 +458,8 @@ const stage = (i, L, lo, told) => {
   const v = window.pcw.goal;
   v.y -= v.d * (phone() ? 0.1 : 0.07);
 };
-const fit = (P, top, low, lo, hi) => {
+const fit = (...a) => flyTo(shot(...a)),
+  shot = (P, top, low, lo, hi, mid) => {
   // the camera that puts all of these places between two rows of the screen, clear of whatever lies over the map. It looks down at 45 degrees (map.js, place)
   const x = P.map((q) => q.x),
     y = P.map((q) => q.y),
@@ -474,7 +476,9 @@ const fit = (P, top, low, lo, hi) => {
     v = row(low),
     wide = (1 - 120 / innerWidth) * t * (innerWidth / innerHeight) * (1 + v * Math.SQRT1_2),
     far = Math.max(lo, Math.min(hi, Math.max((d - c) / (u - v), (b - a) / 2 / wide)));
-  flyTo({ x: (a + b) / 2, y: (c + d - (u + v) * far) / 2, d: far });
+  // mid: right in the middle of those rows when there is room to spare (things further off are drawn smaller, so the middle of the ground is not the middle of the screen)
+  const y0 = mid ? Math.max(d - u * far, Math.min(c - v * far, (c + d) / 2 - row((top + low) / 2) * far)) : (c + d - (u + v) * far) / 2;
+  return { x: (a + b) / 2, y: y0, d: far };
 };
 const home = () => {
     towers(s.home);
@@ -777,6 +781,7 @@ const card = (title, html, cls = '') => {
   sheet.hidden = false;
   sheet.scrollTop = 0;
   hint.hidden = true;
+  AF.behind(/\bendc\b/.test(cls));
   fill();
 };
 const shut = () => {
@@ -784,6 +789,7 @@ const shut = () => {
   if (!sheet.hidden) SND.ui('shut');
   sheet.hidden = true;
   sheet.innerHTML = '';
+  AF.behind(false);
 };
 let bt = 'all',
   at = 'raid',
@@ -1750,6 +1756,53 @@ function redrawBase() {
     land(),
   );
 }
+function lean(dt) {
+  // OURS: once everybody is in, the camera moves in on the fighting by itself and goes along with it, in a few slow moves. Everyone of yours stays in the picture.
+  // It waits while you pick or aim, and the first time you move the map yourself it is yours for good
+  const { r, h } = raid,
+    e = (raid.seat ||= { hands, t: 0, wait: 1.5, far: window.pcw.goal.d });
+  if (e.off || raid.cv || raid.tut || raid.g !== undefined || r.over || still.matches) return;
+  if (hands !== e.hands) return void (e.off = 1);
+  if (e.to) {
+    if (!RU.atRest()) return;
+    e.t = Math.min(1, e.t + dt / 2.2);
+    const k = e.t * e.t * (3 - 2 * e.t),
+      at = (q) => e.from[q] + (e.to[q] - e.from[q]) * k;
+    flyTo({ x: at('x'), y: at('y'), d: at('d') });
+    if (e.t >= 1) {
+      e.to = null;
+      e.wait = 2.5;
+    }
+    return;
+  }
+  if ((e.wait -= dt) > 0) return;
+  e.wait = 0.5;
+  const P = [],
+    n = r.u.filter((u) => !u.side).length;
+  if (n !== e.n) Object.assign(e, { n, nt: r.time });
+  if (!RU.atRest() || (h ? r.time < 9 : r.time - e.nt < (RU.allIn() ? 2 : 7))) return; // you may want to keep a few back
+  for (const u of r.u) {
+    if (u.side || !R.here(u) || u.st === 'run') continue;
+    P.push(u);
+    if (u.t && u.st === 'fight') P.push(u.t);
+  }
+  if (P.length < 2) return;
+  let L = P;
+  if (phone()) {
+    // there is no room for everybody on a small screen: it goes where most of them are, and stays there until there is clearly more to see somewhere else
+    const near = (q) => P.filter((o) => Math.hypot(o.x - q.x, o.y - q.y) < 48),
+      much = (q) => near(q).length * (e.mid && Math.hypot(q.x - e.mid.x, q.y - e.mid.y) < 45 ? 1.6 : 1);
+    e.mid = P.reduce((m, q) => (much(q) > much(m) ? q : m));
+    L = near(e.mid);
+  }
+  // more room ahead of them than behind
+  const g = window.pcw.goal,
+    to = shot(L.flatMap((q) => [{ x: q.x - 26, y: q.y - 24 }, { x: q.x + 26, y: q.y + 52 }]), RU.flat() ? 66 : phone() ? 118 : 96, innerHeight - (RU.flat() ? 100 : phone() ? 290 : 200), phone() ? 260 : 210, phone() ? Math.min(430, e.far) : e.far, 1);
+  if (Math.abs(to.d / g.d - 1) < 0.13 && Math.hypot(to.x - g.x, to.y - g.y) < g.d * 0.12) return; // close enough: it does not fidget
+  e.from = { x: g.x, y: g.y, d: g.d };
+  e.to = to;
+  e.t = 0;
+}
 let last = null;
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 function stepped(r) {
@@ -1810,6 +1863,7 @@ function loop(now) {
     follow();
     tags(Math.min(1, raid.acc / R.STEP));
   }
+  if (raid.went) lean(dt);
   hooks.jolt = still.matches ? 0 : D.kick();
   try {
     D.draw(r, t, Math.min(1, raid.acc / R.STEP));
@@ -1820,14 +1874,16 @@ function loop(now) {
     raid.oops = 1;
   }
   if (r.over && !raid.done) {
-    raid.done = true;
+    raid.done = performance.now();
     taunt('over');
-    setTimeout(finish, raid.tut ? 3600 : 1500);
+    const me = raid;
+    setTimeout(() => raid === me && finish(), raid.tut ? 3600 : still.matches ? 1500 : 2300); // whoever won has a moment to cheer
   }
   requestAnimationFrame(loop);
 }
-const star = (on, big, d) =>
-  `<svg class="${big ? 'mid3' : ''} ${on ? 'on' : ''}" style="animation-delay:${d}s" viewBox="0 0 100 100"><path d="M50 4L63 36 97 39 71 61 79 95 50 77 21 95 29 61 3 39 37 36z" fill="${on ? 'url(#sg)' : '#1d1a18b0'}" stroke="${on ? '#5d6577' : '#0008'}" stroke-width="4" stroke-linejoin="round"/>${on ? '<path d="M50 14L58 40 86 43 66 60 50 50 34 60 14 43 42 40z" fill="#fff" opacity=".45"/>' : ''}</svg>`;
+const star = (on, big) => `<span class="slot ${big ? 'mid3' : ''}">${starIn(0)}${on ? `<i class=ring></i>${starIn(1)}` : ''}</span>`; // the empty place is there from the start, the star lands in it (after.js)
+const starIn = (on) =>
+  `<svg class="${on ? 'on' : ''}" viewBox="0 0 100 100"><path d="M50 4L63 36 97 39 71 61 79 95 50 77 21 95 29 61 3 39 37 36z" fill="${on ? 'url(#sg)' : '#1d1a18b0'}" stroke="${on ? '#5d6577' : '#0008'}" stroke-width="4" stroke-linejoin="round"/>${on ? '<path d="M50 14L58 40 86 43 66 60 50 50 34 60 14 43 42 40z" fill="#fff" opacity=".45"/>' : ''}</svg>`;
 const BEAT = {
   cannon: 'It shoots one at a time. Send your tough ones in first so it wastes its shots on them.',
   tower: 'It reaches a long way. Put your tough ones in front and go for it early.',
@@ -1863,7 +1919,6 @@ function result(r, side, win, X) {
     home = r.b[0].hp <= 0,
     left = `${Math.ceil((100 * r.b[0].hp) / r.b[0].max)}% left standing`,
     st = (on, t, a, b) => `<div class="${on === !side ? 'yes' : on ? 'bad' : ''}"><i>${on ? '★' : '☆'}</i><span>${t}<small>${on ? a : b}</small></span></div>`;
-  if (!side) for (let i = 1; i <= r.stars; i++) setTimeout(() => SND.ui('star', i), 300 * i);
   const why = X.why ? X.why : side
     ? `<div class=ew>${st(r.pct >= 50, 'Half your base', 'They got it', `${W.length - f} of ${W.length} still up`)}${st(home, 'Your house', 'They got it', left)}${st(r.pct === 100, 'Everything', 'They got it', 'Not even close')}</div>`
     : `<div class=ew>${st(r.pct >= 50, 'Half the base', 'Done', `${Math.ceil(W.length / 2) - f} more to wreck`)}${st(home, 'Their house', 'Done', left)}${st(r.pct === 100, 'Everything', 'Done', `${W.length - f} still standing`)}</div>`;
@@ -1888,9 +1943,10 @@ function result(r, side, win, X) {
   const guns = gun ? tip(gun, 'Your best gun', downs(gun) ? `stopped ${downs(gun)}.` : 'did the most of them all.', 1) : '';
   card(
     '',
-    `<div class=endl><div class=rib><svg width=0 height=0 style="position:absolute"><linearGradient id=sg x1=0 y1=0 x2=0.6 y2=1><stop offset=0 stop-color="#fff"/><stop offset=.55 stop-color="#d5dbe6"/><stop offset=1 stop-color="#98a2b4"/></linearGradient></svg><div class=trio>${star(r.stars > 0, 0, 0.25)}${star(r.stars > 1, 1, 0.55)}${star(r.stars > 2, 0, 0.85)}<div class="tot t"><small>${X.tot ? X.tot[0] : side ? 'Damage done' : 'Total damage'}</small>${X.tot ? X.tot[1] : `${r.pct}%`}</div></div><svg class=rb viewBox="0 0 400 110"><path d="M4 22L70 34V104L4 92 26 58z M396 22L330 34V104L396 92 374 58z" fill="var(--r2)" stroke="#17110b" stroke-width="4" stroke-linejoin="round"/><path d="M44 18Q200 66 356 18V78Q200 124 44 78z" fill="var(--r1)" stroke="#17110b" stroke-width="4" stroke-linejoin="round"/><path d="M50 27Q200 74 350 27" stroke="#fff" stroke-width="4" fill="none" opacity=".45"/></svg><b class="vic t">${win}</b></div>${X.word || ''}${why}</div><div class=endr><div class=eg>${X.got}${crew}${X.change || ''}${guns}${stop}</div>${X.extra || ''}</div><div class=ef>${X.next ? `<p class=nx><b>Next:</b> ${X.next}</p>` : ''}<div class=btns>${X.btns}</div></div>`,
+    `<div class=endl><div class=rib><svg width=0 height=0 style="position:absolute"><linearGradient id=sg x1=0 y1=0 x2=0.6 y2=1><stop offset=0 stop-color="#fff"/><stop offset=.55 stop-color="#d5dbe6"/><stop offset=1 stop-color="#98a2b4"/></linearGradient></svg><div class=trio>${star(r.stars > 0, 0)}${star(r.stars > 1, 1)}${star(r.stars > 2, 0)}<div class="tot t"><small>${X.tot ? X.tot[0] : side ? 'Damage done' : 'Total damage'}</small>${X.tot ? X.tot[1] : `${r.pct}%`}</div></div><svg class=rb viewBox="0 0 400 110"><path d="M4 22L70 34V104L4 92 26 58z M396 22L330 34V104L396 92 374 58z" fill="var(--r2)" stroke="#17110b" stroke-width="4" stroke-linejoin="round"/><path d="M44 18Q200 66 356 18V78Q200 124 44 78z" fill="var(--r1)" stroke="#17110b" stroke-width="4" stroke-linejoin="round"/><path d="M50 27Q200 74 350 27" stroke="#fff" stroke-width="4" fill="none" opacity=".45"/></svg><b class="vic t">${win}</b></div>${X.word || ''}${why}</div><div class=endr><div class=eg>${X.got}${crew}${X.change || ''}${guns}${stop}</div>${X.extra || ''}</div><div class=ef>${X.next ? `<p class=nx><b>Next:</b> ${X.next}</p>` : ''}<div class=btns>${X.btns}</div></div>`,
     `endc ${r.stars ? (side ? 'lost' : 'won') : side ? 'won' : 'lost'}`,
   );
+  AF.play(sheet, r.stars, (k, n) => (side && k === 'star') || SND.ui(k, n));
 }
 const lastWord = (T, at, o, mad) => {
   // what their Boss has to say about it
@@ -1923,10 +1979,14 @@ const better = (r) =>
       : r.stars === 2
         ? 'The last star is for wrecking everything.'
         : '';
+let ending = false; // the result is on its way: whatever else there is to say waits for it
 function finish() {
   if (!raid) return;
+  ending = true;
+  setTimeout(() => (ending = false));
   const { h, free: F, r, q, crew: C, gear, M, live } = raid,
     was = raid;
+  AF.take();
   leave();
   if (was.cv) return looted(was);
   if (was.sp) return grabbed(was);
@@ -2036,7 +2096,9 @@ hooks.tap = (px, py) => {
   if (!raid && !placing && !LU.isOn() && PH.tapMap(px, py)) return true;
   if (!s) return true;
   if (raid) {
-    RU.tap(px, py);
+    if (raid.done) {
+      if (performance.now() - raid.done > 500) finish(); // no need to wait for the cheering
+    } else RU.tap(px, py);
     return true;
   }
   const g = groundAt(px, py);
@@ -2577,7 +2639,7 @@ RP.init({
   town: () => LU.isOn(),
   leave: () => LU.shut(true),
   calm: () => sheet.hidden && !PH.isOn(),
-  still: () => !raid && sheet.hidden && !s.off && !GD.at() && !placing && !desk && !PH.isOn() && !document.hidden,
+  still: () => !ending && !raid && sheet.hidden && !s.off && !GD.at() && !placing && !desk && !PH.isOn() && !document.hidden,
   get s() {
     return s;
   },

@@ -645,7 +645,9 @@ function person(u, q, m, c, i, dt, now, glow) {
       m.to = st === 'post' ? e * 2.6 : st === 'hold' ? e * 1.3 : st === 'run' ? e * 2 : e * 0.5;
       if (st === 'post' && m.i === (u.id + Math.floor(A.t / 7)) % q.men.length && A.t - m.radio > 9) m.radio = A.t;
     }
-    if (st === 'run') mode = (m.i + u.id) % 3 === 0 || q.flag === m.i ? ARM.UP : ARM.PUMP;
+    const glad = r.over && st !== 'run' && u.side === (r.stars ? 0 : 1); // it is over and they won: arms up, and jumping for joy
+    if (glad) mode = (m.i + u.id) % 5 ? ARM.UP : 0;
+    else if (st === 'run') mode = (m.i + u.id) % 3 === 0 || q.flag === m.i ? ARM.UP : ARM.PUMP;
     else if (walking) knee = 0;
     else if (help) {
       knee = 1;
@@ -665,6 +667,10 @@ function person(u, q, m, c, i, dt, now, glow) {
     if (u.hop > now && A.t - m.hop > 0.6 && shutAt(r, m.x, m.y)) m.hop = A.t;
     const h = (A.t - m.hop) / 0.55;
     if (h < 1 && !lift) lift = 4 * h * (1 - h) * 4.8;
+    if (glad && !lift) {
+      const k = (A.t * 1.7 + m.j * 7) % 1;
+      if (k < 0.62 && m.v < 1.4) lift = 4 * (k / 0.62) * (1 - k / 0.62) * 2.1 * big;
+    }
     q.reach = Math.max(q.reach, Math.abs(m.x - q.cx), Math.abs(m.y - q.cy));
     if (st === 'run' && q.flag === m.i) thing('flag', m.x - Math.sin(m.a) * 0.6 * big, m.y + Math.cos(m.a) * 0.6 * big, 6.1 * big, 2 * big, m.a, 0, Math.sin(A.t * 7) * 0.5, 0, WHITEST);
     if (glow > 0.3 && wob(A.t * 3.1 + m.j * 77) > 0.5 - dt * 1.6) A.sky.puff(P.MOTE, m.x + wob(A.t + m.j) * 2, m.y + wob(A.t * 2 + m.j) * 2, 0.5, 0.5 * big, 0.2, 0.9, EMBER, 0.9, 0, 0, 0, 5);
