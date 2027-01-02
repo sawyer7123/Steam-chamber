@@ -752,7 +752,7 @@ function hud() {
       h += s.off
         ? `<button class="btn atk isb" data-a=isback>${I.home}<span class=t>I’m back</span></button>`
         : `<div class="tab t" style="left:14px">${I.crew}${s.test ? 'Ready' : `${R.used(s)}/${R.room(s)}`}</div><button class="btn atk" data-a=raid>${I.sword}<span class=t>Battle</span>${rev ? '<i class=dot>!</i>' : ''}</button>${PH.button(s)}${LU.button(s, ph)}`;
-      if (!s.off && !GD.on()) h += RP.button(s);
+      if (!s.off && !GD.early()) h += RP.button(s);
       h += `<div class="tab t" style="right:14px">${I.hammer}${R.builders(s)}/2</div><button class="btn shop" data-a=shop>${I.hammer}<span class=t>Build</span></button>`;
       if (sel) {
         const b = sel,
@@ -2043,6 +2043,7 @@ hooks.tap = (px, py) => {
   const g = groundAt(px, py);
   if (!g) return true;
   if (LU.isOn()) {
+    if (RP.pick(px, py)) return true;
     LU.tap(g);
     return true;
   }
@@ -2570,7 +2571,9 @@ RP.init({
   lights: () => AU.line(),
   face: (o) => face(o),
   mug: (o) => PH.faceOf(o, 'calm'),
-  hide: () => visit || own || away || !s || s.home < 0 || GD.on() || LU.isOn() || ST.isOn() || MP.isOn() || !!placing || !!desk, // not the moment for pins
+  hide: () => visit || own || away || !s || s.home < 0 || GD.early() || ST.isOn() || MP.isOn() || !!placing || !!desk, // not the moment for pins
+  town: () => LU.isOn(),
+  leave: () => LU.shut(true),
   calm: () => sheet.hidden && !PH.isOn(),
   still: () => !raid && sheet.hidden && !s.off && !GD.at() && !placing && !desk && !PH.isOn() && !document.hidden,
   get s() {
