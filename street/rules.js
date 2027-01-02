@@ -532,7 +532,7 @@ const fallen = (r) => r.b.map((b) => (b.hp <= 0 ? b : {}));
 export function haul(s, cash, oil) {
   // off the back of their trucks (convoy.js): as much as you have room for. lost = everything that was full
   const g = { cash: add(s, 'cash', cash), oil: add(s, 'oil', oil) };
-  g.lost = [g.cash < cash - 1 && 'cash vault', g.oil < oil - 1 && 'oil tank'].filter(Boolean);
+  g.lost = [g.cash < cash - 1 && 'vault', g.oil < oil - 1 && 'tank'].filter(Boolean);
   return g;
 }
 export function rush(s, h, now) {
@@ -564,7 +564,7 @@ export function settle(s, i, l, r) {
   g.bcash = g.boil = Math.round(bn * up);
   s.cash += g.bcash;
   s.oil += g.boil;
-  g.lost = g.cash < want.cash - 1 ? 'cash vault' : g.oil < want.oil - 1 ? 'oil tank' : '';
+  g.lost = [g.cash < want.cash - 1 && 'vault', g.oil < want.oil - 1 && 'tank'].filter(Boolean);
   s.paid[i] = Math.max(was, r.pct);
   if (r.stars >= 2 && !s.took.includes(i)) {
     s.took.push(i);

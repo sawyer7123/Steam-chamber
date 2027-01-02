@@ -307,6 +307,7 @@ function plates(now) {
         .map(({ q, n, o, f }) => ({
           x: q.x,
           y: q.y - 6,
+          cls: o ? 'bo' : '',
           html: o
             ? `<div class="bon t ${f ? 'fit' : ''}" style="--c:${C.BONUS[o.t].col}">${I[BI[o.t]]}<b>${gain(o)}</b><small>${C.BONUS[o.t].name}</small></div>`
             : used.has(n)
@@ -747,7 +748,7 @@ function hud() {
   if (s.home >= 0) {
     const crew = Object.values(s.crew).reduce((a, b) => a + b, 0);
     const rev = (s.hits || []).some((q) => q.stars && open().some((o) => o.i === q.i));
-    h = `<div class="tl t"><div class=lv><b>${R.hq(s)}</b></div><div class="nm ${street(s.home).length > 16 ? 'lng' : ''}">${esc(street(s.home))}<small>${ST.badge(s, s.home)}${s.took.length + 1} street${s.took.length ? 's' : ''} held</small></div></div>${s.test ? '<div class=mid><button class="pill t tst" data-a=bench>Test</button></div>' : ''}<div class=tr>${res('cash', 'linear-gradient(#8fe07a,#4fae3f)')}${res('oil', 'linear-gradient(#8a7ae0,#4b3c9e)')}<button class="res sh2" data-a=off aria-label="Shield, and going away"><b class=t>${s.off ? `Away ${AW.chip(s)}` : s.shield > Date.now() ? time((s.shield - Date.now()) / 1000).replace(/ \d+s$/, '') : 'No shield'}</b>${I.sh}</button><button class="btn h-gear" data-a=menu aria-label="Map and settings">${PH.GEAR}</button></div>`;
+    h = `<div class="tl t"><div class=lv><b>${R.hq(s)}</b></div><div class="nm ${street(s.home).length > 16 ? 'lng' : ''}">${esc(street(s.home))}<small>${ST.badge(s, s.home)}${s.took.length + 1} street${s.took.length ? 's' : ''} held</small></div></div>${s.test ? '<div class=mid><button class="pill t tst" data-a=bench>Test</button></div>' : ''}<div class=tr>${res('cash', 'linear-gradient(#8fe07a,#4fae3f)')}${res('oil', 'linear-gradient(#8a7ae0,#4b3c9e)')}<button class="res sh2" data-a=off aria-label="Shield, and going away"><b class=t>${s.off ? `Away ${AW.chip(s)}` : s.shield > Date.now() ? time((s.shield - Date.now()) / 1000).replace(/ \d+s$/, '') : 'No shield'}</b>${s.off || s.shield > Date.now() ? '' : '<i class=pls>+</i>'}${I.sh}</button><button class="btn h-gear" data-a=menu aria-label="Map and settings">${PH.GEAR}</button></div>`;
     if (placing) h += '<div class=panel><button class="go grey" data-a=cancel>Cancel</button></div>';
     else {
       h += s.off
@@ -1381,6 +1382,14 @@ function tags(k) {
   if (!went) L.push({ x: r.mid[0], y: r.mid[1], h: 10, far: 9000, cls: 'wy', html: '<div class="sign t" style="--c:#d98a10">Your bus</div>' });
   D.ride(L);
 }
+function brim(L, end) {
+  // what you had no room for, and what to do about it. Somebody without a vault has nothing to upgrade yet
+  const no = L.filter((k) => !s.b.some((b) => b.k === k && b.l)),
+    [k, both] = no.length ? no : L;
+  if (!k) return '';
+  if (no.length) return `You can only hold ${n0(R.cap(s, k === 'vault' ? 'cash' : 'oil'))} ${both ? 'of each' : k === 'vault' ? 'cash' : 'oil'}, so ${end}. Build ${both ? 'a cash vault and an oil tank' : k === 'vault' ? 'a cash vault' : 'an oil tank'} to carry more.`;
+  return `Your ${both ? 'cash vault and your oil tank were' : k === 'vault' ? 'cash vault was' : 'oil tank was'} full, so ${end}. Upgrade ${both ? 'them' : 'it'} to carry more.`;
+}
 function looted({ r, cv: c, crew: C, gear, M }) {
   // the last truck is gone or done for: what fell off them
   const now = Date.now(),
@@ -1400,7 +1409,7 @@ function looted({ r, cv: c, crew: C, gear, M }) {
       n ? 'You won' : 'You got away with',
       `${g.rows.map((q) => line2(CV.goods(q.k)[0], q.h ? `<b class=t>${q.h} hour${q.h > 1 ? 's' : ''}${I.ham}</b>` : `${q.cash || !q.oil ? `<b class=t>${n0(q.cash)}${I.cash}</b>` : ''}${q.oil ? `<b class=t>${n0(q.oil)}${I.oil}</b>` : ''}`)).join('')}${line2('Total', sum(g.cash, g.oil), 'all')}${
         g.built ? `<p>Your builders put the load to good use: ${g.h} hour${g.h > 1 ? 's' : ''} off ${g.built > 1 ? 'both buildings' : 'what they are building'}.</p>` : ''
-      }${g.lost.length ? `<p>Your ${g.lost.join(' and your ')} ${g.lost[1] ? 'were' : 'was'} full, so ${g.cash + g.oil ? 'some of it' : 'all of it'} stayed on the road. Upgrade ${g.lost[1] ? 'them' : 'it'} to carry more.</p>` : n ? '' : '<p>Only what fell off the trucks.</p>'}`,
+      }${g.lost.length ? `<p>${brim(g.lost, `${g.cash + g.oil ? 'some of it' : 'all of it'} stayed on the road`)}</p>` : n ? '' : '<p>Only what fell off the trucks.</p>'}`,
     ),
     word: lastWord(M.taunts, n ? 'win' : 'lose', c.o, n),
     next: [
@@ -1907,8 +1916,8 @@ function finish() {
   const all = rivals().length + 1,
     held = s.took.length + 1,
     to = open().find((o) => o.l >= q.l) || open()[0],
-    full = g.lost
-      ? `Your ${g.lost} was full, so some was left behind. Upgrade it to carry more.`
+    full = g.lost.length
+      ? brim(g.lost, `${g.cash + g.oil ? 'some' : 'all of it'} was left behind`)
       : g.was
         ? `You had already taken ${g.was}% of what this street holds.`
         : note;
