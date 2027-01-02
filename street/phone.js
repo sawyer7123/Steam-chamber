@@ -148,7 +148,7 @@ const HAND =
   };
 export const GEAR = svg('<path d="M17 3h6l1 5 4 2 5-2 4 6-4 3v6l4 3-4 6-5-2-4 2-1 5h-6l-1-5-4-2-5 2-4-6 4-3v-6l-4-3 4-6 5 2 4-2z" fill="#c9d3de"/><circle cx="20" cy="20" r="5.500" fill="#2b3542"/>');
 // what a gain or a cost looks like: the first word that fits decides
-const KIND = { cash: I.cash, oil: I.oil, truce: IC.truce, favour: IC.favour, fav: IC.favour, rat: IC.rat, dark: IC.dark, blind: IC.dark, ally: IC.ally, crew: IC.ally, mood: IC.mood, sword: I.sword, fight: I.sword, mad: I.sword, show: IC.eye, eye: IC.eye, late: I.clock, time: I.clock, shield: I.sh, job: IC.job, board: IC.board, gift: IC.gift, map: I.map, wall: I.fence },
+const KIND = { ev: IC.news, cash: I.cash, oil: I.oil, truce: IC.truce, favour: IC.favour, fav: IC.favour, rat: IC.rat, dark: IC.dark, blind: IC.dark, ally: IC.ally, crew: IC.ally, mood: IC.mood, sword: I.sword, fight: I.sword, mad: I.sword, show: IC.eye, eye: IC.eye, late: I.clock, time: I.clock, shield: I.sh, job: IC.job, board: IC.board, gift: IC.gift, map: I.map, wall: I.fence },
   kind = (k, or = IC.mood) => KIND[k] || or;
 // ---------- time in plain words ----------
 const left = (q) => {
@@ -164,8 +164,8 @@ const left = (q) => {
     return m < 1 ? 'now' : m < 60 ? `${Math.floor(m)} min` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`;
   };
 // ---------- odds: bars like a phone signal, and the word ----------
-const ODDS = { Sure: 4, Likely: 3, 'Toss-up': 2, 'Long shot': 1 },
-  odds = (w) => (!w ? '' : `<em class="h-od h-o${ODDS[w] || 2}"><span><i></i><i></i><i></i><i></i></span>${esc(w)}</em>`);
+const ODDS = { Sure: [4, 'Sure thing'], Likely: [3, 'Good chance'], 'Toss-up': [2, '50/50'], 'Long shot': [1, 'Long shot'] },
+  odds = (w) => (!w ? '' : `<em class="h-od h-o${(ODDS[w] || [2])[0]}"><span><i></i><i></i><i></i><i></i></span>${(ODDS[w] || [0, esc(w)])[1]}</em>`);
 const price = (c) =>
   !c || typeof c !== 'object'
     ? esc(c || '')
@@ -177,6 +177,9 @@ const deg = (v) => Math.max(-100, Math.min(100, v || 0));
 const gauge = (v, was) =>
   // how they feel about you, on a pressure gauge. `was` lets the needle swing over from the old place
   `<span class="h-gg ${was === undefined ? '' : 'h-swing'}" style="--m:${deg(v)};--was:${deg(was)}"><svg viewBox="0 0 100 62"><path d="M10 54A40 40 0 0190 54" fill="none" stroke="#05070a" stroke-width="17"/><path d="M10.200 51A40 40 0 0127 21.300" stroke="#ff5a46"/><path d="M29.700 19.500A40 40 0 0146.800 14.100" stroke="#ff9d3c"/><path d="M50.800 14A40 40 0 0168.600 18.500" stroke="#ffd84a"/><path d="M71.300 20.100A40 40 0 0189.800 51" stroke="#7fd95a"/></svg><u></u></span>`;
+
+// how much they like you, as a bar from red to green. `was` lets the mark slide over from the old place
+const bar = (v, was) => `<span class="h-bar ${was === undefined ? '' : 'h-slide'}" style="--m:${(deg(v) + 100) / 2}%;--was:${(deg(was) + 100) / 2}%"><u></u></span>`;
 
 // ---------- the screen ----------
 let api = null,
@@ -318,6 +321,7 @@ export function open(at) {
     way = 'rise';
     if (at === 'news' || at === 'texts') half = at;
     if (at) tab = at === 'news' || at === 'texts' ? 'chat' : at;
+    all = 0;
   }
   draw(1);
   ring(s);
@@ -429,27 +433,53 @@ const id = (p, m, was) =>
   `<div class=h-id><div><h1 class=h-t>${esc(p.name)}</h1><p>${esc(p.line)}</p></div><span class=h-md>${gauge(m.v, was)}<b class="h-${m.tone}">${esc(m.t)}</b></span></div>`;
 const plate = (q, i) =>
   `<button class="h-ans ${q.bad ? 'h-bad2' : ''} ${q.no ? 'h-poor' : ''}" data-h=say data-i=${i} style="--i:${i}" ${q.no ? 'aria-disabled=true' : ''}><span class=h-t>${q.no ? IC.lock : q.bad ? I.sword : ''}${esc(q.t)}</span>${q.no ? '' : odds(q.odds)}<small>${esc(q.s)}</small></button>`;
-const chips = (r, d) => {
-  const L = [...(r.gains || []).map((g) => [g, 'plus']), ...(r.costs || []).map((g) => [g, 'minus'])];
-  return L.length
-    ? `<div class=h-got style="--d:${d.toFixed(2)}s">${L.map(([g, c], i) => `<span class="h-chip h-${c}" style="--i:${i}">${kind(g.k)}${esc(g.t)}</span>`).join('')}</div>`
-    : '';
+const won = (q, i) => `<div class="h-won h-${q.up > 0 ? 'plus' : q.up < 0 ? 'minus' : 'zero'}" style="--i:${i}"><i class=h-wi>${kind(q.k)}</i><p><b class=h-t>${esc(q.t)}</b>${q.w ? `<small>${esc(q.w)}</small>` : ''}</p></div>`,
+  felt = (q, i) => {
+    const d = Math.round(q.to) - Math.round(q.from),
+      n = SHORT[q.o],
+      lot = Math.abs(d) >= 12 ? 'a lot ' : '',
+      say = d > 0 ? `${n} like${q.o === 7 ? '' : 's'} you ${lot}more` : `${n} like${q.o === 7 ? '' : 's'} you ${lot}less`;
+    return `<div class="h-won h-felt h-${d > 0 ? 'plus' : 'minus'}" style="--i:${i};--c:${hue(q.o)}"><i class=h-wi>${img(q.o, d > 0 ? 'glad' : 'mad')}</i><p><b class=h-t>${say}</b>${bar(q.to, q.from)}<small>${q.was && q.was !== q.now ? `Now: ${esc(q.now)}` : `Still: ${esc(q.now)}`}</small></p><em class=h-t>${d > 0 ? '+' : ''}${d}</em></div>`;
+  };
+const trio = (F, i) =>
+  // three people at once: side by side, so that it all fits
+  `<div class="h-won h-trio" style="--i:${i}">${F.map((q) => {
+    const d = Math.round(q.to) - Math.round(q.from);
+    return `<div class="h-felt h-${d > 0 ? 'plus' : 'minus'}" style="--c:${hue(q.o)}"><i class=h-wi>${img(q.o, d > 0 ? 'glad' : 'mad')}</i><p><b class=h-t>${SHORT[q.o]} ${d > 0 ? '+' : ''}${d}</b>${bar(q.to, q.from)}<small>likes you ${d > 0 ? 'more' : 'less'}</small></p></div>`;
+  }).join('')}</div>`;
+function outcome(r, d) {
+  // what came of your answer, one thing per line: what you got, what it cost, who likes you more or less
+  const L = r.rows || [],
+    F = (r.folk || []).slice(0, 3),
+    [he0] = he(r.o),
+    tag = r.won === undefined ? '' : `<em class="h-vd ${r.won ? 'h-plus' : 'h-minus'}">${r.asked ? `${Cap(he0)} said ${r.won ? 'yes' : 'no'}` : r.won ? 'It worked' : 'It didn’t work'}</em>`,
+    A = r.fight ? [{ k: 'fight', up: -1, t: `${SHORT[r.fight.o]} attacks your base`, w: `${Cap(he(r.fight.o)[0])} is on the way. Your guns and guards fight back by themselves.` }, ...L] : L,
+    rows = [...A.map(won), ...(F.length > 2 ? [trio(F, A.length)] : F.map((q, i) => felt(q, i + A.length)))];
+  return `<div class=h-sum style="--d:${d.toFixed(2)}s"><h2><b>What changed</b>${tag}</h2>${rows.join('') || `<div class="h-won h-zero" style="--i:0"><p><b class=h-t>Nothing</b><small>No money, no deal, no hard feelings.</small></p></div>`}</div>`;
+}
+const WAY = {
+  // the button for what you can go and do about it
+  raid: (g) => (g.i !== undefined ? 'Go and help' : g.o ? `Attack ${SHORT[g.o]}` : 'Attack a street'),
+  jobs: () => 'Read the note',
+  who: (g) => `Call ${SHORT[g.o]}`,
 };
+const can = (g) => g && (g.k !== 'raid' || !!(api.spot && api.spot(g))) && !S().tut; // is there a street like that to go to?
 function callScreen(v) {
   const { c, r } = v,
     p = person(v.o),
     m = (r && r.mood) || p.mood || {},
     w = say((r || c).text || ''),
     f = r && r.fight,
-    n = r ? (r.gains || []).length + (r.costs || []).length : 0,
+    late = Math.min(w.secs, 0.9), // what it did shows before they are done talking
+    nx = r && !f && can(r.next) ? r.next : null,
     go = f
       ? `<button class="h-key h-big h-war" data-h=done>${I.sword}<span class=h-t>Get ready, ${SHORT[f.o]} is coming<small>${clock(f.secs)} until ${he(f.o)[0]} gets to your base</small></span></button>`
       : c.id === 'guide' && S().tut
         ? `<button class="h-key h-big" data-h=done>${IC.call}<span class=h-t>Step outside</span></button>`
-        : `<button class="h-key h-big" data-h=done>${IC.hang}<span class=h-t>Hang up</span></button>`,
+        : `<button class="h-key h-big" data-h=done>${IC.hang}<span class=h-t>Hang up</span></button>${nx ? `<button class="h-key h-big h-gold" data-h=next>${nx.k === 'raid' ? I.sword : kind(nx.k === 'jobs' ? 'job' : 'mood')}<span class=h-t>${WAY[nx.k](nx)}</span></button>` : ''}`,
     talk = r
-      ? `${v.you ? `<p class=h-you><b>You</b>${esc(v.you)}</p>` : ''}${w.h}${chips(r, w.secs)}<div class=h-opts style="--d:${(w.secs + 0.12 * n).toFixed(2)}s">${go}</div>`
-      : `${w.h}<div class=h-opts style="--d:${w.secs.toFixed(2)}s">${c.opts.map(plate).join('')}</div>`;
+      ? `${v.you ? `<p class=h-you><b>You</b>${esc(v.you)}</p>` : ''}${w.h}${c.id === 'guide' ? '' : outcome(r, late)}<div class="h-opts ${nx ? 'h-duo' : ''}" style="--d:${(late + 0.3).toFixed(2)}s">${go}</div>`
+      : `${w.h}${c.about ? `<p class=h-about><b>In short</b>${esc(c.about)}</p>` : ''}<div class=h-opts style="--d:${w.secs.toFixed(2)}s">${c.opts.map(plate).join('')}</div>`;
   return `<div class=h-lit></div><div class=h-up><div class=h-pic>${img(v.o, (r || c).face, 'h-now')}</div><div class=h-flash></div>${id(p, m, r ? v.was : undefined)}</div><header class=h-cb><span class=h-wave style="--n:${Math.ceil(w.secs / 0.7)}"><i></i><i></i><i></i><i></i></span><b>On the line</b><time>0:00</time><button class="x h-x" data-h=shut aria-label="Hang up">X</button></header><div class=h-talk>${talk}</div>`;
 }
 function drawCall(v) {
@@ -505,19 +535,36 @@ function react(v, r, you, was) {
 // ---------- the four tabs ----------
 const empty = (ic, t, d, b = '') => `<div class=h-none>${ic}<b class=h-t>${t}</b><p>${d}</p>${b}</div>`,
   mood = (m) => (m && m.t ? `<em class="h-mw h-${m.tone}">${esc(m.t)}</em>` : ''),
-  dot = (n) => (n ? `<i class=dot>${n > 9 ? '9+' : n}</i>` : ''),
-  running = (p, n) =>
-    (p.truce > 0 ? `<span class=h-tag>${IC.truce}Truce, ${left(p.truce)} left</span>` : '') +
-    (p.tags || []).slice(0, p.truce > 0 ? n - 1 : n).map((t) => `<span class="h-tag h-dim">${esc(t)}</span>`).join('');
-const personRow = (p) =>
-  `<button class="h-row ${p.o < 4 ? 'h-boss' : ''}" data-h=who data-o=${p.o} ${col(p.o)}><span class=h-pf>${img(p.o, p.face)}</span><span class=h-in><b class=h-t>${esc(p.name)}</b>${p.truce > 0 && p.mood.t === 'Truce' ? '' : mood(p.mood)}${running(p, p.o < 4 ? 2 : 1)}</span>${dot(p.new) || IC.go}</button>`;
+  dot = (n) => (n ? `<i class=dot>${n > 9 ? '9+' : n}</i>` : '');
+const tile = (p) =>
+    `<button class="h-tile ${p.o < 4 ? '' : 'h-pal'}" data-h=who data-o=${p.o} ${col(p.o)}><span class=h-tf>${img(p.o, p.face)}</span>${dot(p.new)}<b class=h-t>${SHORT[p.o]}</b>${bar(p.mood.v)}${p.truce > 0 ? `<small class=h-good>Truce</small>` : `<small class="h-${p.mood.tone}">${esc(p.mood.t)}</small>`}</button>`,
+  // one thing that goes on right now: a face or a picture, what it is, what it means, how long it takes
+  goes = (q) => {
+    const act = can(q.go) && !(q.go.k === 'who' && top() && top().k === 'who'),
+      on = act ? `button data-h=go data-k=${q.go.k} data-o="${q.go.o ?? ''}" data-i="${q.go.i ?? ''}"` : 'div';
+    return `<${on} class="h-run ${q.up < 0 ? 'h-r0' : q.up ? 'h-r1' : ''}" ${q.o ? col(q.o) : ''}><i class=h-wi>${q.o ? img(q.o, q.up < 0 ? 'mad' : 'calm') : kind(q.k)}</i><p><b class=h-t>${esc(q.t)}</b><small>${esc(q.w)}</small>${act ? `<em>${WAY[q.go.k](q.go)}</em>` : ''}</p>${q.left ? `<time class=h-left>${q.left < 600 ? clock(q.left) : left(q.left)}</time>` : ''}</${act ? 'button' : 'div'}>`;
+  },
+  // what came of a call, in a few words
+  brief = (q) => {
+    const L = [...q.rows.map((r) => [r.up, r.t]), ...q.folk.map((r) => [r.to - r.from, `${SHORT[r.o]} ${r.to > r.from ? '+' : ''}${r.to - r.from}`])];
+    return `<span class=h-brief>${L.map(([v, t]) => `<span class="${v > 0 ? 'h-plus' : v < 0 ? 'h-minus' : ''}">${esc(t)}</span>`).join('') || '<span>Nothing changed</span>'}</span>`;
+  };
+let all = 0; // show everything that goes on, not only the first few
+const FIRST = 4;
 const PAGE = {
   people() {
     const L = folk(),
-      r = ask('rat', 0, S(), api.now());
+      R = ask('running', [], S()),
+      C = ask('calls', [], S())[0],
+      more = R.length - FIRST;
     return {
-      t: 'People',
-      h: `${r > 0 ? `<div class=h-rat>${IC.rat}<p><b class=h-t>The town calls you a rat</b>Nobody trusts your word for ${left(r)}.</p></div>` : ''}<div class=h-list>${L.filter((p) => p.o < 4).map(personRow).join('')}</div><h3>Friends, so far</h3><div class=h-list>${L.filter((p) => p.o > 3).map(personRow).join('')}</div>`,
+      t: 'Phone',
+      sub: 'Tap a face to call or text',
+      h: `<h3>The three gang bosses</h3><div class=h-tiles>${L.filter((p) => p.o < 4).map(tile).join('')}</div><h3>Your friends, so far</h3><div class="h-tiles h-four">${L.filter((p) => p.o > 3).map(tile).join('')}</div><h3>Going on right now</h3><div class=h-runs>${
+        (all ? R : R.slice(0, FIRST)).map(goes).join('') || '<div class=h-run><i class=h-wi>' + IC.mood + '</i><p><b class=h-t>Nothing right now</b><small>Deals, tricks and trouble show up here.</small></p></div>'
+      }</div>${more > 0 && !all ? `<button class="h-key h-more2" data-h=all><span class=h-t>Show ${more} more</span></button>` : ''}${
+        C ? `<h3>Your last call</h3><button class=h-last data-h=chat data-o=${C.o} ${col(C.o)}><i class=h-wi>${img(C.o, 'calm')}</i><span><b class=h-t>${SHORT[C.o]}<time>${ago(C.at)}</time></b><small>You said: ${esc(C.you)}</small>${brief(C)}</span></button>` : ''
+      }`,
     };
   },
   chat() {
@@ -640,18 +687,28 @@ const dealRow = (d, p) => {
     face = (q) => `<button class="${about === q.o ? 'h-on' : ''}" data-h=pick data-o=${q.o} ${col(q.o)}>${img(q.o, 'calm')}<b class=h-t>${SHORT[q.o]}</b></button>`;
   return `<div class="h-deal ${d.no ? 'h-nope' : ''} ${isOpen ? 'h-on' : ''}"><button data-h=deal data-id="${esc(d.id)}" ${d.no ? 'aria-disabled=true' : ''}><i class=h-med>${d.no ? IC.lock : dealIcon(d)}</i><span><b class=h-t>${esc(d.name)}</b><small>${esc(d.say)}</small>${d.no ? `<em class=h-why>${esc(d.no)}</em>` : `<em class=h-bot>${odds(d.odds)}${price(d.cost) || '<span class=h-pr>Free</span>'}</em>`}</span></button>${isOpen ? `<div class=h-do>${A.length ? `<p>Who?</p><div class=h-pick>${A.map(face).join('')}</div>` : ''}<button class="h-key h-big h-yes" data-h=ask data-id="${esc(d.id)}" ${A.length && !about ? 'disabled' : ''}>${IC.call}<span class=h-t>${esc(typeof d.act === 'string' && d.act ? d.act : `Ask ${he(p.o)[1]}`)}</span></button></div>` : ''}</div>`;
 };
+const withCalls = (T, C) => {
+  // the texts, and after every call what came of it
+  const L = [...T];
+  for (const q of C) {
+    if (!L.some((m) => m.me && Math.abs(m.at - q.at) < 2500)) L.push({ me: 1, text: q.you, at: q.at + 1000 });
+    L.push({ me: 2, call: q, at: q.at + 2500 });
+  }
+  return L.sort((a, b) => a.at - b.at);
+};
 const DEEP = {
   who({ o }) {
     const p = person(o),
       D = p.deals || ask('deals', [], S(), o, api.now()),
       here = o > 4, // your own people can only do a few things: those are on their page
       W = (p.with || []).slice(0, 3),
+      G = ask('running', [], S()).filter((q) => q.o === o),
       [who] = he(o);
     return {
       t: esc(p.name), // you see these two once the face has scrolled away
       sub: mood(p.mood),
       o,
-      h: `<div class=h-hero><div class=h-pic>${img(o, p.face, 'h-now')}</div>${id(p, p.mood)}</div><div class=h-tags>${running(p, 4) || '<span class="h-tag h-dim">Nothing running between you</span>'}</div>${p.why && p.why.length ? `<h3>What ${who} ${who === 'they' ? 'remember' : 'remembers'}</h3><ul class=h-mem>${p.why.slice(0, 3).map((w) => `<li>${esc(w.t || w)}</li>`).join('')}</ul>` : o < 4 ? `<h3>What ${who} remembers</h3><p class=h-lead>Nothing yet. That will change.</p>` : ''}${here && D.length ? `<h3>What ${who} can do for you</h3><div class=h-deals>${D.map((d) => dealRow(d, p)).join('')}</div>` : ''}${W.length ? `<h3>${Cap(who)} and the others</h3><div class=h-web>${W.map((w) => `<div ${col(w.o)}>${img(w.o, 'calm')}<p><b class=h-t>${SHORT[w.o]}</b><span class="h-${w.tone || 'flat'}">${esc(w.t)}</span></p></div>`).join('')}</div>` : ''}`,
+      h: `<div class=h-hero><div class=h-pic>${img(o, p.face, 'h-now')}</div>${id(p, p.mood)}</div><div class=h-tags>${(p.tags || []).filter((q) => /favour|Also works|billboard|a job for you/.test(q)).map((q) => `<span class="h-tag h-dim">${esc(q)}</span>`).join('')}</div>${p.means ? `<p class=h-about>${esc(p.means)}</p>` : ''}${G.length ? `<h3>Going on right now</h3><div class=h-runs>${G.map(goes).join('')}</div>` : ''}${here && D.length ? `<h3>What ${who} can do for you</h3><div class=h-deals>${D.map((d) => dealRow(d, p)).join('')}</div>` : ''}${p.why && p.why.length ? `<h3>What ${who} ${who === 'they' ? 'remember' : 'remembers'}</h3><ul class=h-mem>${p.why.slice(0, 3).map((w) => `<li>${esc(w.t || w)}</li>`).join('')}</ul>` : o < 4 ? `<h3>What ${who} remembers</h3><p class=h-lead>Nothing yet. That will change.</p>` : ''}${W.length ? `<h3>${Cap(who)} and the others</h3><div class=h-web>${W.map((w) => `<div ${col(w.o)}>${img(w.o, 'calm')}<p><b class=h-t>${SHORT[w.o]}</b><span class="h-${w.tone || 'flat'}">${esc(w.t)}</span></p></div>`).join('')}</div>` : ''}`,
       foot: `<button class="h-key" data-h=chat data-o=${o}>${IC.chat}<span class=h-t>Texts</span>${dot(p.new)}</button>${o < 4 ? `<button class="h-key" data-h=write data-o=${o}>${IC.spray}<span class=h-t>Billboard</span></button>` : ''}${here ? '' : `<button class="h-key h-yes" data-h=deals data-o=${o} ${D.length ? '' : 'disabled'}>${IC.call}<span class=h-t>Call</span></button>`}`,
     };
   },
@@ -675,14 +732,14 @@ const DEEP = {
   },
   chat({ o }) {
     const p = person(o),
-      L = ask('texts', [], S(), o).slice(-14),
+      L = withCalls(ask('texts', [], S(), o), ask('calls', [], S()).filter((q) => q.o === o)).slice(-16),
       gap = (m, i) => !i || m.at - L[i - 1].at > 36e5,
       when = (m) => (ago(m.at) === 'now' ? 'just now' : `${ago(m.at)} ago`);
     return {
       t: esc(p.name),
       sub: mood(p.mood),
       o,
-      h: `<div class=h-chat><div class=h-card>${img(o, p.face)}<small>${esc(p.line)}</small></div>${L.map((m, i) => `${gap(m, i) ? `<time>${when(m)}</time>` : ''}<p class="${m.me ? 'h-me2' : ''} ${!gap(m, i) && L[i - 1].me === m.me ? 'h-more' : ''}">${esc(m.text)}</p>`).join('') || '<time>No texts yet</time>'}</div>`,
+      h: `<div class=h-chat><div class=h-card>${img(o, p.face)}<small>${esc(p.line)}</small></div>${L.map((m, i) => `${gap(m, i) ? `<time>${when(m)}</time>` : ''}${m.call ? `<div class=h-came><b>${o < 5 ? 'What came of the call' : 'What came of it'}</b>${brief(m.call)}</div>` : `<p class="${m.me ? 'h-me2' : ''} ${!gap(m, i) && L[i - 1].me === m.me ? 'h-more' : ''}">${esc(m.text)}</p>`}`).join('') || '<time>No texts yet</time>'}</div>`,
       foot: `<button class="h-key" data-h=who data-o=${o}>${img(o, p.face)}<span class=h-t>About ${he(o)[1]}</span></button><button class="h-key h-yes" data-h=${o > 4 ? 'who' : 'deals'} data-o=${o}>${IC.call}<span class=h-t>Call</span></button>`,
     };
   },
@@ -701,7 +758,7 @@ const DEEP = {
 };
 // ---------- drawing ----------
 const TABS = [
-  ['people', 'People', IC.people],
+  ['people', 'People', IC.people], // everybody, and what goes on
   ['chat', 'Messages', IC.chat],
   ['jobs', 'Jobs', IC.job],
   ['boards', 'Billboards', IC.board],
@@ -726,9 +783,18 @@ export function draw(now) {
   if (box.querySelector('.h-burning')) return; // let it burn first
   const s = S(),
     q = v ? DEEP[v.k](v) : PAGE[tab](),
+    bare = (t) => t.replace(/<time class=h-left>[^<]*<\/time>/g, ''),
     key = v ? v.k + v.o : tab,
     h = `${header(q, v)}<div class=h-scr2>${q.h}</div>${q.foot ? `<footer class=h-foot>${q.foot}</footer>` : ''}${v ? '' : nav()}`;
-  if (h === html && !now) return;
+  if (!now && bare(h) === bare(html)) {
+    // only the clocks went on: those change by themselves, the rest stays where it is
+    if (h !== html) {
+      const T = [...h.matchAll(/<time class=h-left>([^<]*)</g)];
+      box.querySelectorAll('.h-left').forEach((e, i) => T[i] && (e.textContent = T[i][1]));
+      html = h;
+    }
+    return;
+  }
   const old = box.querySelector('.h-scr2');
   if (old && page.dataset.key) spot[page.dataset.key] = old.scrollTop;
   html = h;
@@ -793,6 +859,23 @@ const burn = (then) => {
     e.classList.remove('h-burning');
     then();
   }, 1150);
+};
+const lead = (g) => {
+  // go and do something about it: a street to attack, a note to read, somebody to call
+  const q = g.k === 'raid' && api.spot(g);
+  if (g.k === 'who') return deeper({ k: 'who', o: g.o });
+  if (g.k === 'jobs') {
+    tab = 'jobs';
+    if (!stack.length) return draw(1);
+    if (base) {
+      // back to the list under it, which is the jobs now
+      backAt = performance.now();
+      return history.go(-stack.length);
+    }
+  }
+  shut();
+  if (q) setTimeout(() => api.fight(q), 60);
+  else if (g.k === 'jobs') open('jobs');
 };
 const TAP = {
   open: () => open(),
@@ -896,6 +979,15 @@ const TAP = {
     warm(o);
     react(v, r || { o, face: p.face, text: 'The line went dead.', gains: [], costs: [] }, d.name + (about ? `: ${SHORT[about]}` : ''), was);
   },
+  all() {
+    all = 1;
+    draw(1);
+  },
+  next() {
+    const r = top() && top().r;
+    if (r && r.next) lead(r.next);
+  },
+  go: (b) => lead({ k: b.dataset.k, ...(b.dataset.o === '' ? {} : { o: +b.dataset.o }), ...(b.dataset.i === '' ? {} : { i: +b.dataset.i }) }),
   done() {
     const r = top() && top().r;
     if ((r && r.fight) || stack.length < 2) shut();
