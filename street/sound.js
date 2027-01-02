@@ -2161,10 +2161,13 @@ const rest = () =>
   // wait for a moment when the phone has nothing better to do, but not for ever. Something that was asked for this second does not wait
   new Promise((ok) => {
     const t = performance.now(),
-      look = (q) => (soon.size || performance.now() - t > (held ? 900 : 220) || (!held && q.timeRemaining() > 7) ? ok() : requestIdleCallback(look, { timeout: 70 }));
+      look = (q) => (soon.size || performance.now() - t > (held ? 900 : 220) || (!held && q.timeRemaining() > 7) ? ok() : requestIdleCallback(look, { timeout: 70 })),
+      hush = () => (!soon.size && moving() && performance.now() - t < 15000 ? setTimeout(hush, 160) : requestIdleCallback(look, { timeout: 70 })); // making a sound takes long enough to see it: not while the map moves
     if (soon.size || !W.requestIdleCallback) setTimeout(ok, soon.size ? 0 : held ? 120 : 20);
-    else requestIdleCallback(look, { timeout: 70 });
+    else hush();
   });
+let moving = () => false;
+export const shy = (f) => void (moving = f); // f says whether the player is moving the map right now
 const soon = new Set();
 let held = false, // a finger is on the screen
   warm = false;
@@ -2951,30 +2954,38 @@ const settle = (p) => p && p.catch && p.catch(() => {});
 function fade(to, s) {
   bus.all.gain.setTargetAtTime(to, now(), s / 3);
 }
-function wake() {
-  // browsers only let a page speak after you touch it, and a phone call can take that away again
-  if (off || !LIVE || (DOC && DOC.hidden) || (ac && ac.state === 'running')) return;
+function open() {
+  // the page where all sounds meet. Opening it takes a moment, so it is done in a quiet one; it stays silent until the first touch
+  if (ac || off || !LIVE) return;
   try {
-    if (!ac) {
-      try {
-        if (W.navigator && navigator.audioSession) navigator.audioSession.type = 'ambient'; // iPhone: play along with the player's own music, and respect the silent switch
-      } catch {
-        /* not there */
-      }
-      ac = new LIVE({ latencyHint: 'balanced' });
-      wire();
-      ac.onstatechange = () => {
-        if (ac.state === 'running' && !off) {
-          fade(1, 0.25);
-          tick();
-        }
-      };
-      clock ||= setInterval(tick, 200);
+    try {
+      if (W.navigator && navigator.audioSession) navigator.audioSession.type = 'ambient'; // iPhone: play along with the player's own music, and respect the silent switch
+    } catch {
+      /* not there */
     }
-    settle(ac.resume());
+    ac = new LIVE({ latencyHint: 'balanced' });
+    wire();
+    ac.onstatechange = () => {
+      if (ac.state === 'running' && !off) {
+        fade(1, 0.25);
+        tick();
+      }
+    };
+    clock ||= setInterval(tick, 200);
   } catch {
     ac = ac || null;
   }
+}
+function wake() {
+  // browsers only let a page speak after you touch it, and a phone call can take that away again
+  if (off || !LIVE || (DOC && DOC.hidden) || (ac && ac.state === 'running')) return;
+  open();
+  if (ac)
+    try {
+      settle(ac.resume());
+    } catch {
+      /* not now */
+    }
 }
 let sleeping = 0;
 function sleep() {
@@ -3025,6 +3036,9 @@ export function init(o = {}) {
     }
   });
   W.addEventListener('pagehide', sleep);
+  const cover = DOC.getElementById('load'),
+    early = () => ((cover && !cover.hidden) || moving() ? setTimeout(early, 300) : setTimeout(open, 600));
+  early();
   W.addEventListener('pointerdown', () => (held = true), { capture: true, passive: true });
   for (const e of ['pointerup', 'pointercancel']) W.addEventListener(e, () => (held = false), { capture: true, passive: true });
   // the recordings are made ahead of time, in the order they are likely to be wanted

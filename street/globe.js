@@ -1,7 +1,7 @@
 // The globe: from your street up into the sky, the whole Earth to spin, and down again into any of the towns without a break. Asked for by Sawyer, Jan 1, 2027.
 // Colours: NASA's Blue Marble and Black Marble. Hills, lakes, borders and names: Natural Earth, all in the public domain. Alberta and the towns up close: see sky.js.
 // It is drawn by the map's own renderer. Close to the ground the map itself draws (map.js, paint), high up the Earth in here does, and in between one lies over the other.
-import { THREE, calm, cam as below, fall, flyTo, give, hooks, paint, redraw, renderer, restless, take, uni as ground, where as middle } from './map.js';
+import { THREE, cam as below, fall, flyTo, give, grade, hooks, paint, redraw, renderer, restless, take, uni as ground, where as middle } from './map.js';
 import { TOWNS, id } from './towns.js';
 import { KM, LAND, R, SEAM, SPOT, TOP, B as WIDE, C as CLOSE, frame as grid, lean, lens, load as picture, onTile, ramp, scale, shown, sweep, tile } from './sky.js';
 import * as folk from './who.js';
@@ -451,7 +451,7 @@ function tidy() {
 function size() {
   W = innerWidth;
   H = innerHeight;
-  renderer.setPixelRatio(min(devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(grade()); // as sharp as this device can draw it, the same as the map
   renderer.setSize(W, H, false);
   eye.aspect = W / H;
   A?.uni.size.value.set(W, H);
@@ -828,7 +828,6 @@ export async function open(hand = false) {
   trip = null;
   sel = id;
   spots(G.view());
-  calm(); // the map in full sharpness
   hooks.away = on = true;
   busy = !hand;
   document.body.classList.add('onglobe');

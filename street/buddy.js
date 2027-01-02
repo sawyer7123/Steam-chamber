@@ -6,7 +6,7 @@ import { BOOK, TOWN, TOWNS, VISIT, book, id } from './towns.js';
 import * as R from './rules.js';
 import * as C from './compound.js';
 import * as D from './base.js';
-import { blockAt, world } from './map.js';
+import { blockAt, calmFor, world } from './map.js';
 import { pc } from './desk.js';
 import { I } from './icons.js';
 
@@ -70,8 +70,23 @@ function block(list, P, n, mid) {
   Object.assign(b[0], { x: 0, y: 0 });
   return { town: id, X, Y, b, n, w: P.map((p) => p.l) };
 }
-let was = '';
-export function note(list, P, n, st, mid = [0, 0]) {
+let was = '',
+  owed = null, // the last one, not worked out yet
+  turn = 0;
+const pay = () => {
+  clearTimeout(turn);
+  turn = 0;
+  const f = owed;
+  owed = null;
+  f && f();
+};
+const due = () => (calmFor() < 400 ? (turn = setTimeout(due, 300)) : pay()); // it takes a moment, so not while the map moves
+export function note(...a) {
+  owed = () => written(...a);
+  if (document.visibilityState === 'hidden') pay();
+  else turn ||= setTimeout(due, 200);
+}
+function written(list, P, n, st, mid = [0, 0]) {
   // every time the game is saved. A raid on somebody in another town carries your street along, so they can come and get even, and by then this town is not on the screen
   const q = block(list, P, n, mid);
   if (!q) return;
@@ -188,6 +203,7 @@ const ago = (t) => G.ago(t),
       .join('')}</div>`,
   row = (a, pic, name, right, small) => `<button class=crow ${a}><span class=ci>${pic}</span><b class="cn t">${name}</b><span class=cr>${right}</span><small>${small}</small></button>`;
 export function tab() {
+  pay();
   const B = book(),
     s = G.s(),
     hits = B.R.map((q, n) => ({ ...q, n })).filter((q) => q.mine),
@@ -371,6 +387,7 @@ export function close() {
 }
 export function click(a, e) {
   const d = e.dataset;
+  pay();
   if (a === 'bud-send') {
     if (!VISIT && !named()) return;
     const B = book();
