@@ -1,9 +1,10 @@
 // The workshop behind every city's landmarks (marks-calgary.js, marks-edmonton.js): a bench with bigger tools, and how a landmark gets onto the map.
-import * as THREE from './three.module.min.js';
+import { ShapeUtils, Vector2 } from './three.core.min.js';
 import { Bench } from './marks.js';
+import { NOBODY as NONE } from './builder.js';
 
 export const TAU = Math.PI * 2,
-  NOBODY = 4095,
+  NOBODY = NONE,
   STEEL = 1,
   FLAT = 2,
   PLAIN = 3,
@@ -83,7 +84,7 @@ export class Shop extends Bench {
   }
   // a flat roof over any outline
   lid(O, v, col, st = FLAT, down) {
-    for (const f of THREE.ShapeUtils.triangulateShape(O.map((q) => new THREE.Vector2(q[0], q[1])), [])) this.face(f.map((i) => [O[i][0], v, O[i][1]]), [O[f[0]][0], down ? v + 9 : v - 9, O[f[0]][1]], col, st);
+    for (const f of ShapeUtils.triangulateShape(O.map((q) => new Vector2(q[0], q[1])), [])) this.face(f.map((i) => [O[i][0], v, O[i][1]]), [O[f[0]][0], down ? v + 9 : v - 9, O[f[0]][1]], col, st);
   }
   prism(O, v0, v1, col, st = PLAIN, top = ROOF) {
     let u = 0;
@@ -217,11 +218,13 @@ export const inside = (P, x, y) => {
 };
 
 // everything that stands on this map: mid is the middle of the map in city metres, half how far it reaches
-export function sightsOf(LIST, PINS, TINT, mid, half) {
+export function sightsOf(LIST, PINS, TINT, mid, half, O = null) {
+  // O: the outlines of the buildings they stand in for, worked out when the city was packed (tools/city/c6_marks.mjs). Without it they are found as the buildings come in (meet)
   const on = (x, y, m = 200) => Math.abs(x - mid[0]) < half + m && Math.abs(y - mid[1]) < half + m,
-    L = LIST.filter((s) => on(s.x, s.y)).map((s) => ({ ...s, O: [] })),
+    L = LIST.map((s, i) => ({ ...s, O: (O && O[i]) || [] })).filter((s) => on(s.x, s.y)),
     T = TINT.filter((t) => on(...t[0][0]));
   return {
+    outlines: () => L.map((s) => s.O),
     // light on the ground around a landmark at night, with no lamp post of its own
     glow: L.flatMap((s) => (s.glow || []).map(([x, y]) => [x - mid[0], y - mid[1]])),
     pins: [...L.filter((s) => s.n).map((s) => [s.n, s.x - mid[0], s.y - mid[1]]), ...PINS.filter((p) => on(p[1], p[2], -60)).map((p) => [p[0], p[1] - mid[0], p[2] - mid[1]])],

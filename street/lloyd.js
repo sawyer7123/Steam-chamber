@@ -51,11 +51,12 @@ let TILES = null,
   TOWN = null;
 const GM = new Map();
 const WAY = '(?:(?:North|South)(?:east|west)?|East|West|Centre)';
+let nth = {}; // how many blocks of each area have a number
 function tidy(tiles, town) {
   // "Northwest Industrial South 4" reads like a mistake. A piece of town without a street of its own is a block of its area: "Northwest Industrial, block 10"
   const end = new RegExp(`^(.+) ${WAY}( \\d+)?$`),
     two = new RegExp(`\\b${WAY}\\b`),
-    n = {};
+    n = nth;
   tiles.forEach((t, i) => {
     const m = !t.was && end.exec(t.name);
     if (!m) return;
@@ -73,6 +74,7 @@ export const setTown = (tiles, town) => {
   pickFor = typeof town === 'function' ? town : null;
   madeFor = -2;
   TOWN = pickFor ? null : town;
+  nth = {};
   tidy(tiles, TOWN || { name: {} });
   if (pickFor) around(-1);
   GM.clear();
@@ -81,6 +83,12 @@ function around(home) {
   if (!pickFor || home === madeFor) return;
   TOWN = pickFor(home);
   madeFor = home;
+  GM.clear();
+}
+export function grown(all) {
+  // more of the city has come in. Blocks get their numbers once all of it is there, so they are the same every time
+  if (!TOWN) return;
+  if (all) tidy(TILES, { name: {} });
   GM.clear();
 }
 export const hasTown = () => !!TOWN;
@@ -105,7 +113,7 @@ function chain(i, set) {
 }
 // Every block belongs to a street: the blocks nobody fights over by themselves go with the closest street you can take, so there is no house in town that is just scenery.
 // The fight, the pay and how many streets win the town stay the same. OURS.
-const REACH = 700; // metres. In a city the land of the streets at the edge stops here, and what lies past it is another part of town
+const REACH = 700; // metres. The land of the streets at the edge stops here, and what lies past it has streets of its own (annex)
 function spread(ids) {
   // block -> its street, -1 when it is past the edge
   const N = TILES.length,
@@ -115,7 +123,7 @@ function spread(ids) {
   const take = (i, b) => {
     to[b] = i;
     n[i] = (n[i] || 0) + 1;
-    for (const c of TILES[b].nb) if (to[c] < 0) F.push([i, c, far(i, c) / 10]);
+    for (const c of TILES[b].nb) if (to[c] < 0 && !TILES[c].void) F.push([i, c, far(i, c) / 10]);
   };
   for (const i of ids) to[i] = i;
   for (const i of ids) take(i, i);
@@ -125,7 +133,7 @@ function spread(ids) {
       least = 1e9;
     for (let k = F.length - 1; k >= 0; k--) {
       const [i, b, d] = F[k];
-      if (to[b] >= 0 || (pickFor && d > REACH)) {
+      if (to[b] >= 0 || d > REACH) {
         F[k] = F[F.length - 1];
         F.pop();
         if (m === F.length) m = k;
@@ -141,24 +149,34 @@ function spread(ids) {
     take(F[m][0], F[m][1]);
   }
   const rest = new Set();
-  for (let b = 0; b < N; b++) if (to[b] < 0) rest.add(b);
+  for (let b = 0; b < N; b++) if (to[b] < 0 && !TILES[b].void) rest.add(b);
   const near = (b) => ids.reduce((x, y) => (far(y, b) < far(x, b) ? y : x));
   while (rest.size) {
-    // what is left: in a city, past the edge, unless it is closed in all around. In a town, a corner that touches nothing
+    // what is left: past the edge, unless it is closed in all around
     const part = new Set([rest.values().next().value]);
-    for (const a of part) for (const c of TILES[a].nb) if (rest.has(c)) part.add(c);
+    let on = false; // it goes on in a part of the city that has not come in yet
+    for (const a of part)
+      for (const c of TILES[a].nb) {
+        if (rest.has(c)) part.add(c);
+        on ||= !!TILES[c].void;
+      }
     for (const b of part) {
       rest.delete(b);
-      if (!pickFor || part.size < 12) to[b] = near(b);
+      if (part.size < 12 && !on && far(near(b), b) < REACH * 20) to[b] = near(b);
     }
   }
   return to;
 }
-export function geo(x) {
-  // x = the extra streets that belong to this save
-  const key = x.join();
+export function geo(x, out = []) {
+  // x = the extra streets that belong to this save, out = the ones past the edge that you have been to or hold
+  const key = `${x.join()}|${out.join()}`;
   let g = GM.get(key);
   if (g) return g;
+  if (out.length) {
+    if (GM.size > 30) GM.clear();
+    GM.set(key, (g = wider(geo(x), out)));
+    return g;
+  }
   const set = new Set([...TOWN.ids, ...x]),
     ids = [...set],
     nb = {},
@@ -194,7 +212,75 @@ export function geo(x) {
   GM.set(key, g);
   return g;
 }
-export const G = (s) => geo(s.L.x);
+// ---------- the rest of town: every street past the 86 can be looked at, hit and held as well. OURS ----------
+// It joins the map the moment you tap it, under the gang that runs that part of town. It pays like any other street, and once you know the streets round it, it can be lost like any other.
+// It does not count for winning the town, so that stays the same race for everybody, however far you wander.
+const cells = (t) => (t.room ??= t.g.reduce((a, g) => a + g[7].split('1').length - 1, 0)),
+  fit = (i) => !TILES[i].void && TILES[i].n >= 4 && cells(TILES[i]) >= 14; // houses, and room for a base
+function belongs(b) {
+  // the street a block out there goes with: itself, or the closest one with room for a base
+  if (fit(b)) return b;
+  const seen = new Set([b]),
+    near = (L) => L.reduce((x, y) => (x < 0 || far(y, b) < far(x, b) ? y : x), -1);
+  for (let ring = [b], n = 0; n < 6 && ring.length; n++) {
+    ring = [...new Set(ring.flatMap((a) => TILES[a].nb))].filter((c) => !seen.has(c) && !TILES[c].void);
+    ring.forEach((c) => seen.add(c));
+    const i = near(ring.filter(fit));
+    if (i >= 0) return i;
+  }
+  return near([...TILES.keys()].filter(fit));
+}
+function wider(g0, out) {
+  const g = { ...g0, ids: [...g0.ids, ...out], nb: { ...g0.nb }, sec: { ...g0.sec }, name: { ...g0.name }, land: g0.land.slice() },
+    used = new Set(Object.values(g.name)),
+    near = (i, L) => L.reduce((a, b) => (far(i, b) < far(i, a) ? b : a)),
+    tie = (i, j) => {
+      for (const [a, b] of [[i, j], [j, i]]) if (!g.nb[a].includes(b)) g.nb[a] = [...g.nb[a], b]; // prettier-ignore
+    };
+  for (const i of out) {
+    g.land[i] = i;
+    g.nb[i] = [];
+    const seen = new Set([i]);
+    for (let ring = [i], n = 0; n < 6 && ring.length; n++) {
+      ring = [...new Set(ring.flatMap((a) => TILES[a].nb))].filter((c) => !seen.has(c) && !TILES[c].void && g.land[c] < 0 && !fit(c));
+      ring.forEach((c) => (seen.add(c), belongs(c) === i && (g.land[c] = i)));
+    }
+  }
+  for (const i of out) {
+    TILES.forEach((t, a) => g.land[a] === i && t.nb.forEach((b) => g.land[b] >= 0 && g.land[b] !== i && tie(i, g.land[b])));
+    g.sec[i] = g0.sec[near(i, TOWN.ids)];
+    const n = (TILES[i].st || []).find((q) => !used.has(q)) || TILES[i].name;
+    used.add(n);
+    g.name[i] = n;
+  }
+  return g;
+}
+export const closest = (x, y) => TILES.reduce((a, t, i) => ((i = t.void ? [1e9, -1] : [Math.hypot(t.c[0] / 10 - x, t.c[1] / 10 - y), i]), i[0] < a[0] ? i : a), [1e9, -1])[1]; // the block whose middle is closest
+export const isOut = (s, i) => !!s.L.out && s.L.out.includes(i);
+export function annex(s, b) {
+  // the street under a block anywhere in town. Past the edge it joins the map here. -1: that part of town is still coming in
+  const L = s.L,
+    g = G(s);
+  if (TILES[b].void) return -1;
+  if (g.land[b] >= 0) return g.land[b];
+  let i = belongs(b);
+  if (i < 0) return -1;
+  if (g.land[i] >= 0) return g.land[i];
+  const keep = (j) => !L.own[j][0] || L.back[j] !== undefined || pushOn(L, j) || front(s, j); // the ones you only looked at are forgotten again
+  for (const j of (L.out || []).filter((j) => !keep(j))) {
+    delete L.own[j];
+    delete L.lv[j];
+    delete L.help[j];
+  }
+  L.out = [...(L.out || []).filter((j) => L.own[j]), i];
+  const km = far(i, s.home) / 1e4,
+    hi = s.test ? 6 : clamp(L.h0 + 3, 1, 6);
+  L.own[i] = [1 + Math.floor(roll(11, TILES[i].s, 3) * 3), 0, 0, 0];
+  L.lv[i] = clamp(Math.round(1.5 + km / 3.5 + roll(11, i, 4) * 2), 1, hi);
+  L.rev++;
+  return i;
+}
+export const G = (s) => geo(s.L.x, s.L.out);
 export const land = (s) => G(s).land; // block -> its street
 const hops = (g, a) => {
   const D = { [a]: 0 },
@@ -309,6 +395,7 @@ export const held = (s, o = 0) =>
   Object.keys(s.L.own)
     .filter((i) => s.L.own[i][0] === o)
     .map(Number);
+export const count = (s, o = 0) => held(s, o).filter((i) => !isOut(s, i)).length; // for winning the town only the streets it started with count
 export const pushOn = (L, i) => L.push.find((p) => p.i === i);
 const isHome = (L, i) => L.squad.some((m) => m.home === i);
 export const grip = (L, i) => (isHome(L, i) ? 3 : Math.min(3, 1 + Math.floor((L.h - L.own[i][2]) / 24) + L.own[i][3])); // 1 to 3: a street settles in, one step a day
@@ -353,7 +440,7 @@ export function pay(s, by = 0, k = boost(s)) {
   return { own, bonus, all: own + bonus };
 }
 export const left = (s, now) => Math.max(0, s.L.at + OURS.days * 24 * HOUR - (s.off ? Math.min(now, s.off.at) : now)) / 1000; // it stands still while you are away
-export const under = (s) => s.L.h > 72 && held(s).length < G(s).need * 0.7 * (s.L.h / (OURS.days * 24)); // well behind: the comeback bonus
+export const under = (s) => s.L.h > 72 && count(s) < G(s).need * 0.7 * (s.L.h / (OURS.days * 24)); // well behind: the comeback bonus
 
 // ---------- what happens ----------
 const note = (s, k, o) => {
@@ -398,7 +485,7 @@ export function result(s, by, i, stars) {
     r.inf = earn(s, 5);
     L.rev++;
   }
-  const n = held(s).length;
+  const n = count(s);
   L.best = Math.max(L.best, n);
   if (n >= G(s).need) {
     if (L.half < 0) L.half = L.h;
@@ -411,7 +498,7 @@ function fall(s, i, g) {
   L.own[i] = [g, 0, L.h, 0];
   if (!by) L.back[i] = L.h;
   for (const k of ['paid', 'beat']) if (s[k]) delete s[k][i]; // new people, new loot
-  if (held(s).length < G(s).need) L.half = -1;
+  if (count(s) < G(s).need) L.half = -1;
   note(s, 'lost', { i, by, g });
 }
 const pick = (A, w, r) => {
@@ -427,7 +514,7 @@ function hour(s) {
     pushed = L.go && L.go.to > H ? L.go.k : -1;
   L.bank = Math.min(OURS.bank * pay(s, 0, plain(s)).all, L.bank + pay(s).all); // a bad week in the patch never eats what is already waiting
   // your teammates work their own sector first
-  const slow = under(s) ? 1.35 : held(s).length > g.need * 0.8 ? 0.8 : 1;
+  const slow = under(s) ? 1.35 : count(s) > g.need * 0.8 ? 0.8 : 1;
   L.squad.forEach((m, n) => {
     if (!m.bot) return;
     const hot = pushed >= 0;
@@ -501,7 +588,7 @@ function hour(s) {
   if (H % 24 === 0) for (const q of sectors(s)) if (q.ours) earn(s, 5 * q.ours); // a sector keeps earning you a name
   if (L.half >= 0 && H - L.half >= OURS.hold) L.over = { win: 1, h: H };
   else if (H >= OURS.days * 24) {
-    const n = [0, 1, 2, 3].map((o) => held(s, o).length);
+    const n = [0, 1, 2, 3].map((o) => count(s, o));
     L.over = { win: L.half >= 0 ? 1 : 0, top: n[0] >= Math.max(...n) ? 1 : 0, h: H };
   }
   if (L.over) L.push.length = 0;
@@ -535,7 +622,7 @@ export function hand(s, i, to, back) {
     delete L.back[i];
     note(s, 'took', { i, by: 0, g: w[0], inf: 0 });
   }
-  const n = held(s).length;
+  const n = count(s);
   L.best = Math.max(L.best, n);
   if (n < G(s).need) L.half = -1;
   else if (L.half < 0) L.half = L.h;
@@ -671,7 +758,7 @@ export const target = (s, i) => {
     o = s.L.own[i] && s.L.own[i][0];
   return o || p ? { i, l: lvl(s, i), o: p ? p.g : o, ...(p ? { def: 1 } : {}) } : null;
 };
-export const reachable = (s, i) => !!(pushOn(s.L, i) || (s.L.own[i] && s.L.own[i][0] && front(s, i)));
+export const reachable = (s, i) => !!(pushOn(s.L, i) || (s.L.own[i] && s.L.own[i][0] && (front(s, i) || isOut(s, i)))); // far out of town you can go anywhere: nobody there is waiting for you
 const NM = new WeakMap();
 export function near(s) {
   // the streets you can go for: the ones a gang is moving in on, then your own front line, easy ones first
@@ -687,7 +774,7 @@ export function near(s) {
       .filter((p) => !L.own[p.i][1])
       .map((p) => target(s, p.i))
       .sort((a, b) => a.l - b.l), // a teammate's trouble is on the town map
-    F = g.ids.filter((i) => L.own[i][0]).map((i) => target(s, i)),
+    F = g.ids.filter((i) => L.own[i][0] && (!isOut(s, i) || front(s, i))).map((i) => target(s, i)),
     A = F.filter((q) => g.nb[q.i].some((j) => my.has(j)))
       .sort((a, b) => D[a.i] - D[b.i] || a.l - b.l)
       .slice(0, 12)
@@ -733,7 +820,7 @@ export function after(s, i, stars) {
     r = result(s, 0, i, stars),
     b = sector(s, k),
     p = pay(s).all,
-    n = held(s).length,
+    n = count(s),
     need = G(s).need,
     F = [];
   sync(s);

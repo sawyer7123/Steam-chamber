@@ -3,7 +3,7 @@
 // Where they come from: Overture Maps, one small file for a whole town (places.json), so it all works without a signal. Only storefronts, no homes and no names of people.
 import * as M from './map.js';
 import { frame } from './sky.js';
-import { file } from './towns.js';
+import { TOWN, file } from './towns.js';
 import * as SND from './sound.js';
 import * as SG from './spotgames.js';
 import { KIND, ORDER, ICON, PIN, EYE, SATS, STATE, sheet as atlas } from './places-art.js';
@@ -138,10 +138,19 @@ async function blocks() {
   }
   recolour();
 }
+let coming = !!TOWN.city; // the far side of a city is still on its way
+export function allIn() {
+  coming = false;
+  if (ready) blocks();
+}
 const boxes = [];
 function blockOf(p) {
   if (p.b !== undefined) return p.b;
-  if (M.blockAt) return (p.b = M.blockAt(p.x, -p.y));
+  if (M.blockAt) {
+    const b = M.blockAt(p.x, -p.y);
+    if (b >= 0 || !coming) p.b = b;
+    return b;
+  }
   const T = world.turf.tiles;
   if (!boxes.length)
     T.forEach((t) => {
@@ -408,13 +417,14 @@ export const belt = (s) => {
 };
 
 // ---------- a place of somebody else's: what stands there when you come for it (game.js, brawl) ----------
+export const ground = blockOf; // the block a place stands on
 export function camp(s, p) {
   // the block to fight on, and the lots closest to it. [block, level, what stands there] or null
   const b = blockOf(p),
     l = level(s, p),
     near = (i) => G.D.lots(i).map((q, n) => [Math.hypot(q.x - p.x, q.y - p.y), n]).sort((x, y) => x[0] - y[0]),
     T = world.turf.tiles,
-    N = [b, ...((T[b] && T[b].nb) || [])].filter((i) => i >= 0 && i !== s.home),
+    N = [b, ...((T[b] && T[b].nb) || [])].filter((i) => i >= 0 && i !== s.home && G.D.sure(i)), // in a city only what has come in
     K = ['vault', 'cannon', ...['yard', 'tower', 'mg', 'cannon', 'coil', 'yard', 'tower', 'mg', 'hid'].slice(0, l * 2 - 1)].filter((k) => top_(k, l));
   let best = null;
   for (const i of N) {

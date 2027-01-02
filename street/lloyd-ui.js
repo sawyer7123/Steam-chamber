@@ -1,8 +1,8 @@
 // The town screen: the real map with who holds what, your squad, influence and the season. Rules are in lloyd.js.
-import { cam, flyTo, hooks, inside, lim, redraw, tame, setLand, setOutfits, setOwner, uni, world } from './map.js';
+import { blockAt, cam, flyTo, hooks, lim, redraw, tame, setLand, setOutfits, setOwner, uni, world } from './map.js';
 import * as L from './lloyd.js';
 import { BOSS, hq } from './rules.js';
-import { COL, MATE, at, setPlates, spot } from './base.js';
+import { COL, MATE, at, built, setPlates, spot } from './base.js';
 import { I } from './icons.js';
 import { fill, pc } from './desk.js';
 import { TOWN as HERE, data } from './towns.js';
@@ -29,14 +29,33 @@ export function paint(S) {
   }
 }
 export const under = (S, x, y) => {
-  // the street whose land this is. A finger on the road between two blocks means the closest one. -1: past the edge of it all
-  for (const r of [0, 14, 28])
+  // the street whose land this is. A finger on the road between two blocks, or on a farm with nothing round it, means the closest one. Streets
+  // past the ones around your home join the map here. -1: nobody lives there, or that part of town is still coming in
+  for (const r of [0, 14, 28, 60, 110, 180, 300])
     for (let k = 0; k < (r ? 8 : 1); k++) {
-      const i = world.turf.tiles.findIndex((t) => inside(t.ring, x + r * Math.cos(k * 0.785), y + r * Math.sin(k * 0.785), 0));
-      if (i >= 0) return L.land(S)[i];
+      const i = blockAt(x + r * Math.cos(k * 0.785), y + r * Math.sin(k * 0.785));
+      if (i >= 0) return L.annex(S, i);
     }
-  return -1;
+  // a lonely building past the last street, like an airport terminal, answers for the street closest to it
+  const i = built(x, -y, 70) ? L.closest(x, -y) : -1;
+  return i < 0 ? i : L.annex(S, i);
 };
+let partly = !!HERE.city, // the far side of a city is still coming in
+  asked = 0;
+export const allIn = () => (partly = false);
+export function find(S, g, f) {
+  // the same, but when that part of the city is still on its way it waits for it
+  const me = ++asked,
+    t0 = performance.now(),
+    look = () => {
+      if (me !== asked) return;
+      const i = under(S, g.x, -g.y);
+      if (i >= 0 || !partly || performance.now() - t0 > 9000) return void f(i);
+      setTimeout(look, 150);
+    };
+  look();
+  if (partly && performance.now() - t0 < 5 && under(S, g.x, -g.y) < 0) api.toast('That part of town is just coming in.');
+}
 // ---------- icons and small pieces ----------
 const svg = (b) =>
   `<svg viewBox="0 0 40 40"><g stroke="#17110b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">${b}</g></svg>`;
@@ -180,7 +199,7 @@ export const button = (s, ph) => {
   // the way in, on the main screen
   if (!s.L) return '';
   const g = L.G(s);
-  return `<button class="btn sm twn" data-a=town aria-label="The town" style="right:${ph ? 118 : 140}px;bottom:16px">${IC.town}<b class=t>${Math.round((100 * L.held(s).length) / g.N)}%</b>${news(s) ? '<i class=dot>!</i>' : ''}</button>`;
+  return `<button class="btn sm twn" data-a=town aria-label="The town" style="right:${ph ? 118 : 140}px;bottom:16px">${IC.town}<b class=t>${Math.round((100 * L.count(s)) / g.N)}%</b>${news(s) ? '<i class=dot>!</i>' : ''}</button>`;
 };
 const EV = {
   took: (S, e) => [
@@ -283,7 +302,7 @@ const PAGE = {
   win(S) {
     const l = S.L,
       g = L.G(S),
-      n = L.held(S).length,
+      n = L.count(S),
       o = l.over,
       R = [
         ['win', 'Win the town', `Hold ${g.need} streets for a whole day`, IC.win],
@@ -298,7 +317,7 @@ const PAGE = {
             : ''
         : n >= g.need
           ? 'win'
-          : n >= Math.max(...[1, 2, 3].map((q) => L.held(S, q).length))
+          : n >= Math.max(...[1, 2, 3].map((q) => L.count(S, q)))
             ? 'top'
             : '';
     return `${
@@ -335,7 +354,7 @@ function streetPage(S, i) {
     can = o || p ? S.test || L.reachable(S, i) : false,
     weak = (l.help[i] || 0) > l.h,
     g = L.grip(l, i);
-  return `<div class=sp><span class=pq style="--c:${hue(o, by)}">${pc('hq', home === 0 ? Math.min(6, hq(S)) : lv, o)}<b class=t>${home === 0 ? hq(S) : lv}</b></span><div><h2 class=t>${st(S, i)}${api.badge(S, i)}</h2><p>${tok(o, by)}${o ? `${BOSS[o - 1]}'s street` : by ? `${l.squad[by].name}'s street` : 'Your street'} in ${L.G(S).S[k].name}</p>${o ? '' : `<p class=gr>${[1, 2, 3].map((n) => `<i class="${n <= g ? 'on' : ''}">${IC.grip}</i>`).join('')}<span>${home >= 0 ? 'Home. Nobody can take it' : ['Just taken, easy to lose', 'Settling in', 'Dug in'][g - 1]}</span></p>`}${home < 0 ? money(L.streetPay(S, i)) : ''}</div></div>${p ? `<p class=al>${I.sword}<b>${BOSS[p.g - 1]} is moving in.</b> ${hrs(p.to - l.h)} left, then it could fall.</p>` : weak && o ? '<p class=al>The people there are shaken: one level weaker today.</p>' : ''}<div class=btns>${o || p ? `<button class="go red" data-t=go data-i=${i} ${can && !l.over ? '' : 'disabled'}>${p ? 'Throw them out' : 'Attack'}</button>` : ''}${home < 0 && (p || (o ? !weak && lv > 1 : g < 3)) && !l.over ? `<button class=go data-t=help data-i=${i}>${o ? 'Weaken it' : 'Send help'}${cost(S, L.OURS.help)}</button>` : ''}</div>${o && !f ? `<p class=mt>${S.test ? 'Your squad is not next to this street yet. While you are testing you can attack it anyway.' : 'Too far for now. Take the streets in between first.'}</p>` : ''}`;
+  return `<div class=sp><span class=pq style="--c:${hue(o, by)}">${pc('hq', home === 0 ? Math.min(6, hq(S)) : lv, o)}<b class=t>${home === 0 ? hq(S) : lv}</b></span><div><h2 class=t>${st(S, i)}${api.badge(S, i)}</h2><p>${tok(o, by)}${o ? `${BOSS[o - 1]}'s street` : by ? `${l.squad[by].name}'s street` : 'Your street'} in ${esc(L.isOut(S, i) ? world.turf.sections[world.turf.tiles[i].s].name : L.G(S).S[k].name)}</p>${o ? '' : `<p class=gr>${[1, 2, 3].map((n) => `<i class="${n <= g ? 'on' : ''}">${IC.grip}</i>`).join('')}<span>${home >= 0 ? 'Home. Nobody can take it' : ['Just taken, easy to lose', 'Settling in', 'Dug in'][g - 1]}</span></p>`}${home < 0 ? money(L.streetPay(S, i)) : ''}</div></div>${p ? `<p class=al>${I.sword}<b>${BOSS[p.g - 1]} is moving in.</b> ${hrs(p.to - l.h)} left, then it could fall.</p>` : weak && o ? '<p class=al>The people there are shaken: one level weaker today.</p>' : ''}<div class=btns>${o || p ? `<button class="go red" data-t=go data-i=${i} ${can && !l.over ? '' : 'disabled'}>${p ? 'Throw them out' : 'Attack'}</button>` : ''}${home < 0 && (p || (o ? !weak && lv > 1 : g < 3)) && !l.over ? `<button class=go data-t=help data-i=${i}>${o ? 'Weaken it' : 'Send help'}${cost(S, L.OURS.help)}</button>` : ''}</div>${o && !f ? `<p class=mt>${L.isOut(S, i) ? `Far from your own land, but you can hit it any time. It pays like any street. Only the ${L.G(S).N} streets around your base count for winning ${HERE.short}.` : S.test ? 'Your squad is not next to this street yet. While you are testing you can attack it anyway.' : 'Too far for now. Take the streets in between first.'}</p>` : ''}`;
 }
 function sectorPage(S, k) {
   const q = L.sector(S, k),
@@ -376,8 +395,8 @@ export function draw() {
   if (k === key) return;
   key = k;
   const g = L.G(S),
-    n = L.held(S).length,
-    c = split(S, g.ids);
+    n = L.count(S),
+    c = split(S, g.ids.filter((i) => !L.isOut(S, i)));
   paint(S);
   uni.pick.value = view && view.i !== undefined ? view.i : -1;
   box.querySelector('.tt').innerHTML =
@@ -558,10 +577,19 @@ export function tap(g) {
   // a finger on the map: the street under it
   const S = api.s();
   if (!S.townMet) return;
-  const i = under(S, g.x, -g.y);
-  view = i >= 0 ? { i } : null;
-  if (!view) big = false;
-  if (i < 0 && HERE.city) api.toast(`Another part of ${HERE.short}. Move your base to fight there.`);
+  find(S, g, (i) => {
+    if (!on) return;
+    view = i >= 0 ? { i } : null;
+    if (!view) big = false;
+    draw();
+  });
+}
+export function show(i) {
+  // a street you tapped on the map itself: its page, with the map where it is
+  open('next', true);
+  view = { i };
+  key = '';
+  look(i);
   draw();
 }
 function click(e) {

@@ -1,5 +1,5 @@
 // Postal Code Wars on your street: screens, taps and saving.
-import { cam, fall, hands, hold, flyTo, groundAt, hooks, inside, restless, setMood, sink, tame, where, world, THREE, scene, uni } from './map.js';
+import { cam, cooking, fall, hands, hold, flyTo, groundAt, hooks, inHand, inside, redraw, restless, setMood, sharp, sink, tame, where, world, THREE, scene, uni } from './map.js';
 import { frame as grid } from './sky.js';
 import { lite } from './look.js';
 import * as W from './weather.js';
@@ -7,6 +7,8 @@ import * as SND from './sound.js';
 import * as R from './rules.js';
 import { job, mini, reachStrip, whoCard } from './units-ui.js';
 import * as D from './base.js';
+import * as F from './foes.js';
+import * as PN from './planner.js';
 import { I } from './icons.js';
 import * as LL from './lloyd.js';
 import * as LU from './lloyd-ui.js';
@@ -31,7 +33,8 @@ import { closeDesk, desk, draw as drawDesk, wait, fill, openDesk, pc, reachOf } 
 const $ = (id) => document.getElementById(id),
   KEY = TOWN.save,
   esc = (t) => String(t).replace(/[<>&]/g, ''),
-  n0 = (v) => Math.floor(v).toLocaleString('en-CA');
+  CASH = new Intl.NumberFormat('en-CA'),
+  n0 = (v) => CASH.format(Math.floor(v));
 const ui = $('ui'),
   sheet = $('sheet'),
   hint = $('hint');
@@ -145,47 +148,30 @@ function paint(force) {
     }));
   const w = my(),
     W = [{ id: 'me', o: 0, P: w.P }],
-    Q = open(),
-    t = performance.now();
+    A = open().filter((q) => D.sure(q.i)), // in a city the far ones only once that part of it is in
+    t = performance.now(),
+    Q = A.filter((q) => F.known(q) || (PN.off && performance.now() - t < 25 && F.foe(q))); // and when their walls are planned (planner.js)
   for (const q of Q) {
-    for (const b of seats(q)) if (!R.TRAP[b.k]) L.push({ i: q.i, o: q.o, k: b.k === 'hid' ? 'empty' : b.k, l: b.l, lot: b.lot, up: null }); // what is hidden stays hidden
+    for (const b of F.foe(q).S) if (!R.TRAP[b.k]) L.push({ i: q.i, o: q.o, k: b.k === 'hid' ? 'empty' : b.k, l: b.l, lot: b.lot, up: null }); // what is hidden stays hidden
   }
-  const left = Q.filter((q) => foes.has(`${q.i}.${q.l}`) || (performance.now() - t < 25 && foe(q))).length < Q.length; // rivals' walls: a few streets at a time, so nothing stalls
-  if (!left) theirs = Q.map((q) => ({ id: `f${q.i}`, o: q.o, P: foe(q).W }));
-  else {
-    clearTimeout(soon);
-    soon = setTimeout(paint, 60);
+  W.push(...Q.map((q) => ({ id: `f${q.i}`, o: q.o, P: F.foe(q).W })));
+  const again = () => (soon ||= setTimeout(() => ((soon = 0), paint()), 120)),
+    D2 = (q) => Math.hypot(D.spot(q.i).x - cam.x, D.spot(q.i).y - cam.y);
+  if (Q.length < A.length) {
+    if (PN.off) again();
+    else for (const q of A.filter((q) => !Q.includes(q)).sort((a, b) => D2(a) - D2(b)).slice(0, 2)) PN.plan(q.i, q.l).then(again); // the closest first
   }
-  W.push(...theirs);
   D.show(L, null, W);
   LU.paint(s);
   BD.show(PL.boards(s), [s.home, ...Q.map((q) => q.i)]);
   lights(w);
   plates(now);
 }
-let theirs = [],
-  soon = 0;
+let soon = 0;
 // ---------- walls and bonus lots: worked out by compound.js, remembered here ----------
-const spots = new Map(),
-  foes = new Map(),
-  bon = (i) => {
-    let o = spots.get(i);
-    if (!o) spots.set(i, (o = C.bonuses(i, D.lots(i), D.facts(i))));
-    return o;
-  },
-  seats = (q) => R.trapped(q.i, q.l, C.rivalSeats(q.i, q.l, R.rival(q.i, q.l).slice(0, D.lots(q.i).length), bon(q.i))),
-  placed = (i, L) => L.map((b) => ({ ...b, ...(({ x, y, a }) => ({ x, y, a }))(D.place(i, b.lot) || D.spot(i)) }));
-function foe(q) {
-  // a rival's buildings and walls
-  const k = `${q.i}.${q.l}`;
-  let f = foes.get(k);
-  if (!f) {
-    const L = placed(q.i, seats(q));
-    f = { L, W: C.rivalWalls(q.i, q.l, C.layout(L, R.WALLS[q.l - 1], D.around(L), D.onRoad).P) };
-    foes.set(k, f);
-  }
-  return f;
-}
+const bon = F.bonus,
+  placed = F.placed,
+  foe = F.foe;
 let mw = { key: '', P: [], room: {} };
 function my() {
   // your own walls. They follow your buildings, and every piece keeps its level
@@ -494,6 +480,12 @@ const home = () => {
     towers(s.home);
     if (GD.on() && RU.flat()) return fit(s.b.map((b) => D.place(s.home, b.lot)).filter(Boolean), innerWidth > 760 ? 218 : 226, innerHeight - 54, 240, 620); // his box hangs over the top half of a phone held sideways
     frame(s.home, s.b, phone() ? 330 : 240, 620);
+    try {
+      const { x, y, d } = window.pcw.goal;
+      localStorage.setItem(`pcw-eye-${id}`, JSON.stringify([x, y, d].map(Math.round))); // the next time the map starts here (map.js)
+    } catch {
+      /* private window */
+    }
   },
   survey = () => {
     // step back far enough to see every bonus lot while you place something
@@ -1163,7 +1155,24 @@ function scout(q) {
     toast('Pick a crew first. They are free.');
     return;
   }
-  fight(q);
+  reach(q.i, () => fight(q));
+}
+let heading = 0;
+function reach(i, f) {
+  // a street far off in a city: you fly over there, and its houses come in on the way
+  if (D.sure(i)) return void f();
+  const q = D.spot(i),
+    me = ++heading,
+    t0 = performance.now();
+  shut();
+  flyTo({ x: q.x, y: q.y - 60, d: 600 });
+  const look = () => {
+    if (me !== heading || raid || !sheet.hidden) return;
+    if (D.sure(i)) return void f();
+    if (performance.now() - t0 > 20000) return void toast('That part of town did not come in. Check your signal and try again.');
+    setTimeout(look, 80);
+  };
+  look();
 }
 
 // ---------- a raid on screen ----------
@@ -1186,7 +1195,7 @@ const deskApi = {
   },
   practice: (k, l) => practice({ k, l }),
 };
-const clear = (L) => [...L].sort((a, b) => D.clutter(a.i) - D.clutter(b.i))[0]; // the street where you see most of a fight
+const clear = (L) => L.filter((q) => D.sure(q.i)).sort((a, b) => D.clutter(a.i) - D.clutter(b.i))[0]; // the street where you see most of a fight
 const nook = (i) => {
     // where on a street four lots lie closest together: [how far apart, the lots from there outward]
     const P = D.lots(i).slice(0, 24);
@@ -1208,7 +1217,7 @@ const nook = (i) => {
   };
 function practice(o) {
   // a free fight: your crew, your cash and your streets are not touched
-  const q = o.k ? [...rivals()].map((q) => [nook(q.i)[0] * 2 + D.clutter(q.i) / 300, q]).sort((a, b) => a[0] - b[0])[0][1] : clear(open()) || rivals()[0],
+  const q = o.k ? (rivals().filter((q) => D.sure(q.i)).map((q) => [nook(q.i)[0] * 2 + D.clutter(q.i) / 300, q]).sort((a, b) => a[0] - b[0])[0] || [0, rivals()[0]])[1] : clear(open()) || clear(rivals()) || rivals()[0],
     f = o.k ? null : foe({ ...q, l: o.l }),
     L = o.k ? lesson(q.i, R.lone(o.k, o.l)) : f.L,
     h = L[0].l,
@@ -1307,6 +1316,8 @@ function brawl(p, o) {
   // a gang runs a real place and you want it: they make a stand on the lots right next to it
   if (s.off) return void AW.ask();
   if (GD.early() || GD.lead()) return void toast('Not yet. One thing at a time.');
+  const b = RP.ground(p);
+  if (b >= 0 && !D.sure(b)) return void reach(b, () => brawl(p, o)); // its houses first
   const c = RP.camp(s, p);
   if (!c) return void toast('There is no room for a fight there. Drop in instead.');
   ready(c.l);
@@ -1540,9 +1551,7 @@ function swap(q) {
   // another game on the same map
   s = q;
   names.clear();
-  spots.clear();
-  foes.clear();
-  theirs = [];
+  F.forget();
   sel = wsel = placing = null;
 }
 function school() {
@@ -2084,12 +2093,15 @@ hooks.tap = (px, py) => {
   sel = best;
   if (best) SND.ui('tap');
   if (!best) {
-    const i = s.L ? LU.under(s, g.x, -g.y) : -1,
-      q = open().find((o) => o.i === i);
-    if (q) {
-      scout(q);
-      return true;
-    }
+    if (s.L)
+      LU.find(s, g, (i) => {
+        if (raid || placing || LU.isOn() || !sheet.hidden) return;
+        const q = open().find((o) => o.i === i);
+        if (q) return scout(q);
+        // any other street in town: whose it is, what it pays, and the way in
+        if (i >= 0 && i !== s.home && !GD.on()) s.off ? AW.ask() : LU.show(i);
+      });
+    if (raid || LU.isOn() || !sheet.hidden) return true;
   }
   refresh();
   return true;
@@ -2586,7 +2598,7 @@ ST.init({
     if (away) return void location.reload(); // back to where your base stands
     if (s.home >= 0) {
       D.anchor(s.home, s.at); // looking round leaves no trace
-      spots.clear();
+      F.forget();
       home();
     }
     save();
@@ -2607,8 +2619,7 @@ ST.init({
       city.stay();
     }
     D.anchor(s.home, s.at);
-    spots.clear();
-    foes.clear();
+    F.forget();
     names.clear();
     sel = wsel = placing = null;
     if (first) s.b.push({ id: s.id++, k: 'hq', l: 1, lot: 0, end: 0, from: 0, got: 0 });
@@ -2635,12 +2646,47 @@ const down = async (d) => {
   fall.go();
   setTimeout(() => (e.hidden = true), 900);
 };
+let asked = 0;
+const homeIn = () => {
+  // has the land your base stands on come in?
+  const v = VISIT && city && [VISIT.base.X - city.mid[0], VISIT.base.Y - city.mid[1]],
+    q = VISIT ? null : read(KEY) || read(KEY + '.bak');
+  if (v) return inHand(v[0] - 500, v[1] - 500, v[0] + 500, v[1] + 500);
+  if (!q || !(q.home >= 0) || (city && String(q.sq) !== String(city.here))) return true;
+  if (!D.sure(q.home)) return false;
+  D.anchor(q.home, q.at);
+  if (D.worked(q.home) || PN.off || asked > 400) return true;
+  asked++ || PN.plan(q.home); // its lots, worked out next door while the houses go up
+  return false;
+};
+hooks.grown = () => {
+  // another part of the town has come in: what the game has standing there can be drawn now
+  if (!booted || grow) return;
+  grow = setTimeout(() => ((grow = 0), raid || refresh()), 150);
+};
+hooks.more = (all) => {
+  LL.grown(all);
+  if (all) (LU.allIn(), RP.allIn());
+  if (booted && !raid) refresh();
+};
+let booted = false,
+  grow = 0;
+const curtain = (t0 = performance.now()) => {
+  // the picture of the town opens once your street stands on it, not before
+  const s1 = performance.now() - t0;
+  if (s1 < 6000 && !((s.home < 0 || D.drawn(s.home)) && (sharp() || s1 > 2500) && !cooking())) return void setTimeout(curtain, 30, t0);
+  const e = document.getElementById('load');
+  if (!window.pcwDrop) e.hidden = true;
+  redraw();
+};
 const boot = () => {
-  if (!window.pcwReady || !D.ready() || !LU.ready() || (TOWN.city && !city)) {
-    setTimeout(boot, 60);
+  if (!window.pcwReady || !D.ready() || !LU.ready() || (TOWN.city && !city) || !homeIn()) {
+    setTimeout(boot, 25);
     return;
   }
   skyNow();
+  booted = true;
+  setTimeout(curtain, 0);
   if (VISIT) return call();
   s = read(KEY) || read(KEY + '.bak') || R.fresh(Date.now());
   if (city && s.home >= 0 && String(s.sq) !== String(city.here)) {

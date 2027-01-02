@@ -1,6 +1,6 @@
 // What stands on your turf: a steel fortress. This file holds the pen every base building is drawn with; the military pieces are in fort-art.js,
 // the oil, money and home buildings in town-works-art.js. One lot is about 50 m across, where four to eight houses used to be. Sizes in metres, u along the street, v toward it, y up.
-import { Builder } from './map.js';
+import { Builder } from './builder.js';
 import { windows } from './arch.js';
 import { C, Pen } from './home-art.js';
 import { FORT, cornerFort, gateHouse, wallRun } from './fort-art.js';
@@ -10,7 +10,7 @@ const LAMP = 9, TRIM = 10, STUCCO = 12, FLAT = 2, METAL = 7, WARM = [255, 214, 1
 
 export class Site extends Pen {
   constructor(out, r, tile, seed, own) { super(out, r, tile, seed); this.own = own; this.dim = own.map((v) => v * 0.55); this.hs = 1; }
-  spin(piv, fn) { const S = this.S, B = new Builder(); this.S = B; fn(); this.S = S; const q = this.p(...piv); if (this.out.moves) this.out.moves.push({ B, at: q, ax: [this.c, -this.s] }); else for (const k of ['p', 'n', 'c', 'a']) for (const v of B[k]) S[k].push(v); }
+  spin(piv, fn) { const S = this.S, B = new Builder(); this.S = B; fn(); this.S = S; const q = this.p(...piv); if (this.out.moves) this.out.moves.push({ B, at: q, ax: [this.c, -this.s] }); else S.add(B); }
   puff(u, y, v, size, kind = 0) { const q = this.p(u, y, v); this.out.puffs && this.out.puffs.push([...q, kind, size]); } // kind 0 smoke, 1 flame
   lamp(u, v, h = 13) { this.bar([u, 0, v], [u, h, v], 0.45, C.steel); this.box(u - 1.7, v - 0.35, u + 1.7, v + 0.35, h, h + 1.3, WARM, LAMP, C.dark); }
   jersey(u0, v0, u1, v1) { const L = Math.hypot(u1 - u0, v1 - v0), n = Math.max(1, Math.round(L / 4)); for (let i = 0; i < n; i++) { const u = u0 + ((u1 - u0) * (i + 0.5)) / n, v = v0 + ((v1 - v0) * (i + 0.5)) / n, a = Math.abs(u1 - u0) > Math.abs(v1 - v0) ? [L / n / 2 - 0.2, 0.6] : [0.6, L / n / 2 - 0.2]; this.box(u - a[0], v - a[1], u + a[0], v + a[1], 0, 1.6, i % 3 ? C.concrete : this.own, TRIM); } }

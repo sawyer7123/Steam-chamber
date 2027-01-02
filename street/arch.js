@@ -4,8 +4,11 @@
 //   buildFar    simple walls and roof, windows come from the shader (what you see from high up)
 //   buildDetail real windows, doors, porches, dormers, garages, shopfronts (what you see up close)
 // Both use the same walls, heights, roof slopes and colours, so nothing jumps when one replaces the other.
-import * as THREE from './three.module.min.js';
+import { ShapeUtils, Vector2 } from './three.core.min.js';
+import { Builder, NOBODY, stake } from './builder.js';
 import { roofOf } from './roofs.js';
+import { inside, rand } from './geo.js';
+export { inside, rand };
 import { TOWN } from './towns.js';
 
 // ---------- places taken from OpenStreetMap (scripts/uses.py), kind of place only, never the brand. x,y of the building in 0.1 m ----------
@@ -24,7 +27,6 @@ const DOOR = [[154, 42, 30], [36, 76, 116], [32, 100, 76], [100, 58, 36], [238, 
 const SIGN = [[214, 48, 32], [34, 106, 164], [30, 144, 86], [232, 102, 30], [240, 176, 42], [22, 146, 148], [142, 52, 108]];
 const WHITE = [236, 234, 226], CREAM = [226, 216, 194], DARK = [58, 60, 62], CONC = [172, 170, 162], WOOD = [156, 122, 84], GREY = [150, 154, 154], GLASS = [64, 78, 92], RED = [150, 92, 72], RED_ = [204, 40, 36];
 const dim = (c, k) => [c[0] * k, c[1] * k, c[2] * k].map((v) => Math.min(255, v));
-export const rand = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); };
 
 // ---------- style book ----------
 // slope, hip = chance of a hipped roof, lap/stucco siding, f/b/s = openings on the front, back and sides, 2nd letter set for the upper floor
@@ -115,24 +117,6 @@ export function plan(kinds, b) {
   S = { b, kind, tile, h, roof, P, area, cx, cz, r1, r2, r3, z, use, id, T, wall, st, slope, hip, over, own, ang, rects }; if (!own) known.set(b, S); return S;
 }
 
-// ---------- fast triangle buffer with the same calls as the map's Builder ----------
-class Detail {
-  constructor(n = 60000) { this.n = this.mx = this.mz = 0; this.room(n); }
-  room(cap) { const g = (T, k, old) => { const a = new T(cap * k); if (old) a.set(old); return a; }; this.cap = cap; this.P = g(Float32Array, 3, this.P); this.N = g(Int8Array, 3, this.N); this.C = g(Uint8Array, 3, this.C); this.A = g(Float32Array, 4, this.A); if (TOWN.city) this.M = g(Uint16Array, 2, this.M); }
-  tri(a, b, c, col, st, tile, uv) {
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; let l = 127 / (Math.sqrt(x * x + y * y + z * z) || 1); if (st < 3 && y < 0) l = -l; x *= l; y *= l; z *= l;
-    this.put(a, x, y, z, col, st, tile, uv[0]); this.put(b, x, y, z, col, st, tile, uv[1]); this.put(c, x, y, z, col, st, tile, uv[2]);
-  }
-  put(q, x, y, z, col, st, tile, uv) {
-    if (this.n >= this.cap) this.room(this.cap * 2); const i = this.n++, j = i * 3, k = i * 4, { P, N, C, A } = this;
-    P[j] = q[0]; P[j + 1] = q[1]; P[j + 2] = q[2]; N[j] = x; N[j + 1] = y; N[j + 2] = z; C[j] = col[0]; C[j + 1] = col[1]; C[j + 2] = col[2]; A[k] = uv[0]; A[k + 1] = uv[1]; A[k + 2] = st; A[k + 3] = tile; if (this.M) { this.M[i * 2] = this.mx; this.M[i * 2 + 1] = this.mz; }
-  }
-  mesh(mat) {
-    const g = new THREE.BufferGeometry(), n = this.n; g.setAttribute('position', new THREE.BufferAttribute(this.P.slice(0, n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.N.slice(0, n * 3), 3, true));
-    g.setAttribute('color', new THREE.BufferAttribute(this.C.slice(0, n * 3), 3, true)); g.setAttribute('aux', new THREE.BufferAttribute(this.A.slice(0, n * 4), 4)); if (this.M) g.setAttribute('mid', new THREE.BufferAttribute(this.M.slice(0, n * 2), 2)); g.computeBoundingSphere(); return new THREE.Mesh(g, mat);
-  }
-}
 let B, tile; // the buffer and tile being drawn into: set once per building, so the small helpers below stay short
 const quad = (a, b, c, d, col, st, uv) => { B.tri(a, b, c, col, st, tile, [uv[0], uv[1], uv[2]]); B.tri(a, c, d, col, st, tile, [uv[0], uv[2], uv[3]]); };
 // quad turned to look along (x,y,z)
@@ -162,7 +146,7 @@ function boxAt(x, z, w, d, c, s, y0, y1, col, st = PLAIN, top = col, ts = PLAIN)
   for (let i = 0; i < 4; i++) { const p = Q[i], q = Q[(i + 1) % 4], L = (i % 2 ? w : d) * 2; quad([p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], col, st, [[0, 0], [L, 0], [L, H], [0, H]]); }
   quad([Q[0][0], y1, Q[0][1]], [Q[1][0], y1, Q[1][1]], [Q[2][0], y1, Q[2][1]], [Q[3][0], y1, Q[3][1]], top, ts, Q);
 }
-function cap(P, y, col, st) { for (const f of THREE.ShapeUtils.triangulateShape(P.map((q) => new THREE.Vector2(q[0], q[1])), [])) { const [a, b, c] = f.map((k) => P[k]); B.tri([a[0], y, a[1]], [c[0], y, c[1]], [b[0], y, b[1]], col, st, tile, [a, c, b]); } }
+function cap(P, y, col, st) { for (const f of ShapeUtils.triangulateShape(P.map((q) => new Vector2(q[0], q[1])), [])) { const [a, b, c] = f.map((k) => P[k]); B.tri([a[0], y, a[1]], [c[0], y, c[1]], [b[0], y, b[1]], col, st, tile, [a, c, b]); } }
 
 // ---------- parts shared by both levels ----------
 function hvac(S, near) {
@@ -501,37 +485,28 @@ export function buildNear(buf, kinds, b, ctx, face) {
   if (S.id === 'church') church(S, ctx, face); else if (k === 'house' || k === 'row' || k === 'mobile') house(S, ctx, face); else if (k === 'apt') walkup(S, ctx, face); else if (k === 'shed') shed(S, ctx, face); else if (k === 'flat') flat(S, ctx, face); else if (k === 'metal') steelShop(S, ctx, face); else if (k === 'tank' || k === 'bin') tank(S); else plant(S);
 }
 // a high-rise remembers where it stands, so it can sink into the street when it is in your way (map.js, sink)
-function stand(buf, S) { const t = TOWN.city && S.h > 13 && !S.own; buf.mx = t ? Math.round((S.cx + 8192) * 4) : 0; buf.mz = t ? Math.round((S.cz + 8192) * 4) : 0; }
+function stand(buf, S) { const t = TOWN.city && S.h > 13 && !S.own; [buf.mx, buf.mz] = t ? stake(S.cx, S.cz) : [0, 0]; }
 export const addBuilding = (buf, kinds, b, level = 'far', face) => b.gone ? undefined : stand(buf, plan(kinds, b)) || (level === 'near' ? buildNear(buf, kinds, b, null, face) : buildFar(buf, kinds, b));
 
 // builds a whole chunk in slices: step(ms) until it returns true, then mesh(material)
 export function buildDetail(raw, kinds, turf) {
   raw = raw.filter((b) => !b.gone);
-  const buf = new Detail(Math.min(300000, 3000 + raw.length * 760)), L = raw.map((b) => { const S = plan(kinds, b); if (!S.R) { let r = 0; for (const q of S.P) r = Math.max(r, Math.abs(q[0] - S.cx), Math.abs(q[1] - S.cz)); S.R = r + 0.8; } return S; }); let i = 0;
+  const buf = new Builder(Math.min(300000, 3000 + raw.length * 760)), L = raw.map((b) => { const S = plan(kinds, b); if (!S.R) { let r = 0; for (const q of S.P) r = Math.max(r, Math.abs(q[0] - S.cx), Math.abs(q[1] - S.cz)); S.R = r + 0.8; } return S; }); let i = 0;
   return {
     step(ms = 1e9) { const t = performance.now(); while (i < L.length) { const S = L[i++]; stand(buf, S); const near = L.filter((q) => q !== S && Math.abs(q.cx - S.cx) < q.R + S.R + 5 && Math.abs(q.cz - S.cz) < q.R + S.R + 5); buildNear(buf, kinds, S.b, { turf, near }); if (performance.now() - t > ms) break; } return i >= L.length; },
-    mesh: (mat) => buf.mesh(mat), get triangles() { return buf.n / 3; },
+    done: () => buf.done(),
   };
 }
 export const styleOf = (kinds, b) => plan(kinds, b).id;
 
 // the two border markers whose bases show in the aerial view: 30 m (100 ft) steel obelisks shaped like survey stakes, split down the middle on the border line
 export function buildMarkers(buf) {
-  B = buf; tile = 4095; const col = [206, 74, 44]; for (const [x, y] of [[56, -60], [56, -109]]) { boxAt(x, -y, 3.4, 2.6, 1, 0, 0, 0.5, CONC, TRIM); boxAt(x, -y, 2.7, 1.9, 1, 0, 0.5, 0.9, [196, 190, 176], TRIM); for (const s of [-1, 1]) {
+  B = buf; tile = NOBODY; const col = [206, 74, 44]; for (const [x, y] of [[56, -60], [56, -109]]) { boxAt(x, -y, 3.4, 2.6, 1, 0, 0, 0.5, CONC, TRIM); boxAt(x, -y, 2.7, 1.9, 1, 0, 0.5, 0.9, [196, 190, 176], TRIM); for (const s of [-1, 1]) {
     const w = 0.75, d = 0.9, X = x + s * 1.05, C = [[X - w, -y - d], [X - w, -y + d], [X + w, -y + d], [X + w, -y - d]], at = (k) => C.map(([a, b]) => [x + (a - x) * k, -y + (b + y) * k]), T = at(0.55);
     for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, inner = s > 0 ? i === 0 : i === 2; quad([C[i][0], 0.9, C[i][1]], [C[j][0], 0.9, C[j][1]], [T[j][0], 28.6, T[j][1]], [T[i][0], 28.6, T[i][1]], inner ? [132, 46, 30] : col, PLAIN, [[0, 0], [1, 0], [1, 30], [0, 30]]); const top = [x + s * 0.2, 30.4, -y]; B.tri([T[i][0], 28.6, T[i][1]], [T[j][0], 28.6, T[j][1]], top, [222, 92, 56], PLAIN, tile, UV0); }
     for (const [y0, y1] of [[6, 6.3], [12, 12.25], [18, 18.2], [24, 24.2]]) { const A = at(1.02 - 0.45 * (y0 / 28.6)), Z = at(1.02 - 0.45 * (y1 / 28.6)); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad([A[i][0], y0, A[i][1]], [A[j][0], y0, A[j][1]], [Z[j][0], y1, Z[j][1]], [Z[i][0], y1, Z[i][1]], [236, 214, 176], TRIM, UV0); } }
   } }
 }
-export function inside(P, x, z, m) {
-  let c = false, d = 1e9;
-  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-    const [ax, az] = P[i], [bx, bz] = P[j]; if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) c = !c; if (!m) continue;
-    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1))); d = Math.min(d, Math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az)));
-  }
-  return c && (!m || d >= m);
-}
-
 // ---------- wall kits for the player's own buildings (home-art.js) ----------
 // p, q: the two ends of the wall on the ground as [x, z], ordered so that it looks away from the building
 export function facade(buf, tl, id, p, q, o) { B = buf; tile = tl; const F = new Face(p, q), sd = (k) => rand(o.seed + k * 1.7, k * 1.3); front_[id](F, { h: o.h, wall: o.wall, roof: o.roof || GREY, cx: o.seed, cz: 0, use: 'own', S: 1 }, sd, 1, o.sign || 0, Math.max(1, Math.round(o.h / 3.6)), []); }

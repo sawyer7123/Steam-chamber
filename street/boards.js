@@ -1,7 +1,8 @@
 // Billboards: what is painted on them (one painter for the phone and for the town), where they stand, and how they are drawn in the town.
-import { THREE, cam, chunks, hidden, inside, redraw, scene, uni, world } from './map.js';
+import { THREE, cam, chunks, inHand, inside, redraw, scene, uni, world } from './map.js';
 import { COL, at, lots, spot } from './base.js';
 import { faceOf, lost } from './phone.js';
+import { prints, sure } from './plots.js';
 const SIGN = ['', 'Dozer', 'Nikki', 'Duke'];
 // ---------- the painting ----------
 const rnd = (n) => () => {
@@ -285,11 +286,10 @@ function around(x0, x1, y0, y1) {
     T = [];
   for (const c of chunks.values()) {
     if (Math.abs(c.x - (x0 + x1) / 2) > 340 + (x1 - x0) / 2 || Math.abs(c.y - (y0 + y1) / 2) > 340 + (y1 - y0) / 2) continue;
-    for (const b of c.raw || []) {
-      if (hidden.has(b)) continue;
-      const P = [];
-      for (let i = 0; i < b[4].length; i += 2) P.push([b[4][i] / 10, b[4][i + 1] / 10]);
-      const q = boxOf(P);
+    for (const b of c.many ? prints(c) : []) {
+      if (c.skip && c.skip.has(b.n)) continue;
+      const o = boxOf(b.P),
+        q = [o[0], o[1], -o[3], -o[2]];
       if (cross(q, x0, x1, y0, y1)) S.push(q);
     }
     const t = c.t ? c.t.geometry.attributes.inst.array : c.trees;
@@ -304,7 +304,7 @@ const plots = (i) => lots(i).slice(0, 26).map((r) => boxOf(r.k)), // where a bas
 function places(i) {
   // along every south side of the blocks here and next door: just inside the curb, with the road in front of it
   if (found.has(i)) return found.get(i);
-  if (!chunks.size) return [];
+  if (!sure(i) || !inHand(spot(i).x - 500, spot(i).y - 500, spot(i).x + 500, spot(i).y + 500)) return []; // not all of it has come in yet
   const T = world.turf.tiles,
     c = spot(i),
     all = plots(i),

@@ -1,9 +1,9 @@
 // Things in town that aren't ordinary buildings: bridge railings, and the machines and planes people drive out to look at.
 // Real places and real sizes in metres, read off the picture from the air. Every landmark is its own mesh, so only the ones in view are drawn.
+import { NOBODY } from './builder.js';
 const PLAIN = 3,
   LAMP = 9,
   TRIM = 10,
-  NOBODY = 4095,
   UV = [
     [0, 0],
     [1, 0],

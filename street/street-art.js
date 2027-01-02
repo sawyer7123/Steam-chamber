@@ -3,7 +3,7 @@
 import { C } from './home-art.js';
 import { Site } from './base-art.js';
 import { windows } from './arch.js';
-import { Builder } from './map.js';
+import { Builder } from './builder.js';
 import { LEVELS } from './street-levels.js';
 import { dress, yard, wallPiece, wallPost, WALLH, ring } from './yard.js';
 import { GUNART } from './guns-art.js';
@@ -855,10 +855,10 @@ const ART = {
       P.bar([2.2, H + 5, v - 3], [2.2, H + 8.4, v - 3], 0.14, C.steel);
     }
     if (l < 3) {
-      const p = P.out.gun.p,
+      const p = P.out.gun.P,
         g = P.out.gunAt,
         k = 1.4;
-      for (let i = 0; i < p.length; i += 3) {
+      for (let i = 0; i < P.out.gun.n * 3; i += 3) {
         p[i] = g[0] + (p[i] - g[0]) * k;
         p[i + 1] = H + (p[i + 1] - H) * k;
         p[i + 2] = g[2] + (p[i + 2] - g[2]) * k;

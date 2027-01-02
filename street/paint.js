@@ -71,14 +71,16 @@ class Layer {
     const B = this.B;
     for (let i = 0, k = 0; i < this.n; i++, k += 4) if (B[k] < b[2] && B[k + 2] > b[0] && B[k + 1] < b[3] && B[k + 3] > b[1]) f(i);
   }
-  trace(g, i, close = true) {
+  trace(g, i, close = false) {
+    // close: a line all the way round. It runs on over the first side instead of closePath, which gets slower with everything already in the path
     const P = this.P;
     for (let r = this.S[i]; r < this.S[i + 1]; r += 2) {
       let k = this.R[r];
       const e = k + this.R[r + 1] * 2;
+      const a = k;
       g.moveTo(P[k], P[k + 1]);
       for (k += 2; k < e; k += 2) g.lineTo(P[k], P[k + 1]);
-      if (close) g.closePath();
+      if (close) (g.lineTo(P[a], P[a + 1]), g.lineTo(P[a + 2], P[a + 3]));
     }
   }
 }
@@ -815,13 +817,11 @@ export class Painter {
           h.lineTo(P[E], P[E + 1]);
           h.lineTo(P[E] + ox, P[E + 1] + oy);
           h.lineTo(P[A] + ox, P[A + 1] + oy);
-          h.closePath();
         }
         for (let j = 0; j < n; j++) {
           const p = k + (a > 0 ? j : n - 1 - j) * 2;
           j ? h.lineTo(P[p] + ox, P[p + 1] + oy) : h.moveTo(P[p] + ox, P[p + 1] + oy);
         }
-        h.closePath();
         some(40);
       });
     h.fill('nonzero');
@@ -847,7 +847,6 @@ export class Painter {
           h.lineTo(x + uy * q * 0.95 + ux * q * 0.2, y - ux * q * 0.95 + uy * q * 0.2);
           h.lineTo(x + ux * q * 3 * K, y + uy * q * 3 * K);
           h.lineTo(x - uy * q * 0.95 + ux * q * 0.2, y + ux * q * 0.95 + uy * q * 0.2);
-          h.closePath();
         } else {
           const X = x + ux * q * 1.15 * K,
             Y = y + uy * q * 1.15 * K;
@@ -879,7 +878,6 @@ export class Painter {
           h.lineTo(...q(22, -9, o));
           h.lineTo(...q(22, 9, o));
           h.lineTo(...q(-22, 9, o));
-          h.closePath();
         }
         some(120);
       }
