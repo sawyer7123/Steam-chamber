@@ -103,6 +103,57 @@ function chain(i, set) {
     }
   return [i];
 }
+// Every block belongs to a street: the blocks nobody fights over by themselves go with the closest street you can take, so there is no house in town that is just scenery.
+// The fight, the pay and how many streets win the town stay the same. OURS.
+const REACH = 700; // metres. In a city the land of the streets at the edge stops here, and what lies past it is another part of town
+function spread(ids) {
+  // block -> its street, -1 when it is past the edge
+  const N = TILES.length,
+    to = new Int32Array(N).fill(-1),
+    n = {},
+    F = []; // free blocks next to somebody's land: [street, block, metres]
+  const take = (i, b) => {
+    to[b] = i;
+    n[i] = (n[i] || 0) + 1;
+    for (const c of TILES[b].nb) if (to[c] < 0) F.push([i, c, far(i, c) / 10]);
+  };
+  for (const i of ids) to[i] = i;
+  for (const i of ids) take(i, i);
+  for (;;) {
+    // the closest block goes first, and who already has a lot waits longer, so the land comes out about even
+    let m = -1,
+      least = 1e9;
+    for (let k = F.length - 1; k >= 0; k--) {
+      const [i, b, d] = F[k];
+      if (to[b] >= 0 || (pickFor && d > REACH)) {
+        F[k] = F[F.length - 1];
+        F.pop();
+        if (m === F.length) m = k;
+        continue;
+      }
+      const v = d * (1 + 0.3 * n[i]);
+      if (v < least) {
+        least = v;
+        m = k;
+      }
+    }
+    if (m < 0) break;
+    take(F[m][0], F[m][1]);
+  }
+  const rest = new Set();
+  for (let b = 0; b < N; b++) if (to[b] < 0) rest.add(b);
+  const near = (b) => ids.reduce((x, y) => (far(y, b) < far(x, b) ? y : x));
+  while (rest.size) {
+    // what is left: in a city, past the edge, unless it is closed in all around. In a town, a corner that touches nothing
+    const part = new Set([rest.values().next().value]);
+    for (const a of part) for (const c of TILES[a].nb) if (rest.has(c)) part.add(c);
+    for (const b of part) {
+      rest.delete(b);
+      if (!pickFor || part.size < 12) to[b] = near(b);
+    }
+  }
+  return to;
+}
 export function geo(x) {
   // x = the extra streets that belong to this save
   const key = x.join();
@@ -115,6 +166,13 @@ export function geo(x) {
     near = (i, L) => L.reduce((a, b) => (far(i, b) < far(i, a) ? b : a));
   for (const i of ids) nb[i] = TILES[i].nb.filter((j) => set.has(j));
   for (const i of ids) if (!nb[i].length) (nb[i] = [near(i, TOWN.ids)]).forEach((j) => (nb[j] = [...nb[j], i]));
+  const to = spread(ids);
+  TILES.forEach((t, a) => {
+    for (const b of t.nb)
+      if (to[a] >= 0 && to[b] >= 0 && to[a] !== to[b])
+        // land that touches is next door
+        for (const [i, j] of [[to[a], to[b]], [to[b], to[a]]]) if (!nb[i].includes(j)) nb[i].push(j); // prettier-ignore
+  });
   for (const i of ids) sec[i] = TOWN.district[i] ?? TOWN.district[near(i, TOWN.ids)];
   const used = new Set(),
     name = {};
@@ -128,6 +186,7 @@ export function geo(x) {
     nb,
     sec,
     name,
+    land: to,
     N: ids.length,
     need: Math.floor(ids.length / 2) + 1,
     S: TOWN.districts.map((d, k) => ({ k, name: d.name, mark: d.landmark, ids: ids.filter((i) => sec[i] === k) })),
@@ -136,6 +195,7 @@ export function geo(x) {
   return g;
 }
 export const G = (s) => geo(s.L.x);
+export const land = (s) => G(s).land; // block -> its street
 const hops = (g, a) => {
   const D = { [a]: 0 },
     q = [a];

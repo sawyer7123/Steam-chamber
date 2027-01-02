@@ -438,8 +438,9 @@ const rnd = (i, n) => {
 };
 export const BOSS = ['Dozer', 'Nikki', 'Duke'],
   HOMEFIGHT = !!VISIT && VISIT.mine && !!VISIT.res, // you are looking at what a buddy did to your own street: then the gold people are the ones at home
-  COL = HOMEFIGHT ? ['#22cdb6', '#e8336d', '#3b8df0', '#9a5cf0', '#ffb21a'] : ['#ffb21a', '#e8336d', '#3b8df0', '#9a5cf0', '#22cdb6'], // whose it is: you, the three of them, and a buddy whose link you opened
-  MATE = '#a9d63a'; // the people of your own squad
+  AI = ['#465160', '#808c99', '#b7c1cb'], // the gangs the game plays are grey, three shades of it. A bright colour always means a real person (Sawyer, Jan 1, 2027)
+  COL = HOMEFIGHT ? ['#22cdb6', ...AI, '#ffb21a'] : ['#ffb21a', ...AI, '#22cdb6'], // whose it is: you, the three of them, and a buddy whose link you opened
+  MATE = '#e2d17c'; // the people of your own squad, who the game plays too: your own gold, washed out
 export function rival(i, l) {
   // the same street always has the same base
   const L = [{ k: 'hq', l }],

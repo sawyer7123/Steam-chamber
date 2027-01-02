@@ -324,11 +324,11 @@ export function carGeometry() { // one side profile, drawn across; glass, wheels
 }
 
 // ---------- turf tiles ----------
-const turfVert = `attribute vec2 aux; varying vec3 vP; varying float vE; varying vec4 vO; varying float vI; uniform sampler2D owners;
-  void main(){ vP=position; vE=aux.y; vI=aux.x; vO=texture2D(owners,vec2((mod(aux.x,64.)+.5)/64.,(floor(aux.x/64.)+.5)/64.)); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
+const turfVert = `attribute vec3 aux; varying vec3 vP; varying float vE; varying vec4 vO; varying float vI; uniform sampler2D owners;
+  void main(){ vP=position; vE=aux.y; vI=aux.z; vO=texture2D(owners,vec2((mod(aux.x,64.)+.5)/64.,(floor(aux.x/64.)+.5)/64.)); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
 const turfFrag = `uniform float tint,time,pick,goal,wide,flash,war; varying vec3 vP; varying float vE,vI; varying vec4 vO; ${HAZE_GLSL} ${NOISE_GLSL}
   void main(){ float me=step(abs(vI-pick),.5), nextTile=step(abs(vI-goal),.5), own=vO.a*tint;
-    float mine=step(.5,vO.a)*step(vO.b+.12,vO.g)*step(vO.g+.08,vO.r), fill=mix(.05,.035,mine)*(1.-night*.6)+wide*mix(.28,.38,mine)+flash*me*.35;
+    float mine=step(.5,vO.a)*step(vO.b+.12,vO.g)*step(vO.g+.08,vO.r), grey=step(max(vO.r,max(vO.g,vO.b))-min(vO.r,min(vO.g,vO.b)),.13), fill=mix(.05,.035,mine)*(1.-night*.6)+wide*mix(.34+.12*grey,.42,mine)+flash*me*.35;
     float edge=max(vE,0.), line=smoothstep(.64-.25*mine-.16*wide,.82-.22*mine-.12*wide,vE);
     float a=own*(vE<0.?fill:fill+edge*edge*.16+line*.80); vec3 c=mix(vO.rgb,vec3(1.,.66,.055),mine)*(1.+line*.28);
     if(own<.01){ c=vE<0.?vec3(.28,.31,.33):vec3(.85,.89,.90); a=tint*(vE<0.?.075*war:line*.085); }
@@ -338,31 +338,43 @@ const turfFrag = `uniform float tint,time,pick,goal,wide,flash,war; varying vec3
     if(wet>.05&&vE>=0.){ vec4 q=lmRaw(vP.xz); c+=vec3(1.,.90,.70)*q.a*lmR.w*wet*(.30+.6*nd(vec2(vP.x*5.3,vP.z*2.1))); } // the painted line is as wet as the road
     gl_FragColor=vec4(air(c,vP),a); }`;
 
-let turf, ownerTex, ownerData, ownerOf, chunks = new Map(), dirty = true;
+let turf, turfMesh, landOf = null, ownerTex, ownerData, ownerOf, chunks = new Map(), dirty = true;
 function setOwner(i, o) {
   ownerOf[i] = o; const c = o ? new THREE.Color().setHex(OWNERS[o].color, THREE.LinearSRGBColorSpace) : null;
   ownerData.set(o ? [c.r * 255, c.g * 255, c.b * 255, 255] : [0, 0, 0, 0], i * 4); ownerTex.needsUpdate = true; dirty = true;
 }
 function buildTurf(data) {
   turf = data; ownerData = new Uint8Array(64 * 64 * 4); ownerTex = new THREE.DataTexture(ownerData, 64, 64); ownerOf = new Uint8Array(data.tiles.length); uni.owners.value = ownerTex;
-  const pos = [], aux = [];
   data.tiles.forEach((t, i) => {
     let P = []; for (let k = 0; k < t.p.length; k += 2) P.push([t.p[k] / 10, -t.p[k + 1] / 10]);
-    let ar = 0; for (let k = 0; k < P.length; k++) { const q = P[(k + 1) % P.length]; ar += P[k][0] * q[1] - q[0] * P[k][1]; } if (ar < 0) P.reverse(); t.ring = P;
-    for (const f of THREE.ShapeUtils.triangulateShape(P.map((q) => new THREE.Vector2(q[0], q[1])), [])) for (const k of f) { pos.push(P[k][0], 0.1, P[k][1]); aux.push(i, -1); }
+    let ar = 0; for (let k = 0; k < P.length; k++) { const q = P[(k + 1) % P.length]; ar += P[k][0] * q[1] - q[0] * P[k][1]; } if (ar < 0) P.reverse(); t.ring = P; t.ar = ar;
+    t.tri = THREE.ShapeUtils.triangulateShape(P.map((q) => new THREE.Vector2(q[0], q[1])), []); setOwner(i, 0);
+  });
+  turfMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ vertexShader: turfVert, fragmentShader: turfFrag, uniforms: uni, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, forceSinglePass: true }));
+  turfMesh.renderOrder = 5; turfMesh.frustumCulled = false; scene.add(turfMesh); setLand(null);
+}
+function setLand(to) {
+  // which street every block belongs to (lloyd.js, land). Blocks of one street read as one piece of land: the coloured rim runs round all of them together, not along the road between them
+  if (turfMesh.geometry.attributes.position && to === landOf) return; landOf = to;
+  const pos = [], aux = [], T = turf.tiles;
+  T.forEach((t, i) => {
+    const P = t.ring, ar = t.ar, own = to && to[i] >= 0 ? to[i] : i, kin = to && to[i] >= 0 ? t.nb.filter((j) => to[j] === own).map((j) => T[j].ring) : [];
+    for (const f of t.tri) for (const k of f) { pos.push(P[k][0], 0.1, P[k][1]); aux.push(i, -1, own); }
     // glowing rim, fading inward
     const w = Math.min(15, Math.sqrt(Math.abs(ar) / 2) * 0.09), n = P.length;
     const nor = P.map((p, k) => { const a = P[(k + n - 1) % n], b = P[(k + 1) % n], u = unit(p[0] - a[0], p[1] - a[1]), v = unit(b[0] - p[0], b[1] - p[1]); let x = -u[1] - v[1], z = u[0] + v[0]; const l = Math.hypot(x, z) || 1; x /= l; z /= l; const c = Math.max(0.5, x * -u[1] + z * u[0]); return [x / c, z / c]; });
     for (let k = 0; k < n; k++) {
       const j = (k + 1) % n, A = P[k], C = P[j], a = [A[0] + nor[k][0] * w, A[1] + nor[k][1] * w], c = [C[0] + nor[j][0] * w, C[1] + nor[j][1] * w];
-      for (const [q, e] of [[A, 1], [C, 1], [c, 0], [A, 1], [c, 0], [a, 0]]) { pos.push(q[0], 0.1, q[1]); aux.push(i, e); }
+      const put = (u, v, e) => { const at = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], A1 = at(A, C, u), C1 = at(A, C, v), a1 = at(a, c, u), c1 = at(a, c, v); for (const [q, f] of [[A1, e], [C1, e], [c1, 0], [A1, e], [c1, 0], [a1, 0]]) { pos.push(q[0], 0.1, q[1]); aux.push(i, f, own); } };
+      if (!kin.length) { put(0, 1, 1); continue; }
+      const m = Math.max(1, Math.ceil(Math.hypot(C[0] - A[0], C[1] - A[1]) / 30)); let from = 0, was = -1;
+      for (let s = 0; s <= m; s++) { const e = s < m ? (kin.some((R) => close(R, A[0] + ((C[0] - A[0]) * (s + 0.5)) / m, A[1] + ((C[1] - A[1]) * (s + 0.5)) / m, 46)) ? 0 : 1) : -2; if (e !== was) { if (was >= 0) put(from / m, s / m, was); from = s; was = e; } }
     }
-    const s = data.sections[t.s]; setOwner(i, 0);
   });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aux', new THREE.Float32BufferAttribute(aux, 2));
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: turfVert, fragmentShader: turfFrag, uniforms: uni, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, forceSinglePass: true }));
-  m.renderOrder = 5; m.frustumCulled = false; scene.add(m);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aux', new THREE.Float32BufferAttribute(aux, 3));
+  turfMesh.geometry.dispose(); turfMesh.geometry = g; dirty = true;
 }
+const close = (R, x, y, r) => R.some((p, k) => { const q = R[(k + 1) % R.length], a = q[0] - p[0], b = q[1] - p[1], t = clamp(((x - p[0]) * a + (y - p[1]) * b) / (a * a + b * b || 1), 0, 1); return Math.hypot(p[0] + a * t - x, p[1] + b * t - y) < r; });
 const unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
 
 // ---------- load ----------
@@ -581,7 +593,7 @@ function draw(now) { dirty = false; place(); fx && fx.step(Math.min(120, now - d
 canvas.addEventListener('webglcontextrestored', () => { dirty = true; });
 addEventListener('resize', resize); resize(); tidy(cam); light();
 const redraw = () => { dirty = true; };
-export { THREE, Builder, addBuilding, inside, scene, camera, cam, chunks, chunk, hidden, buildChunk, setOwner, flyTo, groundAt, select, redraw, ray, uni, setMood, getMood, sink };
+export { THREE, Builder, addBuilding, inside, scene, camera, cam, chunks, chunk, hidden, buildChunk, setOwner, setLand, flyTo, groundAt, select, redraw, ray, uni, setMood, getMood, sink };
 export const world = { get turf() { return turf; }, get bMat() { return bMat; }, get kinds() { return kinds; }, get picked() { return picked; }, get size() { return size; }, owner: (i) => ownerOf[i] };
 window.pcw = { scene, camera, redraw, owner: (i) => ownerOf[i], cam, goal, draw, uni, renderer, stop() { ready = false; }, idle: () => !loading && !dirty, places: PLACES, select, turf: () => turf, setMood, getMood, fx: () => fx };
 requestAnimationFrame(frame);

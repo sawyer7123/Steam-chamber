@@ -4,7 +4,7 @@
 import { cam, flyTo, inside, world } from './map.js';
 import * as D from './base.js';
 import { AREA, PROV } from './areas.js';
-import { TOWN, TOWNS, carried, data, go, id, townOf } from './towns.js';
+import { TOWN, TOWNS, carried, data, go, id, touring, townOf } from './towns.js';
 
 let H = null, // what the game lets us do
   C = null, // the town's codes
@@ -136,7 +136,9 @@ export function streets(t) {
 }
 
 // ---------- the screens ----------
-const X = '<button class="x gx" data-g=x aria-label="Close">X</button>';
+const X = '<button class="x gx" data-g=x aria-label="Close">X</button>',
+  MAPS = '<button class="lk t" data-g=maps>Other maps</button>', // maps.js
+  tour = () => !move && touring(); // you came to look round a town where you have no base
 function plate(c) {
   const p = c[0] || 'T';
   return `<label class="lp ${p === 'T' ? 'ab' : p === 'S' ? 'sk' : 'ot'}"><u></u><u></u><u></u><u></u><small>${p === 'T' ? 'Alberta' : p === 'S' ? 'Saskatchewan' : 'Out of province'}</small><input id=g-in type=text value="${nice(c)}" placeholder="${TOWN.plate}" maxlength=9 autocomplete=postal-code autocapitalize=characters autocorrect=off spellcheck=false enterkeyhint=go aria-label="Your postal code"><em>Hold your block</em></label>`;
@@ -167,7 +169,7 @@ function draw() {
     box.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') (e.preventDefault(), mode === 'code' ? find() : mode === 'street' && box.querySelector('.rs button')?.click());
     });
-    addEventListener('keydown', (e) => e.key === 'Escape' && deep() && back());
+    addEventListener('keydown', (e) => e.key === 'Escape' && !H.over() && deep() && back());
   }
   box.hidden = !mode;
   box.className = mode;
@@ -177,10 +179,11 @@ function draw() {
   }
   const sv = mode === 'code' && !move && H.save();
   if (mode === 'code')
-    box.innerHTML = `${X}<div class=gt>${move ? '' : '<h1 class=t>Postal Code Wars</h1>'}<h2 class=t>What’s your postal code?</h2>${plate(typed)}<p class="gs t" aria-live=polite></p><button class="go big" data-g=find>Find my block</button><div class=lks><button class="lk t" data-g=street>I don’t know it</button>${sv ? `<button class="lk t" data-g=save data-v=${sv[0]}>${sv[1]}</button>` : ''}</div><p class="gp t">${move ? 'Your whole base moves there. ' : ''}Your postal code stays on this ${Math.min(innerWidth, innerHeight) < 600 ? 'phone' : 'computer'}.</p></div>`;
+    box.innerHTML = `${X}<div class=gt>${move ? '' : '<h1 class=t>Postal Code Wars</h1>'}<h2 class=t>What’s your postal code?</h2>${plate(typed)}<p class="gs t" aria-live=polite></p><button class="go big" data-g=find>Find my block</button><div class=lks><button class="lk t" data-g=street>I don’t know it</button>${move ? '' : MAPS}${sv ? `<button class="lk t" data-g=save data-v=${sv[0]}>${sv[1]}</button>` : ''}</div><p class="gp t">${move ? 'Your whole base moves there. ' : ''}Your postal code stays on this ${Math.min(innerWidth, innerHeight) < 600 ? 'phone' : 'computer'}.</p></div>`;
   else if (mode === 'street')
     box.innerHTML = `${X}<div class=gt><h2 class=t>What street are you on?</h2><input id=g-st type=text value="${esc(asked)}" placeholder="${TOWN.ask}" autocomplete=off autocorrect=off spellcheck=false enterkeyhint=search aria-label="Your street"><div class=rs></div><button class="lk t" data-g=map>Show me the map, I’ll tap it</button></div>`;
-  else if (mode === 'map') box.innerHTML = `<div class="gc top">${X}<b class=t>Tap your street</b><p>Your base goes up right where you tap.</p></div>`;
+  else if (mode === 'map')
+    box.innerHTML = `<div class="gc top">${X}<b class=t>${tour() ? TOWN.name : 'Tap your street'}</b><p>${tour() ? 'Look around. To start a base here, tap a street.' : 'Your base goes up right where you tap.'}</p>${move ? '' : MAPS.replace('lk t', 'go')}</div>`;
   else {
     const q = list[at];
     box.innerHTML = `<div class=gc>${X}<div class=gn><span class="lpm ${q.code[0] === 'S' ? 'sk' : 'ab'}">${nice(q.code)}</span><b class=t>${esc(q.st)}</b></div><p>${q.moved ? 'There is no room for a base right at your door, so this is the closest spot that fits. ' : ''}${move ? 'Your whole base moves here. The town map starts fresh around it.' : 'Your base goes up right here. Nobody can ever take this block from you.'}</p><div class=gb>${list.length > 1 ? `<button class=ar data-g=prev aria-label="The block before">${ARROW}</button>` : ''}<button class="go big" data-g=yes>${move ? 'Move my base here' : 'This is my block'}</button>${list.length > 1 ? `<button class="ar nx" data-g=next aria-label="The next block">${ARROW}</button>` : ''}</div><small class=t>Not it? Tap your street on the map.</small></div>`;
@@ -346,6 +349,7 @@ function click(e) {
   if (a === 'x') back();
   else if (a === 'find') find();
   else if (a === 'save') H.saved(b.dataset.v);
+  else if (a === 'maps') H.maps();
   else if (a === 'street' || a === 'map') turn(a);
   else if (a === 'pick') {
     const q = streets(asked)[+b.dataset.n];
@@ -381,7 +385,7 @@ export function open(again = false) {
   typed = asked = '';
   list = [];
   const c = carried();
-  turn('code');
+  turn(tour() && !c ? 'map' : 'code');
   loaded.then(() => {
     const p = city && city.landed(); // the street you picked before this map opened around it
     if (!mode) return;

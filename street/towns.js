@@ -106,6 +106,13 @@ try {
 } catch {
   /* private window: Lloyd */
 }
+try {
+  // you were only looking round a town (maps.js) and came back another day: your base is what you want to see
+  const was = localStorage.getItem('pcw-back');
+  if (was && was !== now && sessionStorage.getItem('pcw-tour') !== now && !localStorage.getItem(TOWNS[now]?.save) && localStorage.getItem(TOWNS[was]?.save)) localStorage.setItem(KEY, (now = was));
+} catch {
+  /* private window */
+}
 if (VISIT) now = VISIT.base.town;
 export const id = Object.keys(TOWNS).includes(now) ? now : 'lloyd',
   TOWN = TOWNS[id],
@@ -164,6 +171,23 @@ export function go(to, code = '') {
   location.reload();
   return true;
 }
+export function tour(to) {
+  // the same, to a town where you have no base: it opens on the map, for a look round
+  try {
+    sessionStorage.setItem('pcw-tour', to);
+    if (localStorage.getItem(TOWN.save)) localStorage.setItem('pcw-back', id);
+  } catch {
+    return false;
+  }
+  return go(to);
+}
+export const touring = () => {
+  try {
+    return sessionStorage.getItem('pcw-tour') === id;
+  } catch {
+    return false;
+  }
+};
 export function carried() {
   // the postal code you typed on the other side of that reload
   try {
