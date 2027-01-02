@@ -226,6 +226,7 @@ const LOADS = { lloyd: ['jack', 'pipe'], fortmac: ['tire', 'pipe'], calgary: ['b
   r1 = (v) => Math.round(v * 10) / 10;
 export const goods = (k) => GOODS[k] || GOODS.cash;
 export const saves = (l) => [1, 2, 3, 4, 6, 8][l - 1]; // hours your builders save with a truck full of parts
+export const fresh = (s) => !!big && s.cv?.key !== `${s.home}|${(s.sq || []).join()}`; // the road has to be looked for first, which takes a moment
 export function waiting(s, now, gangs = []) {
   // the convoy you can rob, or null. It keeps its road, its gang and its load until it is over
   if (!big || s.home < 0 || !s.b.some((b) => b.l)) return null;

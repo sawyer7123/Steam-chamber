@@ -1,5 +1,5 @@
 // Postal Code Wars on your street: screens, taps and saving.
-import { cam, cooking, fall, hands, hold, flyTo, groundAt, hooks, inHand, inside, redraw, restless, setMood, sharp, sink, tame, where, world, THREE, scene, uni } from './map.js';
+import { calmFor, cam, cooking, fall, hands, hold, flyTo, groundAt, hooks, inHand, inside, redraw, restless, setMood, sharp, sink, speed, tame, where, world, THREE, scene, uni } from './map.js';
 import { frame as grid } from './sky.js';
 import { lite } from './look.js';
 import * as W from './weather.js';
@@ -1025,9 +1025,15 @@ function bench() {
         '',
       )}</div><div class=ln><span>Gear</span><span class=seg>${R.GEAR.map((g, i) => `<button class="${i === tb.gear ? 'on' : ''}" data-a=bb data-f=gear data-v=${i}>${g.split(' ')[0]}</button>`).join('')}</span></div><button class="go red big" data-a=bb data-f=go>Start the fight</button></div>
 <div class=bx><h3>Your base</h3><p>Tap any building, then Info, to set it to any level. Or fill the whole street at once.</p><div class=ln><span>House level</span>${step2('h', tb.h)}</div><button class="go big" data-a=bb data-f=fill>Build a full level ${tb.h} street</button></div>
-<div class=bx><h3>Get attacked</h3><p>Your guards, your guns and you against a gang. You give the orders.</p><div class=ln><span>Attacker level</span>${step2('al', tb.al)}</div><button class="go red big" data-a=bb data-f=come>Send them at me</button></div><div class=bx><h3>Real places</h3><p>While testing, every place lets you in again at once.</p><div class=chips2><button class=go data-a=bb data-f=pl data-v=sats>Get 10,000 sats</button><button class=go data-a=bb data-f=pl data-v=belt>Every boost for the next fight</button><button class=go data-a=bb data-f=pl data-v=fill>Fill up my places</button><button class=go data-a=bb data-f=pl data-v=trouble>Trouble at one of them</button><button class=go data-a=bb data-f=pl data-v=lights>${AU.forced() ? 'Northern lights off' : 'Northern lights on'}</button></div></div><button class="go grey" data-a=test>Back to my real game</button>`,
+<div class=bx><h3>Get attacked</h3><p>Your guards, your guns and you against a gang. You give the orders.</p><div class=ln><span>Attacker level</span>${step2('al', tb.al)}</div><button class="go red big" data-a=bb data-f=come>Send them at me</button></div><div class=bx><h3>Real places</h3><p>While testing, every place lets you in again at once.</p><div class=chips2><button class=go data-a=bb data-f=pl data-v=sats>Get 10,000 sats</button><button class=go data-a=bb data-f=pl data-v=belt>Every boost for the next fight</button><button class=go data-a=bb data-f=pl data-v=fill>Fill up my places</button><button class=go data-a=bb data-f=pl data-v=trouble>Trouble at one of them</button><button class=go data-a=bb data-f=pl data-v=lights>${AU.forced() ? 'Northern lights off' : 'Northern lights on'}</button></div></div>${speedBox()}<button class="go grey" data-a=test>Back to my real game</button>`,
   );
   sheet.querySelector('.in').scrollTop = top;
+}
+const noCard = (c) => /swiftshader|llvmpipe|basic render|software/i.test(c); // the browser draws everything on the processor
+function speedBox() {
+  const q = speed(),
+    card = (/ANGLE \([^,]*, *(?:ANGLE Metal Renderer: *)?([^,(]+)/.exec(q.card) || [0, q.card])[1].trim().slice(0, 40);
+  return `<div class=bx><h3>Speed</h3><p>Graphics: ${esc(card || 'not known')}. The picture is ${q.w} by ${q.h} dots${q.cost && !q.blind ? ` and takes ${q.cost.toFixed(1)} ms` : ''}. Your screen shows ${Math.round(1000 / q.hz)} a second.${noCard(q.card) ? ' Your browser is not using the graphics card. Turn on hardware acceleration in its settings.' : ''}</p></div>`;
 }
 function benchTap({ f, v }) {
   const lim2 = (n, a, b) => Math.max(a, Math.min(b, n));
@@ -1086,7 +1092,7 @@ const gameDay = () => {
     n = g || HK.soon(now);
   return n ? `<p class="gm ${g ? 'on' : ''}">${I.puck}<span><b>${n.ab ? 'The Battle of Alberta' : `${n.us} and ${n.them}`}</b>${g ? `The game is on. ${n.ab ? 'Hardly a guard is left on the street.' : 'Half the guards in town are watching.'}` : `${n.when[0].toUpperCase()}${n.when.slice(1)}. ${n.ab ? 'Hardly a guard will be left on the street.' : 'Half the guards in town will be watching.'}`}</span></p>` : '';
 };
-const road = () => (!s || visit || own || s.off || s.home < 0 || GD.on() || GD.early() ? null : CV.waiting(s, Date.now(), [...new Set(open().map((q) => q.o))])); // the trucks you can rob right now
+const road = () => (!s || visit || own || s.off || s.home < 0 || GD.on() || GD.early() || (CV.fresh(s) && calmFor() < 400) ? null : CV.waiting(s, Date.now(), [...new Set(open().map((q) => q.o))])); // the trucks you can rob right now
 const wayCard = () => {
   // at the top of the list, because it does not wait for ever
   const c = road(),
@@ -2408,6 +2414,7 @@ skyBtn.onclick = () => {
 document.body.append(skyBtn);
 W.init({ at: TOWN.at, mood: () => sky === 'clock' && skyNow() });
 window.airE = W.show({ THREE, scene, cam, uni, lite, on: () => sky === 'clock', flash: (near) => SND.ui('thunder', near) });
+SND.shy(() => calmFor() < 450);
 SND.init({
   where: (x, y) => {
     // where a place on the map is on the screen, and how close we are to it
@@ -2667,12 +2674,18 @@ const homeIn = () => {
 hooks.grown = () => {
   // another part of the town has come in: what the game has standing there can be drawn now
   if (!booted || grow) return;
-  grow = setTimeout(() => ((grow = 0), raid || refresh()), 150);
+  let n = 0;
+  const go = () => {
+    if (calmFor() < 250 && n++ < 9) return void (grow = setTimeout(go, 170)); // not in the middle of a move, if that can wait
+    grow = 0;
+    if (!raid) refresh();
+  };
+  grow = setTimeout(go, 150);
 };
 hooks.more = (all) => {
   LL.grown(all);
-  if (all) (LU.allIn(), RP.allIn());
-  if (booted && !raid) refresh();
+  if (all) setTimeout(() => (LU.allIn(), RP.allIn()), 60);
+  hooks.grown();
 };
 let booted = false,
   grow = 0;
@@ -2683,6 +2696,15 @@ const curtain = (t0 = performance.now()) => {
   const e = document.getElementById('load');
   if (!window.pcwDrop) e.hidden = true;
   redraw();
+  setTimeout(() => {
+    try {
+      if (navigator.webdriver || raid || !noCard(speed().card) || localStorage.getItem('pcw-told-card')) return;
+      localStorage.setItem('pcw-told-card', 1);
+      toast('Your browser is not using the graphics card, so the game is slow. Turn on hardware acceleration in the browser settings.');
+    } catch {
+      /* private window */
+    }
+  }, 7000);
 };
 const boot = () => {
   if (!window.pcwReady || !D.ready() || !LU.ready() || (TOWN.city && !city) || !homeIn()) {

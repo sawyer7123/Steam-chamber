@@ -186,7 +186,7 @@ const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 // What was unpacked or drawn on another thread is hung on the map here, as much to a frame as goes without a hitch.
 const inbox = []; // [how many megabytes go to the graphics card, what to do]
 const put = (mb, f) => { inbox.push([mb, f]); };
-function unpack(dt) { let room = 3 * Math.min(8, Math.max(1, dt / 17)); while (inbox.length && room > 0) { const [mb, f] = inbox.shift(); room -= mb; f(); dirty = true; } }
+function unpack(dt) { let room = 3 * (performance.now() - still < 250 ? 1 : Math.min(8, Math.max(1, dt / 17))); while (inbox.length && room > 0) { const [mb, f] = inbox.shift(); room -= mb; f(); dirty = true; } }
 function picture(url, ok, bad) {
   if (!window.createImageBitmap) { loader.load(url, ok, undefined, bad); return; }
   fetch(url).then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.blob(); }).then((b) => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
@@ -561,7 +561,7 @@ function place() {
   uni.town.value = 1 - SKY.ramp(cam.d, 15e3, 36e3); uni.rise.value = 1 - SKY.ramp(cam.d, 8e3, 26e3);
 }
 function resize() {
-  size = { w: innerWidth, h: innerHeight }; dpr = Math.min(devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(6e6 / (size.w * size.h)))); renderer.setPixelRatio(dpr * part); renderer.setSize(size.w, size.h, false); camera.aspect = size.w / size.h; dirty = true;
+  size = { w: innerWidth, h: innerHeight }; dots ||= Math.max(2.6e6, size.w * size.h); dpr = Math.sqrt(Math.min(most(), Math.max(least(), dots)) / (size.w * size.h)); renderer.setPixelRatio(dpr); renderer.setSize(size.w, size.h, false); camera.aspect = size.w / size.h; dirty = true;
 }
 SKY.lend({ THREE, renderer }); SKY.onTile(() => { dirty = true; });
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
@@ -662,7 +662,7 @@ let ground2 = null, middle = [0, 0];
 export let look = null; let last = 0, frames = 0, fx = null, drawn = 0, touched = 0;
 for (const e of ['pointerdown', 'wheel', 'keydown']) addEventListener(e, () => { touched = performance.now(); }, { passive: true, capture: true });
 function frame(now) {
-  requestAnimationFrame(frame); if (stove.size) serve(); if (inbox.length) unpack(now - turned); turned = now; if (town && ready && now - roamed > 120) { roamed = now; town.roam(cam.x, cam.y, cam.d, now); } if (!ready || hooks.paused || hooks.away) return; const dt = Math.min(slide ? 150 : 50, now - last); last = now;
+  requestAnimationFrame(frame); if (turned && !drew) { ticks[tick++ % 21] = now - turned; if (tick % 21 === 0) hz = half(ticks); } drew = false; /* how often this screen shows a new picture */ if (stove.size) serve(); if (inbox.length) unpack(now - turned); turned = now; if (town && ready && now - roamed > 120) { roamed = now; town.roam(cam.x, cam.y, cam.d, now); } if (!ready || hooks.paused || hooks.away || resting) return; const dt = Math.min(slide ? 150 : 50, now - last); last = now;
   if (falling === 1) dirty = true; else if (slide) { // height by height, and sideways only as far as you have come down
     const q = slide; q.t = Math.min(1, q.t + dt / q.ms); const k = q.t * q.t * (3 - 2 * q.t), d = Math.exp(Math.log(q.from.d) + (Math.log(goal.d) - Math.log(q.from.d)) * k), m = Math.abs(goal.d - q.from.d) > 500 ? (q.from.d - d) / (q.from.d - goal.d) : k;
     cam.x = q.from.x + (goal.x - q.from.x) * m; cam.y = q.from.y + (goal.y - q.from.y) * m; cam.a = q.from.a + (goal.a - q.from.a) * k; cam.d = d; dirty = true; if (q.t >= 1 || ptr.size || hands !== q.hands) { slide = null; falling = 0; if (ptr.size) Object.assign(goal, cam); }
@@ -672,25 +672,46 @@ function frame(now) {
   }
   if (moodStep(dt)) dirty = true; if (CITY && sinking(dt)) dirty = true;
   // traffic, steam and swaying trees alone never need more than 30 frames a second (15 when nobody has touched the map for two minutes)
-  if (part < 1 && now - still > 180) dirty = true;
-  if (!dirty && picked < 0 && !loading && !(uni.goal.value >= 0 && now - drawn >= 40) && !(fx && fx.busy() && now - drawn > (now - touched > 120000 ? 64 : 31))) return; uni.time.value = (now / 1000) % 3600; uni.flash.value = Math.max(0, uni.flash.value - dt / 450); pace(now, dt); draw(now);
+  if (!dirty && picked < 0 && !loading && !(uni.goal.value >= 0 && now - drawn >= 40) && !(fx && fx.busy() && now - drawn > (now - touched > 120000 ? Math.max(64, quiet) : quiet))) return; if (halve(now)) return; uni.time.value = (now / 1000) % 3600; uni.flash.value = Math.max(0, uni.flash.value - dt / 450); pace(now, dt); draw(now);
 }
-let calmAt = 0, waker = 0, turned = 0, roamed = 0, soft = 1, part = 1, still = 0, fresh = true, at = 0;
-// While the map moves on a machine that can't keep up it is drawn a little softer, and sharp again the moment it stops. The middle one of the last 15 pictures counts, so a
-// single slow one changes nothing. First a little sharpness, then the fine detail, then more sharpness. What it took is remembered for a day, so the next visit starts smoothly
-const beats = new Float32Array(15), SOFT = 'pcw-soft'; try { const [v, t] = JSON.parse(localStorage.getItem(SOFT)) || []; if (Date.now() - t < 864e5 && v >= 0.5 && v < 1) soft = v; } catch { /* private window */ }
+let calmAt = 0, waker = 0, turned = 0, roamed = 0, still = 0, fresh = true, at = 0;
+// ---------- how sharp the picture is ----------
+// A big screen has more dots than most graphics cards can fill 60 times a second, and a picture that comes late feels worse than one that is a touch softer. So there is a budget
+// of dots. The graphics card's own stopwatch says what a picture takes: with time to spare the budget grows, with too little it shrinks. It only changes while nothing moves,
+// because a new size makes everybody wait for a moment, and what fits this device is remembered.
+const SOFT = 'pcw-dots', FULL = 6e6, LEAST = 7e5, gl = renderer.getContext(), watch = (() => { try { return gl.getExtension('EXT_disjoint_timer_query_webgl2'); } catch { return null; } })();
+const beats = new Float32Array(15), costs = [], asked = [], ticks = new Float32Array(21); let dots = 0, wish = 0, tick = 0, hz = 16.7, cost = 0, tired = 0, tried = 0, skip = 0, quiet = 31, blind = 0, drew = false, shown0 = 0, strikes = 0;
+try { const [v, t, k] = JSON.parse(localStorage.getItem(SOFT)) || []; if (Date.now() - t < 6048e5 && v >= LEAST && v <= FULL) { dots = v; tried = k && Date.now() - t < 864e5 ? 1 : 0; } } catch { /* private window */ }
+const keepDots = () => { try { localStorage.setItem(SOFT, JSON.stringify([Math.round(dots), Date.now(), tried])); } catch { /* private window */ } }, half = (L) => Float32Array.from(L).sort()[L.length >> 1];
+const most = () => Math.min(FULL, size.w * size.h * Math.min(devicePixelRatio || 1, 2) ** 2), least = () => Math.min(most(), Math.max(LEAST, size.w * size.h * 0.5));
+function timed(f) { // every sixth picture is timed. The answer comes a few pictures later
+  for (let q; (q = asked[0]) && gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE); ) { asked.shift(); if (!gl.getParameter(watch.GPU_DISJOINT_EXT)) { costs.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6); if (costs.length > 9) costs.shift(); } gl.deleteQuery(q); }
+  if (asked.length > 2 || skip++ % 6) return f(); const q = gl.createQuery(); gl.beginQuery(watch.TIME_ELAPSED_EXT, q); f(); gl.endQuery(watch.TIME_ELAPSED_EXT); asked.push(q);
+}
 function pace(now, dt) {
   const spot = cam.x + cam.y * 3.1 + cam.d * 7.7 + cam.a * 997, went = Math.abs(spot - at) > 1e-6; at = spot; if (went) still = now; const moving = went || now - still < 180;
-  if (moving && !fresh) { beats[frames++ % 15] = dt; if (frames >= 15 && frames % 5 === 0 && beats.slice().sort()[7] > 21) {
-    if (soft > 0.8 || lite.value || LOOK_FULL) { if (soft > 0.5) { soft = Math.max(0.5, soft - 0.15); try { localStorage.setItem(SOFT, JSON.stringify([soft, Date.now()])); } catch { /* private window */ } } } else goLight(scene, prime, primed);
-    frames = 0; } } else if (!moving) frames = 0;
-  fresh = !moving; const want = moving ? soft : 1; if (want !== part) { part = want; resize(); }
+  const D = size.w * size.h * dpr * dpr, low = D <= least() * 1.05, lighter = () => { if (!lite.value && !LOOK_FULL) goLight(scene, prime, primed); };
+  if (watch && !blind && costs.length >= 7) {
+    cost = half(costs); quiet = Math.min(90, Math.max(31, cost * 4)); // standing still: cars and steam never take more than a quarter of the card's time
+    if (cost > 10) { wish = Math.max(least(), D * Math.max(0.35, 8 / cost)); if (low) { wish = 0; if (cost > 15) lighter(); } } else wish = cost < 4.5 && D < most() * 0.95 ? Math.min(most(), D * Math.min(2, 6.5 / Math.max(cost, 1))) : 0;
+  }
+  if (moving && !fresh && showing && now - (shown0 ||= now) > 5000) { beats[frames++ % 15] = dt; if (frames >= 15 && frames % 5 === 0) { // and how late the pictures come, for a card without a stopwatch or with a wrong one
+    const m = half(beats); if (m > Math.max(21, hz * 1.35)) { if (watch && !blind && (cost > 10 || ++strikes < 3)) ; else { blind = 1; quiet = 62; tried = 1; wish = low ? 0 : Math.max(least(), D * 0.6); if (low) lighter(); } frames = 0; tired = 0; } else if ((!watch || blind) && !tried && ++tired > 30 && D < most() * 0.95) { tried = 1; tired = 0; wish = most(); }
+  } } else if (!moving) frames = 0;
+  fresh = !moving;
+  if (wish && (!moving || cost > 26 || half(beats) > 34) && now - sized > 900) { dots = wish; wish = 0; costs.length = 0; sized = now; resize(); keepDots(); }
 }
-function draw(now, bare = false) { dirty = false; place(); fx && fx.step(Math.min(120, now - drawn), hooks.hush); look && look.step(); drawn = now; if (stream(now)) dirty = true; renderer.render(scene, camera); if (bare) return; layoutLabels(); hooks.drawn && hooks.drawn(now); $('b-north').style.setProperty('--r', `${(-cam.a * 180) / Math.PI}deg`); }
+let sized = 0;
+// A screen that asks for 120 pictures a second gets every second one when they are not nearly free: an even 60 looks calmer than a mix
+const halve = (now) => hz < 12 && (!watch || blind || cost > 3) && now - drawn < 12.5;
+let resting = 0; export const rest = (on) => { resting = Math.max(0, resting + (on ? 1 : -1)); if (!resting) dirty = true; }; // something covers the map: no pictures until it is gone. Every rest(true) needs its rest(false)
+export const calmFor = () => performance.now() - Math.max(still, touched); // how long nobody has moved about (sound.js makes its sounds then)
+export const speed = () => { let card = ''; try { const e = gl.getExtension('WEBGL_debug_renderer_info'); card = String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch { /* it doesn't say */ } return { w: Math.round(size.w * dpr), h: Math.round(size.h * dpr), of: devicePixelRatio || 1, dpr, cost, hz, blind, lite: lite.value, card }; }; // for the Test panel
+export const grade = () => dpr; // dots to a point of the screen, for whoever draws in this map's place (globe.js)
+function draw(now, bare = false) { dirty = false; drew = true; place(); fx && fx.step(Math.min(120, now - drawn), hooks.hush); look && look.step(); drawn = now; if (stream(now)) dirty = true; watch ? timed(() => renderer.render(scene, camera)) : renderer.render(scene, camera); if (bare) return; layoutLabels(); hooks.drawn && hooks.drawn(now); $('b-north').style.setProperty('--r', `${(-cam.a * 180) / Math.PI}deg`); }
 // the globe has the wheel: the map draws one picture of itself from there, without its names. True when it has more to show by the next one
 export function paint(now, q) { if (moodStep(40)) dirty = true; Object.assign(cam, q); Object.assign(goal, cam); vel.x = vel.y = 0; slide = null; uni.time.value = (now / 1000) % 3600; draw(now, true); return dirty || loading > 0; }
 export const restless = () => dirty || loading > 0;
-export const calm = () => { part = 1; resize(); }; // full sharpness, before somebody else draws
 export const where = () => middle; // the middle of this map, in metres from the town's own zero (sky.js, frame)
 canvas.addEventListener('webglcontextrestored', () => location.reload()); // the page keeps no second copy of what the graphics card had
 addEventListener('resize', resize); resize(); tidy(cam); light();
