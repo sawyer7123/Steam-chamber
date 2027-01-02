@@ -207,7 +207,7 @@ async function draw() {
     depthWrite: false,
     vertexShader: `attribute vec4 q; uniform float gap,px,h,dpr,show,wide,one,hot,t; varying vec2 vC; varying float vA;
       void main(){ vC=q.xz; bool mine=q.z>1.5&&q.z<2.5||q.z>3.5;
-        float on=mine?1.:smoothstep(gap,gap*1.3,q.y); on*=smoothstep(12000.,11000.,wide);
+        float on=mine?1.:smoothstep(gap*.99,gap*1.01,q.y); on*=smoothstep(12000.,11000.,wide);
         if(one>-.5) on=abs(q.w-one)<.5?1.25:0.; if(hot>-.5&&abs(q.w-hot)<.5) on=1.3; on*=show; vA=min(1.,on);
         float hop=(q.z>3.5||abs(q.w-hot)<.5)?abs(sin(t*3.2+q.w))*.16:0., s=px*on*(mine?1.18:1.);
         vec4 p=projectionMatrix*viewMatrix*vec4(position,1.); p.y+=s*(.47+hop)*2./h*p.w; gl_Position=s<5.?vec4(2.,2.,2.,1.):p; gl_PointSize=s*dpr; }`,
@@ -233,12 +233,13 @@ const scale = () => {
   // how many metres one pin takes up at this height, and how big it is on the screen
   const m = (2 * cam.d * Math.tan((camera.fov * Math.PI) / 360)) / innerHeight,
     px = Math.max(36, Math.min(58, 60 - (cam.d - 300) / 75)),
-    up = Math.min(1, Math.max(0, (cam.d - 1500) / 2500)), // from high up they stand further apart, so the map stays readable
-    town = G.town();
-  return { m, px, gap: m * px * (0.72 + 1.1 * up + (town ? 0.5 : 0)), hit: town ? 21 : 30 };
+    town = G.town(),
+    // OURS: this many pixels between two of them, so about six are on a phone and a dozen on a computer. Zoom in and more come up
+    apart = innerWidth < 700 || innerHeight < 430 ? 100 : 136;
+  return { m, px, gap: m * apart * (town ? 0.85 : 1), hit: town ? 26 : px * 0.5 + 9 };
 };
 const shown = () => ready && (G.raid ? !!only : !G.hide());
-const sees = (p, o = scale()) => mine(p) || p === hot || (p.near > o.gap * 1.14 && cam.d < top);
+const sees = (p, o = scale()) => mine(p) || p === hot || (p.near > o.gap && cam.d < top);
 function paintOne(p, v) {
   if (p.st === v) return false;
   p.st = v;
@@ -318,14 +319,14 @@ const around = (x, y, r) => {
     }
   return A;
 };
-function under(px, py) {
+function under(px, py, near) {
   // the pin under a finger
   const g = groundAt(px, py + 18);
   if (!g) return null;
   const o = scale(),
     R = Math.min(1500, o.m * 130 + 30);
   let best = null,
-    m = o.hit;
+    m = near ? o.px * 0.5 : o.hit;
   for (const p of around(g.x, g.y, R)) {
     if (!sees(p, o)) continue;
     const [x, y] = screen(p),
@@ -395,7 +396,7 @@ const load_ = (s, p, now) => {
 const lights = () => !!(G.aurora && G.aurora());
 const sum = (A) => A.reduce((a, b) => ({ cash: a.cash + b.cash, oil: a.oil + b.oil, sats: a.sats + b.sats }), { cash: 0, oil: 0, sats: 0 });
 const n0 = (v) => Math.floor(v).toLocaleString('en-CA'),
-  esc = (t) => String(t).replace(/[<>&]/g, ''),
+  esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
   coins = (v, big) => `<span class="pzc ${big ? 'big' : ''}">${v.cash ? `<b class=t>${n0(v.cash)}${G.I.cash}</b>` : ''}${v.oil ? `<b class=t>${n0(v.oil)}${G.I.oil}</b>` : ''}${v.sats ? `<b class=t>${n0(v.sats)}${SATS}</b>` : ''}</span>`;
 function give(s, v) {
   // into your stores. What does not fit is lost only for cash and oil you never held
@@ -544,9 +545,10 @@ let seen = null, // the place on the card
   tab = 'near',
   only2 = '';
 export const showing = () => seen;
-export function pick(px, py) {
+export function pick(px, py, near) {
+  // near = only when the finger is right on the picture
   if (!shown() || G.raid) return false;
-  const p = under(px, py);
+  const p = under(px, py, near);
   if (!p) return false;
   hot = null;
   const s = G.s,
@@ -556,7 +558,9 @@ export function pick(px, py) {
     SND.ui('tap');
     G.leave();
     go(p);
-    setTimeout(() => hot === p && G.calm() && !G.raid && show(p), 900);
+    let n = 0;
+    const open = () => hot === p && !G.raid && (G.calm() ? show(p) : ++n < 20 && setTimeout(open, 250)); // the phone may be ringing just then
+    setTimeout(open, 900);
     return true;
   }
   if (o && !o.g && waiting(s, p) >= 0.05) {

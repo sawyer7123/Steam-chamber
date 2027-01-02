@@ -575,15 +575,15 @@ fall.go = () => { if (falling) { falling = 2; if (slide) slide.from = { ...cam }
 export const tame = (p) => { const c = { ...p }; tidy(c); return c; };
 
 export let hands = 0; // goes up whenever somebody moves the map themselves
-const ptr = new Map(); let grip = null, moved = 0, downAt = 0, lastMove = 0;
+const ptr = new Map(); let grip = null, moved = 0, downAt = 0, from = [0, 0], lastMove = 0;
 function regrip() {
   const v = [...ptr.values()]; if (!v.length) { grip = null; return; }
   const m = mid(v); Object.assign(goal, cam); place(); grip = { n: v.length, g: groundAt(m.x, m.y), span: v[1] ? Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) : 0, ang: v[1] ? Math.atan2(v[1].y - v[0].y, v[1].x - v[0].x) : 0, d: cam.d, a: cam.a };
 }
 const mid = (v) => (v[1] ? { x: (v[0].x + v[1].x) / 2, y: (v[0].y + v[1].y) / 2 } : v[0]);
-canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); if (!ptr.size) { moved = 0; downAt = performance.now(); } else moved = Math.max(moved, 7); if (!ptr.size) held = !!(hooks.grab && hooks.grab(e.clientX, e.clientY)); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button }); vel.x = vel.y = 0; regrip(); }); let held = false; export function hold() { held = true; moved = 99; } // the finger now belongs to the game, not the map
+canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); if (!ptr.size) { moved = 0; downAt = e.timeStamp; from = [e.clientX, e.clientY]; } else moved = Math.max(moved, 7); if (!ptr.size) held = !!(hooks.grab && hooks.grab(e.clientX, e.clientY)); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button }); vel.x = vel.y = 0; regrip(); }); let held = false; export function hold() { held = true; moved = 99; } // the finger now belongs to the game, not the map
 canvas.addEventListener('pointermove', (e) => {
-  const p = ptr.get(e.pointerId); if (!p || !grip) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy); p.x = e.clientX; p.y = e.clientY; if (held && ptr.size === 1) { hooks.move(p.x, p.y); moved = 99; return; } if (moved < 7) return; hands++;
+  const p = ptr.get(e.pointerId); if (!p || !grip) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; moved = Math.max(moved, Math.hypot(e.clientX - from[0], e.clientY - from[1])); p.x = e.clientX; p.y = e.clientY; if (held && ptr.size === 1) { hooks.move(p.x, p.y); moved = 99; return; } if (moved < 7) return; hands++;
   const v = [...ptr.values()], ox = cam.x, oy = cam.y;
   if (p.b === 2) { cam.a += dx * 0.006; cam.d = clamp(cam.d * (1 + dy * 0.004), lim.min, lim.max); }
   else {
@@ -596,7 +596,7 @@ canvas.addEventListener('pointermove', (e) => {
 // fingers that are on the screen while the globe takes over go on over there, and the other way round
 export const give = () => { const L = [...ptr].map(([id, p]) => [id, { x: p.x, y: p.y }]); ptr.clear(); grip = null; vel.x = vel.y = 0; return L; };
 export const take = (L) => { for (const [id, p] of L) { try { canvas.setPointerCapture(id); ptr.set(id, { ...p, b: 0 }); } catch { /* lifted just now */ } } moved = 99; held = false; if (ptr.size) regrip(); };
-function up(e) { if (!ptr.delete(e.pointerId)) return; if (!ptr.size) { if (moved < 7 && performance.now() - downAt < 500 && e.type === 'pointerup') tap(e.clientX, e.clientY); if (performance.now() - lastMove > 70) vel.x = vel.y = 0; } else vel.x = vel.y = 0; regrip(); }
+function up(e) { if (!ptr.delete(e.pointerId)) return; if (!ptr.size) { if (moved < 7 && e.timeStamp - downAt < 700 && e.type === 'pointerup') tap(e.clientX, e.clientY); if (performance.now() - lastMove > 70) vel.x = vel.y = 0; } else vel.x = vel.y = 0; regrip(); }
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('lostpointercapture', up); canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); hands++; const g = groundAt(e.clientX, e.clientY), k = Math.exp(clamp(e.deltaY, -120, 120) * 0.0022), d = clamp(goal.d * k, lim.min, lim.max), f = d / goal.d; if (g) { goal.x = g.x + (goal.x - g.x) * f; goal.y = g.y + (goal.y - g.y) * f; } goal.d = d; tidy(goal); dirty = true; if (e.deltaY > 0 && goal.d > lim.max * 0.995 && hooks.far) hooks.far(Math.min(120, e.deltaY) / 100); }, { passive: false });
 addEventListener('keydown', (e) => { const s = goal.d * 0.12, c = Math.cos(goal.a), n = Math.sin(goal.a), k = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (e.target !== document.body && e.target !== canvas) return; if (k) { goal.x += (k[0] * c + k[1] * n) * s; goal.y += (k[1] * c - k[0] * n) * s; } else if (e.key === '+' || e.key === '=') goal.d /= 1.25; else if (e.key === '-') goal.d *= 1.25; else if (e.key === 'Escape') select(-1); else return; hands++; tidy(goal); dirty = true; });

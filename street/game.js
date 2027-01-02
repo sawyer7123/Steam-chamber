@@ -2034,6 +2034,7 @@ function finish() {
 }
 hooks.tap = (px, py) => {
   if (visit && !raid) return true;
+  if (s && !raid && !placing && !LU.isOn() && !ST.isOn() && (sheet.hidden || !/endc|dock/.test(sheet.className)) && RP.pick(px, py, true)) return true; // right on a pin: it opens, whatever card was open before
   if (!raid && !placing && !LU.isOn() && PH.tapMap(px, py)) return true;
   if (!s) return true;
   if (raid) {
