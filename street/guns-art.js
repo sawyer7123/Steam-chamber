@@ -1,7 +1,7 @@
 // The machine gun nest, the hidden gun and the traps, drawn the same way as every other building on the street. u runs along the street, v toward it, metres.
 // The part that turns goes in P.out.gun, like the cannon's (see gunMesh in base.js).
 import { C } from './home-art.js';
-import { Builder } from './map.js';
+import { Builder } from './builder.js';
 const WALL = 3,
   METAL = 7,
   LAMP = 9,

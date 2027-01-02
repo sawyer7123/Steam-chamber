@@ -1,13 +1,11 @@
-// A city is too big for one map, so it is kept in squares of 2 km (city.js). Your phone fetches the five by five squares around your own street,
-// puts them together as one town, paints the ground itself (paint.js) and picks the 86 streets you fight over around your home.
+// A city is too big for one map in one go, so it is kept in squares of 2 km (city.js). The map runs over the whole city, and its squares come in as you get near them and go
+// again when you are far away. The ground is painted on the phone itself (paint.js). The 86 streets you fight over are picked around your home.
 import { TOWN, VISIT, file, id } from './towns.js';
+import { order, place } from './works.js';
 
 const C = TOWN.city,
   S = 2048,
-  N = 2, // squares each way round the middle one
-  KIND = ['house', 'row', 'apt', 'mobile', 'shed', 'metal', 'flat', 'tank', 'unit', 'stack', 'rack', 'bin'],
-  USE = ['', 'church', 'school', 'hospital', 'fire', 'civic', 'motel', 'gas', 'auto', 'bank', 'big', 'food', 'corner', 'office', 'condo'],
-  TONE = [[232, 232, 230], [226, 227, 228], [196, 199, 202], [150, 154, 158], [86, 90, 95], [58, 62, 68], [50, 54, 60], [120, 34, 32], [44, 66, 104], [98, 82, 64], [62, 80, 72]],
+  N = 2, // squares each way round the middle one: the blocks in there are numbered first, and saved games count on those numbers
   AT = `pcw-${id}.at`;
 const fetched = async (f) => {
     for (let t = 0; ; t++)
@@ -31,8 +29,9 @@ const fetched = async (f) => {
   };
 const fits = ([i, j]) => [clamp(i, N, C.nx - 1 - N), clamp(j, N, C.ny - 1 - N)];
 export const cellOf = (x, y) => fits([Math.floor((x - C.gx) / S), Math.floor((y - C.gy) / S)]); // city metres -> square
-const book = fetched('codes.bin').then(unpack),
-  loose = fetch(file('gaps.bin')).then((r) => (r.ok ? r.arrayBuffer().then(unpack) : [])).catch(() => []); // blocks for the houses the city's own blocks left out. prettier-ignore
+let pages = null;
+const book = () => (pages ||= fetched('codes.bin').then(unpack)), // every postal code of the city, only when somebody asks
+  index = fetched('index.bin').then(unpack); // which square every block lies in, the blocks for the houses the city's own blocks left out, and what the landmarks stand in for
 
 // ---------- where you are ----------
 export let here = null, // the middle square
@@ -45,7 +44,7 @@ const settled = (async () => {
     if (VISIT) to = cellOf(VISIT.base.X, VISIT.base.Y); // a buddy's street, and always the same squares round it on every phone
     else if (p) to = cellOf(p.X, p.Y);
     else if (c) {
-      const d = await book,
+      const d = await book(),
         L = d.f[c.slice(0, 3)] || [],
         q = L.find((v) => v[0] === c.slice(3)) || L[L.length >> 1];
       if (q) to = cellOf(q[1], q[2]);
@@ -98,11 +97,98 @@ export function landed() {
 }
 export const REACH = 1900; // a home stays at least this close to the middle, so there is town on every side of it
 
+// ---------- the squares ----------
+const Q = new Map(); // 'i_j' -> { i, j, k, x, y: its south-west corner on this map in metres, rank: how close to the middle, st: 0 not here, 1 on its way, 2 here }
+let hold = [0, 0], // your home: the squares round it always stay
+  ring = 0,
+  arrive = () => {},
+  leave = () => {};
+export const bounds = () => [C.gx - mid[0], C.gy - mid[1], C.gx + C.nx * S - mid[0], C.gy + C.ny * S - mid[1]]; // west, south, east, north of the whole city on this map
+const laid = settled.then(() => {
+  const L = [];
+  for (let i = 0; i < C.nx; i++) for (let j = 0; j < C.ny; j++) L.push({ i, j, k: `${i}_${j}`, x: C.gx + i * S - mid[0], y: C.gy + j * S - mid[1], st: 0, buf: null, used: 0 });
+  L.sort((a, b) => Math.hypot(a.i - here[0], a.j - here[1]) - Math.hypot(b.i - here[0], b.j - here[1]));
+  L.forEach((q, n) => ((q.rank = n), Q.set(q.k, q)));
+  return L;
+});
+const over = (x0, y0, x1, y1) => {
+  // the squares in there
+  const o = [],
+    [X, Y] = bounds();
+  for (let i = Math.max(0, Math.floor((x0 - X) / S)); i < C.nx && X + i * S < x1; i++) for (let j = Math.max(0, Math.floor((y0 - Y) / S)); j < C.ny && Y + j * S < y1; j++) o.push(Q.get(`${i}_${j}`));
+  return o;
+};
+const off = (q, x, y) => Math.hypot(Math.max(q.x - x, 0, x - q.x - S), Math.max(q.y - y, 0, y - q.y - S)); // metres from a spot to a square
+const raw = (q) => (q.buf ||= fetched(`c_${q.i}_${q.j}.bin`).catch((e) => ((q.buf = null), Promise.reject(e))));
+export const inHand = (...b) => over(...b).every((q) => q.st === 2);
+let guests = null; // blocks with a street that belongs to a square further off: block -> those squares
+index.then((d) => {
+  guests = new Map();
+  for (let i = 0, N = d.N || []; i < N.length; i += 3) guests.has(N[i]) ? guests.get(N[i]).push(`${N[i + 1]}_${N[i + 2]}`) : guests.set(N[i], [`${N[i + 1]}_${N[i + 2]}`]);
+});
+export const streetsIn = (i) => !!guests && (guests.get(i) || []).every((k) => Q.get(k)?.st === 2);
+export const upTo = (x, y, r) => {
+  // how much of what lies round here is in, 0 to 1
+  const L = over(x - r, y - r, x + r, y + r);
+  return L.reduce((a, q) => a + (q.st === 2 ? 1 : 0), 0) / (L.length || 1);
+};
+let eye = [0, 0],
+  coming = 0;
+const urgent = (q) => (off(q, ...eye) < 2700 ? off(q, ...eye) + 1 : off(q, ...hold) < ring ? 4000 + off(q, ...hold) : null);
+async function bring(q) {
+  q.st = 1;
+  coming++;
+  try {
+    const buf = await raw(q),
+      r = await order('square', () => ({ buf, i: q.i, j: q.j }), () => urgent(q));
+    q.st = 2;
+    arrive(q, r);
+  } catch (e) {
+    q.st = 0;
+    if (e) q.late = performance.now() + 3000; // no signal just now
+  }
+  coming--;
+}
+export function roam(x, y, d, now) {
+  // called while you move about: brings what is close, drops what is far. True while something is on its way
+  eye = [x, y];
+  if (!Q.size) return true;
+  const near = d < 4300 ? over(x - 2300, y - 2300, x + 2300, y + 2300) : [];
+  for (const q of near) q.used = now;
+  let busy = coming > 0;
+  if (coming < 4) {
+    const L = near.filter((q) => q && !q.st && !(q.late > now) && off(q, x, y) < 2200).sort((a, b) => off(a, x, y) - off(b, x, y));
+    if (!L.length && coming < 3 && ring) L.push(...over(hold[0] - ring, hold[1] - ring, hold[0] + ring, hold[1] + ring).filter((q) => !q.st && !(q.late > now)).sort((a, b) => off(a, ...hold) - off(b, ...hold)));
+    for (const q of L.slice(0, 4 - coming)) (bring(q), (busy = true));
+  }
+  const old = [...Q.values()].filter((q) => q.st === 2 && off(q, ...hold) >= ring && off(q, x, y) > 4200);
+  if (old.length > 9) {
+    const q = old.sort((a, b) => a.used - b.used)[0];
+    if (leave(q)) {
+      q.st = 0;
+      q.buf = null;
+    } else q.used = now; // somebody still needs its houses
+  }
+  return busy;
+}
+export const dwell = (x, y, r) => {
+  // your base stands here
+  hold = [x, y];
+  ring = r;
+};
+export const held = () => {
+  // the squares round your home, once they are all in
+  const L = ring ? over(hold[0] - ring, hold[1] - ring, hold[0] + ring, hold[1] + ring) : [];
+  return L.length && L.every((q) => q.st === 2) ? L.sort((a, b) => a.rank - b.rank).map((q) => q.k) : null;
+};
+export const onSquare = (a, b) => ((arrive = a), (leave = b));
+
 // ---------- the painter ----------
 let man = null,
   own = null,
   ask = 0;
-const wait = new Map();
+const wait = new Map(),
+  paints = new Map(); // squares the painter has: key -> { p, used }
 function hire() {
   try {
     if (typeof OffscreenCanvas === 'undefined' || !OffscreenCanvas.prototype.transferToImageBitmap) return;
@@ -115,6 +201,7 @@ function hire() {
     w.onerror = () => {
       // no worker here after all: paint on the page
       man = null;
+      paints.clear();
       for (const [n, q] of wait) (wait.delete(n), paint(...q.a).then(q.ok, q.no));
     };
     man = w;
@@ -122,113 +209,120 @@ function hire() {
     man = null;
   }
 }
-const kept = []; // the squares as they came, for painting on the page if it comes to that
-async function self() {
-  const { Painter } = await import('./paint.js'),
-    P = new Painter();
-  for (const k of kept) await P.add(k.id, k.buf.slice(0), k.X, k.Y);
-  return P;
+const self = () => (own ||= import('./paint.js').then((m) => new m.Painter()));
+function lend(q) {
+  // the painter gets its own copy of a square, and keeps the last dozen
+  let o = paints.get(q.k);
+  if (!o) {
+    paints.set(q.k, (o = { used: 0, p: null }));
+    o.p = raw(q)
+      .then(async (b) => {
+        const m = { add: q.k, buf: b.slice(0), X: Math.round(q.x * 10), Y: Math.round(q.y * 10) };
+        if (man) man.postMessage(m, [m.buf]);
+        else await (await self()).add(m.add, m.buf, m.X, m.Y);
+      })
+      .catch((e) => (paints.delete(q.k), Promise.reject(e)));
+    if (paints.size > 12) {
+      const [k] = [...paints].filter(([k]) => k !== q.k).sort((a, b) => a[1].used - b[1].used)[0];
+      paints.delete(k);
+      if (man) man.postMessage({ drop: k });
+      else self().then((m) => m.C.delete(k));
+    }
+  }
+  o.used = performance.now();
+  return o.p;
 }
 export async function paint(...a) {
   // west, south, size (metres), dots, dots of light, seen from far up
-  await Promise.all(near(a[0], a[1], a[2]));
+  const m = a[5] ? -2 : 60, // what stands next door throws its shadow in, but nobody sees that from high up
+    L = over(a[0] - m, a[1] - m, a[0] + a[2] + m, a[1] + a[2] + m);
+  await Promise.all(L.map(lend));
   if (man)
     return new Promise((ok, no) => {
       wait.set(++ask, { ok, no, a });
       man.postMessage({ n: ask, paint: a });
     });
-  await all;
-  return (await (own ??= self())).paint(...a);
+  return (await self()).paint(...a);
 }
-const high = new Map(); // 'i_j' counted from the corner -> two small pictures of that square from high up, made when the city was packed
-export async function far(i, j) {
-  const V = high.get(`${i}_${j}`);
-  high.delete(`${i}_${j}`);
-  return V ? Promise.all(V.map((b) => createImageBitmap(new Blob([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], { type: 'image/webp' })))) : null;
-}
-const coming = new Map(); // 'i_j' -> the painter has this square
-const near = (x, y, size) => {
-  const L = [];
-  for (const [k, p] of coming) {
-    const [X, Y] = k.split('_').map(Number);
-    if (X < x + size + 60 && X + S > x - 60 && Y < y + size + 60 && Y + S > y - 60) L.push(p);
-  }
-  return L;
-};
+export const view = (I, J, pri) => fetched(`v_${I}_${J}.bin`).then((buf) => order('view', () => ({ buf }), pri)); // 3 by 3 squares from high up
+export const from = (f) => fetched(f);
 
-// ---------- the squares become one town ----------
-const steps = (a, k, n, X, Y) => {
+// ---------- the blocks ----------
+const steps = (a, n, X, Y) => {
   const o = new Array(n * 2);
   for (let i = 0; i < n * 2; i += 2) {
-    X += a[k + i];
-    Y += a[k + i + 1];
+    X += a[i];
+    Y += a[i + 1];
     o[i] = X;
     o[i + 1] = Y;
   }
   return o;
 };
-let step = () => {};
-export const progress = (f) => (step = f);
-const all = settled.then(async () => {
-  hire();
-  const Q = [];
-  for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) Q.push([here[0] + i, here[1] + j, i, j]);
-  Q.sort((a, b) => Math.hypot(a[2], a[3]) - Math.hypot(b[2], b[3]));
-  const D = [];
-  await Promise.all(
-    Q.map(([i, j, a, b], n) => {
-      const X = a * S - S / 2,
-        Y = b * S - S / 2,
-        p = fetched(`c_${i}_${j}.bin`).then(async (buf) => {
-          kept.push({ id: `${i}_${j}`, buf, X: X * 10, Y: Y * 10 });
-          if (man) man.postMessage({ add: `${i}_${j}`, buf: buf.slice(0), X: X * 10, Y: Y * 10 });
-          return buf;
-        });
-      coming.set(`${X}_${Y}`, p);
-      return p.then(unpack).then((d) => {
-        D[n] = { d, X: X * 10, Y: Y * 10 };
-        if (d.V) high.set(`${a + N}_${b + N}`, d.V);
-        d.V = null;
-        step(1 / Q.length);
-      });
-    }),
-  );
-  return build(D);
-});
-const SIGHTS = { calgary: () => import('./marks-calgary.js'), edmonton: () => import('./marks-edmonton.js') };
-async function build(D) {
-  const M = SIGHTS[id] ? (await SIGHTS[id]()).sights(mid, S * (N + 0.5)) : null; // the landmarks that stand on this map
-  const tiles = [],
-    sections = [],
-    at = new Map(),
-    sec = new Map(),
-    rest = () => new Promise((r) => setTimeout(r));
-  for (const { d, X, Y } of D)
-    for (const z of d.Z) {
-      if (!sec.has(z.s)) {
-        sec.set(z.s, sections.length);
-        sections.push({ name: z.s, c: [0, 0], n: 0, b: 0 });
-      }
-      at.set(z.i, tiles.length);
-      tiles.push({
-        id: z.i,
-        p: steps(z.p, 0, z.p.length / 2, X, Y),
-        s: sec.get(z.s),
-        n: z.h,
-        a: z.a,
-        st: z.t,
-        c: [z.c[0] + X, z.c[1] + Y],
-        g: z.g.map((g) => [g[0] + X / 10, g[1] + Y / 10, ...g.slice(2)]),
-        b: z.r.map((r) => steps(r, 0, r.length / 2, X, Y)),
-        k: z.r.length,
-        name: z.n,
-        nb: z.b,
-        code: z.q,
-      });
+const VOID = () => ({ void: 1, p: [], ring: [], s: 0, n: 0, a: 0, st: [], c: [1e8, 1e8], g: [], b: [], k: 0, name: '', nb: [], code: '' }); // a block whose part of the city has not come in yet
+const tiles = [],
+  sections = [],
+  sec = new Map(),
+  late = new Map(); // one of the blocks the city left out -> its number here
+let at = null, // the city's own number of a block -> its number here
+  whole = 0, // the blocks a base can stand on
+  first = 0, // all that are there from the start
+  seat = null; // square -> its blocks
+const zones = new Map();
+const zone = (q) => {
+  const k = `${Math.floor(q.i / 3)}_${Math.floor(q.j / 3)}`;
+  if (!zones.has(k)) zones.set(k, fetched(`z_${k}.bin`).then(unpack).catch((e) => (zones.delete(k), Promise.reject(e)))); // prettier-ignore
+  return zones.get(k);
+};
+function area(name) {
+  if (!sec.has(name)) {
+    sec.set(name, sections.length);
+    sections.push({ name, c: [0, 0], n: 0, b: 0 });
+  }
+  return sec.get(name);
+}
+function fill(z, X, Y) {
+  // X, Y: its square's corner, 0.1 m
+  const t = tiles[at[z.i]];
+  delete t.void;
+  Object.assign(t, {
+    id: z.i,
+    p: steps(z.p, z.p.length / 2, X, Y),
+    s: area(z.s),
+    n: z.h,
+    a: z.a,
+    st: z.t,
+    c: [z.c[0] + X, z.c[1] + Y],
+    g: z.g.map((g) => [g[0] + X / 10, g[1] + Y / 10, ...g.slice(2)]),
+    b: z.r.map((r) => steps(r, r.length / 2, X, Y)),
+    k: z.r.length,
+    name: z.n,
+    nb: z.b.map((i) => at[i]).filter((i) => i >= 0),
+    code: z.q,
+  });
+}
+function close(L, more) {
+  // the blocks for the houses the city's own blocks left out. No base stands on one; each goes with the land of the street next to it (lloyd.js)
+  const [mx, my] = mid.map((v) => Math.round(v * 10));
+  for (const [k, i] of late) {
+    const [p, n, a, c, nb, next] = L[k],
+      t = tiles[i],
+      o = tiles[nb.map((i) => at[i]).find((i) => i >= 0 && !tiles[i].void)];
+    if (t.void) {
+      if (!o) continue;
+      const r = steps(p, p.length / 2, -mx, -my);
+      delete t.void;
+      Object.assign(t, { gap: 1, p: r, s: o.s, n, a, st: o.st.slice(0, 2), c: [c[0] - mx, c[1] - my], g: [], b: [r], k: 1, name: o.name, nb: nb.map((i) => at[i]).filter((i) => i >= 0), code: o.code });
+      more.push(i);
     }
-  const whole = tiles.length;
+    for (const j of next) if (late.has(j) && !t.nb.includes(late.get(j))) t.nb.push(late.get(j));
+  }
+  for (const i of late.values()) if (!tiles[i].void) for (const j of tiles[i].nb) if (!tiles[j].void && !tiles[j].nb.includes(i)) tiles[j].nb.push(i);
+}
+function weigh() {
+  // where the name of each part of town stands
+  for (const q of sections) ((q.c = [0, 0]), (q.b = q.n = 0));
   for (const t of tiles) {
-    t.nb = t.nb.map((i) => at.get(i)).filter((i) => i != null);
+    if (t.void || t.gap) continue;
     const q = sections[t.s],
       w = t.n + 1;
     q.c[0] += t.c[0] * w;
@@ -236,91 +330,62 @@ async function build(D) {
     q.b += w;
     q.n++;
   }
-  for (const q of sections) q.c = q.c.map((v) => Math.round(v / q.b));
-  // They come after all the others, because a saved game counts blocks from the front. No base stands on one; each goes with the land of the street next to it (lloyd.js)
-  const late = new Map(),
-    L = await loose,
+  for (const q of sections) q.c = q.c.map((v) => Math.round(v / (q.b || 1)));
+}
+const blocks = (async () => {
+  const [L, ix] = await Promise.all([laid, index]),
+    five = L.filter((q) => Math.abs(q.i - here[0]) <= N && Math.abs(q.j - here[1]) <= N),
+    groups = Promise.all(five.map(zone));
+  seat = new Map();
+  ix.sq.forEach((n, i) => {
+    if (n < 0) return;
+    const k = `${Math.floor(n / C.ny)}_${n % C.ny}`;
+    seat.has(k) ? seat.get(k).push(i) : seat.set(k, [i]);
+  });
+  // the numbers of the blocks: those in the 25 squares round the middle, the closest square first, then the ones in between there, then the rest of the city
+  at = new Int16Array(ix.sq.length).fill(-1);
+  const give = (i) => ((at[i] = tiles.length), tiles.push(VOID())),
+    gap = (k) => (late.set(k, tiles.length), tiles.push(VOID())),
     edge = S * (N + 0.5) * 10,
     [mx, my] = mid.map((v) => Math.round(v * 10));
-  L.forEach(([p, n, a, c, nb], k) => {
-    const o = tiles[nb.map((i) => at.get(i)).find((i) => i != null)];
-    if (!o || Math.abs(c[0] - mx) > edge || Math.abs(c[1] - my) > edge) return;
-    late.set(k, tiles.length);
-    const ring = steps(p, 0, p.length / 2, -mx, -my);
-    tiles.push({ gap: 1, p: ring, s: o.s, n, a, st: o.st.slice(0, 2), c: [c[0] - mx, c[1] - my], g: [], b: [ring], k: 1, name: o.name, nb: nb.map((i) => at.get(i)).filter((i) => i != null), code: o.code });
-  });
-  for (const [k, i] of late) {
-    for (const j of L[k][5]) if (late.has(j)) tiles[i].nb.push(late.get(j));
-    for (const j of tiles[i].nb) if (!tiles[j].nb.includes(i)) tiles[j].nb.push(i);
-  }
-  const buildings = [],
-    trees = [],
-    cars = [],
-    lamps = [],
-    nodes = [],
-    edges = [],
-    key = new Map(),
-    lit = new Map(),
-    node = (x, y) => {
-      // streets that were cut at the edge of a square join up again
-      const k = `${Math.round(x / 4)}_${Math.round(y / 4)}`;
-      if (!key.has(k)) {
-        key.set(k, nodes.length / 2);
-        nodes.push(Math.round(x / 2), Math.round(y / 2));
-      }
-      return key.get(k);
-    },
-    run = (t, X, Y, f) => {
-      if (!t || !t.length) return;
-      let x = 0,
-        y = 0;
-      for (let i = 0; i < t[0].length; i++) {
-        x += t[0][i];
-        y += t[1][i];
-        f(X / 10 + x / 5, Y / 10 + y / 5, t[2][i], t[3] && t[3][i]);
-      }
-    };
-  for (const { d, X, Y } of D) {
-    for (let a = d.B, i = 0; i < a.length; ) {
-      const f = a[i],
-        ox = X + a[i + 4],
-        oy = Y + a[i + 5],
-        nr = a[i + 6],
-        R = [];
-      let k = i + 7;
-      for (let r = 0; r < nr; r++, k += 4) R.push([a[k], a[k + 1], a[k + 2], a[k + 3]]);
-      const n = a[k],
-        z = a[i + 1];
-      buildings.push([f & 15, z ? (at.get(d.bz[z - 1]) ?? 4095) : 4095, a[i + 2], [150, 150, 146], steps(a, k + 1, n, ox, oy), a[i + 3] / 10, [ox, oy], nr ? R : 0, 0, (f >> 4) & 3, USE[f >> 6]]);
-      M?.meet(buildings[buildings.length - 1]);
-      i = k + 1 + n * 2;
+  for (const q of five) for (const i of seat.get(q.k) || []) give(i);
+  whole = tiles.length;
+  ix.gaps.forEach(([, , , c, nb], k) => nb.some((i) => at[i] >= 0) && Math.abs(c[0] - mx) <= edge && Math.abs(c[1] - my) <= edge && gap(k));
+  first = tiles.length;
+  ix.sq.forEach((n, i) => n >= 0 && at[i] < 0 && give(i));
+  ix.gaps.forEach((_, k) => late.has(k) || gap(k));
+  place({ here: { mid, at, O: ix.O } });
+  const G = await groups;
+  five.forEach((q, n) => (G[n][q.k] || []).forEach((z) => fill(z, Math.round(q.x * 10), Math.round(q.y * 10))));
+  close(ix.gaps, []);
+  weigh();
+  return { tiles, sections };
+})();
+export async function rest(pause, came, where) {
+  // the blocks of the rest of the city, a few at a time, what you are looking at first. came(which, all in) after every batch, each twice the size of the one before
+  const [L, ix] = await Promise.all([laid, index, blocks]),
+    todo = L.filter((q) => seat.has(q.k) && tiles[at[seat.get(q.k)[0]]].void);
+  let more = [],
+    size = 9,
+    n = 0;
+  while (todo.length) {
+    const c = where(),
+      away = (q) => Math.max(Math.abs(q.x + S / 2 - c.x), Math.abs(q.y + S / 2 - c.y)),
+      q = todo.splice(todo.reduce((a, _, i) => (away(todo[i]) < away(todo[a]) ? i : a), 0), 1)[0],
+      Z = await zone(q);
+    for (const z of Z[q.k] || []) (fill(z, Math.round(q.x * 10), Math.round(q.y * 10)), more.push(at[z.i]));
+    if (++n === size && todo.length) {
+      came(more, false);
+      more = [];
+      size *= 2;
+      n = 0;
     }
-    run(d.T, X, Y, (x, y, r) => trees.push(x, y, (r % 100) / 10, r >= 100 ? 1 : 0));
-    run(d.C, X, Y, (x, y, a, c) => cars.push(x, y, (a / 255) * Math.PI, c));
-    run(d.L, X, Y, (x, y, k) => {
-      // tunnels and bridges have a light every metre or two: one in nine metres is plenty
-      const i = Math.floor(x / 9),
-        j = Math.floor(y / 9);
-      for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const q of lit.get(`${i + a}_${j + b}`) || []) if (Math.hypot(q.x - x, q.z + y) < 9) return;
-      if (M?.lit(x, y)) return;
-      const q = { x, z: -y, h: k ? 10.5 : 7.5, k },
-        c = `${i}_${j}`;
-      lit.has(c) ? lit.get(c).push(q) : lit.set(c, [q]);
-      lamps.push(q);
-    });
-    for (let a = d.E, i = 0; i < a.length; ) {
-      const n = a[i + 4],
-        P = steps(a, i + 5, n, X, Y),
-        e = P.length;
-      if (!(a[i + 2] & 4)) edges.push([node(P[0], P[1]), node(P[e - 2], P[e - 1]), a[i], P.slice(2, e - 2).map((v) => Math.round(v / 2)), a[i + 1], a[i + 2] & 1, a[i + 2] & 2]);
-      i += 5 + n * 2;
-    }
-    await rest();
+    await pause();
   }
-  for (const [x, y] of M?.glow || []) lamps.push({ x, z: -y, h: 8, k: 2 });
-  const near = [];
-  for (let i = 0; i < (2 * N + 1) * 4; i++) for (let j = 0; j < (2 * N + 1) * 4; j++) near.push(`${i}_${j}`);
-  return { near, turf: { tiles, sections }, buildings: { kinds: KIND, buildings }, scatter: { trees, cars, tone: TONE }, roads: { n: nodes, e: edges }, lamps: { list: lamps }, place: { core: core(), bridges: [], pins: M?.pins || [], marks: M?.marks() || [] }, town: (home) => campaign(tiles.slice(0, whole), sections, home), at };
+  close(ix.gaps, more);
+  weigh();
+  zones.clear();
+  came(more, true);
 }
 const core = () => (C.core || []).map(([x, y, r]) => [x - mid[0], y - mid[1], r]).filter(([x, y, r]) => Math.hypot(x, y) < 7600 + r);
 
@@ -395,10 +460,21 @@ export function campaign(T, sections, home) {
 
 // ---------- what the other files ask for ----------
 export async function data(name) {
-  if (name !== 'codes') return (await all)[name];
-  const [d, w] = [await book, await all],
+  if (name === 'turf') return blocks;
+  if (name === 'town') return blocks.then(() => (home) => campaign(tiles.slice(0, whole), sections, home));
+  if (name === 'place') return settled.then(() => ({ core: core(), bridges: [], pins: [] }));
+  if (name !== 'codes') throw new Error(name);
+  const [d] = await Promise.all([book(), blocks]),
     f = {};
-  for (const a in d.f) f[a] = d.f[a].map(([c, x, y, z, ...r]) => [c, x - Math.round(mid[0]), y - Math.round(mid[1]), w.at.get(z) ?? -1, ...r]);
-  return { st: d.st, f, t: w.turf.tiles.map((t) => t.code) };
+  for (const a in d.f) f[a] = d.f[a].map(([c, x, y, z, ...r]) => [c, x - Math.round(mid[0]), y - Math.round(mid[1]), at[z] >= 0 && at[z] < whole ? at[z] : -1, ...r]);
+  return { st: d.st, f, t: [] };
+}
+export async function home() {
+  // where you will want to look first, in metres on this map
+  await blocks;
+  const s = VISIT ? null : get(TOWN.save),
+    c = s && s.home >= 0 && String(s.sq) === String(here) && !tiles[s.home]?.void && tiles[s.home]?.c;
+  return VISIT ? [VISIT.base.X - mid[0], VISIT.base.Y - mid[1]] : c ? [c[0] / 10, c[1] / 10] : null;
 }
 export const pins = () => settled.then(() => mid);
+settled.then(hire);

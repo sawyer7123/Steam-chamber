@@ -1,313 +1,65 @@
 // Draws your base, rival bases and raids on the real Lloyd map.
-import { THREE, cam, camera, hooks, inside, redraw, scene, setLand, setOwner, setOutfits, uni, world } from './map.js';
+import { THREE, cam, camera, chunks, hooks, inHand, streetsIn, redraw, scene, setLand, setOwner, setOutfits, uni, world } from './map.js';
 import { look, setMood, getMood } from './map.js';
 import { drawWalls, drawStreet } from './street-art.js';
-import { clear, houses, survey, under, war } from './lots.js';
-import { HAZE, pen, seal, mats, trim, join, U } from './kit3.js';
+import { clear, war } from './lots.js';
+import * as P from './plots.js';
+import { LOT, place, spot, under } from './plots.js';
+import { HAZE, U, hang, mats, solidGeo, trim } from './kit3.js';
+import { earth, pen, weld } from './pen.js';
+import { order } from './works.js';
+import { lite } from './lite.js';
 import { model, body, instanced, prop, LOOK } from './people.js';
 import { COL, MATE, TRAP, spotOf } from './rules.js';
-import { TOWN, data } from './towns.js';
+import { TOWN } from './towns.js';
+import { parts as streets } from './streets.js';
 export { COL, MATE };
+export { LOT, anchor, around, built, clutter, facts, fix, give, lots, onRoad, place, spot, sure, walk, worked } from './plots.js';
+Object.assign(P.here, { chunks, tile: (i) => world.turf.tiles[i], inHand, streetsIn });
+Object.defineProperty(P.here, 'kinds', { get: () => world.kinds });
 const num = (h) => parseInt(h.slice(1), 16),
   rgb = (h) => [num(h) >> 16, (num(h) >> 8) & 255, num(h) & 255];
 setOutfits(COL.map((c) => ({ name: '', color: num(c) })));
-export const spot = (i) => {
-  const c = world.turf.tiles[i].c;
-  return { x: c[0] / 10, y: c[1] / 10 };
-};
-// ---------- where a building can go: real house lots, squared up to the street in front of them ----------
-export const LOT = { w: 25, d: 27 };
-let roads = null;
-data('roads').then((d) => {
-    roads = new Map();
-    const N = d.n,
-      put = (x, y, X, Y, h) => {
-        // roads.json is in fifths of a metre
-        const s = [x / 5, y / 5, X / 5, Y / 5, h],
-          n = Math.ceil(Math.hypot(X - x, Y - y) / 200) || 1,
-          seen = new Set();
-        for (let i = 0; i <= n; i++)
-          for (let a = -1; a < 2; a++)
-            for (let b = -1; b < 2; b++) {
-              const k = `${Math.floor((x + ((X - x) * i) / n) / 300) + a}_${Math.floor((y + ((Y - y) * i) / n) / 300) + b}`;
-              if (seen.has(k)) continue;
-              seen.add(k);
-              if (!roads.has(k)) roads.set(k, []);
-              roads.get(k).push(s);
-            }
-      };
-    for (const [a, b, c, m] of d.e) {
-      const L = [N[a * 2], N[a * 2 + 1], ...m, N[b * 2], N[b * 2 + 1]],
-        h = ROADW[c] || 5;
-      for (let i = 0; i + 3 < L.length; i += 2) put(L[i], L[i + 1], L[i + 2], L[i + 3], h);
-    }
-  });
-const ROADW = { 1: 4, 2: 5.5, 3: 5.5, 4: 8, 5: 11 };
-export const ready = () => !!roads;
-function road(x, y) {
-  let m = 1e9,
-    o = null;
-  for (const s of roads.get(`${Math.floor(x / 60)}_${Math.floor(y / 60)}`) || []) {
-    const dx = s[2] - s[0],
-      dy = s[3] - s[1],
-      t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (y - s[1]) * dy) / (dx * dx + dy * dy || 1))),
-      X = s[0] + dx * t,
-      Y = s[1] + dy * t,
-      e = Math.hypot(X - x, Y - y) - s[4];
-    if (e < m) {
-      m = e;
-      o = { e, s, X, Y, dx, dy };
-    }
-  }
-  return o;
-}
-const memo = new Map(),
-  anchors = new Map();
-export function anchor(i, at) {
-  // your own address: the base on this block stands round it, not where the block is fullest
-  const was = anchors.get(i);
-  if (was && at && was[0] === at[0] && was[1] === at[1]) return;
-  if (at) anchors.set(i, at);
-  else if (!anchors.delete(i)) return;
-  memo.delete(i);
-}
-const cor = (r, g = 0) => {
-  const a = (r.a * Math.PI) / 180,
-    c = Math.cos(a),
-    s = Math.sin(a),
-    w = r.w / 2 + g,
-    d = r.d / 2 + g;
-  return [
-    [-w, -d],
-    [w, -d],
-    [w, d],
-    [-w, d],
-  ].map(([u, v]) => [r.x + u * c - v * s, r.y + u * s + v * c]);
-};
-const apart = (p, q) => {
-  for (const r of [p, q]) {
-    const a = (r.a * Math.PI) / 180;
-    for (const [x, y] of [
-      [Math.cos(a), Math.sin(a)],
-      [-Math.sin(a), Math.cos(a)],
-    ]) {
-      const A = p.k.map((c) => c[0] * x + c[1] * y),
-        B = q.k.map((c) => c[0] * x + c[1] * y);
-      if (Math.max(...A) <= Math.min(...B) + 0.01 || Math.max(...B) <= Math.min(...A) + 0.01) return true;
-    }
-  }
-  return false;
-};
-export function lots(i) {
-  if (memo.has(i)) return memo.get(i);
-  const T = world.turf.tiles[i],
-    own = anchors.get(i),
-    c = own ? { x: own[0], y: own[1] } : spot(i),
-    H = survey(i),
-    L = [],
-    big = H.filter((b) => b.area > 420),
-    homes = H.filter((b) => b.area > 55 && b.area < 420 && b.kind !== 'shed');
-  if (!roads) return [];
-  for (const b of homes) {
-    const q = road(b.x, b.y);
-    if (!q || q.e > 24) continue;
-    const l = Math.hypot(q.dx, q.dy) || 1;
-    let nx = -q.dy / l,
-      ny = q.dx / l;
-    if (nx * (q.X - b.x) + ny * (q.Y - b.y) < 0) {
-      nx = -nx;
-      ny = -ny;
-    }
-    for (const s of [0, -7, 7]) {
-      const x = b.x + ny * s,
-        y = b.y - nx * s,
-        g = road(x, y);
-      if (!g || (g.s !== q.s && Math.abs(g.dx * q.dy - g.dy * q.dx) > 0.2 * l * Math.hypot(g.dx, g.dy))) continue;
-      const f = g.e - 1.6 - LOT.d / 2,
-        r = { x: x + nx * f, y: y + ny * f, a: (Math.atan2(ny, nx) * 180) / Math.PI - 90, ...LOT };
-      const K = cor(r, 0),
-        M = cor(r, 5);
-      if (
-        !M.every(([x, y]) => inside(T.ring, x, -y, 0)) ||
-        [...K, ...K.map((p, n) => [(p[0] + K[(n + 1) % 4][0]) / 2, (p[1] + K[(n + 1) % 4][1]) / 2]), [r.x, r.y]].some(
-          ([x, y]) => (road(x, y) || { e: 99 }).e < 0.6,
-        )
-      )
-        continue;
-      r.k = K;
-      r.home = 1;
-      if (big.some((o) => Math.hypot(o.x - r.x, o.y - r.y) < 16 + Math.sqrt(o.area) / 2)) continue;
-      r.e = Math.hypot(r.x - c.x, r.y - c.y) + (s ? 4 : 0) + (ny > 0.3 ? 60 : ny > -0.6 ? 35 : 0);
-      L.push(r);
-    }
-  }
-  const M = [];
-  for (const g of T.g) {
-    const a = (g[2] * Math.PI) / 180,
-      C = Math.cos(a),
-      S = Math.sin(a),
-      n = 2;
-    for (let x = 0; x < g[5]; x++)
-      for (let y = 0; y < g[6]; y++)
-        if (g[7][y * g[5] + x] === '1')
-          for (let k = 0; k < n; k++) {
-            const u = (x + (k + 0.5) / n - g[5] / 2) * g[3],
-              v = (y + 0.5 - g[6] / 2) * g[4],
-              X = g[0] + u * C - v * S,
-              Y = g[1] + u * S + v * C,
-              q = road(X, Y);
-            let r = null; // shops, schoolyards and fields: any open lot, on its street when there is one
-            if (q && q.e < 45) {
-              const l = Math.hypot(q.X - X, q.Y - Y) || 1,
-                nx = (q.X - X) / l,
-                ny = (q.Y - Y) / l,
-                f = q.e - 1.6 - LOT.d / 2;
-              r = { x: X + nx * f, y: Y + ny * f, a: (Math.atan2(ny, nx) * 180) / Math.PI - 90, ...LOT };
-            } else r = { x: X, y: Y, a: Math.cos(a) > 0 ? g[2] + 180 : g[2], ...LOT };
-            r.k = cor(r);
-            if (
-              !cor(r, 5).every(([x, y]) => inside(T.ring, x, -y, 0)) ||
-              [...r.k, [r.x, r.y]].some(([x, y]) => (road(x, y) || { e: 99 }).e < 0.4)
-            )
-              continue;
-            if (H.some((o) => o.area > 600 && Math.hypot(o.x - r.x, o.y - r.y) < 16 + Math.sqrt(o.area) / 2)) continue;
-            r.e = Math.hypot(r.x - c.x, r.y - c.y);
-            M.push(r);
-          }
-  }
-  // one tight base like a real village: start where the most lots sit close together, then keep taking the nearest one
-  const A = [...L, ...M],
-    O = [],
-    cost = (h, q) => Math.hypot(q.x - h.x, q.y - h.y) + (q.home ? 0 : 14);
-  let h = null,
-    best = 1e9;
-  for (const p of own ? A : L.length ? L : M) {
-    if (own && Math.hypot(p.x - c.x, p.y - c.y) > 260 && best < 1e9) continue;
-    const D = [],
-      T = [];
-    for (const q of A) {
-      const d = cost(p, q);
-      if (d < 170) D.push([d, q]);
-    }
-    D.sort((a, b) => a[0] - b[0]);
-    let sum = 0;
-    for (const [d, q] of D) {
-      if (T.length >= 14) break;
-      if (T.every((o) => apart(o, q))) {
-        T.push(q);
-        sum += d;
-      }
-    }
-    sum += (14 - T.length) * 200 + (1 - Math.cos((p.a * Math.PI) / 180 + Math.PI)) * 90 + (own ? Math.hypot(p.x - c.x, p.y - c.y) * 9 + (p.home ? 0 : 160) : p.e * 0.3);
-    if (sum < best) {
-      best = sum;
-      h = p;
-    }
-  }
-  if (h) {
-    for (const q of A) q.e = q === h ? -1 : cost(h, q);
-    A.sort((p, q) => p.e - q.e);
-    for (const q of A) if (O.length < 40 && O.every((o) => apart(o, q))) O.push(q); // the first 40 never change: saved games count on them
-    // then the back yards and open ground between them, nearest first, so a block really fills up
-    const t = (h.a * Math.PI) / 180,
-      C = Math.cos(t),
-      S = Math.sin(t),
-      Y = [];
-    for (let u = -13; u <= 13; u++)
-      for (let v = -13; v <= 13; v++) {
-        const x = h.x + (u * C - v * S) * 9,
-          y = h.y + (u * S + v * C) * 9,
-          g = road(x, y);
-        if (g && g.e < 14) continue;
-        const r = { x, y, a: h.a, ...LOT, e: Math.hypot(x - h.x, y - h.y) };
-        r.k = cor(r);
-        if (r.e > 120 || !cor(r, 4).every(([X, Z]) => inside(T.ring, X, -Z, 0))) continue;
-        if (r.k.some(([X, Z]) => (road(X, Z) || { e: 99 }).e < 0.6)) continue;
-        if (H.some((o) => o.area > 420 && Math.hypot(o.x - x, o.y - y) < 16 + Math.sqrt(o.area) / 2)) continue;
-        Y.push(r);
-      }
-    const Z = [...Y, ...A].sort((p, q) => p.e - q.e);
-    for (const q of Z) if (O.length < 72 && !O.includes(q) && O.every((o) => apart(o, q))) O.push(q);
-  }
-  memo.set(i, O);
-  return O;
-}
-export const clutter = (i) => {
-  // how much on a street would hide a fight: the stacks and tanks of a plant first of all, then warehouses. A street with homes on it is what a base should stand in
-  const L = survey(i);
-  return L.reduce((n, b) => n + (/^(tank|unit|stack|rack)$/.test(b.kind) ? 3000 : b.area > 420 ? b.area : 0), 0) + (L.filter((b) => b.kind === 'house').length < 20 ? 18000 : 0);
-};
-const fixed = new Map(); // 'street.lot' -> a building of a street that came with a link
-export const fix = (i, L) => L.forEach((b) => fixed.set(`${i}.${b.lot}`, { x: b.x, y: b.y, a: b.a, ...(TRAP[b.k] ? { w: 6.5, d: 6.5, trap: 1 } : LOT) }));
-export const place = (i, lot) => fixed.get(`${i}.${lot}`) || spotOf(lots(i), lot); // where a building stands. Traps have their own small spots beside the lots
-const stand = new Map();
-export function around(all) {
-  const list = all.filter((b) => !TRAP[b.k]);
-  const k = list.map((b) => `${Math.round(b.x)},${Math.round(b.y)}`).join();
-  let m = stand.get(k);
-  if (!m) {
-    m = houses(list.map((b) => ({ ...b, r: { x: b.x, y: b.y, a: b.a || 0, ...LOT } })));
-    if (stand.size > 40) stand.delete(stand.keys().next().value);
-    stand.set(k, m);
-  }
-  return m;
-} // ordinary houses the crews have to walk round
-const baked = new Map(),
-  group = new THREE.Group();
-scene.add(group);
-let sig = '',
-  wsig = '',
-  yards = [];
-function bake(q) {
-  const r = q.r;
-  const key = [q.k, q.l, r.x.toFixed(1), r.y.toFixed(1), q.o, q.up, uni.sun.value.x.toFixed(2)].join('|');
-  let b = baked.get(key);
-  if (b) return b;
-  const out = pen();
-  out.soft = [];
-  out.lights = [];
-  const h = drawStreet(out, r, q.i, q.k, q.l, Math.abs(Math.round(r.x * 7 + r.y * 3)) % 997, rgb(COL[q.o]), q.up);
-  b = seal(out, h);
-  b.soft = out.soft;
-  b.lights = out.lights;
-  if (out.gun) b.gun = { g: out.gun, at: out.gunAt, a: ((r.a + 90) * Math.PI) / 180 };
-  if (baked.size > 300) baked.delete(baked.keys().next().value);
-  baked.set(key, b);
-  return b;
-}
+export const ready = () => streets.size > 0;
+export const drawn = (i) => [...sets].every(([id, m]) => !id.startsWith(`${i}/`) || m.g); // is everything on this street on the screen?
+const sunny = () => ({ x: uni.sun.value.x, y: uni.sun.value.y, z: uni.sun.value.z }),
+  away = (q, own) => Math.hypot(q.x - cam.x, q.y - cam.y) + (own ? 0 : 500); // your own street is drawn first, then the ones you look at
 // walls are their own meshes, a dozen pieces each in a raid, so one broken piece does not redraw the base
-const wallG = new Map();
+const wallG = new Map(); // id -> { key, g: what stands there, next: what is being drawn }
 export function walls(L) {
   // L = [{ id, o, P: [{ x1, y1, x2, y2, l, c, g }] }], l = 0 when a piece is broken
   const want = new Set(),
     sun = uni.sun.value.x.toFixed(2);
   let hit = false;
-  mats();
   for (const w of L) {
     const BUNCH = w.id === 'raid' ? 12 : 48;
     for (let i = 0; i < w.P.length; i += BUNCH) {
-      const Q = w.P.slice(i, i + BUNCH),
+      const P = w.P.slice(i, i + BUNCH),
         id = `${w.id}/${i}`,
-        key = Q.map((p) => `${p.x1},${p.y1},${p.x2},${p.y2},${p.l}`).join('|') + sun;
+        key = P.map((p) => `${p.x1},${p.y1},${p.x2},${p.y2},${p.l}`).join('|') + sun;
       want.add(id);
-      const old = wallG.get(id);
-      if (old && old.key === key) continue;
-      if (old) drop(old.g);
-      const out = pen(),
-        g = new THREE.Group();
-      out.soft = [];
-      out.lights = [];
-      const h = drawWalls(out, Q, rgb(COL[w.o]));
-      glowOf.set(g, out.lights);
-      join(g, [seal(out, h)]);
-      scene.add(g);
-      wallG.set(id, { key, g });
-      hit = true;
+      let q = wallG.get(id);
+      if (!q) wallG.set(id, (q = { key: '', g: null }));
+      if (q.key === key) continue;
+      q.key = key;
+      const at = { x: P[0].x1, y: P[0].y1 },
+        mine = w.id === 'me' || w.id === 'raid';
+      order('walls', () => ({ P, own: rgb(COL[w.o]), sun: sunny(), light: lite.value }), () => (q.key === key && wallG.get(id) === q ? away(at, mine) : null))
+        .then((o) => {
+          if (q.key !== key || wallG.get(id) !== q) return;
+          if (q.g) drop(q.g);
+          q.g = hang(o);
+          glowOf.set(q.g, o.lights);
+          scene.add(q.g);
+          lamps();
+          redraw();
+        })
+        .catch((e) => e && console.warn('walls', e));
     }
   }
   for (const [id, q] of wallG)
     if (!want.has(id)) {
-      drop(q.g);
+      if (q.g) drop(q.g);
       wallG.delete(id);
       hit = true;
     }
@@ -350,9 +102,9 @@ export function glow(L) {
   const S = [];
   for (const { r, c, out = 0 } of L) {
     const q = r.x1 === undefined ? r : strip(r),
-      I = cor(q, out - 1.2),
-      M = cor(q, out),
-      O = cor(q, out + (out ? 1.6 : 0.4)),
+      I = P.cor(q, out - 1.2),
+      M = P.cor(q, out),
+      O = P.cor(q, out + (out ? 1.6 : 0.4)),
       v = (p, k) => S.push(p[0], -p[1], ...c, k);
     for (let i = 0; i < 4; i++) {
       const j = (i + 1) % 4;
@@ -374,24 +126,6 @@ export function glow(L) {
   if (S.length) glowG.add(groundMesh(S, 8.7, ringMat));
   redraw();
 }
-export const onRoad = (x, y) => (road(x, y) || { e: 99 }).e < 0.3;
-const BORDER = TOWN.border ?? 1e6; // the border markers stand here on the Lloyd map, and the border runs straight north and south
-export const facts = (i) => {
-  const H = survey(i).filter((b) => b.area > 60 && (b.kind === 'metal' || b.kind === 'shed'));
-  return (q) => around1(q, H);
-};
-function around1(q, H) {
-  // what is really around a lot: metres to a main road, to the nearest steel shed and to the border
-  let main = 99;
-  for (const s of roads.get(`${Math.floor(q.x / 60)}_${Math.floor(q.y / 60)}`) || [])
-    if (s[4] >= 8) {
-      const dx = s[2] - s[0],
-        dy = s[3] - s[1],
-        t = Math.max(0, Math.min(1, ((q.x - s[0]) * dx + (q.y - s[1]) * dy) / (dx * dx + dy * dy || 1)));
-      main = Math.min(main, Math.hypot(s[0] + dx * t - q.x, s[1] + dy * t - q.y) - s[4]);
-    }
-  return { main, border: Math.abs(q.x - BORDER), shed: Math.min(120, ...H.map((b) => Math.hypot(b.x - q.x, b.y - q.y))) };
-}
 export function show(list, owners, W = [], land = null) {
   // list: [{ i, o, k, l, lot, up, dead }], owners: Map street -> owner, land: which street every block belongs to (lloyd.js)
   if (!world.bMat) return;
@@ -406,70 +140,100 @@ export function show(list, owners, W = [], land = null) {
   }
   const L = list.map((q) => ({ ...q, r: place(q.i, q.lot) })).filter((q) => q.r);
   walls(W);
-  const key = JSON.stringify(L.map((q) => [q.i, q.k, q.l, q.lot, q.up, q.dead, q.gid, Math.round(q.r.x)])) + uni.sun.value.x.toFixed(2);
-  const wkey = W.map((w) => `${w.id}${w.P.length}${(w.P[0] || {}).x1}${(w.P.at(-1) || {}).y2}`).join(),
-    lines = () => {
-      // no trees or parked cars in the wall
-      wsig = wkey;
-      war.rects = [...yards, ...W.flatMap((w) => w.P.map((p) => ({ ...strip(p), f: 0, thin: 1 })))];
-    };
-  if (key === sig) {
-    if (wkey !== wsig) {
-      lines();
-      clear();
-    }
-    return;
-  }
-  sig = key;
-  mats();
-  for (const m of [...group.children]) {
-    group.remove(m);
-    m.geometry.dispose();
-  }
-  for (const m of guns.values()) {
-    scene.remove(m);
-    m.geometry.dispose();
-    m.material.dispose();
-  }
-  guns.clear();
-  war.hide.clear();
-  yards = [];
-  const B = [];
+  // a few buildings that stand together are one piece, so one that changes does not redraw the street
+  const sun = uni.sun.value.x.toFixed(2),
+    want = new Map(),
+    home = (list[0] || {}).i;
   for (const q of L) {
-    for (const b of under(q.r)) war.hide.add(b);
-    yards.push({ ...q.r, w: q.r.w - (q.r.trap ? 0 : 2), d: q.r.d - (q.r.trap ? 0 : 3), f: 0 });
-    const b = bake(q.dead ? { ...q, k: 'rubble', l: 1 } : q);
-    q.h = b.h;
-    B.push(b);
-    if (b.gun) {
-      const m = gunMesh(b.gun);
-      scene.add(m);
-      guns.set(q.gid ?? `${q.i}.${q.lot}`, m);
+    const id = `${q.i}/${q.i === home ? q.lot >> 3 : ''}`;
+    if (!want.has(id)) want.set(id, []);
+    want.get(id).push(q);
+  }
+  let hit = false;
+  for (const [id, q] of sets)
+    if (!want.has(id)) {
+      take(q);
+      sets.delete(id);
+      hit = true;
     }
+  for (const [id, Q] of want) {
+    const key = JSON.stringify(Q.map((q) => [q.k, q.l, q.lot, q.o, q.up, q.dead, q.gid, Math.round(q.r.x), Math.round(q.r.y)])) + sun;
+    let m = sets.get(id);
+    if (!m) sets.set(id, (m = { key: '', g: null, hide: [], yards: [], guns: [] }));
+    if (m.key === key) continue;
+    m.key = key;
+    const B = Q.map((q) => {
+      const d = q.dead ? { k: 'rubble', l: 1 } : q,
+        r = q.r;
+      return { r, i: q.i, k: d.k, l: d.l, seed: Math.abs(Math.round(r.x * 7 + r.y * 3)) % 997, own: rgb(COL[q.o]), up: q.up, id: q.gid ?? `${q.i}.${q.lot}` };
+    });
+    order('base', () => ({ L: B, sun: sunny(), light: lite.value }), () => (m.key === key && sets.get(id) === m ? away(Q[0].r, Q[0].i === home) : null))
+      .then((o) => {
+        if (m.key !== key || sets.get(id) !== m) return;
+        take(m);
+        m.hide = Q.flatMap((q) => under(q.r));
+        m.yards = Q.map((q) => ({ ...q.r, w: q.r.w - (q.r.trap ? 0 : 2), d: q.r.d - (q.r.trap ? 0 : 3), f: 0 }));
+        m.g = hang(o);
+        if (o.soft) m.g.add(flat(o.soft, 7.5, soil));
+        for (const g of o.guns) {
+          const e = gunMesh(g);
+          scene.add(e);
+          guns.set(g.id, e);
+          m.guns.push([g.id, e]);
+        }
+        glowOf.set(m.g, o.lights);
+        scene.add(m.g);
+        settle();
+      })
+      .catch((e) => e && console.warn('base', e));
   }
-  lines();
-  if (B.length) {
-    join(group, B);
-    ground(B);
+  fence = W;
+  const wkey = W.map((w) => `${w.id}${w.P.length}${(w.P[0] || {}).x1}${(w.P.at(-1) || {}).y2}`).join();
+  if (hit || wkey !== wsig) settle();
+  wsig = wkey;
+}
+const sets = new Map(); // 'street/bunch' -> { key, g: its meshes, hide: the real houses it stands on, yards, guns }
+let fence = [],
+  wsig = '',
+  soonTidy = 0;
+function take(m) {
+  // off the map again
+  if (m.g) drop(m.g);
+  m.g = null;
+  for (const [id, e] of m.guns) {
+    scene.remove(e);
+    e.geometry.dispose();
+    e.material.dispose();
+    if (guns.get(id) === e) guns.delete(id);
   }
-  glowOf.set(
-    group,
-    B.flatMap((b) => b.lights),
-  );
-  lamps();
-  clear();
-  look && look.stale();
+  m.guns = [];
+  m.hide = [];
+  m.yards = [];
+}
+function settle() {
+  // after something was put up or taken down: no old houses, trees or parked cars where it stands, and its lamps lit
   redraw();
+  if (soonTidy) return;
+  soonTidy = 1;
+  queueMicrotask(() => {
+    soonTidy = 0;
+    war.hide = [];
+    war.rects = [];
+    for (const m of sets.values()) {
+      war.hide.push(...m.hide);
+      war.rects.push(...m.yards);
+    }
+    for (const w of fence) for (const p of w.P) war.rects.push({ ...strip(p), f: 0, thin: 1 }); // no trees or parked cars in the wall
+    lamps();
+    clear();
+    look && look.stale();
+    redraw();
+  });
 }
 // ---------- guns turn and kick, so each is its own piece ----------
 const guns = new Map();
 function gunMesh(G) {
-  const e = new THREE.BufferGeometry(),
-    B = G.g;
-  e.setAttribute('position', new THREE.BufferAttribute(new Float32Array(B.p), 3));
-  e.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(B.n), 3));
-  e.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(B.c), 3, true));
-  e.setAttribute('aux', new THREE.BufferAttribute(new Float32Array(B.a), 4));
+  const e = solidGeo(G.g);
   const M = Object.assign(world.bMat.clone(), {
     uniforms: {
       ...uni,
@@ -671,9 +435,7 @@ export function pic(kind, l, o = 0) {
   else {
     const fe = kind === 'fence',
       r = { x: 0, y: 0, a: 180, ...LOT },
-      out = pen();
-    out.soft = [];
-    out.lights = [];
+      out = pen(sunny());
     const h = fe
         ? drawWalls(
             out,
@@ -681,12 +443,11 @@ export function pic(kind, l, o = 0) {
             rgb(COL[o]),
           )
         : drawStreet(out, r, 0, kind, l, 5, rgb(COL[o]), null),
-      b = seal(out, h),
-      g = new THREE.Group();
-    join(g, [b]);
-    g.add(groundMesh(out.soft, 7.5, soil));
+      b = weld([{ out, h }]),
+      g = hang(b);
+    if (b.soft) g.add(flat(b.soft, 7.5, soil));
     if (out.gun) {
-      const m = gunMesh({ g: out.gun, at: out.gunAt, a: -Math.PI / 2 });
+      const m = gunMesh({ g: out.gun.done(), at: out.gunAt, a: -Math.PI / 2 });
       m.material.uniforms.gt.value = -0.55;
       g.add(m);
     }
@@ -741,31 +502,16 @@ const soil = new THREE.ShaderMaterial({
   fragmentShader: `${HAZE} varying vec4 c; varying vec2 q; float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),k=fract(p); k=k*k*(3.-2.*k); return mix(mix(h(i),h(i+vec2(1,0)),k.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),k.x),k.y); } void main(){ float m=n(q*.55)*.6+n(q*1.9)*.4, a=c.a*smoothstep(0.,.35,c.a*1.25-m*.42+.12); vec3 L=amb+sunC*max(sun.y,0.)+lmAt(q)*night*1.35; gl_FragColor=vec4(c.rgb*L*(.9+m*.2)*(1.-wet*.3),a); }`,
 });
 function groundMesh(S, order, mat) {
-  const n = S.length / 6,
-    P = new Float32Array(n * 3),
-    K = new Uint8Array(n * 4);
-  for (let i = 0; i < n; i++) {
-    P[i * 3] = S[i * 6];
-    P[i * 3 + 1] = 0.02;
-    P[i * 3 + 2] = S[i * 6 + 1];
-    for (let k = 0; k < 4; k++) K[i * 4 + k] = S[i * 6 + 2 + k];
-  }
+  return flat(earth(S), order, mat);
+}
+function flat({ p, k }, order, mat) {
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  g.setAttribute('rgba', new THREE.BufferAttribute(K, 4, true));
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  g.setAttribute('rgba', new THREE.BufferAttribute(k, 4, true));
   const m = new THREE.Mesh(g, mat);
   m.renderOrder = order;
   m.frustumCulled = false;
   return m;
-}
-function ground(B) {
-  group.add(
-    groundMesh(
-      B.flatMap((b) => b.soft),
-      7.5,
-      soil,
-    ),
-  );
 }
 const v3 = new THREE.Vector3();
 export const at = (x, y, h = 0) => {

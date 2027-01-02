@@ -1,9 +1,9 @@
 // Postal Code Wars: what each building looks like at each level. Sizes in metres, colours 0-255.
 // Looks follow the aerial view and photos of Lloydminster: low pitched roofs and siding, three and four storey wood-frame walk-ups,
 // flat strip malls with a painted sign band and stalls out front, light steel shops on gravel yards with tanks and trucks.
-import { world } from './map.js';
 import { addBuilding, facade, windows, curtain, litSign } from './arch.js';
 
+const KINDS = ['house', 'row', 'apt', 'mobile', 'shed', 'metal', 'flat', 'tank', 'unit', 'stack', 'rack', 'bin'];
 const WALL = 3, HOUSE = 4, SHOP = 5, APT = 6, METAL = 7, FLAT = 2, STEEL = 1, LAMP = 9, TRIM = 10, BRICK = 11, STUCCO = 12; // wall and roof styles the map shader knows
 export const C = {
   asphalt: [104, 106, 106], gravel: [172, 162, 142], dirt: [150, 128, 98], concrete: [178, 176, 168], line: [214, 214, 206], lawn: [104, 122, 72], white: [226, 226, 220], dark: [58, 62, 66], black: [44, 46, 48],
@@ -53,7 +53,7 @@ export class Pen { // draws in a lot's own frame: u along the street, v toward t
   }
   roofed(kind, u0, v0, u1, v1, h, roof, wall) { // the map's own pitched-roof buildings
     const m = this.p((u0 + u1) / 2, 0, (v0 + v1) / 2), x = m[0], y = -m[2], R = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => { const q = this.p(u, 0, v); return [q[0] * 10, -q[2] * 10]; }).flat(), a = (u1 - u0) * 5, b = (v1 - v0) * 5;
-    addBuilding(this.S, world.kinds, [world.kinds.indexOf(kind), this.tile, h * 10 * this.hs, roof, R, this.r.a, [x * 10, y * 10], [[-a, -b, a, b]], wall], 'near', [-this.s, -this.c]); this.top = Math.max(this.top, (h + Math.min(a, b) / 25) * this.hs); this.mass(u0, v0, u1, v1, h + 1);
+    addBuilding(this.S, KINDS, [KINDS.indexOf(kind), this.tile, h * 10 * this.hs, roof, R, this.r.a, [x * 10, y * 10], [[-a, -b, a, b]], wall], 'near', [-this.s, -this.c]); this.top = Math.max(this.top, (h + Math.min(a, b) / 25) * this.hs); this.mass(u0, v0, u1, v1, h + 1);
   }
   // one side of a box as a wall: f front, b back, l left, r right. Returned as two ground points that look outward
   side(k, u0, v0, u1, v1) { const [a, b] = { f: [[u0, v1], [u1, v1]], r: [[u1, v1], [u1, v0]], b: [[u1, v0], [u0, v0]], l: [[u0, v0], [u0, v1]] }[k].map(([u, v]) => { const q = this.p(u, 0, v); return [q[0], q[2]]; }); return [b, a]; }

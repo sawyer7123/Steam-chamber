@@ -1,9 +1,11 @@
 // Convoys: a gang moves its goods through your town on a real main road, and you can stop it. OURS: Clash has nothing like it. It is Total War's ambush.
 // This file finds the road and says what is on the trucks. The fight itself is in sim.js (WAY), how it looks in convoy-art.js, and game.js starts it and pays out.
 import { chunks } from './map.js';
-import { houses } from './lots.js';
+import { heads } from './pack.js';
+import * as ST from './streets.js';
+import { houses } from './plots.js';
 import { place } from './base.js';
-import { TOWN, data, file, id } from './towns.js';
+import { TOWN, file, id } from './towns.js';
 import * as R from './rules.js';
 const LONG = 320, // metres of road a convoy needs
   BUS = 178, // how far along it your people parked the bus
@@ -14,7 +16,7 @@ const SOAK = 32, // metres of the squares a river is laid out in
   key = (x, y) => (Math.floor(x / SOAK) + 2048) * 4096 + Math.floor(y / SOAK) + 2048,
   water = id === 'lloyd' ? Promise.resolve([]) : fetch(file('wet.json')).then((r) => (r.ok ? r.json() : [])).catch(() => []), // prettier-ignore. Lloyd has no river
   middle = TOWN.city ? import('./city.js').then((m) => m.pins()) : [0, 0], // a city's map counts its metres from the square you live in
-  ready = Promise.all([data('roads'), water, middle])
+  ready = Promise.all([ST.home.then(ST.whole), water, middle])
     .then(([d, w, o]) => (big = { ...net(d), wet: soak(w, o) }))
     .catch(() => {});
 export const when = (f) => ready.then(f); // once the roads are there
@@ -170,13 +172,13 @@ export function find(home, L) {
     },
     X = big.X.filter(([x, y]) => Math.abs(x - hx) < 2100 && Math.abs(y - hy) < 2100);
   for (const c of chunks.values())
-    if (c.raw && Math.abs(c.x - hx) < 2100 && Math.abs(c.y - hy) < 2100)
-      for (const r of c.raw) {
-        const q = { x: r[6][0] / 10, y: r[6][1] / 10, h: r[2] / 10 },
-          k = at(q.x, q.y);
+    if (c.many && Math.abs(c.x - hx) < 2100 && Math.abs(c.y - hy) < 2100)
+      heads(c.bag, (x, y, h) => {
+        const q = { x, y, h },
+          k = at(x, y);
         if (!B.has(k)) B.set(k, []);
         B.get(k).push(q);
-      }
+      });
   for (const reach of [950, 1700]) {
     for (const e of big.E) {
       const [p, q] = [e.P[0], e.P[e.P.length - 1]];

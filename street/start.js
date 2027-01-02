@@ -1,7 +1,7 @@
 // Where you start: type your postal code and your base goes up on your real block (start.js). What you type never leaves the phone.
 // codes.json (tools/codes.py) knows every postal code in town from Statistics Canada's address register: where it is, its street and its house numbers.
 // In a city (city.js) it knows the whole city, and a street far from the middle of this map opens the map again around that street.
-import { cam, flyTo, inside, world } from './map.js';
+import { blockAt, cam, flyTo, inHand, world } from './map.js';
 import * as D from './base.js';
 import { AREA, PROV } from './areas.js';
 import { TOWN, TOWNS, carried, data, go, id, touring, townOf } from './towns.js';
@@ -23,9 +23,10 @@ let city = null;
 const esc = (t) => String(t).replace(/[<>&"]/g, ''),
   nice = (c) => (c && c.length > 3 ? `${c.slice(0, 3)} ${c.slice(3)}` : c || '');
 const far = (q) => !!city && (q.i < 0 || Math.max(Math.abs(q.x), Math.abs(q.y)) > city.REACH); // too close to the edge of this map for a base
-export const loaded = Promise.all([data('codes'), TOWN.city ? import('./city.js') : null])
-  .then(([d, c]) => {
-    city = c;
+if (TOWN.city) import('./city.js').then((m) => (city = m));
+let come = null;
+// a city has so many codes that they only come in when you pick a street
+const loaded = () => (come ||= data('codes').then((d) => {
     C = d;
     for (const a in d.f)
       for (const [c, x, y, i, n, lo, hi] of d.f[a]) {
@@ -36,10 +37,11 @@ export const loaded = Promise.all([data('codes'), TOWN.city ? import('./city.js'
         by.get(q.code).push(q);
       }
     tag.push(...d.t);
-  })
-  .catch(() => {});
+  }).catch(() => (come = null)));
+if (!TOWN.city) loaded();
+const codeAt = (i) => tag[i] || (TOWN.city && world.turf.tiles[i]?.code) || '';
 export const isOn = () => !!mode;
-export const codeOf = (s, i) => nice(i === s.home && s.code ? s.code : tag[i] || ''); // the postal code a street goes by, '' out in the fields
+export const codeOf = (s, i) => nice(i === s.home && s.code ? s.code : codeAt(i)); // the postal code a street goes by, '' out in the fields
 export const badge = (s, i) => {
   // the same as a little plate, green on the Saskatchewan side
   const c = codeOf(s, i);
@@ -275,6 +277,8 @@ const along = (L) => {
     wide = Math.max(...X) - Math.min(...X) > Math.max(...Y) - Math.min(...Y);
   return [...L].sort((a, b) => (wide ? a.x - b.x : b.y - a.y)).filter((p, n, A) => !n || Math.hypot(p.x - A[n - 1].x, p.y - A[n - 1].y) > 45);
 };
+let wait = 0;
+const here1 = (q) => inHand(q.x - 500, q.y - 500, q.x + 500, q.y + 500);
 function show(L, n) {
   // stand on a block and ask
   list = L;
@@ -288,6 +292,15 @@ function show(L, n) {
       H.toast('No signal. That part of the city is not on your phone yet.');
       turn(was === 'spot' ? 'code' : was);
     });
+  }
+  if (!here1(list[at])) {
+    // that part of the city is still on its way: walk over there, it is in by the time you arrive
+    const q = list[at],
+      was = mode;
+    box.innerHTML = `<div class="gc top"><b class=t>Heading over to ${esc(q.st)}</b><p>One moment.</p></div>`;
+    flyTo({ x: q.x, y: q.y - 60, d: 700 });
+    clearTimeout(wait);
+    return void (wait = setTimeout(() => mode === was && show(list, at), 120));
   }
   let g = { ...list[at], moved: false },
     o = best(g.x, g.y, g.i);
@@ -316,14 +329,14 @@ function show(L, n) {
 export function tap(g) {
   // a finger on the map while we ask
   if (mode !== 'map' && mode !== 'spot') return;
-  const i = world.turf.tiles.findIndex((t) => inside(t.ring, g.x, -g.y, 0)),
+  const i = blockAt(g.x, -g.y),
     L = near(g.x, g.y, 1)[0];
   if (i < 0 && !L) return;
   if (city && Math.max(Math.abs(g.x), Math.abs(g.y)) > city.REACH && L) return show([L], 0); // near the edge of this map: move the map there first
   const close = L && Math.hypot(L.x - g.x, L.y - g.y) < 140,
     tile = i < 0 ? L.i : i;
   if (best(g.x, g.y, tile).d > 1e8) return H.toast('Not enough houses there for a base. Try the next street over.');
-  const q = { code: close ? L.code : tag[tile] || '', x: Math.round(g.x), y: Math.round(g.y), i: tile, st: close ? L.st : (world.turf.tiles[tile].st || [])[0] || world.turf.tiles[tile].name };
+  const q = { code: close ? L.code : codeAt(tile), x: Math.round(g.x), y: Math.round(g.y), i: tile, st: close ? L.st : (world.turf.tiles[tile].st || [])[0] || world.turf.tiles[tile].name };
   H.ui('tap');
   show([q], 0);
 }
@@ -386,7 +399,7 @@ export function open(again = false) {
   list = [];
   const c = carried();
   turn(tour() && !c ? 'map' : 'code');
-  loaded.then(() => {
+  Promise.all([loaded(), TOWN.city ? import('./city.js') : 0]).then(() => {
     const p = city && city.landed(); // the street you picked before this map opened around it
     if (!mode) return;
     if (p) {

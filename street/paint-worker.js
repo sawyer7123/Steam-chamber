@@ -5,11 +5,13 @@ let line = Promise.resolve();
 onmessage = ({ data: m }) => {
   line = line.then(async () => {
     try {
+      if (m.drop) return void P.C.delete(m.drop);
       if (m.add) return void (await P.add(m.add, m.buf, m.X, m.Y));
-      const [a, b] = P.paint(...m.paint);
+      const t = performance.now(),
+        [a, b] = P.paint(...m.paint);
       const A = a.transferToImageBitmap(),
         B = b.transferToImageBitmap();
-      postMessage({ n: m.n, a: A, b: B }, [A, B]);
+      postMessage({ n: m.n, a: A, b: B, ms: performance.now() - t, size: m.paint[2] }, [A, B]);
     } catch (e) {
       postMessage({ n: m.n, bad: String(e) });
     }

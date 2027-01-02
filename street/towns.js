@@ -11,7 +11,6 @@ export const TOWNS = {
     geo: { lon: -110.0065, lat: 53.2788 }, // where the middle of the map lies on the Earth (sky.js). A city has it in city
     areas: { T9V: 'Lloydminster, Alberta side', S9V: 'Lloydminster, Saskatchewan side' },
     half: 6144, // the map runs this many metres from the middle, both ways
-    edge: [-5200, -4600, 5000, 5200], // as far as you can look: west, south, east, north
     cam: [-60, 380, 640], // where the map opens: x, y, how high
     over: [-1054, -600, 1900], // the view behind the postal code screen
     border: 56, // the border markers stand on this line, straight north and south
@@ -28,7 +27,7 @@ export const TOWNS = {
     geo: { lon: -111.407, lat: 56.7145 },
     areas: { T9H: 'Fort McMurray, downtown side', T9J: 'Fort McMurray, hilltop', T9K: 'Fort McMurray, Timberlea side' },
     half: 7168,
-    edge: [-5400, -7000, 5400, 7000],
+    box: [-7168, -11264, 21504, 9216], // the map: west, south, east, north. Out to the airport and Saprae Creek
     cam: [1750, 1050, 640],
     over: [-900, 2500, 2600],
     plate: 'T9H 0A0',
@@ -116,6 +115,7 @@ try {
   /* private window */
 }
 if (VISIT) now = VISIT.base.town;
+if (typeof document === 'undefined' && typeof self !== 'undefined' && self.name) now = self.name; // one of the works' threads: the page says which town (works.js)
 export const id = Object.keys(TOWNS).includes(now) ? now : 'lloyd',
   TOWN = TOWNS[id],
   file = (f) => TOWN.dir + f;

@@ -6,7 +6,7 @@ import { BOOK, TOWN, TOWNS, VISIT, book, id } from './towns.js';
 import * as R from './rules.js';
 import * as C from './compound.js';
 import * as D from './base.js';
-import { inside, world } from './map.js';
+import { blockAt, world } from './map.js';
 import { pc } from './desk.js';
 import { I } from './icons.js';
 
@@ -226,8 +226,8 @@ export function arrive(mid) {
     X = q.X - mid[0],
     Y = q.Y - mid[1],
     T = world.turf.tiles;
-  let i = T.findIndex((t) => inside(t.ring, X, -Y, 0));
-  if (i < 0) i = T.reduce((m, t, n) => (Math.hypot(t.c[0] / 10 - X, t.c[1] / 10 - Y) < Math.hypot(T[m].c[0] / 10 - X, T[m].c[1] / 10 - Y) ? n : m), 0);
+  let i = blockAt(X, -Y);
+  if (i < 0) i = T.reduce((m, t, n) => (!t.void && Math.hypot(t.c[0] / 10 - X, t.c[1] / 10 - Y) < Math.hypot(T[m].c[0] / 10 - X, T[m].c[1] / 10 - Y) ? n : m), 0);
   const L = ground(q, mid, i);
   if (!L.length) return null;
   D.fix(i, L);

@@ -1381,4 +1381,4 @@ const TINT = [
   [at(-93, -547, 36), 60, [122, 106, 90], GRID], // ATB Place
   [at(-410, 6, 34), 60, [104, 142, 176], GLASS], // Stantec Tower
 ];
-export const sights = (mid, half) => sightsOf(LIST, PINS, TINT, mid, half);
+export const sights = (mid, half, O) => sightsOf(LIST, PINS, TINT, mid, half, O);

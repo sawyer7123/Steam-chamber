@@ -1,6 +1,6 @@
 // Fortress yards: the slab, floodlights and wall round every base building. u along the street, v toward it, metres.
 import { C } from './home-art.js';
-import { lite } from './look.js';
+import { lite } from './lite.js';
 const WALL = 3, METAL = 7, LAMP = 9, STUCCO = 12, FLOOD = [255, 246, 226], k = (c, f) => c.map((x) => Math.min(255, x * f));
 const CON = [146, 144, 137], DARK = [58, 63, 70], STEEL = [92, 100, 110], YEL = [236, 178, 44], BLK = [34, 35, 38], TAN = [176, 156, 116], BRASS = [196, 150, 62];
 export function yard(P, l, top, W, F, kind) { // before the building: the ground it stands on
