@@ -491,9 +491,9 @@
     font-size: 16px;
     white-space: nowrap;
   }
-  #war .wfast small {
-    font-size: 11px;
-    line-height: 11px;
+  #war .wclk {
+    right: calc(12px + var(--sr));
+    top: 64px;
   }
   #war .wright {
     grid-area: pow;
@@ -701,9 +701,6 @@
   #sheet .gm {
     margin-bottom: 8px;
     padding: 1px 12px;
-  }
-  body:not(.ph) #sheet .gm + .duo {
-    height: calc(100% - 54px);
   }
   /* the four towns beside each other */
   #sheet.mp {

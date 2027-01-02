@@ -171,6 +171,21 @@
   font-size: 13px;
   position: relative;
 }
+/* on a phone they wait behind one button, so the map stays readable */
+.tsx {
+  display: none;
+}
+@media (max-width: 699px) and (orientation: portrait), (max-height: 519px) and (orientation: landscape) {
+  .tsx {
+    display: block;
+  }
+  .tst2 button {
+    height: 36px;
+  }
+  .tst2:not(.on) button:not(.tsx) {
+    display: none;
+  }
+}
 @media (max-width: 385px) {
   .tst2 {
     gap: 4px;

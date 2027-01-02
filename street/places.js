@@ -16,14 +16,14 @@ const MIN = 6e4,
     test: 24,
     more: 6, // spots you can buy on top
     spot: 1, // what the first one costs, as a share of what a street of your level holds. Every next one costs that much more
-    shut: 30 * MIN, // how long a place is busy after you dropped in
-    atm: 4 * HOUR,
+    best: 1.2, // you can play as often as you like, so a visit to the best kind of place pays at most this much against a big store
+    off: 5, // minutes off your builds for every star
+    safe: 3 * HOUR, // the longest shield a hotel gives
     hour: 0.02, // an hour's pay and a visit, as a share of what a street of your level holds (R.loot)
     drop: 0.03,
     full: 8, // hours until a place of yours is full
     set: 3, // that many of one kind pay half more
     rush: 0.6, // the same for an hour off everything you are building
-    open: 0.3, // and to have every place open again
     belt: 3, // boosts you can carry into one fight
     trouble: [9 * MIN, 16 * MIN], // of playing, between two lots of trouble
     near: 3000,
@@ -40,7 +40,7 @@ export const GEAR = {
   tech: { n: 'Jammed cameras', t: 'their guns sleep for the first 5 seconds', dark: 5 },
   bar: { n: 'Bar talk', t: 'a third of their guards took the night off', guards: 0.67 },
 };
-const NOW_ = { build: 'Half an hour off everything you are building', hotel: 'An hour of shield for your street' };
+const NOW_ = { build: 'Up to 15 minutes off everything you are building', hotel: 'An hour more of shield for your street, up to 3 hours' };
 
 // ---------- loading ----------
 let G = null, // what the game lends us (game.js)
@@ -198,18 +198,18 @@ async function draw() {
   T.minFilter = THREE.LinearMipmapLinearFilter;
   g.setAttribute('position', new THREE.BufferAttribute(P, 3));
   g.setAttribute('q', new THREE.BufferAttribute(Q, 4));
-  U = { map: { value: T }, gap: { value: 30 }, px: { value: 40 }, h: { value: 800 }, dpr: { value: 1 }, show: { value: 1 }, wide: { value: 1 }, one: { value: -1 }, hot: { value: -1 }, t: uni.time };
+  U = { map: { value: T }, gap: { value: 30 }, px: { value: 40 }, h: { value: 800 }, dpr: { value: 1 }, show: { value: 1 }, wide: { value: 1 }, lid: { value: 2 }, one: { value: -1 }, hot: { value: -1 }, t: uni.time };
   const mat = new THREE.ShaderMaterial({
     uniforms: U,
     transparent: true,
     depthTest: false,
     depthWrite: false,
-    vertexShader: `attribute vec4 q; uniform float gap,px,h,dpr,show,wide,one,hot,t; varying vec2 vC; varying float vA;
+    vertexShader: `attribute vec4 q; uniform float gap,px,h,dpr,show,wide,one,hot,t,lid; varying vec2 vC; varying float vA;
       void main(){ vC=q.xz; bool mine=q.z>1.5&&q.z<2.5||q.z>3.5;
         float on=mine?1.:smoothstep(gap*.99,gap*1.01,q.y); on*=smoothstep(12000.,11000.,wide);
         if(one>-.5) on=abs(q.w-one)<.5?1.25:0.; if(hot>-.5&&abs(q.w-hot)<.5) on=1.3; on*=show; vA=min(1.,on);
         float hop=(q.z>3.5||abs(q.w-hot)<.5)?abs(sin(t*3.2+q.w))*.16:0., s=px*on*(mine?1.18:1.);
-        vec4 p=projectionMatrix*viewMatrix*vec4(position,1.); p.y+=s*(.47+hop)*2./h*p.w; gl_Position=s<5.?vec4(2.,2.,2.,1.):p; gl_PointSize=s*dpr; }`,
+        vec4 p=projectionMatrix*viewMatrix*vec4(position,1.); p.y+=s*(.47+hop)*2./h*p.w; if(one<-.5&&p.y>lid*p.w) s=0.; gl_Position=s<5.?vec4(2.,2.,2.,1.):p; gl_PointSize=s*dpr; }`,
     fragmentShader: `uniform sampler2D map; varying vec2 vC; varying float vA; void main(){ vec2 c=gl_PointCoord; vec4 m=texture2D(map,vec2((vC.x+c.x)/${ORDER.length}.,1.-(vC.y+c.y)/${STATE.length}.)); if(m.a<.02) discard; gl_FragColor=vec4(m.rgb,m.a*vA); }`,
   });
   pts = new THREE.Points(g, mat);
@@ -220,6 +220,7 @@ async function draw() {
     U.gap.value = o.gap;
     U.px.value = o.px;
     U.h.value = innerHeight;
+    U.lid.value = 1 - (2 * lid()) / innerHeight;
     U.dpr.value = r.getPixelRatio();
     U.wide.value = cam.d;
     U.show.value = shown() ? 1 : 0;
@@ -228,6 +229,7 @@ async function draw() {
   };
   scene.add(pts);
 }
+const lid = () => (innerWidth < 700 && innerHeight > innerWidth ? (G.town() ? 150 : 132) : G.town() ? 0 : 58); // no pins under what stands at the top
 const scale = () => {
   // how many metres one pin takes up at this height, and how big it is on the screen
   const m = (2 * cam.d * Math.tan((camera.fov * Math.PI) / 360)) / innerHeight,
@@ -249,7 +251,6 @@ function stateOf(s, p, now) {
   const P = st(s),
     o = P.own[p.id];
   if (o) return o.g ? 4 : waiting(s, p, now) >= 0.2 ? 5 : 2;
-  if (P.cd[p.id] > now) return 3;
   return holder(s, p) > 0 ? 1 : 0;
 }
 function recolour(some) {
@@ -321,7 +322,7 @@ function name() {
       if (n > 13) break;
       const [x, y, ok] = screen(p),
         w = Math.min(130, 12 + p.n.length * 6.4) / 2;
-      if (!ok || x < 20 || x > innerWidth - 20 || y < 60 || y > innerHeight - 20 || (hr && y > hr.top - 18 && y < hr.bottom)) continue;
+      if (!ok || x < 20 || x > innerWidth - 20 || y < Math.max(60, lid() + 50) || y > innerHeight - 20 || (hr && y > hr.top - 18 && y < hr.bottom)) continue;
       if (used.some((u) => Math.abs(u[0] - x) < u[2] + w && Math.abs(u[1] - y) < 19) || hooks.zones.some((z) => x + w > z[0] && x - w < z[2] && y + 18 > z[1] && y < z[3])) continue;
       used.push([x, y, w]);
       const e = (tags[n] ||= box.appendChild(document.createElement('span')));
@@ -345,6 +346,7 @@ const around = (x, y, r) => {
 };
 function under(px, py, near) {
   // the pin under a finger
+  if (py < lid()) return null;
   const g = groundAt(px, py + 18);
   if (!g) return null;
   const o = scale(),
@@ -367,6 +369,7 @@ export function st(s) {
   const P = s.pl && typeof s.pl === 'object' ? s.pl : (s.pl = own0());
   if (P === st.ok) return P; // looked at already: this is asked for every pin there is
   st.ok = P;
+  P.cd = {}; // places used to be closed for a while after a visit
   for (const [k, v] of Object.entries(own0())) if (P[k] === undefined || P[k] === null || typeof P[k] !== typeof v) if (k !== 'run') P[k] = v;
   return P;
 }
@@ -399,15 +402,9 @@ function hourly(s, k, set = bonus(s, k)) {
 function visitPay(s, p, m = 1) {
   const u = G.R.loot(hq(s)),
     K = KIND[p.k],
-    k = OURS.drop * m * tired(s) * (holder(s, p) > 0 ? 0.6 : 1) * (lights() ? 2 : 1),
+    k = OURS.drop * m * (holder(s, p) > 0 ? 0.6 : 1) * (lights() ? 2 : 1),
     f = (v, w) => (w ? Math.max(40 * m, Math.round((v * w * k) / 5) * 5) : 0);
-  return { cash: f(u.cash, K.cash), oil: f(u.oil, K.oil) };
-}
-function tired(s, now = Date.now()) {
-  // everybody knows your face after a while: every visit within the hour pays a little less
-  const P = st(s);
-  P.h = P.h.filter((t) => now - t < HOUR);
-  return s.test ? 1 : Math.max(0.3, 1 - 0.07 * P.h.length);
+  return { cash: f(u.cash, Math.min(OURS.best, K.cash)), oil: f(u.oil, K.oil) };
 }
 function waiting(s, p, now = Date.now()) {
   // what lies ready at one of yours, as a share of a full load
@@ -519,8 +516,7 @@ export const pot = (s, p, k = 1) => {
   return { cash: Math.round(u.cash * 0.3 * k * (K.cash || 0.2)), oil: Math.round(u.oil * 0.3 * k * (K.oil || 0)) };
 };
 function claim(s, p, now) {
-  st(s).own[p.id] = { k: p.k, n: p.n, x: p.ax, y: p.ay, a: now - 30 * MIN };
-  delete st(s).cd[p.id];
+  st(s).own[p.id] = { k: p.k, n: p.n, x: p.ax, y: p.ay, a: now };
   recolour([p]);
 }
 
@@ -538,12 +534,6 @@ export function tick(s, now = Date.now()) {
   const A = Object.keys(P.own)
     .map((id) => BY.get(id))
     .filter(Boolean);
-  for (const id in P.cd)
-    if (P.cd[id] <= now) {
-      delete P.cd[id];
-      const p = BY.get(id);
-      if (p) A.push(p);
-    }
   if (A.length) recolour(A);
   if (s.L && tick.rev !== s.L.rev) {
     tick.rev = s.L.rev; // a street changed hands
@@ -677,7 +667,6 @@ export function show(p, note) {
     K = KIND[p.k],
     o = P.own[p.id],
     h = holder(s, p),
-    cd = s.test ? 0 : Math.max(0, (P.cd[p.id] || 0) - now),
     n = count(s, p.k),
     u = hourly(s, p.k, n + (o ? 0 : 1) >= OURS.set ? 1.5 : 1),
     b = blockOf(p),
@@ -689,7 +678,7 @@ export function show(p, note) {
   else {
     const v = o && load_(s, p, now),
       any = v && v.cash + v.oil > 0;
-    main = `<div class=pzw><button class="go big ${cd ? 'grey' : ''}" data-a=pl-drop ${cd ? 'disabled' : ''}>${cd ? `Busy for ${wait(cd)}` : 'Drop in'}<small>${cd ? 'They need a break from you' : PLAY[gameAt(s, p)]}</small></button><p>${does(p.k)}${does(p.k) ? '. ' : ''}${lo.cash || lo.oil ? `Pays ${range(lo, hi)}.` : ''}${lights() ? ' <b class=pza>Double while the northern lights are up.</b>' : ''}</p></div>${
+    main = `<div class=pzw><button class="go big" data-a=pl-drop>Drop in<small>${PLAY[gameAt(s, p)]}</small></button><p>${does(p.k)}${does(p.k) ? '. ' : ''}${lo.cash || lo.oil ? `Pays ${range(lo, hi)}.` : ''}${lights() ? ' <b class=pza>Double while the northern lights are up.</b>' : ''}</p></div>${
       o
         ? `<div class=pzw><button class="go big ${any ? '' : 'grey'}" data-a=pl-take ${any ? '' : 'disabled'}>${any ? `Collect ${coins(v)}` : 'Nothing yet'}<small>${coins(u)} an hour, for up to ${OURS.full} hours</small></button></div>`
         : h > 0
@@ -744,10 +733,9 @@ export function page(k) {
   }
   const row = (p) => {
     const o = P.own[p.id],
-      h = o ? 0 : holder(s, p),
-      cd = s.test ? 0 : (P.cd[p.id] || 0) - now;
+      h = o ? 0 : holder(s, p);
     return `<button class=pzr data-a=pl-see data-k="${p.id}" style="--c:${KIND[p.k].c}"><span class=pzi>${ICON[p.k]}</span><span class=pzl><b>${esc(p.n)}</b><small>${KIND[p.k].n}, ${km(far(p))}</small></span>${
-      o ? (o.g ? '<em class=bad>Trouble</em>' : `<em class=ok>${Math.round(100 * waiting(s, p, now))}% full</em>`) : cd > 0 ? `<em>${wait(cd)}</em>` : h > 0 ? `<img src="${G.mug(h)}" alt="${G.R.BOSS[h - 1]}" style="--c:${G.face(h)}">` : '<em class=ok>Free</em>'
+      o ? (o.g ? '<em class=bad>Trouble</em>' : `<em class=ok>${Math.round(100 * waiting(s, p, now))}% full</em>`) : h > 0 ? `<img src="${G.mug(h)}" alt="${G.R.BOSS[h - 1]}" style="--c:${G.face(h)}">` : '<em class=ok>Free</em>'
     }</button>`;
   };
   G.card(
@@ -769,7 +757,6 @@ const building = (s) => s.b.filter((b) => b.end > Date.now()).length,
       c = (k) => Math.round((G.R.loot(hq(s)).cash * k) / 10) * 10;
     return [
       ['rush', 'An hour off your builds', `${b} building${b === 1 ? '' : 's'} on the go`, c(OURS.rush), b ? '' : 'Nothing is being built right now'],
-      ['open', 'Open every place again', 'No more waiting to drop in', c(OURS.open), s.test || Object.keys(P.cd).length ? '' : 'They are all open'],
       ['more', 'Hold one more place', `${P.more} of ${OURS.more} bought`, Math.min(c(OURS.spot * (P.more + 1)), Math.round(G.R.cap(s, 'cash') * 0.9)), P.more >= OURS.more ? 'You have them all' : ''],
     ];
   };
@@ -782,11 +769,6 @@ function buy(k) {
   if (s.cash < q[3]) return void G.toast('Not enough cash for that yet.');
   s.cash -= q[3];
   if (k === 'rush') G.R.rush(s, 1, Date.now());
-  if (k === 'open') {
-    P.cd = {};
-    P.h = [];
-    recolour();
-  }
   if (k === 'more') P.more++;
   SND.ui('buy');
   G.save();
@@ -861,7 +843,6 @@ async function play(s, p, game) {
 async function dropIn(p) {
   const s = G.s,
     P = st(s);
-  if (!s.test && P.cd[p.id] > Date.now()) return;
   const r = await play(s, p, gameAt(s, p));
   if (G.s !== s) return;
   if (!r || !r.m) return show(p); // nothing won, nothing lost
@@ -871,8 +852,6 @@ async function dropIn(p) {
     note = `<div class=pzv><small>You got</small>${coins(v, 1)}${arm(s, K.b, m)}</div>${stamp(s, p.k)}`;
   s.cash += v.cash; // what you win always fits, full stores or not
   s.oil += v.oil;
-  P.h.push(Date.now());
-  if (!s.test) P.cd[p.id] = Date.now() + (p.k === 'btc' ? OURS.atm : OURS.shut);
   SND.ui('buy');
   recolour([p]);
   G.save();
@@ -884,12 +863,15 @@ function arm(s, k, m) {
   if (!k) return '';
   const P = st(s);
   if (k === 'build') {
-    const n = G.R.rush(s, 0.5 * m, Date.now());
-    return `<small>${n ? `${30 * m} minutes off ${n > 1 ? 'everything you are building' : 'what you are building'}.` : 'Nothing is being built, so no time to save.'}</small>`;
+    const n = G.R.rush(s, (OURS.off * m) / 60, Date.now());
+    return `<small>${n ? `${OURS.off * m} minutes off ${n > 1 ? 'everything you are building' : 'what you are building'}.` : 'Nothing is being built, so no time to save.'}</small>`;
   }
   if (k === 'hotel') {
-    s.shield = Math.max(Date.now(), s.shield || 0) + HOUR;
-    return '<small>Your street is safe for an hour longer.</small>';
+    const now = Date.now(),
+      a = Math.max(now, s.shield || 0),
+      b = Math.max(a, Math.min(a + HOUR, now + OURS.safe));
+    s.shield = b;
+    return b - a > MIN ? '<small>Your street is safe for an hour longer.</small>' : '<small>Your street is safe for a good while already.</small>';
   }
   if (!GEAR[k]) return '';
   const B = Object.keys(P.b);
@@ -907,15 +889,13 @@ export function go(p) {
   setTimeout(() => hot === p && ((hot = null), redraw()), 9000);
   G.refresh();
 }
-const closest = (k, free) => {
+const closest = (k) => {
   const s = G.s,
-    H = s.home >= 0 ? G.D.spot(s.home) : cam,
-    now = Date.now(),
-    P = st(s);
+    H = s.home >= 0 ? G.D.spot(s.home) : cam;
   let b = null,
     m = 1e9;
   for (const p of L) {
-    if (p.k !== k || (free && P.cd[p.id] > now)) continue;
+    if (p.k !== k) continue;
     const d = Math.hypot(p.x - H.x, p.y - H.y);
     if (d < m) ((m = d), (b = p));
   }
@@ -931,8 +911,8 @@ export async function click(a, e) {
   if (a === 'pl-buy') return buy(k);
   if (a === 'pl-see') return BY.has(k) && go(BY.get(k));
   if (a === 'pl-kind') {
-    const q = closest(k, !s.test);
-    return q ? go(q) : G.toast('They are all busy right now.');
+    const q = closest(k);
+    return q ? go(q) : G.toast('There is none in this town.');
   }
   if (a === 'pl-all') {
     collect(

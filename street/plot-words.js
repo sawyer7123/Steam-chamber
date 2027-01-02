@@ -3,6 +3,21 @@
 // A reply that starts with + is said with a smile, one that starts with - is said angry. Straight quotes in here turn into curly ones on the screen.
 
 // ---------- who they are ----------
+// why somebody comes to your base. {m} = what they hold against you, in their words
+export const COMES = {
+  said: 'You picked a fight with {him} on the phone.',
+  miss: 'You didn’t pick up when {he} called.',
+  hung: 'You hung up on {him}.',
+  deal: '{He} broke the deal you two had.',
+  lights: '{He} messed with your guns first, and now {he} wants to use that.',
+  old: '{He} hasn’t forgotten this: “{m}.”',
+  rich: '{He} saw how much cash you keep at home.',
+  bored: 'You have no truce with {him}, and {he} felt like a fight.',
+};
+// when there is nothing to remember yet: after you, either way, with you
+export const SIDE = ['{He} doesn’t like you, and that is enough.', 'You two have no history yet.', 'You two get along fine.'];
+// what they remember that counts against you
+export const SORE = new Set('road mouth brawl ice bill snoop mine soldback ransom better took flat tried sting rat ratx cross sign against passed snitch unpaid wash nokids thief dogmoney cheat bored lied bought bag shovel half frame box plow plaster toaster dance noloan pays0 squeeze boost wheel nocall hangup knees weld ditch nocome accused fired jobno booth marker water bus second'.split(' '));
 export const WHO = [
   { name: 'You', short: 'You' },
   { name: 'Dozer McGraw', short: 'Dozer', line: 'Hits first. Explains later.', he: ['he', 'him', 'his'] },
@@ -2647,6 +2662,7 @@ export const NEWS = {
   trap: '{w}',
   job: ['Somebody slid a note under your door.', "There's a note under your wiper. It isn't a ticket.", "There's a note in your left mitt. You didn't put it there."],
   jobdone: ['Job done. {w}', 'Done, and nobody saw a thing. {w}', "That's the job done. There's an envelope in your truck. {w}"],
+  joboff: ['That job is off. Nobody can do it any more, so nobody blames you.'],
   jobgone: [
     'You ran out of time on that job. Somebody else got the envelope.',
     'Too slow on that job. They got somebody\'s nephew to do it.',
@@ -2726,6 +2742,30 @@ export const JOB = {
   save: ['Throw {x} off {st}', "{x}'s moving in on {st}. Somebody's grandma lives there. Could be anybody's. Could be mine.", "Get {x} off {st}. That's too close to my place."],
   judas: ['Break your truce with {x}', "Hit one of {x}'s streets while you've still got a truce. It's ugly, so it pays.", "You've got a truce with {x}. Break it. I'll make it worth the looks you get."],
   nohouse: ["Win on {x}'s street, leave the house", "Win on one of {x}'s streets and don't touch the house. {x}'s cat lives in there. I like the cat.", "Win on one of {x}'s streets, but leave me the house. I've measured it for curtains."],
+};
+// how you do it, in plain words
+export const HOW = {
+  fell: 'Attack {x}. In the fight, tap a squad, then tap the {w}. You can do it over more than one fight.',
+  bossup: 'Attack {x} and win one star. Then tap End battle before {he} falls.',
+  nopower: 'Attack any street and win one star. Leave Plane, First aid and Horn alone.',
+  sector: 'Attack a street in {w} and win two stars.',
+  novault: 'Attack {x}. Tap a squad, then tap the house in the middle. End the battle when it falls.',
+  dark: 'Attack any street and win one star. While you have this job, their guns always start dark.',
+  truce: 'Call one of the three gang bosses and ask for a truce. Then leave that gang alone until the time is up.',
+  friends: 'Two of them like you already. Win over the third one with a gift or a truce.',
+  collect: 'Attack streets. All the cash and oil you carry home counts.',
+  lose: 'Attack {x} with one squad. Then tap End battle before you win a star.',
+  board: 'Open Billboards in your phone and pick a line about {x}.',
+  wall: 'Attack {x} on a street of level 2 or more, those have walls. Tap a squad, then tap a piece of the wall.',
+  full: 'Attack the easiest street {x} has and win all three stars.',
+  quick: 'Pick an easy street and hold your finger down to send everyone in at once. Win one star, then tap End battle.',
+  small: 'Attack an easy street with {k} squads at most and win one star.',
+  bossdown: 'Attack {x}. {He} is out on the street for sure. Tap Everyone, then tap {him}.',
+  gift: 'Call {x} and pick Send a gift.',
+  feud: 'Call the Fixer and pick Start a fight, then blame {x}. It can take more than one call.',
+  save: 'Go to the street and win two stars there.',
+  judas: 'Attack {x} while the truce still holds. The town will call you a rat for it.',
+  nohouse: 'Attack {x} and start with the buildings on the outside. End the battle at one star, before the house falls.',
 };
 export const KIND = { cannon: 'cannons', tower: 'lookout towers', coil: 'mortars', mg: 'machine gun nests', vault: 'vaults', tank: 'oil tanks', shop: 'corner stores', pump: 'pumpjacks', yard: 'camps' };
 // the secrets that can end up on a billboard: what Nikki says about it, and what the sign says

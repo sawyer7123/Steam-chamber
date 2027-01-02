@@ -4,7 +4,7 @@ import { atan2, cos, hypot, sin } from './exact.js'; // the same on every phone,
 import { T } from './clash.js';
 import { CREW, HIT, HP, WHP, reach, row } from './rules.js';
 import { arm, fire, wheels } from './guns.js';
-export const RULES = 3; // one higher whenever the same orders could end differently from now on, also when buildings move: a buddy's fight from before that can't be shown any more (buddy.js). 2 = bases keep clear of the real width of the streets
+export const RULES = 4; // one higher whenever the same orders could end differently from now on, also when buildings move: a buddy's fight from before that can't be shown any more (buddy.js). 2 = bases keep clear of the real width of the streets
 export const TILE = 8, // one Clash tile in metres on our streets
   TIME = 180,
   STEP = 0.1;
@@ -139,6 +139,18 @@ const cell = (g, x, y) => {
     j = Math.floor((y - g.y) / g.c);
   return i < 0 || j < 0 || i >= g.w || j >= g.h ? -1 : j * g.w + i;
 };
+function open(g, x, y) {
+  // the nearest place to stand
+  if (!g.s[cell(g, x, y)]) return [x, y];
+  for (let d = 3; d < 60; d += 3)
+    for (let i = 0; i < 16; i++) {
+      const X = x + cos(i * 0.3927) * d,
+        Y = y + sin(i * 0.3927) * d,
+        k = cell(g, X, Y);
+      if (k >= 0 && !g.s[k] && !g.k[k]) return [X, Y];
+    }
+  return [x, y];
+}
 export const shutAt = (r, x, y) => solid(r.g, cell(r.g, x, y)); // a wall or a house there, for drawing
 const solid = (g, k, hop) => k >= 0 && (g.s[k] || (!hop && g.k[k])); // hop: somebody who climbs over walls
 function clear(g, x, y, X, Y, hop) {
@@ -278,6 +290,7 @@ const thru = (r, u, S) => () => {
   return r.w.map((w) => Math.min(700, 8 + Math.round((w.hp / hit) * pace)));
 };
 const over = (r) => () => r.w.map(() => 26); // for those who climb over: a short detour is better than a climb
+const about = (r) => () => r.w.map(() => 900); // for medics, who break nothing: all the way round, through a gap somebody else made
 const soft = (r) => () => r.w.map(() => 40); // for a keg: straight at the wall
 const field = (r, t, k, u) => {
   // the way to a place to shoot at building t from
@@ -286,7 +299,7 @@ const field = (r, t, k, u) => {
     ? keep(r, t.n * 100 + 99, t.x, t.y, EDGE + 3, 1, soft(r), u)
     : keep(r, t.n * 100 + Math.round(S.range * 4), t.x, t.y, EDGE + S.range * TILE - 1.5, !HIGH(S), thru(r, u, S), u);
 };
-const way = (r, u, S, key, x, y) => keep(r, key + (u.hops ? 'h' : ''), x, y, 4, 0, u.hops ? over(r) : thru(r, u, S), u); // the way to a place itself
+const way = (r, u, S, key, x, y) => keep(r, key + (u.hops ? 'h' : ''), x, y, 4, 0, u.hops ? over(r) : u.k === 'medic' ? about(r) : thru(r, u, S), u); // the way to a place itself
 
 export function raid(list, crew, gear = 0, walls = null, x = {}) {
   // crew = squads waiting to go in. x: w = how strong a squad is (camp places it stands for), by and o = whose squads and whose base, guards = [{ k, n: building they stand by, w, o: whose, if not the owner's }],
@@ -853,6 +866,7 @@ function shoot(r, u, S, X, Y, on) {
     d = hypot(X - u.x, Y - u.y),
     s = { u: u.id, k: u.k, x: u.x, y: u.y, z: S.air ? 14 : 3, X, Y, Z: q ? (T[q.k].air ? 14 : 3) : on.k ? 4 : 2, ...(q ? { v: q.id } : on.k ? { b: on.n } : {}) };
   r.shots.push(s);
+  u.shot = r.time;
   if (v) {
     s.t = d / v;
     r.fly.push({ at: r.time + s.t, on, dmg, by: u, X, Y });
@@ -967,7 +981,7 @@ function pick(r, u) {
       o = null;
     for (const b of r.b)
       if (stands(b) && (!only || only(b))) {
-        const e = hypot(b.x - u.x, b.y - u.y);
+        const e = hypot(b.x - u.x, b.y - u.y) + (b.n === u.skip ? 400 : 0);
         if (e < m) {
           m = e;
           o = b;
@@ -1083,6 +1097,8 @@ function medic(r, u, S, stay) {
         (1 - q.hp / q.max) * 70 -
         (q.k === 'boss' ? 10 : 0) -
         (q === u.p ? 8 : 0) +
+        (q.hp > q.max * 0.97 ? 30 : 0) + // somebody who is fine can wait
+        (u.no === q.id && r.time < u.nt ? 60 : 0) + // behind a wall: try the others first
         (q.st === 'run' ? 25 : 0) +
         r.u.reduce((n, o) => n + (o !== u && o.p === q && here(o) ? 20 : 0), 0);
       if (e < m) {
@@ -1107,7 +1123,11 @@ function medic(r, u, S, stay) {
       Y = p.y + (q ? sin(a) * reach * 0.55 : 0);
     if (!clear(r.g, p.x, p.y, X, Y)) [X, Y] = [p.x, p.y];
     u.st = 'go';
-    if (u.w0 !== undefined) u.w0 = undefined; // somebody else breaks the walls
+    if (u.w0 !== undefined) {
+      u.w0 = undefined; // somebody else breaks the walls
+      u.no = p.id;
+      u.nt = r.time + 6;
+    }
     march(r, u, S, `m${p.id}`, X, Y);
     if (d > reach) return true;
   } else {
@@ -1267,6 +1287,7 @@ export function order(r, ids, o) {
       if (o && o.u !== undefined && !may(u, r.u[o.u])) return;
       if (o && o.n !== undefined && (u.side || !stands(r.b[o.n]))) return;
       let p = o && { ...o };
+      if (p && p.k === 'go' && !u.S.air) [p.x, p.y] = open(r.g, p.x, p.y); // a tap on a roof means next to that house
       if (p && p.k === 'go' && L.length > 1) {
         // side by side, not on one spot
         const s = ((i % w) - (Math.min(w, L.length - Math.floor(i / w) * w) - 1) / 2) * 10.5,
@@ -1377,13 +1398,31 @@ function obey(r, u, S) {
       }
     }
   }
-  if (r.time - o.busy > (u.side ? 12 : 5) && u.mor > 60) u.ord = null; // nothing to do here: back to their own ideas
+  if (r.time - o.busy > (u.side ? 12 : 5) && (u.mor > 60 || r.time - o.busy > 12)) u.ord = null; // nothing to do here: back to their own ideas. Shaken people get a little longer to catch their breath
   return true;
 }
 const GUNS = new Set(['cannon', 'tower', 'coil', 'mg', 'hid']);
 
 // ---------- what they do on their own ----------
+function unstick(r, u) {
+  // OURS: nobody stands about while there is something left to do. Six seconds on one spot without a shot, and they try something else
+  if (u.at0 === undefined || u.st === 'hold' || u.ord || hypot(u.x - u.ax, u.y - u.ay) > 5) {
+    u.ax = u.x;
+    u.ay = u.y;
+    u.at0 = r.time;
+    return;
+  }
+  if (r.time - Math.max(u.at0, u.shot || 0) < 6) return;
+  u.at0 = r.time;
+  u.sick = r.time + 5; // leave those people for now
+  u.foe = -1;
+  u.skip = u.t ? u.t.n : -1; // and that building
+  u.t = null;
+  u.ld = u.X = u.wx = u.w0 = undefined;
+  u.set = u.jam = 0;
+}
 function raider(r, u, S) {
+  if (u.k !== 'medic') unstick(r, u);
   if (u.ord && obey(r, u, S)) return;
   if (u.k === 'medic') {
     medic(r, u, S);
@@ -1415,8 +1454,11 @@ function raider(r, u, S) {
 }
 function lead(r, u, S) {
   // a Boss with nobody telling him what to do stays with his people: where most of them are, a little behind
-  const L = r.u.filter((q) => q !== u && q.side === u.side && here(q) && q.st !== 'run' && q.o === u.o && !T[q.k].air);
+  const L = r.u.filter((q) => q !== u && q.side === u.side && here(q) && q.st !== 'run' && q.o === u.o && q.k !== 'medic' && !T[q.k].air); // not a medic: they follow him
   if (!L.length) return false;
+  // once he has picked his building he sticks to it. Turning back to his people every time they were 30 metres off left him walking up and down on one spot
+  if (u.ld !== undefined && u.t && u.t.n === u.ld && stands(u.t)) return false;
+  u.ld = undefined;
   let best = L[0],
     m = -1e9;
   for (const q of L) {
@@ -1426,7 +1468,18 @@ function lead(r, u, S) {
       best = q;
     }
   }
-  if (hypot(best.x - u.x, best.y - u.y) < 30) return false; // close enough: pick a building like everyone else
+  if (hypot(best.x - u.x, best.y - u.y) < 30) {
+    // close enough: he helps them with what they are at, or picks a building like everyone else
+    const t = best.t && stands(best.t) ? best.t : pick(r, u);
+    if (!t) return false;
+    if (u.t !== t) {
+      u.t = t;
+      u.X = u.wx = u.w0 = undefined;
+      u.set = u.jam = 0;
+    }
+    u.ld = t.n;
+    return false;
+  }
   u.st = 'go';
   if (u.w0 !== undefined && smash(r, u, S)) return true;
   march(r, u, S, `l${best.id}`, best.x, best.y);

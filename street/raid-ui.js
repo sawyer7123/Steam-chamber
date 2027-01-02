@@ -20,6 +20,9 @@ const $ = (id) => document.getElementById(id),
     return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;
   },
   svg = (d) => `<svg viewBox="0 0 48 48"><g stroke="#17110b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">${d}</g></svg>`;
+const GOF = '<svg viewBox="0 0 26 20" aria-hidden=true><path d="M2 2l11 8-11 8zM13 2l11 8-11 8z"/></svg>',
+  GO1 = '<svg viewBox="0 0 20 20" aria-hidden=true><path d="M4 2l13 8-13 8z"/></svg>',
+  HOLD2 = '<svg viewBox="0 0 20 20" aria-hidden=true><path d="M4 3h4.500v14H4zM11.500 3H16v14h-4.500z"/></svg>';
 const IC = {
   strike: svg(
     '<g transform="rotate(38 24 24)"><path d="M24 3c2.500 0 3.500 3 3.500 9v22L24 45l-3.500-11V12c0-6 1-9 3.500-9z" fill="#ffd23f"/><path d="M3 15h42c1 3 0 6-3 7H6c-3-1-4-4-3-7z" fill="#ffb21a"/><path d="M15 36h18v4.500H15z" fill="#ffb21a"/><path d="M16 5h16" stroke-width="3.400"/></g><path d="M8 33c0-3 2-5 3.500-5S15 30 15 33v6H8zM33 37c0-3 2-5 3.500-5S40 34 40 37v6h-7z" fill="#3a4049"/>',
@@ -130,8 +133,8 @@ function build() {
     };
   box.className = `${side ? 'def' : 'att'}${B.watch ? ' watch' : ''}${n > 6 ? ' two' : ''}`;
   box.innerHTML = `<div class=whead><div class="wfoe t" style="--c:${D.COL[o] || '#ffb21a'}">${H.ic}<div><small>${H.small}</small><b>${H.name}</b><span>${H.sub}</span></div></div><div class="wtime t"><b></b><div class=wst></div></div></div>
-<div class=wloot hidden></div><div class=wstar hidden></div>${raid.eye2 || ''}
-<div class=wbot><div class="wsay t" hidden></div><div class=wrow><div class=wleft><button class="go wend" data-a=quit></button><button class="go red wnext" data-a=nextb hidden>Next street</button><button class="go wfast" data-a=fast hidden></button></div><div class=wright>${
+<div class=wloot hidden></div><div class=wclk hidden><button class=wpause data-a=wpause aria-label="Pause"></button><button class=wfast data-a=fast aria-label="Double speed"></button></div><div class=wstar hidden></div>${raid.eye2 || ''}
+<div class=wbot><div class="wsay t" hidden></div><div class=wrow><div class=wleft><button class="go wend" data-a=quit></button><button class="go red wnext" data-a=nextb hidden>Next street</button></div><div class=wright>${
     B.watch
       ? ''
       : `<button class="pw all" data-w=all aria-label="Everyone">${IC.all}<small>Everyone</small></button>${Object.keys(POWERS)
@@ -139,7 +142,7 @@ function build() {
           .join('')}`
   }</div></div>${n ? `<div class=wcards style="--n:${per}">${B.cards.map((c, i) => `<button class=sq data-w=c data-n=${i} aria-label="${crowd(c.k, B.gear)}">${pc('@' + c.k, c.k === 'boss' ? 0 : B.gear)}<b class=t></b><u></u><i class=hb><i></i></i><i class=nb><i></i></i></button>`).join('')}</div>` : ''}</div>`;
   const f = (c) => box.querySelector(c);
-  E = { time: f('.wtime b'), st: f('.wst'), loot: f('.wloot'), star: f('.wstar'), say: f('.wsay'), end: f('.wend'), next: f('.wnext'), fast: f('.wfast'), all: f('.all'), pw: Object.fromEntries(Object.keys(POWERS).map((k) => [k, f(`.${k}`)])) };
+  E = { time: f('.wtime b'), st: f('.wst'), loot: f('.wloot'), star: f('.wstar'), say: f('.wsay'), end: f('.wend'), next: f('.wnext'), clk: f('.wclk'), fast: f('.wfast'), stop: f('.wpause'), all: f('.all'), pw: Object.fromEntries(Object.keys(POWERS).map((k) => [k, f(`.${k}`)])) };
   box.querySelectorAll('.sq').forEach((e, i) => {
     const c = B.cards[i];
     Object.assign(c, { el: e, n: e.querySelector('b'), ic: e.querySelector('u'), hp: e.querySelector('.hb i'), nv: e.querySelector('.nb i'), was: {} });
@@ -163,9 +166,17 @@ function show(now) {
   set(was, 's', `${r.stars}|${r.pct}`, () => (E.st.innerHTML = `${[1, 2, 3].map((n) => `<i class="${n <= r.stars ? 'on' : ''}">★</i>`).join('')}<b>${r.way ? `${r.stars}/3` : `${r.pct}%`}</b>`));
   set(was, 'end', B.watch ? (raid.head && raid.head.end) || 'Return home' : side ? 'Skip' : go ? 'End battle' : 'Leave', (v) => (E.end.textContent = v));
   set(was, 'next', !go && !side && !free && raid.more, (v) => (E.next.hidden = !v));
-  set(was, 'fast', go && raid.g === undefined ? pace : 0, (v) => {
-    E.fast.hidden = !v;
-    E.fast.innerHTML = `${v}x<small>speed</small>`;
+  box.classList.toggle('went', go || raid.g !== undefined);
+  set(was, 'fast', go && raid.g === undefined && !r.over ? pace : 0, (v) => {
+    // it says what you get, and it is lit while you have it
+    E.clk.hidden = !v;
+    E.fast.innerHTML = `${GOF}<b class=t>${Math.max(2, v)}x</b>`;
+    E.fast.classList.toggle('on', v > 1);
+  });
+  set(was, 'stop', !!raid.stop, (v) => {
+    E.stop.innerHTML = v ? GO1 : HOLD2;
+    E.stop.classList.toggle('on', v);
+    E.stop.setAttribute('aria-label', v ? 'Go on' : 'Pause');
   });
   if (raid.went && raid.eye2) (box.querySelector('.weye')?.remove(), (raid.eye2 = '')); // no time for a look around now
   if (raid.cv) {
@@ -255,7 +266,8 @@ const name = (u) => {
 };
 function say(now = performance.now()) {
   const { raid, r } = B,
-    N = B.news && now < B.news.to ? B.news : null;
+    N = B.news && now < B.news.to ? B.news : null,
+    old = (api.s().told || 0) >= 4 || !!(api.s().P && api.s().P.st && api.s().P.st.n >= 6); // you have done this a few times
   let t = N ? N.t : '',
     c = N ? N.tone : 'tip';
   if (!N && !B.watch && !r.over && raid.g === undefined) {
@@ -264,8 +276,10 @@ function say(now = performance.now()) {
     else if (B.all) t = B.side ? 'Everyone. Tap who to fight, or a spot to hold.' : 'Everyone. Tap what to attack, or a spot to go to.';
     else if (B.sel.length) {
       const u = r.u[B.sel[0]];
-      t = `${crowd(u.k, u.g)}${u.k === 'ice' || u.k === 'boss' ? '' : `, ${R.heads(u)} of ${R.MEN[u.k]} up`}. Tap ${B.side ? 'who to fight' : 'what to attack'}, or a spot to ${B.side ? 'hold' : 'go to'}.`;
-    } else if (B.pick >= 0 && !raid.went && raid.cv) t = `Tap beside the bus to send in ${B.cards[B.pick].k === 'boss' ? 'yourself' : `your ${crowd(B.cards[B.pick].k, B.gear)}`}. Hold to send everyone. Then they start driving.`;
+      if (old) t = `${crowd(u.k, u.g)}${u.k === 'ice' || u.k === 'boss' ? '' : `, ${R.heads(u)} of ${R.MEN[u.k]} up`}. Tap a target.`;
+      else t = `${crowd(u.k, u.g)}${u.k === 'ice' || u.k === 'boss' ? '' : `, ${R.heads(u)} of ${R.MEN[u.k]} up`}. Tap ${B.side ? 'who to fight' : 'what to attack'}, or a spot to ${B.side ? 'hold' : 'go to'}.`;
+    } else if (B.pick >= 0 && !raid.went && old) t = ''; // you know how by now, and the street is easier to see without it
+    else if (B.pick >= 0 && !raid.went && raid.cv) t = `Tap beside the bus to send in ${B.cards[B.pick].k === 'boss' ? 'yourself' : `your ${crowd(B.cards[B.pick].k, B.gear)}`}. Hold to send everyone. Then they start driving.`;
     else if (B.pick >= 0 && !raid.went) t = `Tap outside the white line to send in ${B.cards[B.pick].k === 'boss' ? 'yourself' : `your ${crowd(B.cards[B.pick].k, B.gear)}`}. Hold to send everyone.`;
     else if (B.pick < 0 && raid.went && !B.orders && (api.s().told || 0) < 4 && r.time > 2 && r.time < 11) t = `They fight on their own. To step in, tap a squad, then tap ${B.side ? 'who to fight' : 'what to attack'}.`;
   }
@@ -506,6 +520,13 @@ function heading(x, y) {
 }
 
 // ---------- fingers ----------
+export function pause() {
+  // the clock stops, and you can look round and give orders
+  if (!B || B.r.over || B.raid.done || !B.raid.went || B.raid.g !== undefined) return;
+  B.raid.stop = !B.raid.stop;
+  news(B.raid.stop ? (B.watch ? 'Paused.' : 'Paused. You can still give orders.') : 'Go!', '', B.raid.stop ? 1e9 : 900, 4);
+  show();
+}
 const idle = () => !B || B.watch || B.r.over || B.raid.done;
 hooks.grab = (px, py) => {
   // does this finger belong to us from the start? Yes when it lands on one of your squads, or when you are placing a power
@@ -728,8 +749,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'e') power('rally');
   else if (k === ' ' && B.raid.went) {
     e.preventDefault();
-    B.raid.stop = !B.raid.stop;
-    news(B.raid.stop ? 'Paused. You can still give orders. Space goes on.' : 'Go!', '', B.raid.stop ? 1e9 : 900, 4);
+    pause();
   } else if (k === 'escape') {
     free();
     mark();
@@ -746,7 +766,7 @@ export function pace(dt) {
     think = !B.watch && (B.sel.length || B.all || B.aim || (B.press && B.press.drag)) && now - B.think < 7000;
   slow += ((think ? 0.28 : 1) - slow) * Math.min(1, dt * 12); // OURS: about a quarter of normal speed, seven seconds at most
   box.classList.toggle('slow', slow < 0.7);
-  return slow * (think ? 1 : B.raid.speed || 1);
+  return slow * (B.raid.speed || 1);
 }
 let shown = 0;
 export const atRest = () => !!B && !B.sel.length && !B.all && !B.aim && !B.press && B.hot < 0; // nobody is choosing anything right now

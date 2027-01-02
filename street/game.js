@@ -56,8 +56,39 @@ const phone = () => {
   document.body.classList.toggle('ph', p);
   return p;
 };
+let turn = 0;
+const spin = () => {
+  // one drawing loop, however many fights you go through without coming home
+  cancelAnimationFrame(turn);
+  turn = requestAnimationFrame(loop);
+};
+const TAB = Math.random().toString(36).slice(2),
+  first = () => {
+    // the page you opened last is the one that counts, the way Clash throws the other phone out
+    try {
+      localStorage.setItem(KEY + '.tab', TAB);
+    } catch {
+      /* private: nothing is kept anyway */
+    }
+  },
+  twice = () => {
+    try {
+      const t = localStorage.getItem(KEY + '.tab');
+      return !!t && t !== TAB;
+    } catch {
+      return false;
+    }
+  },
+  dup = () => sheet.hidden && twice(), // closed it somehow: it comes back
+  second = () => {
+    // the game is open in another tab too: this one stops writing, or it would put an old game over the new one
+    gone = true;
+    card('Open in another tab', '<p>Your game is open in another tab or window, and that one is up to date. This one has stopped, so nothing gets lost.</p><button class="go big" data-a=here>Play here instead</button>', 'two');
+    sheet.querySelector('.x').dataset.a = 'here';
+  };
 const save = () => {
   if (away || visit || own || gone) return; // nothing is settled yet, or this is not your street
+  if (twice()) return second();
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
     const d = new Date().toISOString().slice(0, 10);
@@ -76,7 +107,12 @@ const save = () => {
 const read = (k) => {
   try {
     const q = JSON.parse(localStorage.getItem(k));
-    return q && q.v === 1 && Array.isArray(q.b) && q.crew ? q : null;
+    if (!q || q.v !== 1 || !Array.isArray(q.b) || !q.crew) return null;
+    const f = R.fresh(Date.now()); // a save with something missing is put right, never left standing at the door
+    f.id = 1 + Math.max(0, ...q.b.map((b) => (b && b.id) || 0));
+    for (const w in f) if (q[w] === undefined || q[w] === null || Array.isArray(q[w]) !== Array.isArray(f[w])) q[w] = f[w];
+    q.b = q.b.filter((b) => b && R.B[b.k]);
+    return q;
   } catch {
     return null;
   }
@@ -669,7 +705,7 @@ function replay(h, live) {
   RU.open(raid);
   step2back();
   if (live && !live.tut) RU.news('They are almost here. Tap a squad, then tap where it should stand.', 'tip', 5200, 2);
-  requestAnimationFrame(loop);
+  spin();
 }
 function refresh() {
   if (!s || raid) return;
@@ -737,6 +773,8 @@ function ring1() {
     T = placing && R.RANGE[placing.k] && GD.spots();
   D.reach(q ? reachOf(sel.k, sel.l, { ...q, bo: sel.bo }) : T ? T.flatMap(({ n }) => reachOf(placing.k, 1, D.place(s.home, n))) : []);
 } // how far the building you tapped can shoot
+const tips = new Map(); // how long each line of advice has been up
+let tipAt = 0;
 function hud() {
   if (desk || ST.isOn()) {
     ui.hidden = hint.hidden = true;
@@ -769,8 +807,10 @@ function hud() {
     ui.innerHTML = seen = h;
   }
   ui.hidden = !h;
-  const t = s.home < 0 || sel || wsel || !sheet.hidden ? '' : next();
-  hint.hidden = !t;
+  const t = s.home < 0 || sel || wsel || !sheet.hidden || !$('ring')?.hidden ? '' : next(); // one thing at a time: first what just came in
+  if (t && !placing) tips.set(t, (tips.get(t) || 0) + (tipAt ? Math.min(1500, Date.now() - tipAt) : 0));
+  tipAt = t ? Date.now() : 0;
+  hint.hidden = !t || (!placing && tips.get(t) > 9000); // you have had nine seconds to read it: then the street is yours to look at again
   if (hint.textContent !== t) hint.textContent = t;
 }
 const card = (title, html, cls = '') => {
@@ -1135,8 +1175,10 @@ function targets() {
   if (at === 'bud') h = BU.tab();
   else if (at === 'prac')
     h = `<p class=wp>Practice is free. You are lent a crew, and nothing is won or lost.</p><div class=les>${LESSON.map(({ n, t, d, k, l }, i) => `<button class=crow data-a=lesson data-n=${i}><span class=ci>${pc(k || 'hq', l, 1)}<b>${l}</b></span><b class="cn t">${t}</b><span class=cr>${(s.lesson || []).includes(n) || (!n && s.learned) ? '<i class="t done">Done</i>' : ''}</span><small>${d}</small></button>`).join('')}</div>`;
-  else
-    h = `${GD.on() ? '' : RP.belt(s) + gameDay()}${s.learned || GD.on() ? '' : `<button class=lead data-a=learn>${pc('cannon', 1, 1)}<span>New to this? Do a practice raid first.<small>One minute, free crew, nothing to lose. It shows you how a raid works.</small></span></button>`}<div class=duo><div class=hero>${`<button class="ib" data-a=log aria-label="Battle log">${I.log}${rev ? '<i class=dot>!</i>' : ''}</button>`}<div class=art>${pc('hq', open()[0] ? open()[0].l : 1, open()[0] ? open()[0].o : 1)}${['sparky', 'ice', 'goon', 'goon', 'goon'].map((k, i) => `<span class=f${i}>${pc('@' + k, R.gear(s))}</span>`).join('')}</div><b class="hn t">Battle</b>${have || GD.lead() ? `<button class="go red big" data-a=scout data-i=${(open()[0] || {}).i}>Find a street<small>Start with the easiest</small></button>` : '<button class="go big" data-a=army>Pick a crew first<small>They are free</small></button>'}</div><div class=near>${wayCard()}<h3>Streets next to you</h3>${open()
+  else {
+    const nu = !(s.learned || GD.on() || (s.P && s.P.st && s.P.st.n > 2)),
+      notes = (GD.on() ? '' : RP.belt(s)) + (nu ? `<button class=lead data-a=learn>${pc('cannon', 1, 1)}<span>New to this? Do a practice raid first.<small>One minute, free crew, nothing to lose. It shows you how a raid works.</small></span></button>` : GD.on() ? '' : gameDay()); // one of the two, never both. The big button comes first
+    h = `<div class=duo><div class=hero>${`<button class="ib" data-a=log aria-label="Battle log">${I.log}${rev ? '<i class=dot>!</i>' : ''}</button>`}<div class=art>${pc('hq', open()[0] ? open()[0].l : 1, open()[0] ? open()[0].o : 1)}${['sparky', 'ice', 'goon', 'goon', 'goon'].map((k, i) => `<span class=f${i}>${pc('@' + k, R.gear(s))}</span>`).join('')}</div><b class="hn t">Battle</b>${have || GD.lead() ? `<button class="go red big" data-a=scout data-i=${(open()[0] || {}).i}>Find a street<small>Start with the easiest</small></button>` : '<button class="go big" data-a=army>Pick a crew first<small>They are free</small></button>'}</div><div class=near>${wayCard()}${notes}<h3>Streets next to you</h3>${open()
       .map((q) => {
         const L = R.loot(q.l),
           p = 1 - ((s.paid || {})[q.i] || 0) / 100;
@@ -1145,6 +1187,7 @@ function targets() {
       .join(
         '',
       )}<p class=wp>One star for half the base, one for their house, one for everything. Two stars and the street is yours.</p></div></div>`;
+  }
   card(
     'Battle',
     tabs('at', at, [
@@ -1286,7 +1329,7 @@ function fight(q, free, easy, sp) {
     more: !set && !sp && open().length > 1,
     eye2: set ? '' : RP.eye(...(sp ? [sp.p.x, sp.p.y] : ((b) => [b.x, b.y])(list[0]))), // the real thing, in Street View. Never for a buddy's street
     go: begin,
-    speed: 1,
+    speed: pace0(),
     acc: 0,
     last: 0,
     done: false,
@@ -1315,7 +1358,7 @@ function fight(q, free, easy, sp) {
   if (raid.rec) RU.news('Look around first. The clock starts when your first squad goes in.', 'tip', 4500, 2);
   else if (free && free.tip) RU.news(free.tip, 'tip', 7000, 2);
   else if (sp || (w && w.say)) RU.news((w && w.say) || sp.tip, 'tip', 5200, 2);
-  requestAnimationFrame(loop);
+  spin();
 }
 const plus = (p, up) => (up ? Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v + (up.pow[k] || 0)])) : p),
   lifted = (w, up) => {
@@ -1416,7 +1459,7 @@ function ambush(c) {
     }),
     more: false,
     go: begin,
-    speed: 1,
+    speed: pace0(),
     acc: 0,
     last: 0,
     done: false,
@@ -1440,7 +1483,7 @@ function ambush(c) {
   RU.open(raid);
   step2back();
   RU.news(s.cv.n ? (w ? w.say : 'Your bus holds them up for a while. Hit them while they stand still.') : 'Three trucks, and your people parked a school bus across the road. What you stop is yours.', 'tip', s.cv.n ? 3500 : 5200, 2);
-  requestAnimationFrame(loop);
+  spin();
 }
 function eye(a, b, lo) {
   // the camera on a stretch of that road, from a to b metres along it
@@ -1833,10 +1876,18 @@ function stepped(r) {
   }
   return !!((r.sprung && r.sprung.length) || r.boom.length || r.broke.length || r.fell.length);
 }
+const pace0 = () => {
+  // the speed you picked last time
+  try {
+    return +localStorage.getItem('pcw-pace') === 2 ? 2 : 1;
+  } catch {
+    return 1;
+  }
+};
 function loop(now) {
   if (!raid) return;
   const { r } = raid,
-    dt = Math.min(0.1, (now - (raid.last || now)) / 1000),
+    dt = Math.min(0.25, (now - (raid.last || now)) / 1000), // a slow phone draws fewer pictures, but the fight runs just as fast
     t = raid.pause || raid.stop ? 0 : dt * RU.pace(dt); // slower while you decide, faster when you ask for it
   raid.last = now;
   if (raid.went && !r.over && t) {
@@ -1879,7 +1930,7 @@ function loop(now) {
     const me = raid;
     setTimeout(() => raid === me && finish(), raid.tut ? 3600 : still.matches ? 1500 : 2300); // whoever won has a moment to cheer
   }
-  requestAnimationFrame(loop);
+  spin();
 }
 const star = (on, big) => `<span class="slot ${big ? 'mid3' : ''}">${starIn(0)}${on ? `<i class=ring></i>${starIn(1)}` : ''}</span>`; // the empty place is there from the start, the star lands in it (after.js)
 const starIn = (on) =>
@@ -2342,6 +2393,12 @@ document.addEventListener('click', (ev) => {
     return;
   } else if (a === 'fast') {
     raid.speed = raid.speed > ((raid.h && !raid.live) || (raid.free && raid.free.tape) ? 2 : 1) ? 1 : raid.speed * 2; // a replay goes up to four times as fast
+    try {
+      localStorage.setItem('pcw-pace', Math.min(2, raid.speed)); // the next fight starts the way you left this one
+    } catch {}
+    return;
+  } else if (a === 'wpause') {
+    RU.pause();
     return;
   } else if (a === 'quit') {
     if (stop() !== 1) return;
@@ -2373,7 +2430,14 @@ document.addEventListener('click', (ev) => {
   } else if (a === 'home') {
     shut();
     home();
+  } else if (a === 'here') {
+    location.reload();
+    return;
   } else if (a === 'test') {
+    if (away) {
+      toast('Go back to your own street first.');
+      return;
+    }
     if (s.test) {
       const o = read(KEY + '.real');
       if (o) {
@@ -2453,12 +2517,19 @@ LU.init({
 });
 const SKY = ['night', 'day', 'clock'],
   skyKey = 'pcw-sky',
-  skyBtn = document.createElement('button');
+  skyBtn = document.createElement('button'),
+  SUN = '<circle cx="12" cy="12" r="5.200" fill="#ffd23f" stroke="#17110b" stroke-width="1.200"/><path d="M12 1.500v3M12 19.500v3M1.500 12h3M19.500 12h3M4.600 4.600l2.100 2.100M17.300 17.300l2.100 2.100M4.600 19.400l2.100-2.100M17.300 6.700l2.100-2.100" stroke="#ffd23f" stroke-width="2.200" stroke-linecap="round"/>',
+  SKYPIC = {
+    day: `<svg viewBox="0 0 24 24" aria-hidden=true>${SUN}</svg>`,
+    night: '<svg viewBox="0 0 24 24" aria-hidden=true><path d="M20 14.500A8.800 8.800 0 0 1 9.500 4 8.800 8.800 0 1 0 20 14.500z" fill="#cfe0ff" stroke="#17110b" stroke-width="1.200"/></svg>',
+    clock: `<svg viewBox="0 0 24 24" aria-hidden=true>${SUN}<path d="M7 21.500a4 4 0 0 1 .4-8 5 5 0 0 1 9.400 1.200A3.500 3.500 0 0 1 17 21.500z" fill="#eef4fb" stroke="#17110b" stroke-width="1.200"/></svg>`,
+  };
 let sky = localStorage.getItem(skyKey) || 'clock'; // the real sky over Lloyd until you pick another one
 function skyNow() {
   setMood(sky === 'clock' ? W.mood() : { time: sky, snow: 0 });
-  skyBtn.textContent = { night: 'Night', day: 'Day', clock: 'Live' }[sky];
-  skyBtn.setAttribute('aria-label', `Sky: ${skyBtn.textContent}. Tap to change`);
+  const t = { night: 'Night', day: 'Day', clock: 'Live' }[sky];
+  skyBtn.innerHTML = `${SKYPIC[sky]}<span>${t}</span>`; // a phone shows the picture only
+  skyBtn.setAttribute('aria-label', `Sky: ${t}. Tap to change`);
 }
 skyBtn.id = 'sky';
 skyBtn.onclick = () => {
@@ -2778,9 +2849,11 @@ const boot = () => {
     s = R.fresh(Date.now());
   }
   for (const k in R.CREW) s.crew[k] ??= 0;
+  first();
   if (TESTING && !s.test) {
     try {
-      localStorage.setItem(KEY + '.real', JSON.stringify(s));
+      // only a look at another part of the city: your real game stays what it is
+      if (!away) localStorage.setItem(KEY + '.real', JSON.stringify(s));
     } catch {
       /* full: nothing is removed from the save, so it is safe either way */
     }
@@ -2792,7 +2865,7 @@ const boot = () => {
   ready(((s.home >= 0 && open()[0]) || { l: 1 }).l);
   while (R.used(s) > R.room(s) && Object.keys(s.crew).some((k) => s.crew[k]))
     for (const k in s.crew) if (s.crew[k] && R.used(s) > R.room(s)) s.crew[k]--;
-  if (s.test && !read(KEY + '.real'))
+  if (s.test && !away && !read(KEY + '.real'))
     try {
       localStorage.setItem(KEY + '.real', JSON.stringify({ ...s, test: false }));
     } catch {
@@ -2827,6 +2900,7 @@ const boot = () => {
     setTimeout(() => toast(BU.why(BAD)), 900);
   }
   setInterval(() => {
+    if (gone ? dup() : !away && !visit && !own && twice()) return void second();
     if (!raid) {
       refresh();
       if (Date.now() % 5000 < 1000) save();
